@@ -173,10 +173,13 @@ Semantics the kernel guarantees:
 * **Offline.** `catchUp` simulates `min(now - lastSeen, Mods.get(state,"offline.capSeconds",BASE)) *
   Mods.get(state,"offline.efficiency",BASE)` seconds, then emits `Offline.Summary` (payload = the summary:
   `{ awaySeconds, simulatedSeconds, yenEarned, stats = {[key] = delta} }`) when away ≥ 60 s.
-* **Prestige.** `Prestige` (G6a) calls kernel `Sim` hook `ctx`-free helper described in its spec; the kernel
-  runs every system's `onPrestige`, then resets wallet, runStats and non-`perm.` unlock flags, then re-runs
-  every `init`, then recomputes modifiers. (Exposed as `sim:prestigeReset(state, now)`; `Prestige` requests it
-  by emitting the kernel event `Kernel.PrestigeReset`, which the kernel handles after the command returns.)
+* **Prestige.** The `Prestige` system (G6a) requests a reset by emitting the kernel event
+  `Kernel.PrestigeReset`. After the current command finishes the kernel runs every system's `onPrestige`,
+  resets the wallet to `Balance.START_YEN + Mods.get(state, "prestige.startYen", 0)`, clears `runStats` and
+  every unlock flag not starting with `perm.`, re-runs every `init`, recomputes modifiers and emits
+  `Kernel.PrestigeDone`. Also exposed as `sim:prestigeReset(state, now)`. In `onPrestige` a system resets
+  only what belongs to a run (herd, facilities, staff, research, inventory, contracts, reputation, boosts);
+  lifetime things (stats, collection, achievements, Legacy points and perks, passes, settings) stay.
 
 ### 3.3 Modifiers (`Core/Mods.luau`)
 
@@ -257,6 +260,10 @@ exactly these modules, by these names:
 `Products`(G8) `SettingsDefs`(G9b) `WorldLayout`(G13a)
 
 Config modules may require nothing except other config modules *of their own group*.
+
+`Balance` (K) constants everyone may rely on: `START_YEN = 3000`, `BASE_PEN_CAPACITY = 2`,
+`OFFLINE_CAP_BASE = 7200`, `OFFLINE_EFFICIENCY_BASE = 0.5`, `OFFLINE_MIN_AWAY = 60`, `ONLINE_MAX_STEP = 1`,
+`OFFLINE_MAX_STEP = 5`, `INCOME_EMA_HALFLIFE = 120`, `REWARD_MIN_INCOME_PER_MIN = 600`.
 
 ### 3.8 Registry (`Core/Registry.luau`, K) — system order
 
@@ -403,6 +410,10 @@ persisted rng, so rejoining cannot re-roll them.
 Your final answer is machine-read. Be precise: files written, requests to other groups, open issues/risks you
 know about (be honest — an unknown defect costs far more than a reported one), and the start/finish
 timestamps you captured with `Get-Date -Format o` as your very first and very last shell commands.
+
+Cross-group needs also go on disk, because other teams never see your report: write
+`design/requests/<YourGroup>.md`, one line per request — `-> <TargetGroup> | <file> | <exact change needed>`.
+You own only your own requests file.
 
 ## 9. Ownership map
 

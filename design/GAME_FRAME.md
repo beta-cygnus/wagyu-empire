@@ -70,8 +70,11 @@ export type Cow = {
   weight: number,                              -- kg live weight
   marbling: number,                            -- 0..100 accumulated marbling score
   stress: number, health: number,              -- 0..100 each
+  fat: number,                                 -- 0..100 running quality of what it has eaten (grading: fat sub-score)
+  calm: number,                                -- 0..100 long-run calmness (grading: colour sub-score, with health)
   stage: Stage, feedId: string,
   lock: string?,                               -- nil | "breeding" | "pregnant" | "processing" ; locked cows cannot be sold
+  keep: boolean?,                              -- player flag: never auto-sell / auto-process this animal
 }
 
 -- G3  Core/Lib/Grading.luau
@@ -94,6 +97,7 @@ Inventory lots are keyed `"<cutId>:<quality>"` (quality 1..5), value = kg.
 Cattle.newCow(params: { id: string, name: string, breedId: string, sex: "F"|"M", genes: Genes, gen: number?,
                         sireName: string?, damName: string? }, config: any): Cow
 Cattle.finishProgress(cow: Cow, config: any): number            -- 0..1 toward "finished"
+Cattle.targetWeight(cow: Cow, config: any): number              -- kg live weight this animal finishes at (from genes.frame + breed)
 Herd.getCow(state, cowId: string): Cow?
 Herd.count(state): number
 Herd.capacity(state): number
@@ -114,6 +118,9 @@ Genetics.stars(genes: Genes): number                            -- 1..5
 -- G3
 Grading.estimate(cow: Cow, state, ctx): { bmsMin: number, bmsMax: number, label: string }   -- no rng, for UI
 Grading.evaluate(cow: Cow, state, ctx): GradeResult             -- final; may use ctx.rng for a small reveal roll
+Grading.explain(result: GradeResult): { reasons: {string}, bestImprovement: string }   -- for the reveal + cow detail
+Market.indexAt(channel: string, t: number, config: any): number -- PURE function of time: same on every server; clients chart it locally
+Market.eventsAt(t: number, config: any): {any}                  -- scheduled market events active at t (pure)
 Market.index(state, channel: string, ctx): number               -- current price multiplier; channels "auction" | "cuts"
 Market.quoteCow(state, cow: Cow, ctx): { estimate: any, pricePerKg: number, total: number }   -- what selling now would pay (no rng)
 Market.quoteCuts(state, cutId: string, quality: number, kg: number, ctx): number
@@ -177,6 +184,7 @@ Multipliers use base 1; "flat" capacities/slots use the base shown; switches use
 | `reputation.gain` | reputation earned | G6a |
 | `offline.capSeconds` (flat, base from Balance), `offline.efficiency` | offline progress | K |
 | `legacy.gain` | Legacy Points on prestige | G6a |
+| `prestige.startYen` (flat, base 0) | extra starting yen after a Legacy reset | K |
 | `quests.rewardMult` | quest / daily rewards | G6b |
 
 Sources: Facilities, Staff, Research, Reputation tiers, Boosts, Prestige perks, Monetization passes, Market
