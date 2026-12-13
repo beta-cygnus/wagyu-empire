@@ -1,0 +1,10 @@
+# downloaded tool binaries (each in its own directory) — never committed
+.tools/
+# build outputs
+build/
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+sourcemap.json
+# scratch
+*.log
