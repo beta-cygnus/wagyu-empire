@@ -1,83 +1,92 @@
 # Wagyu Empire — status and resume checkpoint
 
-Read this first when resuming after a context reset. It is the single source of truth for where things stand.
-Update it at every checkpoint commit.
+Read this first when resuming after a context reset. Update it at every checkpoint commit.
 
 ## What this is
 
 A complete Roblox business simulator ("Wagyu Empire") plus an automated, zero-budget marketing track.
-The owner's master prompt attachment **never arrived** (session folder was empty, nothing on disk matched).
-The game is therefore built from a self-authored brief: `design/GAME_FRAME.md` + `design/TECH_FRAME.md`.
-Everything is data-driven so the real brief can be reconciled when it is re-attached.
+The owner's master prompt attachment **never arrived**. The game is built from a self-authored brief:
+`design/GAME_FRAME.md` + `design/TECH_FRAME.md` (+ `design/HEADLESS_FRAME.md` for the verification tools,
+`marketing/MARKETING_FRAME.md` for marketing). Data-driven so the real brief can be reconciled later.
 
 ## Hard constraints (owner's instructions)
 
-* Another agent (OpenAI Codex, working in `Documents\Codex\...\re\work`, running `lune` tests and a
-  desktop-control helper) is building a SEPARATE game on this machine. Never touch its files or processes.
-  Never stop processes by name. No ports unless verified free and unusual. **Do not launch Roblox Studio**
-  (shared plugin folder + shared desktop) without the owner's go-ahead.
-* Keep local resource use controlled: one render / test process at a time, below-normal priority.
-* No downloads without explicit owner approval. Toolchain approval was requested (see "Waiting on owner").
+* Another agent (OpenAI Codex, in `Documents\Codex\...\re\work`, running `lune` tests and a desktop-control
+  helper) builds a SEPARATE game on this machine. Never touch its files or processes. Never stop processes
+  by name. No ports. **Do not launch Roblox Studio** without the owner's go-ahead.
+* One local render / test process at a time, below-normal priority.
+* No downloads without explicit owner approval (asked; unanswered as of 19:40 on 2026-12-13).
 * Nothing is published / posted / sent without explicit owner approval.
-* Compute priority must be earned: milestone + passing checks + measured bottleneck + what resources unlock.
+* Compute priority must be earned: milestone + passing checks + measured bottleneck + what it unlocks.
+  Not requested yet — no milestone exists.
+
+## The usage limit (the measured bottleneck so far)
+
+* Run 1 (14:35–15:16): 51 agents, all on Fable at max effort → "You've hit your Fable limit" → **0 agents
+  finished**, 5 spec files and 3 marketing source files on disk. Dead time until the weekly reset at 19:00.
+* Account: Ultra plan, two weekly limits — "Fable" and "all models". Usage credits off.
+* Rules adopted: subagents run on `opus` / `sonnet` with explicit effort; Fable only for the main loop;
+  agents write files early, resume from existing files, batch tool calls; the main loop ends its turn while
+  workflows run (each main-loop tool round re-sends the whole context).
 
 ## Timeline (local time, 2026-12-13)
 
 | Time | Event |
 |---|---|
-| 14:02 | Session start; survey of workspace, machine, other agent's footprint |
-| 14:29 | Checkpoint 0 committed: contracts + scaffold (serial phase ≈ 27 min incl. two interruptions) |
-| 14:35 | Build workflow launched — run id `wf_c71e743e-e2b` (49 agents: 12 specs → audit → 18 builds → 18 verifies) |
-| 14:44 | Marketing workflow launched — run id `wf_8ea2127e-c61` (19 agents: research, strategy, video pipeline, storyboards, kits) |
+| 14:02 | Session start; survey |
+| 14:29 | Checkpoint 0: contracts + scaffold |
+| 14:35 / 14:44 | Run 1 workflows launched (build, marketing) |
+| 15:16 | Fable weekly limit hit; both workflows fail |
+| 19:00 | Weekly limit resets; 19:24 owner says "continue" |
+| 19:36 | Checkpoint 2 (`ee7cac9`); run 2 launched: three workflows, 28 agents at start |
 
-## Architecture in one paragraph
+## Run 2 — in flight
 
-Pure deterministic simulation core in `src/shared/Core` (no Roblox API; time and randomness injected) with
-one module per gameplay system registered in `Core/Registry.luau`; data tables in `src/shared/Config`;
-Roblox server shell in `src/server` (DataStore persistence with session locking, 1 Hz stepping, diff
-replication, monetization, leaderboards, plots/world); client in `src/client` (in-house UI kit, app shell,
-26 screens, client-rendered ranches). Zero external dependencies, zero uploaded assets — UI and world are
-built from code. Tests in `tests/` run headlessly under Lune. Ownership map: `design/TECH_FRAME.md` §9.
+| Workflow | Script | Run id | Task id |
+|---|---|---|---|
+| Game build v2 (wave 1: K G1 G2 G3 G4 G5 G6a G6b G7 G8 G9a G13a → wave 2: G9b G10 G11 G12a G12b G13b) | `tools/workflows/build-v2.js` | `wf_6302ceb6-822` | `w11veq4sg` |
+| Headless toolchain (parser, compiler+runtime, stdlib, conformance, rbxlx builder, mock core → analyzers → integrate → verify) | `tools/workflows/headless-v1.js` | `wf_a0a3c653-f4c` | `wc5ga5xis` |
+| Marketing v2 (condense salvaged research → research; video engine + director → integrate; strategy → critiques → revise; storyboards, kits, hooks → QA renders → calendar) | `tools/workflows/marketing-v2.js` | `wf_7b9bd83b-376` | `wfdzmqlyr` |
 
-## Task graph
+All take `args = { root: <project root> }`. To retry only failed agents:
+`Workflow({ scriptPath, resumeFromRunId, args })`. If wave 1 has failures the build script stops before
+wave 2 by design — resume it. `tools/workflows/compose.mjs <dir with the v1 scripts>` regenerates
+`build-v2.js` / `marketing-v2.js` from the v1 charters plus the `*.tail.js` / `*.header.js` /
+`*.research.js` pieces and syntax-checks all workflow scripts.
 
-```
-survey + contracts (DONE, serial)
- ├─ BUILD LANE
- │   specs x12 ∥ kernel ∥ persistence  → audit ∥ builds x16 → verify x18
- │   → integrate + test (needs toolchain) → review loop + balance sim → release prep
- └─ MARKETING LANE
-     research x6 ∥ video pipeline (engine ∥ director → integrate)
-     → strategy → critiques x2 → revise ∥ storyboards x24 + kits x3
-     → content QA + first renders → launch calendar → publish (needs owner approval) → release prep
-```
+Design changes versus run 1: no separate spec / audit / verify agent stages. Cross-team wiring is pinned in
+GAME_FRAME §12; every group writes an AS-BUILT summary to `design/specs/<Group>.md`; verification is
+mechanical (`tools/luau-node`, `tools/analyze`) followed by targeted fix agents.
+
+## Next steps when the workflows report
+
+1. Verify on disk, do not trust reports: file counts, `node tools/luau-node/check-syntax.mjs`,
+   `node tools/analyze/check-names.mjs`, `node tools/analyze/check-contracts.mjs`,
+   `node tools/luau-node/run.mjs tests/run.luau` (or Lune if approved: `tools/install-toolchain.ps1`, then
+   `tools/check.ps1`).
+2. Fix workflow: one agent per failing group, fed the exact failures.
+3. Mock classes + services (HEADLESS_FRAME §4.2–4.3, deferred on purpose: it has slack and should target
+   what the game really uses), then the headless boot harness (server + clients through real remotes).
+4. Economy bots + balance report against GAME_FRAME §9. Review loop on the weakest part.
+5. Fold `marketing/GAME_HOOKS.md` into the game. Render batch. Present drafts — publish nothing unasked.
+6. Release prep (README, checklist, listing), final report with measured Amdahl numbers
+   (per-agent `startedAt` / `finishedAt` are in each workflow result).
 
 ## Waiting on owner
 
-1. **Re-attach the master prompt** (it did not arrive).
-2. **Toolchain download approval**: Lune 0.11.2, luau-lsp 1.70.1, Rojo 7.7.1, Selene 0.33.0, StyLua 2.7.0
-   from official GitHub releases (≈ 20 MB) + Roblox API definition files (≈ 5 MB). Installer with pinned
-   SHA-256: `tools/install-toolchain.ps1`. Until then nothing written in Luau has been executed.
-3. **Posting decisions** (later): which accounts the game's videos go on (the connected Instagram + TikTok
-   accounts have an existing, unrelated history), and approval of each batch before scheduling.
-4. **Studio play-test window** (later): the only step that needs the shared desktop.
+1. Re-attach the master prompt.
+2. Toolchain download approval (Lune 0.11.2, Rojo 7.7.1, luau-lsp 1.70.1 + its Roblox type definitions,
+   Selene 0.33.0, StyLua 2.7.0 — official GitHub releases, SHA-256 pinned in `tools/install-toolchain.ps1`).
+3. Later: which social accounts the game's videos go on; approval of each batch; a Studio play-test window.
 
-## How to resume
-
-1. `git log --oneline` — checkpoints are commits on `main`.
-2. Check both workflows finished: results arrive as task notifications; their journals are under the session's
-   `subagents/workflows/<run id>/journal.jsonl`. Scripts can be resumed with `resumeFromRunId`.
-3. If toolchain approved: `powershell -ExecutionPolicy Bypass -File tools\install-toolchain.ps1`, then
-   `powershell -ExecutionPolicy Bypass -File tools\check.ps1`.
-4. Read `design/specs/_AUDIT.md` and `design/requests/*.md` for open cross-group items.
-5. Next phases, in order: integration fixes → review workflow (correctness, exploits, UX, economy,
-   performance) → economy simulation bots + balancing → headless Roblox harness → marketing game hooks
-   (`marketing/GAME_HOOKS.md`: promo codes, attribution, trailer mode) → release prep.
-
-## Evidence log (append results here; never claim a check that was not run)
+## Evidence log (never claim a check that was not run)
 
 | When | Check | Result |
 |---|---|---|
-| 14:29 | Contracts + scaffold committed | commit `db62b23` |
-| — | Luau unit specs | NOT RUN (no runtime installed yet) |
-| — | Type analysis / lint / place build | NOT RUN (tools not installed yet) |
+| 14:29 | Contracts + scaffold committed | `db62b23` |
+| 15:16 | Run 1 | FAILED: 0 / 51 agents finished (usage limit) |
+| 19:27 | Model tier probe | default, opus, sonnet, haiku all answer |
+| 19:35 | v2 workflow scripts syntax check (`tools/workflows/compose.mjs`) | 3 / 3 ok |
+| 19:38 | Run 2 health check, 2.5 min after launch | 28 agent transcripts, all written within the last 3 min; no new source files yet |
+| 19:40 | Usage after launch | weekly all-models 2 %, weekly Fable 2 % |
+| — | Luau unit specs / type analysis / lint / place build | NOT RUN (no runtime yet) |
