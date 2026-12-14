@@ -1,0 +1,21 @@
+{
+  "_note": "Deliberately invalid: validate.mjs must report each problem with its line number.",
+  "id": "broken_example",
+  "title": "Free Robux wagyu",
+  "format": "storry",
+  "pillar": "x",
+  "hook": "this hook line is far too long for anyone to read",
+  "music": "calm_koto",
+  "voice": { "name": "zira", "rate": 1.0 },
+  "captions": "word",
+  "post": { "caption": "test", "hashtags": ["roblox"], "cta": "Play", "aiDisclosure": true },
+  "shots": [
+    {
+      "dur": 3, "scene": "ranch_smal", "time": "day",
+      "camera": { "move": "push_in", "target": "cow9" },
+      "actors": [{ "id": "cow1", "type": "cow", "coat": "purple", "size": 3, "action": "fly", "at": [40, 0] }],
+      "overlay": [{ "kind": "gradeStamp", "text": "S9", "start": 0.2 }],
+      "sfx": [{ "name": "boom", "at": 0.1 }]
+    }
+  ]
+}

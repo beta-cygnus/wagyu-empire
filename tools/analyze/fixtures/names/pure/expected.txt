@@ -1,0 +1,5 @@
+PURE src/shared/Core/Clock.luau:4
+PURE src/shared/Core/Clock.luau:7
+PURE src/shared/Core/Clock.luau:10
+PURE src/shared/Core/Clock.luau:11
+PURE src/shared/Config/Tuning.luau:2

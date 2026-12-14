@@ -1,0 +1,158 @@
+# G1 Herd: as-built interface
+
+Files: `src/shared/Core/Lib/Cattle.luau` (L2), `src/shared/Core/Systems/Herd.luau` (L3),
+`src/shared/Config/{Feeds,CareActions,CattleTuning,CalfOffers,Names}.luau`, `tests/specs/{Cattle,Herd}.spec.luau`.
+
+## 1. State slice `state.herd`
+
+```lua
+HerdState = {
+  cows: { [cowId]: Cow },          -- THE cow dictionary (answers G13b R8), ids "c<n>" from Ids.next(state, "c")
+  offers: { [offerId]: CalfOffer },-- calf market, ids "o<n>"
+  offersAt: number,                -- unix s of the next automatic offer refresh
+  rerolls: number,                 -- paid rerolls since the last automatic refresh
+  feedCarry: number,               -- fractional yen of feed eaten, not yet charged (0..1)
+  checkAt: number, autoFeedAt: number,   -- internal throttles (unix s)
+}
+CalfOffer = { id, breedId, sex: "F"|"M", genes: Genes, stars: 1..5, price: number (list price), name, starter: true? }
+```
+
+`Cow` = GAME_FRAME §4 fields, plus these G1 fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `comfort` | 0..100 | recent-care meter, 45 s half-life; drives stress |
+| `care` | `{[actionId]: number}` | unix time each care action is ready again (answers G13b R11) |
+| `feedPinned` | `true?` | the player chose this feed; auto-feed leaves the cow alone |
+| `unfed` | `true?` | the wallet could not pay its feed plan: it is grazing pasture right now |
+| `finishedAge` | `number?` | age (s) at which it finished |
+| `price` | number | yen paid (0 for born or free starter) |
+
+`lock`: Herd itself only checks `"processing"` (not fed, not grown, not careable, cannot change feed).
+Any non-nil lock blocks `Herd.Release`. `keep` is only stored; Market / Processing must honour it.
+
+## 2. Commands (`sim:command(state, "Herd.X", args)`; all client-callable)
+
+| Command | Args | Result on success | Error codes |
+|---|---|---|---|
+| `Herd.BuyCalf` | `{ offerId }` | `{ cowId, price }` | BadArgs, NotFound, Full, InsufficientFunds |
+| `Herd.RerollOffers` | `{}` | `{ cost }` | Locked (no breed available), InsufficientFunds |
+| `Herd.SetFeed` | `{ feedId, cowId }` or `{ feedId, all = true }`; `feedId = "auto"` unpins and picks the best affordable feed | `{ count }` | BadArgs, NotFound (feed / cow / empty herd), Locked (feed flag missing), Busy (cow at butchery) |
+| `Herd.Care` | `{ cowId, actionId }` | `{ cowId, actionId, readyAt }` | BadArgs, NotFound (cow / action), Busy, Locked (action requirement), Cooldown |
+| `Herd.CareAll` | `{}` | `{ count, cows }` | Locked (flag `herd.careAll`), Cooldown (nothing ready) |
+| `Herd.RerollName` | `{ cowId }` | `{ name }` | BadArgs, NotFound |
+| `Herd.Release` | `{ cowId }` | `{ cowId }` | BadArgs, NotFound, Locked (any lock) |
+| `Herd.SetKeep` | `{ cowId, keep: boolean }` | `{ keep }` | BadArgs, NotFound |
+
+Ids must match `^[%w_%-:%.]+$`, length 1..64. Starter rescue: the starter offer costs ¥0 while the
+herd is empty and the wallet is below its price (`Herd.offerPrice`).
+
+## 3. Events emitted
+
+| Event | Payload | When |
+|---|---|---|
+| `Herd.CalfBought` | `{ cowId, name, breedId, stars, price }` | BuyCalf |
+| `Herd.CalfBorn` | `{ cowId, name, breedId, stars }` | `Herd.createCalf` |
+| `Herd.CowFinished` | `{ cowId, name }` | an animal reaches "finished" during step |
+| `Herd.Cared` | `{ cowId, actionId, actionIds: {string}, auto: boolean }` | every manual care, CareAll (one per cow), and automated care (one per cow per pass; not emitted while `ctx.offline`). Answers G13b R10 |
+| `Herd.CowRemoved` | `{ cowId, name, reason }` | `Herd.removeCow` (incl. Release, reason "released") |
+| `Herd.CowRenamed` | `{ cowId, name }` | RerollName |
+| `Herd.FeedChanged` | `{ feedId, count }` | SetFeed |
+| `Herd.OffersRefreshed` | `{ paid: boolean, count }` | timer refresh, paid reroll, init |
+
+## 4. Exported functions
+
+```lua
+-- Cattle (pure; config = ctx.config aggregator)
+Cattle.newCow(params: { id, name, breedId, sex, genes, gen?, sireName?, damName? }, config): Cow
+Cattle.targetWeight(cow, config): number          -- (380 + 3.2*frame) * (breed.sizeMult or 1)
+Cattle.finishProgress(cow, config): number        -- 0..0.999 while growing, 1 when finished
+Cattle.marblingCap(cow, config): number           -- 12 + 0.88 * genes.marbling
+Cattle.cycleSeconds(cow, config): number          -- reference cycle for its stars
+Cattle.etaSeconds(cow, env, config): number       -- 0 finished, -1 not growing
+Cattle.limitingFactor(cow, env, config): string   -- see §6
+Cattle.simulate(cow, dt, env, config): boolean    -- true when it finished during this call
+Cattle.applyCare(cow, action, power)
+Cattle.repair(cow, config): Cow                   -- fill / clamp fields of old saves
+Cattle.feedFactors(feed, stage): (growth, marbling) ; Cattle.feedScore(feed, stage, config): number
+Cattle.feedCostPerMin(cow, feed, costMult): number
+Cattle.stressEquilibrium(cow, env, config) ; Cattle.healthEquilibrium(cow, config) ; Cattle.crowdFactor(count, cap, config)
+Cattle.defaultEnv(config): Env ; Cattle.clampStars(x) ; Cattle.starRow(stars, config) ; Cattle.stageForFraction(f, config)
+Cattle.TRAITS, Cattle.STAGES
+
+-- Herd (GAME_FRAME §5 exactly, plus helpers)
+Herd.getCow(state, cowId): Cow?        Herd.count(state): number        Herd.capacity(state): number
+Herd.hasSpace(state, n?): boolean      Herd.addCow(state, cow, ctx): boolean  -- false if full or id taken; repairs fields
+Herd.removeCow(state, cowId, reason, ctx): Cow?   -- never refuses locks (Market/Processing remove their own animals)
+Herd.setLock(state, cowId, lock?): boolean
+Herd.createCalf(state, { breedId, genes, sex?, gen?, sireName?, damName?, name? }, ctx): Cow?
+Herd.bestFeed(state, cow, config, checkWallet): Feed   Herd.feedUnlocked(state, feed, config): boolean
+Herd.offerPrice(state, offer): number  Herd.rerollCost(state, config): number  Herd.offerSlots(state, config): number
+Herd.calfPrice(state, breed, genes, stars, starter, config): number   Herd.availableBreeds(state, config): {Breed}
+Herd.careCooldown(state, action, config): number   Herd.careUnlocked(state, action): boolean
+Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): Env   Herd.checkUnlocks(state, ctx)
+```
+
+## 5. Model (formulas in `Cattle.luau` header; constants in `CattleTuning`)
+
+* Growth: `s = sqrt(1 - weight/T)` falls linearly at `r = (S0-SF)/cycle * feedGrowth*stageFit * (0.8+0.4 growth/100)
+  * cattle.growthRate * (1-0.3 stress/100) * (0.7+0.3 health/100)`. Start 30 % of T, stages at 50 / 75 / 95 % of T.
+* Reference cycle by stars 165 / 275 / 440 / 660 / 825 s; attentive welfare (~0.92) gives 3 / 5 / 8 / 12 / 15 min.
+* Marbling accrues per unit of growth progress (growth boosts do not cost marbling), stage mult calf 0.05 /
+  grower 0.3 / finisher 1, approaching the genetic cap; held finished animals keep gaining, time-based,
+  with exponential (diminishing) approach to the cap.
+* Stress → equilibrium `60 * (1 - 0.75 comfort/100) * crowd(≤1.2) * temperament(1.25..0.75) * cattle.stressGain`.
+  Health → `100 - 0.45 stress (1.3 - 0.6 vitality/100)`. Fat → feed.fatQuality, calm → 100 - stress (running averages).
+* Ideal manual care (every action when ready) keeps comfort ≈ 85; brushing only ≈ 30. `auto.care` = s performs
+  each ready action 8 s after it is ready at power `care.power * s`, i.e. fraction s of ideal care.
+* Feed: charged every step from the wallet, `costPerKgMin * weight * feed.costMult / 60` per second, in whole
+  yen with a fractional carry; unpaid ⇒ that cow eats pasture this step and `unfed = true`.
+* `auto.feed > 0`: every 5 s each unpinned cow gets `Herd.bestFeed(..., checkWallet = true)`: best
+  `stageFit * (growth*wG[stage] + marbling*wM[stage])` among unlocked feeds with base cost ≤ the star row's
+  `feedBudget` (1 / 3 / 10 / 40 / 220) and affordable for 3 minutes. New calves start on `bestFeed(..., false)`.
+
+## 6. `state.derived.herd`
+
+```lua
+{ capacity, count, free, feedCostPerMin (whole yen, whole herd), offerOrder: {offerId} (starter first, then price),
+  offerSlots, offersRefreshIn (s), rerollCost, starterFree: boolean, careAllUnlocked: boolean,
+  autoFeed: boolean, autoCare: number (0..1),
+  cows = { [cowId] = { eta (s, ceil; 0 finished; -1 not growing), limit: string, fallback: boolean,
+                       feedCostPerMin: number, progress: 0..1 (3 dp) } } }
+```
+Limit codes (text + icon in `CattleTuning.LIMITS`): `locked hungry health stress feed_stage comfort feed_quality genes ready none`.
+
+## 7. Modifiers consumed (Herd contributes none)
+
+`herd.capacity` (flat, base `Balance.BASE_PEN_CAPACITY`) · `cattle.growthRate` `cattle.marblingRate`
+`cattle.stressGain` `cattle.stressDecay` (rate while falling) `cattle.healthRegen` (rate while rising) ·
+**new** `cattle.comfort` (flat comfort points, base 0) · `feed.costMult` · `care.power` `care.cooldownMult`
+(floored 0.2) · `calf.priceMult` `calf.qualityBonus` (flat, added to quality 0..1) `calf.offerSlots` (flat, base 3, max 8)
+· `auto.feed` (switch) `auto.care` (strength 0..1).
+
+## 8. Flags and stats
+
+Granted by Herd (init, relevant events, ≤ 1/s in step): `feed.<id>` when `Feeds[id].unlock` is met
+(hay, grain: at once; calf_starter: run `cows.bought` ≥ 1; barley: `facility.feed_mill` ≥ 1; soy_corn: mill 2 +
+`rep.tier` 3; elite: mill 3 + tier 4; imperial: mill 4 + tier 5) · **`herd.careAll`** when run `facility.barn` ≥ 1.
+Checked: `feed.<id>`, `herd.careAll`, `breed.<id>` (calf market; breeds with no `unlock` are always offered).
+Care action `checkup` requires run `facility.barn` ≥ 2 (checked directly, no flag).
+Calf quality centre by run stat `rep.tier`: 0.15 / 0.27 / 0.39 / 0.51 / 0.63 / 0.75 (± 0.15).
+
+Stats bumped: `cows.bought`, `cows.born`, `cows.finished`, `best.stars` (max), `care.actions`,
+`care.<actionId>` (manual + CareAll only), `feed.yen`.
+
+## 9. Content shipped
+
+* Feeds: `pasture`(free) `hay` `calf_starter` `grain` `barley` `soy_corn` `elite` `imperial`
+  (fields of GAME_FRAME §12 plus `order`, `stageFit`, `bestFor`; `Feeds.FREE_ID = "pasture"`).
+* CareActions: `brush`(20 s) `massage`(45 s) `music`(60 s) `bedding`(90 s) `checkup`(120 s, gated).
+* CattleTuning: `list`/`byId`/`byStars` star rows `{ id, stars, cycleSeconds, calfPrice, feedBudget }`, constants, `LIMITS`.
+* CalfOffers: `list`/`byId` rep-tier rows `{ id, tier, quality, tierBias }`, constants.
+* Names: 220+ entries `{ id = lowercase, name }`, `Names.FALLBACK`.
+
+## 10. Notes for other groups
+
+* Calf price per stars 700 / 4.5k / 30k / 210k / 1.8M × breed.priceMult × (0.85 + 0.3 score/100) × calf.priceMult
+  (starter: × 0.65, min ¥100).
+* Prestige: `onPrestige` empties the slice; `init` regenerates offers and feed flags.

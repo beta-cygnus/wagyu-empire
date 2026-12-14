@@ -1,7 +1,8 @@
-# G8 — Server runtime, networking, monetization · interface spec v1
+# G8 — Server runtime, networking, monetization · AS-BUILT interface
 
-Binding companions: `design/TECH_FRAME.md` (§6 shell contracts, §7 security) and `design/GAME_FRAME.md` (§10 monetization).
-Everything below that the frames do not state is a G8 decision. Cross-group asks are in §11 and in `design/requests/G8_Server.md`.
+Binding companions: `design/TECH_FRAME.md` (§6 shell contracts, §7 security) and `design/GAME_FRAME.md` (§10 monetization, §12 wiring).
+Everything below that the frames do not state is a G8 decision. This document describes the code as built (wave 1).
+Cross-group asks are in §11 and in `design/requests/G8.md`.
 
 | File (owner G8) | Role |
 |---|---|
@@ -149,7 +150,7 @@ Products.byProductId: { [number]: ProductDef }     -- only productId > 0
 Products.categories: { CategoryDef }               -- starter, yen, skip, boost
 Products.categoryById: { [string]: CategoryDef }
 
-Products.BOOST_IDS = { growth = "growth", marbling = "marbling", price = "price", praise = "praise" }   -- BoostDefs ids, see §11
+Products.BOOST_IDS = { growth = "growth", marbling = "marbling", price = "sell", praise = "praise" }   -- Config/BoostDefs ids (G6a)
 Products.RECEIPT_CAP = 200
 Products.PENDING_SKIP_CAP = 2592000        -- s (30 days)
 Products.SKIP_SLICE = 30                   -- s simulated per fastForward call
@@ -161,6 +162,8 @@ Products.VIP_PASS = "vip"
 Products.VIP_DAILY_YEN_MINUTES = 15
 Products.STORE_UNLOCK = "perm.store"
 Products.FOUNDER_UNLOCK = "perm.founder"
+Products.PROMPT_COOLDOWN = 2               -- s between purchase prompts per player
+Products.QUOTE_TTL = 600                   -- s a store quote stays valid
 Products.SOCIAL = {
 	praiseBoostId = "praise", praiseGiverSeconds = 300, praiseTargetSeconds = 600,
 	maxPraisesGivenPerDay = 20, maxPraisesBoostedPerDay = 10,
@@ -181,15 +184,15 @@ Products.SOCIAL = {
 
 | id | name | icon | category | effects | limit | hideWhenRestricted | R$ ref |
 |---|---|---|---|---|---|---|---|
-| `starter_pack` | Founder's Crate | 🎁 | starter | `yenMinutes = 30`, boosts `growth` 3600 s + `price` 3600 s, `unlock = "perm.founder"` | 1 | true | 99 |
+| `starter_pack` | Founder's Crate | 🎁 | starter | `yenMinutes = 30`, boosts `growth` 3600 s + `sell` 3600 s, `unlock = "perm.founder"` | 1 | true | 99 |
 | `yen_s` | Coin Pouch | 👛 | yen | `yenMinutes = 20` | — | true | 49 |
 | `yen_m` | Cash Box | 💴 | yen | `yenMinutes = 60` | — | true | 129 |
 | `yen_l` | Ranch Safe | 🏦 | yen | `yenMinutes = 180` | — | true | 349 |
 | `yen_xl` | Mizuho Treasury | 🏯 | yen | `yenMinutes = 480` | — | true | 799 |
 | `skip_30m` | Half-Hour Leap | ⏩ | skip | `timeSkip = 1800` | — | false | 39 |
 | `skip_2h` | Two-Hour Leap | ⏭ | skip | `timeSkip = 7200` | — | false | 119 |
-| `boost_s` | Rancher's Bento | 🍱 | boost | boosts `growth` 1800 s + `price` 1800 s | — | false | 59 |
-| `boost_l` | Festival Feast | 🏮 | boost | boosts `growth` 7200 s + `marbling` 7200 s + `price` 7200 s | — | false | 179 |
+| `boost_s` | Rancher's Bento | 🍱 | boost | boosts `growth` 1800 s + `sell` 1800 s | — | false | 59 |
+| `boost_l` | Festival Feast | 🏮 | boost | boosts `growth` 7200 s + `marbling` 7200 s + `sell` 7200 s | — | false | 179 |
 
 Categories (display order): `starter` "Starter" 🎁 · `yen` "Yen" 💴 · `skip` "Time Skips" ⏩ · `boost` "Boosts" ✨.
 
@@ -390,8 +393,8 @@ export type SocialResult = {
 |---|---|
 | Args | `{ userId: number }` |
 | Validation | 1. integer else `BadArgs` · 2. not yourself else `Invalid` · 3. target in this server with a loaded ranch else `NotFound` · 4. `Monetization.PraiseGiven` on your state: `Cooldown` (already praised today) / `Limit` (20 a day) |
-| Effects (one resumption, no yields) | `PraiseGiven` (you) → `PraiseReceived` (target) → `Boosts.Grant` for you (`praiseGiverSeconds`) and, if `boosted`, for the target (`praiseTargetSeconds`) → Global `Praise` |
-| Result | `{ userId: number, boosted: boolean, targetBoosted: boolean, boostId: string, seconds: number }` (`boosted = false` when the boost id is unknown to `BoostDefs`) |
+| Effects (one resumption, no yields) | `PraiseGiven` (you) → `PraiseReceived` (target) → `Boosts.Grant { boostId, seconds }` for you (`praiseGiverSeconds`) and, if `boosted`, for the target (`praiseTargetSeconds`) → Global `Praise` (dropped if another Global went out < 2 s ago) |
+| Result | `{ userId: number, boosted: boolean, targetBoosted: boolean, boostId: string, seconds: number, givenToday: number }` (`boosted = false` when the boost id is unknown to `BoostDefs` or `Boosts.Grant` refused) |
 
 #### `Server.GetOfflineSummary`
 | | |
@@ -534,22 +537,22 @@ A 2 h skip is 240 slices = 1,440 kernel sub-steps and completes in roughly 1–3
 * Top lists: top 50 per board fetched every 120 s (first 5 s after boot), names resolved once per userId (`UserService:GetUserInfosByUserIdsAsync`, cached; fallback "Rancher"). All calls in pcall and budget-checked; failures keep the previous cache.
 * `leaderstats` written at most 1× / s per player, only on change.
 
-### 5.12 Shouts (stat-driven; counters are sampled after every step and command, baselined at load so joining never shouts)
+### 5.12 Shouts (A5 is event-driven; milestones are sampled once per second against a baseline taken at load, so joining never shouts)
 
 | Global kind | Trigger | Throttle |
 |---|---|---|
-| `A5Landed` | `stats["cows.graded.A5"]` increased | the first ever always; afterwards ≤ 1 per player per 60 s |
+| `A5Landed` | sim event `Market.CowSold` or `Processing.CowProcessed` with `payload.grade.label == "A5"`; `count = max(stats["cows.graded.A5"], previous + 1)`, `first = count <= 1` | the first ever always (queued for the next slot); afterwards ≤ 1 per player per 60 s |
 | `Milestone` `what = "legacy"` | `stats["prestige.count"]` increased | none |
 | `Milestone` `what = "bms12"` | `stats["best.bms"]` reached 12 for the first time | once |
-| `Milestone` `what = "tier"` | `stats["rep.tier"]` rose to 5 or 6 | once per tier |
+| `Milestone` `what = "tier"` | reputation tier (`Reputation.tier(state)`, fallback `runStats["rep.tier"]`) rose to 5 or 6 | once per tier per session |
 
-Server-wide at most one Global per 2 s (later ones in that window are dropped, a first A5 is delayed instead).
+Server-wide at most one Global per 2 s. `A5Landed` (first) and `Milestone` wait for the next free slot (FIFO); a repeat `A5Landed` and `Praise` are dropped when the slot is taken.
 
 ### 5.13 Analytics (all `AnalyticsService` calls in pcall; no-ops in Studio)
 
 | Kind | Source | Content |
 |---|---|---|
-| onboarding funnel | first time a condition holds in a session (already-true conditions are skipped at load) | 1 Ready · 2 `cows.bought` · 3 `care.actions` · 4 `cows.finished` · 5 `cows.sold` · 6 `facilities.built` · 7 `sys.processing` · 8 `contracts.completed` · 9 `staff.hired` · 10 `breeding.started` · 11 `cows.graded.A5` · 12 `research.completed` · 13 `sys.retail` · 14 `prestige.count` |
+| onboarding funnel | first time a condition holds in a session (already-true conditions are skipped at load; step 1 only for ranches with `cows.bought == 0`) | 1 Ready · 2 `cows.bought` · 3 `care.actions` · 4 `cows.finished` · 5 `cows.sold` · 6 `facilities.built` · 7 `sys.processing` · 8 `contracts.completed` · 9 `staff.hired` · 10 `breeding.started` · 11 `cows.graded.A5` · 12 `research.completed` · 13 `sys.retail` · 14 `prestige.count` |
 | economy | once per 60 s per player, from stat deltas | sources: `sales.auction.yen`, `sales.cuts.yen`, `sales.retail.yen`, IAP (`yenGranted`), other; sinks: `feed.yen`, other (`yen.spent` − feed) |
 | progression | `Unlocks.Granted` with a `sys.*` flag, `rep.tier`, `Kernel.PrestigeDone` | path + level |
 | custom | `Offline.Summary`, `Monetization.ProductGranted`, `Monetization.PassGranted`, prompts opened / closed, load / save / step failures | name + value |
@@ -623,13 +626,18 @@ GameService.runServerCommand(player: Player, name: string, args: any): (boolean,
 
 GameService.getSim(): any                                            -- the Sim instance (sim.config = Config aggregator)
 GameService.now(): number                                            -- server clock, §5.6
-GameService.isLoaded(player: Player): boolean
+GameService.isLoaded(player: Player): boolean                        -- state playable (loaded or ready)
 GameService.isReady(player: Player): boolean                         -- "full" has been sent
 GameService.getPlot(player: Player): number?                         -- index returned by PlotService.assign
+GameService.loadedPlayers(): { Player }                              -- every loaded/ready session, by UserId
+GameService.getOfflineSummary(player: Player): any?                  -- this session's catchUp summary (away >= 60 s)
 GameService.registerCommand(name: string, handler: ServerCommandHandler, opts: { cost: number? }?)
 GameService.onEvent(handler: (player: Player, name: string, payload: any, state: any) -> ()): () -> ()
 GameService.onSessionLoaded(handler: (player: Player, state: any) -> ()): () -> ()
+GameService.onSessionReady(handler: (player: Player, state: any) -> ()): () -> ()   -- first "full" sent
 GameService.onSessionEnding(handler: (player: Player, state: any) -> ()): () -> ()
+GameService.onJoin(handler: (player: Player, state: any) -> ()): () -> ()           -- after create/prepare, before catchUp; MAY yield (join waits <= 3 s for all hooks); mutate only via runServerCommand
+GameService.onDiagnostic(handler: (player: Player?, kind: string, detail: string?) -> ()): () -> ()   -- LoadFailed SaveFailed ReleaseFailed StepFailed FastForwardFailed CommandError Flood
 GameService.notify(player: Player, name: string, payload: { [string]: any }?)     -- one client, through Events; name must start with "Server."
 GameService.broadcast(kind: string, payload: { [string]: any }?)                  -- Global remote, all clients
 GameService.fastForward(player: Player, seconds: number): boolean                 -- sim:fastForward + replication bookkeeping
@@ -638,7 +646,8 @@ GameService.saveNow(player: Player): boolean                                    
 
 Rules for other server code:
 
-* **Require order.** `GameService` requires `DataService`, `PlotService` and the G8 services at load time. None of those (nor `src/server/World/*`) may `require` GameService at module load — use a lazy `require(script.Parent.GameService)` inside a function, after boot.
+* **Require order.** `GameService` requires `RateLimiter`, `DataService` and `PlotService` at load time and requires `AnalyticsService` / `SocialService` lazily inside `start()`. Monetization / Leaderboard / Social / Analytics services require GameService at load. `DataService`, `PlotService` and `src/server/World/*` must never `require` GameService at module load.
+* Session states: `loading` (DataService.load) → `preparing` (create/prepare, join hooks, catchUp, plot) → `loaded` → `ready` (after `Ready`) → `closing`. `getState` returns the state in `preparing`/`loaded`/`ready`; `runServerCommand` works in those three; client commands only in `ready`.
 * `registerCommand`: `name` must match `^Server%.%a[%w_]*$` and be unused (reserved by G8: `GetStore PromptPass PromptProduct GetLeaderboard GetSocial Visit Praise GetOfflineSummary`). The handler receives shape-checked args (never nil), runs in pcall, may yield but must then re-check `GameService.getState(player)`, and changes state only through `runServerCommand`.
 * Observers (`onEvent`, `onSessionLoaded`, `onSessionEnding`) run in pcall, must not yield and must not mutate the state. Each returns a disconnect function.
 * The state table returned by `getState` is the live simulation state: never write to it, never keep it past `onSessionEnding`.
@@ -671,13 +680,19 @@ MonetizationService.getStore(player: Player): StoreInfo?             -- same dat
 MonetizationService.isPaidRandomRestricted(player: Player): boolean  -- true while unknown
 LeaderboardService.init()                                            -- TECH_FRAME boot step
 LeaderboardService.get(boardId: string, player: Player?): LeaderboardResult?
+LeaderboardService.rankOf(state: any): (number, string)              -- reputation tier 1..6 + name (ReputationTiers.list[tier].name, fallback GAME_FRAME names)
 SocialService.init()                                                 -- called by GameService.start
 AnalyticsService.init()                                              -- called by GameService.start
-AnalyticsService.custom(player: Player, eventName: string, value: number?, fields: { [string]: any }?)
+AnalyticsService.custom(player: Player, eventName: string, value: number?, fields: { [string]: any }?)   -- <= 3 fields -> CustomField01..03 "name:value"
+AnalyticsService.funnel(player: Player, step: number, stepName: string)
+AnalyticsService.progression(player: Player, path: string, level: number, levelName: string?)
+AnalyticsService.economy(player: Player, source: boolean, amount: number, endingBalance: number, transactionType: string, itemSku: string)
+-- every AnalyticsService function is a pcall-wrapped no-op in Studio
 
 -- RateLimiter (pure, no Roblox API)
 export type Limits = { maxDepth: number, maxNodes: number, maxString: number, maxKey: number }
 export type Limiter = {
+	capacity: number, refillPerSecond: number, buckets: { [any]: { tokens: number, last: number } },
 	allow: (self: Limiter, key: any, now: number, cost: number?) -> boolean,
 	available: (self: Limiter, key: any, now: number) -> number,
 	retryAfter: (self: Limiter, key: any, now: number, cost: number?) -> number,
@@ -762,7 +777,7 @@ Unknown kinds must be ignored by clients.
 
 ### 9.4 Events consumed (server-side observers only; the pure system has no `onEvent`)
 
-`Offline.Summary` (kept for the client, analytics) · `Unlocks.Granted { flag }` (analytics, `Founder` attribute) · `Kernel.PrestigeDone` (void purchase quotes, analytics, `Milestone`).
+`Offline.Summary` (kept for the client, analytics) · `Unlocks.Granted { flag }` (analytics `sys.*` progression) · `Kernel.PrestigeDone` (void purchase quotes, analytics) · `Reputation.TierUp { tier, name }` (analytics) · `Market.CowSold` / `Processing.CowProcessed` (`grade.label == "A5"` → `A5Landed`). The `Vip` / `Founder` attributes and leaderstats are refreshed from the state once per second.
 
 ---
 
@@ -796,14 +811,14 @@ Needed beyond the frames (also in `design/requests/G8_Server.md`); every item ha
 
 | # | From | Need | Fallback if absent |
 |---|---|---|---|
-| 1 | G6a | serverCommand `Boosts.Grant` accepting `{ boostId: string, seconds: number }` (G8 also sends `id` with the same value), behaving like `Boosts.add`, returning `(true, …)` | boost products are "not for sale", praise gives no boost |
-| 2 | G6a | `BoostDefs` ids `growth` (growth rate), `marbling` (marbling rate), `price` (sell price), `praise` (small social boost) — or the ids to use instead (G8 changes only `Products.BOOST_IDS`) | as 1, per missing id |
-| 3 | G13a | `PlotService.teleport(visitor: Player, hostUserId: number): boolean` — moves the visitor's character to the visitor arrival point of that host's plot (own id = go home) | `host.RespawnLocation`, else next to the host's character, else `NotReady` |
+| 1 | G6a | serverCommand `Boosts.Grant { boostId: string, seconds: number }` (GAME_FRAME §12), behaving like `Boosts.add`, returning `(true, …)` | a refused grant is logged; the purchase itself stays granted |
+| 2 | G6a | `BoostDefs.byId` contains `growth`, `marbling`, `sell`, `praise` (present in wave 1) | products with a missing id are "not for sale"; praise gives no boost |
+| 3 | G13a | `PlotService.teleport(visitor: Player, hostUserId: number): boolean` (present in wave 1) | when it returns false: `host.RespawnLocation`, else next to the host's character, else `NotReady` |
 | 4 | G13a | no load-time `require` of GameService from `PlotService` / `World/*`; `publish` tolerates ≤ 1 call / s per player from a spawned thread and never mutates the state | — |
-| 5 | K | `Wallet.earn` must not feed the income EMA for reasons starting `iap:` or `gift:` (otherwise every `yenMinutes` reward claimed in the minutes after a yen pack is inflated ≈ 20×) | G8's own packs are immune (§5.2); other systems' rewards are not |
+| 5 | K | `Wallet.earn` does not feed the income EMA for reasons starting `iap:` / `gift:` (done in wave 1; G8 uses `iap:<productId>` and `gift:vip_daily`) | — |
 | 6 | K | `sim:fastForward` is called in slices of ≤ 30 s over several frames; consecutive calls must equal one call with the summed seconds | — |
 | 7 | K | `sim:catchUp` runs synchronously at join (worst case 43,200 s × 0.75 = 32,400 simulated seconds with `offline_plus`); keep it within a few tens of ms or tell G8 to slice it | join hitch |
-| 8 | K | `sim:command` returns the handler's optional third value (`detail`); `Util.dayIndex(now) == floor(now / 86400)`; `sim:prepare` tolerates `now` with fractional seconds | detail is dropped |
+| 8 | K | `sim:command` returns `detail` only on failure (kernel as built); G8 days are `floor(now / 86400)` (UTC); `sim:prepare` tolerates `now` with fractional seconds | — |
 | 9 | G7 | `release(userId, nil)` unlocks without writing; `save` / `release` never mutate the table; `load` error codes are short strings (shown in the kick text); G8 guarantees one call in flight per userId | — |
 | 10 | G3 | `Stats.inc(state, "cows.graded.A5")` exactly once per A5 animal at grading time | no A5 shout |
 | 11 | G1 / G2 | `auto.care` flat +0.35 means "basic, about half of full staff automation"; `breeding.mutationChance` flat +0.03 is in probability units | retune the two numbers in `Config/Products` |

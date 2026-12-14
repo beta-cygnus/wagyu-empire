@@ -1,0 +1,104 @@
+{
+  "_note": "Tips / bloodline: value grows much faster than time (GAME_FRAME s9). Cycle 1*=3 min ... 5*=15 min; reference sale 1*~3k, 2*~15k, 3*~100k, 4*~700k, 5*~6M. Five times the time, two thousand times the value. Ends on breeding toward 5 stars (Genetics Lab, ranges shown before you commit). Zira, triumphant; each rung a camera crane up the 'ladder'.",
+  "id": "play_007_star_ladder",
+  "title": "3 minutes vs 15 minutes",
+  "format": "tips",
+  "pillar": "bloodline_lab",
+  "hook": "3 minutes vs 15 minutes. Worth it?",
+  "music": "triumphant",
+  "voice": { "name": "zira", "rate": 1.1 },
+  "captions": "word",
+  "cover": 12.0,
+  "post": {
+    "caption": "In Wagyu Empire a 5-star cow takes 5x longer than a 1-star and is worth about 2,000x more. Animated explainer. Made with code and AI tools.",
+    "hashtags": ["#WagyuEmpire", "#roblox", "#tycoon", "#wagyu", "#breeding"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 2.4,
+      "scene": "ranch_small", "time": "day",
+      "camera": { "move": "static", "target": null, "intensity": 0.3 },
+      "actors": [
+        { "id": "small", "type": "cow", "coat": "brown", "size": 0.8, "stars": 1, "action": "graze", "at": [-2.5, 0], "heading": 90 },
+        { "id": "big", "type": "cow", "coat": "gold", "size": 1.4, "stars": 5, "action": "idle", "at": [2.5, 0], "heading": 270 }
+      ],
+      "narration": "Three minutes, or fifteen?",
+      "overlay": [
+        { "kind": "bigText", "text": "3 min vs 15 min?", "at": "top", "start": 0.0, "dur": 2.4 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.0 }
+      ],
+      "fx": [{ "kind": "sparkles", "at": "big", "start": 0.2, "dur": 2.0 }],
+      "sfx": [{ "name": "whoosh", "at": 0.0 }]
+    },
+    {
+      "dur": 2.2,
+      "scene": "ranch_small", "time": "day",
+      "camera": { "move": "push_in", "target": "cow", "intensity": 0.4 },
+      "actors": [{ "id": "cow", "type": "cow", "coat": "brown", "size": 0.9, "stars": 1, "action": "graze", "at": [0, 0], "heading": 180 }],
+      "narration": "One star. Three minutes.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 0, "to": 3000, "label": "1 star", "at": "top", "start": 0.2, "dur": 1.2 }],
+      "sfx": [{ "name": "coin", "at": 0.4 }]
+    },
+    {
+      "dur": 2.2,
+      "scene": "ranch_small", "time": "day",
+      "camera": { "move": "push_in", "target": "cow", "intensity": 0.4 },
+      "actors": [{ "id": "cow", "type": "cow", "coat": "red", "size": 1.0, "stars": 2, "action": "eat", "at": [0, 0], "heading": 160 }],
+      "narration": "Two stars. Five minutes.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 3000, "to": 15000, "label": "2 stars", "at": "top", "start": 0.2, "dur": 1.2 }],
+      "sfx": [{ "name": "coin", "at": 0.4 }]
+    },
+    {
+      "dur": 2.2,
+      "scene": "ranch_big", "time": "day",
+      "camera": { "move": "crane_up", "target": "cow", "intensity": 0.4 },
+      "actors": [{ "id": "cow", "type": "cow", "coat": "black", "size": 1.1, "stars": 3, "action": "happy", "at": [0, 0], "heading": 200 }],
+      "narration": "Three stars. Eight minutes.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 15000, "to": 100000, "compact": true, "label": "3 stars", "at": "top", "start": 0.2, "dur": 1.2 }],
+      "sfx": [{ "name": "coin", "at": 0.4 }, { "name": "coin", "at": 0.8 }]
+    },
+    {
+      "dur": 2.2,
+      "scene": "ranch_big", "time": "sunset",
+      "camera": { "move": "crane_up", "target": "cow", "intensity": 0.5 },
+      "actors": [{ "id": "cow", "type": "cow", "coat": "silver", "size": 1.25, "stars": 4, "accessory": "ribbon", "action": "happy", "at": [0, 0], "heading": 180 }],
+      "narration": "Four stars. Twelve minutes.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 100000, "to": 700000, "compact": true, "label": "4 stars", "at": "top", "start": 0.2, "dur": 1.2 }],
+      "sfx": [{ "name": "coin", "at": 0.4 }, { "name": "coin", "at": 0.7 }, { "name": "coin", "at": 1.0 }]
+    },
+    {
+      "dur": 2.8,
+      "scene": "auction_hall", "time": "night",
+      "camera": { "move": "orbit", "target": "cow", "intensity": 0.7 },
+      "actors": [
+        { "id": "cow", "type": "cow", "coat": "gold", "size": 1.45, "stars": 5, "accessory": "crown", "action": "happy", "at": [0, 0], "heading": 180 },
+        { "id": "crowd", "type": "crowd", "count": 30, "action": "cheer", "at": [0, -8] }
+      ],
+      "narration": "Five stars. Fifteen minutes.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 700000, "to": 6000000, "compact": true, "label": "5 stars", "at": "top", "start": 0.2, "dur": 1.4 }],
+      "fx": [{ "kind": "confetti", "at": "cow", "start": 1.4, "dur": 1.4 }],
+      "sfx": [{ "name": "coin", "at": 0.4 }, { "name": "cheer", "at": 1.4 }]
+    },
+    {
+      "dur": 5.0,
+      "scene": "lab", "time": "day",
+      "camera": { "move": "push_in", "target": "calf", "intensity": 0.5 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "black", "size": 0.6, "stars": 4, "action": "happy", "at": [0, 0], "heading": 180 },
+        { "id": "me", "type": "rancher", "outfit": "green", "hat": "none", "action": "point", "at": [-2, 1], "heading": 70 }
+      ],
+      "narration": "Five times the time. About two thousand times the value. So breed up.",
+      "overlay": [{ "kind": "bigText", "text": "5x time, 2,000x value", "at": "top", "start": 0.3, "dur": 2.6 }],
+      "fx": [{ "kind": "hearts", "at": "calf", "start": 0.6, "dur": 1.6 }]
+    },
+    {
+      "dur": 2.6,
+      "scene": "title_card", "time": "day",
+      "camera": { "move": "static", "target": null, "intensity": 0.2 },
+      "actors": [{ "id": "cow", "type": "cow", "coat": "gold", "size": 1.0, "stars": 5, "action": "idle", "at": [0, 0], "heading": 180 }],
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming to Roblox", "at": "center", "start": 0.2 }]
+    }
+  ]
+}

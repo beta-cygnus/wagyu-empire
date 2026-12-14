@@ -1,0 +1,96 @@
+{
+  "_note": "UPDATE-TEASER TEMPLATE A (feature reveal). Pre-launch skin: dry-aging (a real G4 system: cold storage + dry-aging, value-add over auction). RE-SKIN: swap the fields marked _slot. Rules: only re-skin to a feature that exists in a build the owner has approved; the new thing must be on screen in shot 1 (R2 F3); after launch change cta sub to 'Now on Roblox' and hook to 'New: <feature>'; never add dates the team has not confirmed, never urgency words.",
+  "_slots": {
+    "feature": "dry-aging (shots 1, 3, 4, 5 bigText/badge, post.caption, hook)",
+    "scene": "butchery_shop (swap to lab for research/breeding features, town for retail)",
+    "payoff": "shot 5 counter: the honest effect size of the feature from GAME_FRAME or the owning spec",
+    "status": "cta sub 'Coming to Roblox' (pre-launch) or 'Now on Roblox' (live)"
+  },
+  "id": "play_010_teaser_template_feature",
+  "title": "Coming soon: the dry-aging room",
+  "format": "story",
+  "pillar": "update_drop",
+  "hook": "Coming soon: the dry-aging room",
+  "music": "calm_koto",
+  "voice": { "name": "zira", "rate": 0.95 },
+  "captions": "line",
+  "cover": 1.0,
+  "post": {
+    "caption": "A first look at dry-aging in Wagyu Empire: store your cuts, let them age, sell them for more. Animated preview. Made with code and AI tools.",
+    "hashtags": ["#WagyuEmpire", "#roblox", "#tycoon", "#wagyu", "#comingsoon"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 2.4,
+      "scene": "butchery_shop", "time": "night",
+      "camera": { "move": "push_in", "target": "crate1", "intensity": 0.6 },
+      "actors": [
+        { "id": "crate1", "type": "crate", "at": [0, 0] },
+        { "id": "crate2", "type": "crate", "at": [-1.4, 0.3] },
+        { "id": "crate3", "type": "crate", "at": [1.4, 0.3] },
+        { "id": "sign", "type": "signboard", "label": "Dry-aging room", "at": [0, -2.5] }
+      ],
+      "narration": "Coming soon: the dry-aging room.",
+      "overlay": [
+        { "kind": "bigText", "text": "Coming soon: dry-aging", "at": "top", "start": 0.0, "dur": 2.4 },
+        { "kind": "lowerThird", "text": "Animated preview. Not gameplay.", "at": "bottom", "start": 0.3, "dur": 2.0 }
+      ],
+      "fx": [{ "kind": "sparkles", "at": "crate1", "start": 0.3, "dur": 1.8 }],
+      "sfx": [{ "name": "whoosh", "at": 0.0 }]
+    },
+    {
+      "dur": 2.6,
+      "scene": "auction_hall", "time": "day",
+      "camera": { "move": "static", "target": "cow", "intensity": 0.3 },
+      "actors": [{ "id": "cow", "type": "cow", "coat": "black", "size": 1.2, "stars": 4, "accessory": "ribbon", "action": "idle", "at": [0, 0], "heading": 180 }],
+      "narration": "Your best animals go to the butchery.",
+      "overlay": [{ "kind": "gradeStamp", "text": "A4", "at": "center", "start": 0.4 }],
+      "sfx": [{ "name": "stamp", "at": 0.4 }]
+    },
+    {
+      "dur": 2.8,
+      "scene": "butchery_shop", "time": "day",
+      "camera": { "move": "pan_left", "target": null, "intensity": 0.5 },
+      "actors": [
+        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "none", "action": "carry", "path": [[3, 1], [-1, 0]] },
+        { "id": "crate1", "type": "crate", "at": [-2.5, -0.5] }
+      ],
+      "narration": "Cuts go into cold storage.",
+      "overlay": [{ "kind": "badge", "text": "Cold storage", "at": "top", "start": 0.3, "color": "indigo" }]
+    },
+    {
+      "dur": 2.8,
+      "scene": "butchery_shop", "time": "sunset",
+      "camera": { "move": "orbit", "target": "crate1", "intensity": 0.4 },
+      "actors": [
+        { "id": "crate1", "type": "crate", "at": [0, 0] },
+        { "id": "crate2", "type": "crate", "at": [1.4, 0.3] }
+      ],
+      "narration": "Then you let them age.",
+      "overlay": [{ "kind": "progress", "label": "Dry-aging", "from": 0.0, "to": 1.0, "at": "top", "start": 0.2, "dur": 2.4 }],
+      "sfx": [{ "name": "sparkle", "at": 2.4 }]
+    },
+    {
+      "dur": 2.8,
+      "scene": "town", "time": "day",
+      "camera": { "move": "push_in", "target": "chef", "intensity": 0.5 },
+      "actors": [
+        { "id": "chef", "type": "chef", "action": "cheer", "at": [0, 0], "heading": 180 },
+        { "id": "crate1", "type": "crate", "at": [-1.5, 1] }
+      ],
+      "narration": "Aged cuts sell for more.",
+      "overlay": [{ "kind": "bigText", "text": "Aged cuts sell higher", "at": "top", "start": 0.2, "dur": 2.4 }],
+      "fx": [{ "kind": "coins", "at": "chef", "start": 0.6, "dur": 1.8 }],
+      "sfx": [{ "name": "coin", "at": 0.7 }]
+    },
+    {
+      "dur": 2.8,
+      "scene": "title_card", "time": "night",
+      "camera": { "move": "static", "target": null, "intensity": 0.2 },
+      "actors": [{ "id": "sign", "type": "signboard", "label": "Dry-aging", "at": [0, -1] }],
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming to Roblox", "at": "center", "start": 0.2 }]
+    }
+  ]
+}

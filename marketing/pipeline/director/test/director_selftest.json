@@ -1,0 +1,86 @@
+{
+  "_note": "Director self-test storyboard (PV2). Exercises every overlay kind, fx, sfx, a path walk, cues and the CTA. Facts follow design/GAME_FRAME.md section 9: start with 2 pens and 3,000 yen, first calf about 600 yen, first sale about 2,500-4,000 yen around B2-B3, the A5 chase.",
+  "id": "director_selftest",
+  "title": "I started with ONE cow",
+  "format": "story",
+  "pillar": "rags_to_ranch",
+  "hook": "I started with ONE cow",
+  "music": "calm_koto",
+  "voice": { "name": "zira", "rate": 1.0 },
+  "captions": "word",
+  "post": {
+    "caption": "Day one on a run-down ranch: one calf, two pens, and a dream of A5.",
+    "hashtags": ["#roblox", "#wagyu", "#tycoon"],
+    "cta": "Raise your own herd",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 3.0, "scene": "ranch_small", "time": "dawn",
+      "camera": { "move": "push_in", "target": "cow1", "intensity": 0.6 },
+      "actors": [
+        { "id": "cow1", "type": "cow", "coat": "black", "size": 0.7, "stars": 1, "action": "graze", "at": [0, 0], "heading": 90 },
+        { "id": "me", "type": "rancher", "outfit": "red", "hat": "straw", "action": "walk", "path": [[-8, 3], [-2, 1]] },
+        { "id": "sign", "type": "signboard", "label": "Mizuho Ranch", "at": [6, -4] }
+      ],
+      "narration": "I started with one tiny calf and three thousand yen.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 0, "to": 3000, "at": "center", "start": 0.4, "dur": 2.4 }],
+      "sfx": [{ "name": "moo", "at": 0.4 }]
+    },
+    {
+      "dur": 3.0, "scene": "ranch_small", "time": "day",
+      "camera": { "move": "orbit", "target": "cow1", "intensity": 0.5 },
+      "actors": [
+        { "id": "cow1", "type": "cow", "coat": "black", "size": 0.8, "stars": 1, "action": "happy", "at": [0, 0] },
+        { "id": "me", "type": "rancher", "outfit": "red", "hat": "straw", "action": "brush", "at": [-1.5, 0.5], "heading": 90, "cues": [{ "at": 2.0, "action": "cheer" }] }
+      ],
+      "narration": "Brushing it every day keeps stress low.",
+      "overlay": [{ "kind": "badge", "text": "Stress -20", "at": "top", "start": 0.5, "dur": 2.0 }],
+      "fx": [{ "kind": "hearts", "at": "cow1", "start": 0.6, "dur": 1.6 }],
+      "sfx": [{ "name": "sparkle", "at": 0.6 }]
+    },
+    {
+      "dur": 3.0, "scene": "barn_interior", "time": "day",
+      "camera": { "move": "pan_right", "intensity": 0.5 },
+      "actors": [{ "id": "cow1", "type": "cow", "coat": "black", "size": 1.1, "stars": 1, "action": "eat", "at": [0, 0] }],
+      "narration": "Better feed builds marbling.",
+      "overlay": [{ "kind": "progress", "label": "Marbling", "from": 0.2, "to": 0.75, "at": "top", "start": 0.2 }],
+      "sfx": [{ "name": "click", "at": 0.3 }]
+    },
+    {
+      "dur": 3.2, "scene": "auction_hall", "time": "day",
+      "camera": { "move": "push_in", "target": "cow1", "intensity": 0.8 },
+      "actors": [
+        { "id": "cow1", "type": "cow", "coat": "black", "size": 1.2, "stars": 1, "action": "idle", "at": [0, 0] },
+        { "id": "judge", "type": "judge", "action": "point", "at": [3, -1] },
+        { "id": "crowd", "type": "crowd", "count": 30, "action": "cheer", "at": [0, -8] }
+      ],
+      "narration": "Then the grade reveal.",
+      "overlay": [
+        { "kind": "gradeStamp", "text": "B3", "at": "center", "start": 0.8 },
+        { "kind": "lowerThird", "text": "First sale", "sub": "Grade B3", "at": "bottom", "start": 1.4 }
+      ],
+      "fx": [{ "kind": "coins", "at": "cow1", "start": 1.2, "dur": 1.5 }],
+      "sfx": [{ "name": "drum", "at": 0.1 }, { "name": "coin", "at": 1.3 }]
+    },
+    {
+      "dur": 3.0, "scene": "ranch_big", "time": "sunset",
+      "camera": { "move": "pull_out", "intensity": 0.7 },
+      "actors": [
+        { "id": "a", "type": "cow", "coat": "gold", "size": 1.3, "stars": 5, "accessory": "crown", "action": "happy", "at": [0, 0] },
+        { "id": "me", "type": "rancher", "outfit": "red", "hat": "straw", "action": "cheer", "at": [2, 1] }
+      ],
+      "narration": "Next goal: the legendary A5.",
+      "overlay": [{ "kind": "bigText", "text": "Chasing A5", "at": "top", "start": 0.3 }],
+      "fx": [{ "kind": "confetti", "at": "a", "start": 0.5, "dur": 2.2 }],
+      "sfx": [{ "name": "cheer", "at": 0.5 }]
+    },
+    {
+      "dur": 3.0, "scene": "title_card", "time": "day",
+      "camera": { "move": "static" },
+      "actors": [],
+      "overlay": [{ "kind": "cta", "text": "Raise your own herd", "sub": "Wagyu Empire on Roblox", "at": "center", "start": 0.1 }],
+      "sfx": [{ "name": "pop", "at": 0.1 }]
+    }
+  ]
+}

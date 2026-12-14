@@ -1,0 +1,99 @@
+{
+  "id": "story_009_first_contract",
+  "title": "A chef wanted twelve kilos of A4",
+  "format": "story",
+  "pillar": "rags_to_ranch",
+  "hook": "Chef wants 12 kg of A4.",
+  "music": "lofi_farm",
+  "voice": { "name": "david", "rate": 1.1 },
+  "captions": "line",
+  "_note": "Butchery (crates and cuts, never anything graphic) -> Sales Office -> restaurant contract. Contracts pay ~x1.6-2.5 auction value plus reputation; Local tier at 100 rep points (GAME_FRAME 9). ¥24k auction vs ¥52k contract = x2.2. Restaurant name is fictional.",
+  "post": {
+    "caption": "Wagyu Empire: my first restaurant order. One A4 cow, a new butchery, crates of cuts and double the auction price. Animated story, not gameplay.",
+    "hashtags": ["#wagyuempire", "#roblox", "#tycoon", "#wagyu", "#restaurant"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 3.2, "scene": "town", "time": "day",
+      "camera": { "move": "push_in", "target": "chef", "intensity": 0.6 },
+      "actors": [
+        { "id": "chef", "type": "chef", "action": "point", "at": [1, 0], "heading": -150 },
+        { "id": "sign", "type": "signboard", "label": "Hoshizora Grill", "at": [3, -3] },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "idle", "at": [-2, 1], "heading": 60 }
+      ],
+      "narration": "A chef in town wanted twelve kilos of A4 cuts.",
+      "overlay": [
+        { "kind": "bigText", "text": "12 KG OF A4", "at": "top", "start": 0, "dur": 2.4 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.8 }
+      ],
+      "sfx": [{ "name": "click", "at": 0 }]
+    },
+    {
+      "dur": 2.6, "scene": "ranch_small", "time": "day",
+      "camera": { "move": "shake", "target": "me", "intensity": 0.3 },
+      "actors": [
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "shocked", "at": [0, 1], "heading": 180 }
+      ],
+      "narration": "Problem: I had never run a butchery.",
+      "overlay": [{ "kind": "badge", "text": "NO BUTCHERY YET", "at": "top", "start": 0.3 }]
+    },
+    {
+      "dur": 5.4, "scene": "butchery_shop", "time": "day",
+      "camera": { "move": "crane_up", "target": "sign", "intensity": 0.5 },
+      "actors": [
+        { "id": "sign", "type": "signboard", "label": "Butchery", "at": [0, -3] },
+        { "id": "k1", "type": "crate", "at": [-2, 0] },
+        { "id": "k2", "type": "crate", "at": [0, 0.5] },
+        { "id": "k3", "type": "crate", "at": [2, 0] }
+      ],
+      "narration": "So I built one. My A4 cow went in. Crates of cuts came out.",
+      "overlay": [{ "kind": "bigText", "text": "NEW: BUTCHERY", "at": "top", "start": 0.4 }],
+      "fx": [{ "kind": "sparkles", "at": "sign", "start": 0.4, "dur": 1.4 }],
+      "sfx": [{ "name": "pop", "at": 0.4 }]
+    },
+    {
+      "dur": 3.0, "scene": "butchery_shop", "time": "day",
+      "camera": { "move": "pan_right", "intensity": 0.4 },
+      "actors": [
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "carry", "path": [[-4, 1], [2, 1]] },
+        { "id": "k1", "type": "crate", "at": [3, 0] }
+      ],
+      "narration": "Twelve kilos, packed and labeled.",
+      "overlay": [{ "kind": "counter", "from": 0, "to": 12, "suffix": " kg", "label": "order filled", "at": "center", "start": 0.3, "dur": 1.8 }],
+      "sfx": [{ "name": "click", "at": 2.1 }]
+    },
+    {
+      "dur": 4.0, "scene": "town", "time": "sunset",
+      "camera": { "move": "follow", "target": "truck", "intensity": 0.5 },
+      "actors": [
+        { "id": "truck", "type": "truck", "action": "drive", "path": [[-9, 3], [1, 1]] },
+        { "id": "chef", "type": "chef", "action": "cheer", "at": [3, 0], "heading": -120 }
+      ],
+      "narration": "At auction she was worth about twenty-four thousand. The contract paid fifty-two.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 24000, "to": 52000, "label": "contract payout", "at": "center", "start": 1.6, "dur": 1.8 }],
+      "fx": [{ "kind": "coins", "at": "chef", "start": 2.0, "dur": 1.6 }],
+      "sfx": [{ "name": "coin", "at": 3.4 }]
+    },
+    {
+      "dur": 3.2, "scene": "town", "time": "sunset",
+      "camera": { "move": "pull_out", "target": "me", "intensity": 0.5 },
+      "actors": [
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "cheer", "at": [0, 1], "heading": 180 },
+        { "id": "crowd", "type": "crowd", "count": 12, "action": "cheer", "at": [0, 5] }
+      ],
+      "narration": "Plus reputation. My ranch was now known as Local.",
+      "overlay": [{ "kind": "badge", "text": "REPUTATION: LOCAL", "at": "top", "start": 0.8 }],
+      "fx": [{ "kind": "confetti", "at": "me", "start": 0.8, "dur": 1.8 }],
+      "sfx": [{ "name": "cheer", "at": 0.8 }]
+    },
+    {
+      "dur": 2.8, "scene": "title_card", "time": "sunset",
+      "actors": [],
+      "narration": "Next order: A5.",
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    }
+  ]
+}

@@ -1,0 +1,161 @@
+--!nonstrict
+-- RBXScriptSignal / RBXScriptConnection mock. Each connection remembers the realm it was made in and its
+-- handler runs in a new thread of that realm. Engine-side operations are module functions (Signal.fire …)
+-- so game code cannot reach them through the signal object.
+local Signal = {}
+
+local SignalMT = { __type = "RBXScriptSignal" }
+SignalMT.__index = SignalMT
+SignalMT.__tostring = function(self)
+	return "Signal " .. tostring(rawget(self, "_name") or "")
+end
+
+local ConnMT = { __type = "RBXScriptConnection" }
+ConnMT.__index = ConnMT
+ConnMT.__tostring = function()
+	return "Connection"
+end
+
+function ConnMT.Disconnect(self)
+	if not rawget(self, "Connected") then
+		return
+	end
+	rawset(self, "Connected", false)
+	local sig = rawget(self, "_sig")
+	local list = sig._conns
+	for i = #list, 1, -1 do
+		if list[i] == self then
+			table.remove(list, i)
+			break
+		end
+	end
+	if sig._onDisconnect then
+		sig._onDisconnect(sig, self)
+	end
+end
+ConnMT.disconnect = ConnMT.Disconnect
+
+function Signal.new(sched, name: string?)
+	return setmetatable({ _sched = sched, _name = name, _conns = {}, _waiters = {} }, SignalMT)
+end
+
+function Signal.is(v): boolean
+	return type(v) == "table" and getmetatable(v) == SignalMT
+end
+
+local function connect(self, fn, once)
+	if type(fn) ~= "function" then
+		error("Attempt to connect failed: Passed value is not a function", 3)
+	end
+	local conn = setmetatable({
+		Connected = true,
+		_sig = self,
+		_fn = fn,
+		_once = once,
+		_realm = self._sched:currentRealm(),
+	}, ConnMT)
+	table.insert(self._conns, conn)
+	if self._onConnect then
+		self._onConnect(self, conn)
+	end
+	return conn
+end
+
+function SignalMT.Connect(self, fn)
+	return connect(self, fn, false)
+end
+SignalMT.connect = SignalMT.Connect
+SignalMT.ConnectParallel = SignalMT.Connect
+
+function SignalMT.Once(self, fn)
+	return connect(self, fn, true)
+end
+
+function SignalMT.Wait(self)
+	local sched = self._sched
+	local co = sched:yieldable("Wait")
+	table.insert(self._waiters, { co = co, realm = sched.realmOf[co] })
+	if self._onConnect then
+		self._onConnect(self, nil)
+	end
+	return coroutine.yield()
+end
+SignalMT.wait = SignalMT.Wait
+
+-- Fire to every connection / waiter whose realm satisfies `pred` (nil = all).
+function Signal.fireFiltered(self, pred, ...)
+	local sched = self._sched
+	local conns = self._conns
+	if #conns > 0 then
+		local snapshot = table.clone(conns)
+		for _, c in ipairs(snapshot) do
+			if rawget(c, "Connected") and not sched.dead[c._realm] and (pred == nil or pred(c._realm)) then
+				if c._once then
+					c:Disconnect()
+				end
+				if sched.deferSignals then
+					sched:deferRealm(c._realm, c._fn, ...)
+				else
+					sched:spawnRealm(c._realm, c._fn, ...)
+				end
+			end
+		end
+	end
+	local waiters = self._waiters
+	if #waiters > 0 then
+		local keep = {}
+		self._waiters = keep
+		for _, w in ipairs(waiters) do
+			if pred == nil or pred(w.realm) then
+				if sched.deferSignals then
+					sched:resumeLater(w.co, ...)
+				else
+					sched:resume(w.co, ...)
+				end
+			else
+				table.insert(keep, w)
+			end
+		end
+	end
+end
+
+function Signal.fire(self, ...)
+	Signal.fireFiltered(self, nil, ...)
+end
+
+function Signal.fireRealm(self, realm: string, ...)
+	Signal.fireFiltered(self, function(r)
+		return r == realm
+	end, ...)
+end
+
+-- Number of live connections (optionally only those of one realm).
+function Signal.count(self, realm: string?): number
+	local n = 0
+	for _, c in ipairs(self._conns) do
+		if realm == nil or c._realm == realm then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+function Signal.hasWaiters(self): boolean
+	return #self._waiters > 0
+end
+
+function Signal.disconnectAll(self)
+	local conns = self._conns
+	self._conns = {}
+	for _, c in ipairs(conns) do
+		rawset(c, "Connected", false)
+	end
+	self._waiters = {}
+end
+
+-- Engine hook: called with (signal, connection) whenever a connection is made.
+function Signal.onConnect(self, fn)
+	self._onConnect = fn
+end
+
+return Signal

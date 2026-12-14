@@ -1,0 +1,1 @@
+PARSE src/shared/Bad.luau:1

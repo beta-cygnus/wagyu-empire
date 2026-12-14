@@ -1,0 +1,5 @@
+print(select("#", pcall(nil)), (pcall(nil)))
+print((pcall(42)))
+print(pcall(pcall, error, "e"))
+local callable = setmetatable({}, {__call = function(_, a) return a * 2 end})
+print(pcall(callable, 21))

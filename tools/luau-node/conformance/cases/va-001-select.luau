@@ -1,0 +1,7 @@
+print(select("#"), select("#", nil), select("#", nil, nil), select("#", 1, nil, 3))
+print(select(2, "a", "b", "c"))
+print(select(-1, "a", "b", "c"))
+print(select(-2, "a", "b", "c"))
+print((select(2, "a", "b", "c")))
+print(select(4, "a", "b", "c"))
+print((pcall(select, 0, "a")))

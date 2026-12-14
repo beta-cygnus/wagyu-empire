@@ -1,0 +1,6 @@
+print(string.format("%.2f", 0.125))
+print(string.format("%.0f %.0f %.0f", 0.5, 1.5, 2.5))
+print(string.format("%.1f %.1f", 0.25, 0.35))
+print(string.format("%.2f", 1.005))
+print(string.format("%.3f", 2/3))
+print(string.format("%d", 3.0))

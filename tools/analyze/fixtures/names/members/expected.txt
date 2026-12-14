@@ -1,0 +1,7 @@
+MEMBER src/shared/Core/Lib/Use.luau:9
+ARITY src/shared/Core/Lib/Use.luau:10
+ARITY src/shared/Core/Lib/Use.luau:11
+MEMBER src/shared/Core/Lib/Use.luau:15
+MEMBER src/shared/Core/Lib/Use.luau:16
+ARITY src/shared/Core/Lib/Use.luau:17
+MEMBER src/shared/Core/Lib/Use.luau:18

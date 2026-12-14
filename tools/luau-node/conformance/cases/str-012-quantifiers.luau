@@ -1,0 +1,5 @@
+print("[" .. ("aaa"):match("a-") .. "]")
+print(("aaab"):match("a*"), ("aaab"):match("a+b"), ("b"):match("a?b"))
+print(("<a><b>"):match("<.->"), ("<a><b>"):match("<.*>"))
+print(("abc"):match("^(a)(b)(c)$"))
+print(("ab"):match("a?b?c?"))

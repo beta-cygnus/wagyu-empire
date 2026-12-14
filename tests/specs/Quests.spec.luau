@@ -1,0 +1,411 @@
+--!strict
+local TestKit = require("../TestKit")
+local Helpers = require("../Helpers")
+local Stats = require("../../src/shared/Core/Stats")
+local Util = require("../../src/shared/Core/Util")
+local Quests = require("../../src/shared/Core/Systems/Quests")
+local QuestDefs = require("../../src/shared/Config/QuestDefs")
+
+local DAY = 86400
+local START = DAY * 20000 + 3600 -- one hour into a UTC day
+
+local function newGame(seed: number?): any
+	return Helpers.newGame({ seed = seed or 11, now = START })
+end
+
+local function hasEvent(events: { any }, name: string, pred: ((any) -> boolean)?): boolean
+	for _, e in events do
+		if e.name == name and (pred == nil or pred(e.payload or {})) then
+			return true
+		end
+	end
+	return false
+end
+
+local function countEvents(events: { any }, name: string): number
+	local n = 0
+	for _, e in events do
+		if e.name == name then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Makes daily slot `key` ready by bumping its first stat by its target.
+local function completeSlot(game: any, key: string)
+	local slot = game.state.quests.daily.slots[key]
+	local def = QuestDefs.daily.byId[slot.id]
+	Stats.inc(game.state, def.stats[1], slot.target)
+end
+
+return function(T: TestKit.T)
+	T.describe("QuestDefs content", function()
+		T.it("has a tutorial of at least 22 ordered steps with hints and rewards", function()
+			local steps = QuestDefs.tutorial.quests
+			T.expect(#steps >= 22).toBe(true)
+			for i, q in steps do
+				T.expect(q.index).toBe(i)
+				T.expect(q.lineId).toBe("tutorial")
+				T.expect(#q.title > 0).toBe(true)
+				T.expect(#q.desc > 0).toBe(true)
+				T.expect(q.objective.target > 0).toBe(true)
+				T.expect(q.hint ~= nil).toBe(true)
+				local hint = q.hint :: any
+				T.expect(string.sub(hint.hintId, 1, #hint.screen + 1)).toBe(hint.screen .. ".")
+				T.expect(q.reward.yenMinutes ~= nil or q.reward.rep ~= nil).toBe(true)
+				T.expect(string.find(string.lower(hint.screen), "store", 1, true)).toBeNil()
+			end
+		end)
+
+		T.it("starts the tutorial with three quick herd steps", function()
+			local steps = QuestDefs.tutorial.quests
+			T.expect(steps[1].objective.stats[1]).toBe("cows.bought")
+			T.expect(steps[1].objective.target).toBe(1)
+			T.expect(steps[2].objective.stats[1]).toBe("care.actions")
+			T.expect(steps[3].objective.stats[1]).toBe("cows.bought")
+			T.expect(steps[3].objective.target).toBe(2)
+		end)
+
+		T.it("has at least thirty side quests and eighteen dailies with unique valid ids", function()
+			local side = 0
+			local seen: { [string]: boolean } = {}
+			for _, line in QuestDefs.list do
+				T.expect(QuestDefs.byId[line.id]).toBe(line)
+				for _, q in line.quests do
+					T.expect(seen[q.id]).toBeNil()
+					seen[q.id] = true
+					T.expect(string.match(q.id, "^[%w_%-:%.]+$") ~= nil).toBe(true)
+					T.expect(QuestDefs.quests[q.id]).toBe(q)
+					if line.kind == "side" then
+						side += 1
+					end
+				end
+			end
+			T.expect(side >= 30).toBe(true)
+			T.expect(#QuestDefs.daily.list >= 18).toBe(true)
+			local free = 0
+			for _, d in QuestDefs.daily.list do
+				T.expect(#d.targets).toBe(QuestDefs.MAX_STAGE)
+				for i = 2, #d.targets do
+					T.expect(d.targets[i] >= d.targets[i - 1]).toBe(true)
+				end
+				T.expect(string.find(d.desc, "{n}", 1, true) ~= nil).toBe(true)
+				if d.requirement == nil then
+					free += 1
+				end
+			end
+			T.expect(free >= QuestDefs.DAILY_COUNT + 1).toBe(true)
+		end)
+	end)
+
+	T.describe("Quests slice", function()
+		T.it("initialises the tutorial line and today's three daily quests", function()
+			local game = newGame()
+			local q = game.state.quests
+			T.expect(q.lines.tutorial.idx).toBe(1)
+			T.expect(q.lines.ranch ~= nil).toBe(true)
+			T.expect(q.lines.auction).toBeNil()
+			T.expect(q.daily.day).toBe(Util.dayIndex(START))
+			T.expect(Util.count(q.daily.slots)).toBe(3)
+			for _, key in { "1", "2", "3" } do
+				local slot = q.daily.slots[key]
+				T.expect(QuestDefs.daily.byId[slot.id].requirement).toBeNil()
+				T.expect(slot.claimed).toBe(false)
+			end
+		end)
+
+		T.it("is idempotent and repairs corrupted data", function()
+			local game = newGame()
+			local q = game.state.quests
+			q.lines.bogus = { idx = 1, base = 0, done = false }
+			q.lines.tutorial.idx = 999
+			q.lines.ranch.base = 0 / 0
+			q.daily.slots["7"] = { id = "d_sell", target = 1, base = 0, done = false, claimed = false }
+			q.daily.slots["1"].id = "nope"
+			q.daily.rerolls = -5
+			game.sim:prepare(game.state, game.now)
+			q = game.state.quests
+			T.expect(q.lines.bogus).toBeNil()
+			T.expect(q.lines.tutorial.idx).toBe(#QuestDefs.tutorial.quests + 1)
+			T.expect(q.lines.ranch.base).toBe(0)
+			T.expect(q.daily.slots["7"]).toBeNil()
+			T.expect(q.daily.slots["1"]).toBeNil()
+			T.expect(q.daily.rerolls).toBe(0)
+			local before = Util.deepCopy(game.state.quests)
+			game.sim:prepare(game.state, game.now)
+			T.expect(game.state.quests).toEqual(before)
+		end)
+
+		T.it("rebuilds a partial slice from an old save", function()
+			local game = newGame()
+			game.state.quests = { lines = {} }
+			game.sim:prepare(game.state, game.now)
+			T.expect(game.state.quests.lines.tutorial.idx).toBe(1)
+			T.expect(Util.count(game.state.quests.daily.slots)).toBe(3)
+		end)
+	end)
+
+	T.describe("Quests.Claim (lines)", function()
+		T.it("detects completion, then pays only on claim", function()
+			local game = newGame()
+			local ok, code = game:cmd("Quests.Claim", { questId = "tut.first_calf" })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("NotReady")
+			Stats.inc(game.state, "cows.bought", 1)
+			game:events()
+			game:advance(1)
+			local events = game:events()
+			T.expect(hasEvent(events, "Quests.Completed", function(p)
+				return p.questId == "tut.first_calf"
+			end)).toBe(true)
+			T.expect(game.state.quests.lines.tutorial.done).toBe(true)
+			local yenBefore = game.state.wallet.yen
+			local ok2, res = game:cmd("Quests.Claim", { questId = "tut.first_calf" })
+			T.expect(ok2).toBe(true)
+			T.expect(res.questId).toBe("tut.first_calf")
+			T.expect(res.nextId).toBe("tut.first_care")
+			T.expect(game.state.wallet.yen > yenBefore).toBe(true)
+			T.expect(game.state.quests.lines.tutorial.idx).toBe(2)
+			T.expect(Stats.get(game.state, "quests.completed")).toBe(1)
+			T.expect(Stats.get(game.state, "quests.tutorial")).toBe(1)
+			T.expect(hasEvent(game:events(), "Quests.Claimed")).toBe(true)
+			local ok3, code3 = game:cmd("Quests.Claim", { questId = "tut.first_calf" })
+			T.expect(ok3).toBe(false)
+			T.expect(code3).toBe("Invalid")
+		end)
+
+		T.it("allows claiming in the same tick the objective is met", function()
+			local game = newGame()
+			Stats.inc(game.state, "cows.bought", 1)
+			local ok = game:cmd("Quests.Claim", { questId = "tut.first_calf" })
+			T.expect(ok).toBe(true)
+		end)
+
+		T.it("refuses a later step of the chain", function()
+			local game = newGame()
+			Stats.inc(game.state, "cows.bought", 2)
+			local ok, code = game:cmd("Quests.Claim", { questId = "tut.second_calf" })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Locked")
+		end)
+
+		T.it("completes the next step immediately when already met", function()
+			local game = newGame()
+			Stats.inc(game.state, "cows.bought", 1)
+			Stats.inc(game.state, "care.actions", 3)
+			game:events()
+			local ok = game:cmd("Quests.Claim", { questId = "tut.first_calf" })
+			T.expect(ok).toBe(true)
+			T.expect(game.state.quests.lines.tutorial.done).toBe(true)
+			T.expect(hasEvent(game:events(), "Quests.Completed", function(p)
+				return p.questId == "tut.first_care"
+			end)).toBe(true)
+		end)
+
+		T.it("measures gain objectives from when the quest became current", function()
+			local game = newGame()
+			Stats.inc(game.state, "cows.bought", 2)
+			game:advance(1)
+			local ok, code = game:cmd("Quests.Claim", { questId = "ranch.1" })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("NotReady")
+			Stats.inc(game.state, "cows.bought", 1)
+			local ok2 = game:cmd("Quests.Claim", { questId = "ranch.1" })
+			T.expect(ok2).toBe(true)
+			T.expect(Stats.get(game.state, "quests.side")).toBe(1)
+			local prog = game.state.quests.lines.ranch
+			T.expect(prog.idx).toBe(2)
+			T.expect(prog.base).toBe(Stats.get(game.state, "cows.finished"))
+		end)
+
+		T.it("activates side lines when their system unlocks", function()
+			local game = newGame()
+			T.expect(game.state.quests.lines.butchery).toBeNil()
+			local ok, code = game:cmd("Quests.Claim", { questId = "butchery.1" })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Locked")
+			game:unlock("sys.processing")
+			game:advance(1)
+			T.expect(game.state.quests.lines.butchery.idx).toBe(1)
+		end)
+
+		T.it("rejects hostile args", function()
+			local game = newGame()
+			local nilOk, nilCode = game:cmd("Quests.Claim", nil)
+			T.expect(nilOk).toBe(false)
+			T.expect(nilCode).toBe("BadArgs")
+			for _, args in { 5, "x", {}, { questId = 5 }, { questId = "" }, { questId = string.rep("a", 200) }, { questId = 0 / 0 } } :: { any } do
+				local ok, code = game:cmd("Quests.Claim", args)
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("BadArgs")
+			end
+			local ok, code = game:cmd("Quests.Claim", { questId = "nope" })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("NotFound")
+			local ok2, code2 = game:cmd("Quests.Claim", { questId = "daily.9" })
+			T.expect(ok2).toBe(false)
+			T.expect(code2).toBe("NotFound")
+		end)
+	end)
+
+	T.describe("Daily quests", function()
+		T.it("claims dailies and the all-three bonus", function()
+			local game = newGame()
+			local ok0, code0 = game:cmd("Quests.Claim", { questId = "daily.1" })
+			T.expect(ok0).toBe(false)
+			T.expect(code0).toBe("NotReady")
+			local okB, codeB = game:cmd("Quests.Claim", { questId = "daily.bonus" })
+			T.expect(okB).toBe(false)
+			T.expect(codeB).toBe("NotReady")
+			for _, key in { "1", "2", "3" } do
+				completeSlot(game, key)
+			end
+			game:events()
+			game:advance(1)
+			T.expect(countEvents(game:events(), "Quests.Completed") >= 3).toBe(true)
+			for _, key in { "1", "2", "3" } do
+				local ok = game:cmd("Quests.Claim", { questId = "daily." .. key })
+				T.expect(ok).toBe(true)
+			end
+			T.expect(Stats.get(game.state, "daily.completed")).toBe(3)
+			local okAgain, codeAgain = game:cmd("Quests.Claim", { questId = "daily.2" })
+			T.expect(okAgain).toBe(false)
+			T.expect(codeAgain).toBe("Invalid")
+			local ok, res = game:cmd("Quests.Claim", { questId = "daily.bonus" })
+			T.expect(ok).toBe(true)
+			T.expect(res.kind).toBe("dailyBonus")
+			T.expect(game.state.quests.daily.bonusClaimed).toBe(true)
+			local ok2, code2 = game:cmd("Quests.Claim", { questId = "daily.bonus" })
+			T.expect(ok2).toBe(false)
+			T.expect(code2).toBe("Invalid")
+		end)
+
+		T.it("redraws on a new UTC day", function()
+			local game = newGame()
+			completeSlot(game, "1")
+			game:cmd("Quests.Claim", { questId = "daily.1" })
+			game:events()
+			game.now += DAY
+			game:advance(1)
+			local q = game.state.quests
+			T.expect(q.daily.day).toBe(Util.dayIndex(game.now))
+			T.expect(q.daily.bonusClaimed).toBe(false)
+			T.expect(q.daily.rerolls).toBe(0)
+			T.expect(q.daily.slots["1"].claimed).toBe(false)
+			T.expect(hasEvent(game:events(), "Quests.DailyRefreshed")).toBe(true)
+		end)
+
+		T.it("draws deterministically for the same seed", function()
+			local a = newGame(42)
+			local b = newGame(42)
+			for _ = 1, 4 do
+				a.now += DAY
+				b.now += DAY
+				a:advance(1)
+				b:advance(1)
+				T.expect(a.state.quests.daily).toEqual(b.state.quests.daily)
+			end
+		end)
+
+		T.it("never repeats a daily on the same day", function()
+			local game = newGame(3)
+			for _ = 1, 6 do
+				local slots = game.state.quests.daily.slots
+				T.expect(slots["1"].id ~= slots["2"].id).toBe(true)
+				T.expect(slots["1"].id ~= slots["3"].id).toBe(true)
+				T.expect(slots["2"].id ~= slots["3"].id).toBe(true)
+				game.now += DAY
+				game:advance(1)
+			end
+		end)
+
+		T.it("scales targets with the player stage", function()
+			local game = newGame()
+			T.expect(Quests.stage(game.state, game.sim.config)).toBe(1)
+			game:unlock("sys.facilities")
+			game:unlock("sys.processing")
+			T.expect(Quests.stage(game.state, game.sim.config)).toBe(3)
+			game.now += DAY
+			game:advance(1)
+			local daily = game.state.quests.daily
+			T.expect(daily.stage).toBe(3)
+			for _, slot in daily.slots do
+				T.expect(slot.target).toBe(QuestDefs.daily.byId[slot.id].targets[3])
+			end
+		end)
+
+		T.it("re-rolls once per day into a different quest", function()
+			local game = newGame()
+			local old = game.state.quests.daily.slots["2"].id
+			local ok, res = game:cmd("Quests.RerollDaily", { slot = 2 })
+			T.expect(ok).toBe(true)
+			local slots = game.state.quests.daily.slots
+			T.expect(slots["2"].id).never.toBe(old)
+			T.expect(slots["2"].id ~= slots["1"].id and slots["2"].id ~= slots["3"].id).toBe(true)
+			T.expect(res.dailyId).toBe(slots["2"].id)
+			local ok2, code2 = game:cmd("Quests.RerollDaily", { slot = 1 })
+			T.expect(ok2).toBe(false)
+			T.expect(code2).toBe("Limit")
+		end)
+
+		T.it("refuses to re-roll a finished daily and hostile slots", function()
+			local game = newGame()
+			completeSlot(game, "1")
+			game:advance(1)
+			local ok, code = game:cmd("Quests.RerollDaily", { slot = 1 })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Invalid")
+			for _, args in { 7, {}, { slot = 0 }, { slot = 4 }, { slot = 1.5 }, { slot = 0 / 0 }, { slot = "1" }, { slot = math.huge } } :: { any } do
+				local ok2, code2 = game:cmd("Quests.RerollDaily", args)
+				T.expect(ok2).toBe(false)
+				T.expect(code2).toBe("BadArgs")
+			end
+		end)
+	end)
+
+	T.describe("Quests lifecycle", function()
+		T.it("restarts run lines on prestige but keeps the tutorial", function()
+			local game = newGame()
+			Stats.inc(game.state, "cows.bought", 3)
+			T.expect((game:cmd("Quests.Claim", { questId = "tut.first_calf" }))).toBe(true)
+			T.expect((game:cmd("Quests.Claim", { questId = "ranch.1" }))).toBe(true)
+			game.sim:prestigeReset(game.state, game.now)
+			local q = game.state.quests
+			T.expect(q.lines.tutorial.idx).toBe(2)
+			T.expect(q.lines.ranch.idx).toBe(1)
+			T.expect(q.lines.ranch.base).toBe(Stats.get(game.state, "cows.bought"))
+		end)
+
+		T.it("writes derived progress and the HUD tracker", function()
+			local game = newGame()
+			game:advance(1)
+			local dq = game.state.derived.quests
+			T.expect(dq.tutorial.questId).toBe("tut.first_calf")
+			T.expect(dq.tutorial.ready).toBe(false)
+			T.expect(dq.daily.slots["1"].text ~= "").toBe(true)
+			local tracked = Quests.tracked(game.state, game.sim.config)
+			T.expect(tracked ~= nil).toBe(true)
+			T.expect((tracked :: any).id).toBe("tut.first_calf")
+			T.expect((tracked :: any).isTutorial).toBe(true)
+		end)
+
+		T.it("is robust to the step size", function()
+			local a = newGame(5)
+			local b = newGame(5)
+			Stats.inc(a.state, "cows.bought", 1)
+			Stats.inc(b.state, "cows.bought", 1)
+			a:advance(600, 1)
+			b:advance(600, 10)
+			T.expect(a.state.quests.lines.tutorial).toEqual(b.state.quests.lines.tutorial)
+			T.expect(a.state.quests.daily.slots).toEqual(b.state.quests.daily.slots)
+		end)
+
+		T.it("scales rewards by a multiplier", function()
+			local scaled = Quests.scaleReward({ yen = 100, yenMinutes = 3, rep = 5 }, 1.5)
+			T.expect(scaled.yen).toBe(150)
+			T.expect(scaled.yenMinutes).toBeCloseTo(4.5)
+			T.expect(scaled.rep).toBe(5)
+		end)
+	end)
+end

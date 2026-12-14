@@ -1,0 +1,1 @@
+G13a | default.project.json | Set `Workspace.StreamingEnabled = false` (static world is ~2,100 parts; G13b R7). Plot and Town models are already `ModelStreamingMode = Persistent` as a fallback.

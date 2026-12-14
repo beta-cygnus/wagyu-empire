@@ -1,0 +1,7 @@
+print(string.format("%5.2f|", 3.14159))
+print(string.format("%-6d|", 42))
+print(string.format("%06.1f", 2.5))
+print(string.format("%+d %x %X %o", 7, 255, 255, 8))
+print(string.format("%e", 12345.678))
+print(string.format("%05d|%5d|%d", 42, -42, 0))
+print(string.format("%g %g %g %g", 100000, 1000000, 0.0001, 0.5))

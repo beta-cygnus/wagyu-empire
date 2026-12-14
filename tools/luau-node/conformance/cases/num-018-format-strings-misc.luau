@@ -1,0 +1,7 @@
+print(string.format("%5s|%-5s|%.3s", "ab", "cd", "abcdef"))
+print(string.format("%%|%c%c%c", 72, 105, 33))
+print(string.format("%s %s %s", 1, true, nil))
+print(string.format("%d%%", 50))
+print(string.format("%5.1f%%", 99.44))
+print(string.format("%q", 'a"b\n'))
+print(string.format("[%-10s%5d]", "Wagyu", 12))

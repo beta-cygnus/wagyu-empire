@@ -1,0 +1,6 @@
+local ok, e = pcall(function()
+  error("msg")
+end)
+print(ok, e:match("^.-:(%d+): (.*)$"))
+local ok2, e2 = pcall(function() local x = nil; return x.field end)
+print(ok2, e2:match("^.-:(%d+): "))

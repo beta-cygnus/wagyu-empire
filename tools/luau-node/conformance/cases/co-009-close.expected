@@ -1,0 +1,5 @@
+suspended
+true
+dead
+false	cannot resume dead coroutine
+true	dead

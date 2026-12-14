@@ -1,97 +1,172 @@
-# G6b — Quests, Achievements, Daily (interface spec v1)
+# G6b — Quests, Achievements, Daily (AS-BUILT interface)
 
-Group G6b owns `Core/Systems/{Quests,Achievements,Daily}.luau`, `Config/{QuestDefs,AchievementDefs,DailyRewards}.luau`,
-`tests/specs/{Quests,Achievements,Daily}.spec.luau`. Layer L7 (may require L0–L6, never each other).
-Everything outside this group is taken from `TECH_FRAME.md` / `GAME_FRAME.md` only; assumptions are listed in §11.
+Files: `src/shared/Core/Systems/{Quests,Achievements,Daily}.luau` (L7, require only L0–L2: Types Util Stats Mods
+Unlocks Requirements Lib/Rewards Lib/Format), `src/shared/Config/{QuestDefs,AchievementDefs,DailyRewards}.luau`,
+`tests/specs/{Quests,Achievements,Daily}.spec.luau`. Error codes are literal `Errors` strings.
 
-Conventions used below: "life value" = `Stats.get(state, key)`, "run value" = `Stats.getRun(state, key)`,
-`today` = `Util.dayIndex(ctx.now)`, `Reward` = the GAME_FRAME §5 `Reward` type (G6a `Lib/Rewards`).
+Common rules
+* Progress is purely stat-driven (GAME_FRAME §8 + the G6b keys below). Completion is detected in `step`
+  (latched + event); **rewards are paid only by an explicit claim command**.
+* All rewards go through `Rewards.grant(state, reward, reason, ctx)`. Yen parts are `yenMinutes` only, multiplied
+  by `Mods.get(state, "quests.rewardMult", 1)` (clamped 0..10, rounded to 0.01 min); `rep`, `boost` unscaled.
+* Reasons: `quest:<questId>`, `daily:<dailyId>`, `daily:bonus`, `achievement:<id>:<tier>`,
+  `daily:login:day<1..7>`, `daily:playtime:<giftId>`.
+* No purchase prompts; no hint points at `Store`. Days = `Util.dayIndex(ctx.now)` (UTC).
 
----
+## 1. State slices
 
-## 1. Purpose and player experience
+```lua
+state.quests = {                       -- system "Quests"
+  lines = { [lineId] = { idx: int,     -- 1..#quests+1; current quest index (#quests+1 = line finished)
+                         base: number, -- LIFE stat sum when the current quest became current ("gain")
+                         done: boolean } },  -- current objective met (latched)
+  daily = { day: int,                  -- dayIndex of the draw (-1 never)
+            stage: int,                -- 1..9 stage used for the draw
+            slots = { ["1".."3"] = { id: string, target: int, base: number, done: boolean, claimed: boolean } },
+            bonusClaimed: boolean, rerolls: int },
+}
+state.achievements = { unlocked = { [id] = tiersReached }, claimed = { [id] = tiersClaimed }, claimedTiers: int }
+state.daily = {
+  login    = { streak: int, lastClaimDay: int (-1 never), best: int },
+  playtime = { seconds: number (session online s, cap 86400), lastAt: number (0 never), claimed = { [giftId] = true } },
+}
+```
+`init` creates/repairs every field (drops unknown ids, clamps ints, re-sums `claimedTiers`, clamps a future
+`lastClaimDay` to today); idempotent. `onPrestige`: Quests deletes `lines[id]` of every line with
+`scope == "run"` (they re-activate from quest 1 with a fresh base); tutorial, `legacy` line, daily, achievements
+and the daily slice are lifetime.
 
-| System | Slice | What the player feels |
+## 2. Commands
+
+| Command | Args | Success result | Errors |
+|---|---|---|---|
+| `Quests.Claim` | `{ questId: string }` — a line quest id, `"daily.1".."daily.3"`, or `"daily.bonus"` | `{ questId, kind: "tutorial"\|"side"\|"daily"\|"dailyBonus", reward: Reward (scaled), yen, rep, nextId?, dailyId? }` | `BadArgs` (not table / id not string / empty / >64 chars) · `NotFound` (unknown id, slot missing, daily from another day) · `Locked` (line not active or earlier quest open) · `Invalid` (already claimed) · `NotReady` (objective not met; bonus: not all slots claimed) |
+| `Quests.RerollDaily` | `{ slot: int 1..3 }` | `{ slot, questId: "daily.N", dailyId, target }` | `BadArgs` · `NotFound` · `Invalid` (slot done/claimed or objective met) · `Limit` (1 reroll per day used, or no alternative) |
+| `Achievements.Claim` | `{ id: string }` — claims the lowest unclaimed tier | `{ id, tier, reward, yen, rep, remaining }` | `BadArgs` · `NotFound` · `Invalid` (all tiers claimed) · `NotReady` |
+| `Daily.Claim` | `nil` or `{}` | `{ day: 1..7, streak, continued: boolean, reward, yen, rep }` | `BadArgs` (non-table) · `Cooldown` (claimed today) |
+| `Daily.ClaimPlaytime` | `{ giftId: string }` | `{ giftId, reward, yen, rep }` | `BadArgs` · `NotFound` · `Invalid` (claimed this session) · `NotReady` |
+
+A claim whose objective is met but not yet latched succeeds (it latches and emits the Completed/Unlocked event
+itself). Claiming a line quest immediately evaluates the next quest.
+
+## 3. Events
+
+| Event | Payload | When |
 |---|---|---|
-| Quests | `state.quests` | Always one obvious next goal. A 26-step **tutorial chain** (10 guided "First Steps" done by ≈ minute 10, then 16 milestone steps that introduce every system in unlock order), 13 **side-quest lines** (54 quests) that appear as systems unlock and restart each Legacy run, and 3 **daily quests** per UTC day (+ bonus for all three, 1 free re-roll). |
-| Achievements | `state.achievements` | 47 lifetime achievements (42 with Bronze / Silver / Gold tiers, 5 single feats = 131 tiers). Each claimed tier permanently adds +0.5 % to all quest/daily rewards (cap +50 %). Never reset. |
-| Daily | `state.daily` | 7-day login calendar with escalating rewards and a week multiplier (forgiving: one missed day never breaks the streak), plus session playtime gifts at 5 / 15 / 30 / 60 online minutes. |
+| `Quests.Completed` | `{ questId }` (line id or `"daily.N"`) | objective met (once) |
+| `Quests.Claimed` | `{ questId, lineId ("daily" for dailies), kind, yen, rep, nextId?, dailyId? }` | claim |
+| `Quests.DailyRefreshed` | `{ day, stage }` | new day drawn in `step` (not in `init`) |
+| `Quests.DailyRerolled` | `{ slot, oldId, newId }` | reroll |
+| `Achievements.Unlocked` | `{ id, tier }` | each tier reached (one event per tier) |
+| `Achievements.Claimed` | `{ id, tier, yen, rep }` | claim |
+| `Daily.Claimed` | `{ day, streak, continued, yen, rep }` | login claim |
+| `Daily.PlaytimeReady` | `{ giftId }` | session time crosses a gift threshold |
+| `Daily.PlaytimeClaimed` | `{ giftId, yen, rep }` | gift claim |
+(`Rewards.Granted` is emitted by `Rewards.grant` for every claim.)
 
-Rules common to all three:
-
-* Progress is **only** stat-driven (GAME_FRAME §8 keys + the G6b keys of §8 below). No system is required by us; we never call "upward".
-* Completion is detected automatically (latched), **reward is granted only by an explicit claim command**, so the client can celebrate.
-* All rewards go through `Rewards.grant`; yen parts are `yen` (first ten tutorial steps only) or `yenMinutes`, scaled by `quests.rewardMult`.
-* No purchase prompts, no paid randomness, no hint ever points at the Store.
-
----
-
-## 2. State slices
-
-All fields are created by `init` with `Util.defaults`; `init` is idempotent, repairs out-of-range values (clamps, drops unknown ids) and never resets valid data.
-
-### 2.1 `state.quests` (system `Quests`)
+## 4. Exported functions
 
 ```lua
-export type LineProgress = {
-  idx: number,     -- int 1 .. #line.quests + 1. Index of the CURRENT quest of the line; #quests + 1 = line finished.
-                   -- Every quest with index < idx has been claimed.
-  base: number,    -- finite >= 0. Sum of the objective's LIFE stat values captured when the current quest became
-                   -- current (used by mode "gain"; stored but unused for mode "reach"). 0 when the line is finished.
-  done: boolean,   -- current quest's objective is met (latched; survives a later stat reset). false when finished.
-}
-export type DailySlot = {
-  id: string,      -- DailyQuestDef id (key of QuestDefs.daily.byId)
-  target: number,  -- int >= 1, frozen at draw / re-roll
-  base: number,    -- finite >= 0. Sum of the objective's LIFE stat values at draw / re-roll
-  done: boolean,   -- latched
-  claimed: boolean,
-}
-export type QuestsState = {
-  lines: { [string]: LineProgress },  -- key = QuestLine id (incl. "tutorial"). An entry exists once the line's
-                                      -- requirement has been met ("activated"). Cap: #QuestDefs.list (14).
-  daily: {
-    day: number,                      -- int. Util.dayIndex of the current draw; -1 = never drawn
-    stage: number,                    -- int 1..9. Player stage used for that draw (§5.3)
-    slots: { [string]: DailySlot },   -- keys "1","2","3". Empty before the first draw, otherwise exactly 3
-    bonusClaimed: boolean,            -- all-three bonus claimed today
-    rerolls: number,                  -- int 0..QuestDefs.DAILY_REROLLS. Re-rolls used today
-  },
-}
+Quests.stage(state, config): number                         -- 1 + #held STAGE_FLAGS (sys.facilities … sys.prestige), 1..9
+Quests.tracked(state, config): { id, title, progress, target, claimable, isTutorial }?   -- HUD tracker (G9b request)
+   -- tutorial step first; else first claimable side quest; else first claimable daily; else first active side quest
+Quests.current(state, config, lineId): QuestDef?
+Quests.progress(state, config, questId): (value: number, target: number, ready: boolean)   -- line id or "daily.N"
+Quests.dailyReward(config, dailyId, stage): Reward?         -- unscaled by quests.rewardMult
+Quests.dailyText(config, dailyId, target): string           -- desc with "{n}" formatted (Format.yen / kg / number)
+Quests.scaleReward(reward, mult): Reward                    -- yen / yenMinutes × mult
+Achievements.value(state, def): number                      -- Σ lifetime stats of the def
+Achievements.claimable(state, config): number               -- unclaimed tiers incl. not-yet-latched
+Achievements.bonusFor(config, claimedTiers): number         -- quests.rewardMult pct bonus
+Daily.canClaim(state, now): boolean                         -- (G9b request)
+Daily.preview(state, config, now): { day, streak, continues, weekMult, reward }   -- next login claim
 ```
 
-* Size: ≤ 14 line entries + 3 slots ≈ 1 KB JSON.
-* `onPrestige`: removes every `lines[id]` whose line has `scope == "run"` (they re-activate through `init` / `step` when their requirement is met again). `lines.tutorial`, `lines.legacy` and `daily` are untouched.
-
-### 2.2 `state.achievements` (system `Achievements`)
+## 5. Derived (display only; written by `derive`, every online `step`, and after each claim)
 
 ```lua
-export type AchievementsState = {
-  unlocked: { [string]: number },  -- achievement id -> int 1..#def.tiers: tiers reached AND announced (absent = 0). Latched.
-  claimed:  { [string]: number },  -- achievement id -> int 1..unlocked[id]: tiers claimed (absent = 0)
-  claimedTiers: number,            -- int 0..131. Cache of the sum of `claimed` (re-summed in init); drives the modifier
-}
+state.derived.quests = {
+  tutorial = LineEntry?, tutorialDone: boolean, lines = { [lineId] = LineEntry },
+  claimable: int (line + daily + bonus), rewardMult: number, stage: int,
+  daily = { day, stage, resetsAt (= (day+1)*86400), bonusReady, bonusClaimed, rerollsLeft,
+            slots = { ["N"] = { id, questId = "daily.N", title, icon, text, progress, target, ready, claimed, reward } } },
+}  -- LineEntry = { questId, lineId, index, count, progress (capped), target, ready }
+state.derived.achievements = { unlockedTiers, claimedTiers, totalTiers, claimable, bonusPct,
+  list = { [id] = { tier, claimed, value (capped), target (next tier, or last), ready, complete } } }
+state.derived.daily = { today, canClaim, claimedToday, streak, best, streakAlive, next = Daily.preview(...),
+  sessionSeconds, giftsReady, gifts = { [giftId] = { claimed, ready, remaining } } }
 ```
 
-* Size: ≤ 47 + 47 numbers ≈ 1.5 KB JSON. `onPrestige`: nothing (lifetime).
+## 6. Modifiers, flags, stats
 
-### 2.3 `state.daily` (system `Daily`)
+* Consumed: `quests.rewardMult` (base 1). Contributed: `quests.rewardMult` pct `+0.005 × claimedTiers`
+  (cap `+0.5`) by Achievements.
+* Flags checked (never granted): `sys.*` gates of side lines / dailies and `STAGE_FLAGS`.
+* Stats bumped: `quests.completed` (every line quest), `quests.tutorial`, `quests.side`, `daily.completed`
+  (each daily quest), `daily.bonus`, `daily.streak` (`Stats.max`), `daily.claims`, `daily.gifts`,
+  `achievements.unlocked` (per tier), `achievements.claimed`.
+* Stats read: everything in GAME_FRAME §8 used below, incl. `cows.graded.<A..C><1..5>`, `facility.<id>`,
+  `playtime`, `logins`.
 
-```lua
-export type DailyState = {
-  login: {
-    streak: number,        -- int 0..9999. Claimed days in the current streak (0 = no streak)
-    lastClaimDay: number,  -- int. Util.dayIndex of the last successful Daily.Claim; -1 = never
-    presentDay: number,    -- int. Util.dayIndex of the last UTC day the player was online; -1 = never
-  },
-  playtime: {
-    seconds: number,       -- 0..86400 (clamped). ONLINE seconds accumulated in the current session
-    lastAt: number,        -- unix seconds of the last online step; 0 = never
-    claimed: { [string]: boolean },  -- PlaytimeGift id -> true, for the current session (<= 4 keys)
-  },
-}
-```
+## 7. Content shipped
 
-* Size ≈ 0.2 KB. `onPrestige`: nothing (lifetime).
+**Tutorial** (`QuestDefs.tutorial`, line id `tutorial`, 30 steps, objectives = run values unless noted):
+`tut.first_calf` cows.bought≥1 · `tut.first_care` care.actions≥3 · `tut.second_calf` cows.bought≥2 ·
+`tut.better_feed` feed.yen≥100 · `tut.first_finish` cows.finished≥1 · `tut.first_sale` cows.sold≥1 ·
+`tut.first_upgrade` facilities.levels≥1 · `tut.more_pens` facility.pens≥2 · `tut.quest_board` quests.side≥1 ·
+`tut.daily_gift` daily.streak≥1 (life) · `tut.five_sold` cows.sold≥5 · `tut.quality_three` Q3+ graded≥1 ·
+`tut.butchery` facility.butchery≥1 · `tut.first_process` cows.processed≥1 · `tut.sell_cuts` sales.cuts.kg≥20 ·
+`tut.sales_office` · `tut.first_contract` · `tut.rep_local` rep.tier≥2 · `tut.bunkhouse` · `tut.first_hire` ·
+`tut.first_a4` Q4+≥1 · `tut.genetics_lab` · `tut.first_breeding` · `tut.first_born` · `tut.research_institute` ·
+`tut.first_research` · `tut.farm_shop` · `tut.first_retail` sales.retail.yen≥5000 · `tut.rep_national`
+rep.tier≥4 · `tut.first_legacy` prestige.count≥1 (life). Rewards 1→60 yenMinutes + rep; step 6 and 30 add a
+`growth` boost.
 
-<!-- G6B-APPEND -->
+**Side lines** (51 quests; id `<line>.<n>`): `ranch`(4, none) `care`(4, none) `auction`(5) `quality`(6)
+`builder`(4) [sys.facilities] · `butchery`(4) [sys.processing] · `contracts`(4) `brand`(3) [sys.contracts] ·
+`staff`(3) [sys.staff] · `breeding`(5) [sys.breeding] · `research`(3) [sys.research] · `retail`(3) [sys.retail] ·
+`legacy`(3, scope life) [sys.prestige].
+
+**Daily pool** (20, `QuestDefs.daily.list`, `targets[stage]` for stages 1–9): free — `d_sell d_care d_buy
+d_finish d_earn d_auction d_invest d_feed`; sys.facilities — `d_upgrade d_quality`; sys.staff — `d_premium`;
+sys.processing — `d_process d_cuts_kg d_cuts_yen`; sys.contracts — `d_contract d_rep`; sys.breeding —
+`d_breed d_born`; sys.research — `d_research`; sys.retail — `d_retail`. Reward = `minutes`/`rep` ×
+(1 + 0.12 × (stage − 1)). Bonus for all three: 20 yenMinutes, 25 rep, `growth` boost 900 s. 1 reroll/day.
+
+**Achievements** (48; 41 Bronze/Silver/Gold + 7 single "feats"; 130 tiers). Tier rewards: 5 yenMinutes + 10 rep /
+15 + 40 / 40 + 150 + 1800 s boost; feats 15 + 30. Ids: `cattle_buyer finishing_school going_once star_gazer
+gentle_hands fine_dining solid_stock premium_line a5_club marbling_master top_yield headline_sale auction_house
+rising_fortune big_spender architect renovator butcher wholesaler cut_above kitchen_partner team_builder matchmaker
+nursery happy_accident collector scholar shopkeeper word_of_mouth household_name dynasty heritage quest_runner
+side_hustle daily_devotion clean_sweep faithful regular old_hand boosted achiever` + feats `feat_butchery
+feat_sales_office feat_genetics_lab feat_research feat_farm_shop feat_ranch_house feat_graduate`.
+
+**Daily login** (`DailyRewards.list`, ids `day1..day7`): yenMinutes 3/5/6/8/10/12/25 with rep, boosts on days 3
+(`growth`), 5 (`marbling`), 7 (`sell`). Streak continues if the last claim was ≤ 2 days ago (`GRACE_DAYS = 1`);
+week bonus +25 %/completed week (max 4). **Playtime gifts** (`DailyRewards.playtime`): `play5` 300 s, `play15`
+900 s, `play30` 1800 s, `play60` 3600 s of ONLINE session time; a 1800 s gap without online steps starts a new
+session (gifts re-claimable, unclaimed ones lost).
+
+## 8. HintIds the screens must set (`hint = { screen, hintId, world? }` on every quest)
+
+The Tutorial overlay opens/points at `Hud.<screen>` while that screen is closed, then at `hintId`; `world` (if
+present) is a G13b `World.*` hint to beacon at the same time.
+
+| Screen (owner) | HintIds |
+|---|---|
+| CalfShop (G10) | `CalfShop.Buy` (buy button of the first/cheapest offer) |
+| CowDetail (G10) | `CowDetail.Care` (a care action button), `CowDetail.Feed` (feed plan selector), `CowDetail.Grade` (grade estimate panel) |
+| Herd (G10) | `Herd.List` |
+| Breeding (G10) | `Breeding.Start`, `Breeding.Pairs` |
+| Collection (G10) | `Collection.List` |
+| Market (G11) | `Market.Sell` |
+| Processing (G11) | `Processing.Queue`, `Processing.Sell` |
+| Contracts (G11) | `Contracts.Deliver`, `Contracts.List` |
+| Retail (G11) | `Retail.Stock` |
+| Facilities (G12a) | `Facilities.Upgrade` (any affordable upgrade button), `Facilities.<facilityId>` for `pens feed_mill butchery sales_office bunkhouse genetics_lab research_institute farm_shop` (that facility's card / build button) |
+| Staff (G12a) | `Staff.Hire` |
+| Research (G12a) | `Research.Start` |
+| Prestige (G12a) | `Prestige.Overview`, `Prestige.Confirm` |
+| Quests (G12b) | `Quests.Side` (side-quest tab / list) |
+| Daily (G12b) | `Daily.Claim` |
+| World (G13b) | `World.Cow`, `World.CowReady`, `World.Facility.<id>` |

@@ -1,0 +1,109 @@
+{
+  "id": "story_012_night_walk",
+  "title": "From two pens to this",
+  "format": "story",
+  "pillar": "ranch_glowup",
+  "hook": "From two pens to this.",
+  "music": "lofi_farm",
+  "voice": { "name": "none", "rate": 1.0 },
+  "captions": "line",
+  "_note": "Captions-only glow-up as a quiet first-person night walk. Hard cut hour 1 -> hour 4, biggest change first (R2 F3). GAME_FRAME 9: 0 min two pens; 4 h herd 18-30, ~¥5M/min, retail, mostly automated; staff ~70%. Facility names are GAME_FRAME 12 ids (farm_shop shown as Steakhouse at higher levels).",
+  "post": {
+    "caption": "Wagyu Empire: hour one, two pens and one calf. Hour four, a night walk through the whole empire. Animated story, not gameplay.",
+    "hashtags": ["#wagyuempire", "#roblox", "#tycoon", "#glowup", "#cowgame"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 2.6, "scene": "ranch_small", "time": "dawn",
+      "camera": { "move": "static", "target": "calf" },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "black", "size": 0.5, "stars": 1, "action": "graze", "at": [0, 0], "heading": 30 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "idle", "at": [-2, 1], "heading": 60 }
+      ],
+      "narration": "Hour one. Two pens. One calf.",
+      "overlay": [
+        { "kind": "bigText", "text": "HOUR 1", "at": "top", "start": 0, "dur": 2.4 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.2 }
+      ]
+    },
+    {
+      "dur": 3.2, "scene": "ranch_big", "time": "night",
+      "camera": { "move": "crane_up", "intensity": 0.8 },
+      "actors": [
+        { "id": "c1", "type": "cow", "coat": "black", "size": 1.2, "stars": 5, "action": "sleep", "at": [-6, -4], "heading": 30 },
+        { "id": "c2", "type": "cow", "coat": "black", "size": 1.1, "stars": 4, "action": "sleep", "at": [-2, -6], "heading": 80 },
+        { "id": "c3", "type": "cow", "coat": "silver", "size": 1.0, "stars": 4, "action": "idle", "at": [3, -5], "heading": 140 },
+        { "id": "c4", "type": "cow", "coat": "gold", "size": 1.1, "stars": 5, "accessory": "crown", "action": "idle", "at": [7, -2], "heading": 200 }
+      ],
+      "narration": "Hour four.",
+      "overlay": [{ "kind": "bigText", "text": "HOUR 4", "at": "top", "start": 0.1 }],
+      "fx": [{ "kind": "sparkles", "at": "c4", "start": 0.6, "dur": 2.2 }],
+      "sfx": [{ "name": "whoosh", "at": 0 }]
+    },
+    {
+      "dur": 3.0, "scene": "barn_interior", "time": "night",
+      "camera": { "move": "pan_left", "intensity": 0.3 },
+      "actors": [
+        { "id": "b1", "type": "cow", "coat": "black", "size": 1.1, "stars": 4, "action": "sleep", "at": [-3, 0], "heading": 90 },
+        { "id": "b2", "type": "cow", "coat": "black", "size": 1.0, "stars": 3, "action": "sleep", "at": [0, 0], "heading": 90 },
+        { "id": "b3", "type": "cow", "coat": "brown", "size": 1.0, "stars": 3, "action": "sleep", "at": [3, 0], "heading": 90 }
+      ],
+      "narration": "The barn. Twenty-six cows, asleep.",
+      "overlay": [{ "kind": "counter", "from": 1, "to": 26, "label": "herd", "at": "center", "start": 0.3, "dur": 1.6 }]
+    },
+    {
+      "dur": 3.0, "scene": "ranch_big", "time": "night",
+      "camera": { "move": "follow", "target": "hand", "intensity": 0.4 },
+      "actors": [
+        { "id": "hand", "type": "rancher", "outfit": "green", "hat": "cap", "action": "carry", "path": [[-6, 3], [2, 1]] },
+        { "id": "c1", "type": "cow", "coat": "black", "size": 1.1, "stars": 4, "action": "eat", "at": [4, 0], "heading": -90 }
+      ],
+      "narration": "Staff do most of the feeding now.",
+      "overlay": [{ "kind": "badge", "text": "STAFF ON NIGHT SHIFT", "at": "top", "start": 0.4 }]
+    },
+    {
+      "dur": 3.0, "scene": "butchery_shop", "time": "night",
+      "camera": { "move": "push_in", "intensity": 0.4 },
+      "actors": [
+        { "id": "k1", "type": "crate", "at": [-2, 0] },
+        { "id": "k2", "type": "crate", "at": [0, 0] },
+        { "id": "k3", "type": "crate", "at": [2, 0] },
+        { "id": "k4", "type": "crate", "at": [0, -1.5] }
+      ],
+      "narration": "The butchery fills crates of cuts all night.",
+      "overlay": [{ "kind": "bigText", "text": "BUTCHERY: STILL OPEN", "at": "top", "start": 0.4 }]
+    },
+    {
+      "dur": 3.2, "scene": "town", "time": "night",
+      "camera": { "move": "orbit", "target": "sign", "intensity": 0.4 },
+      "actors": [
+        { "id": "sign", "type": "signboard", "label": "Steakhouse", "at": [0, -2] },
+        { "id": "chef", "type": "chef", "action": "cheer", "at": [2, 0], "heading": -150 },
+        { "id": "crowd", "type": "crowd", "count": 25, "action": "idle", "at": [-3, 3] }
+      ],
+      "narration": "And in town, my own steakhouse.",
+      "fx": [{ "kind": "sparkles", "at": "sign", "start": 0.6, "dur": 1.6 }],
+      "sfx": [{ "name": "sparkle", "at": 0.6 }]
+    },
+    {
+      "dur": 3.4, "scene": "ranch_big", "time": "night",
+      "camera": { "move": "push_in", "target": "me", "intensity": 0.6 },
+      "actors": [
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "idle", "at": [0, 2], "heading": 180 }
+      ],
+      "narration": "About five million yen a minute.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 2000, "to": 5000000, "compact": true, "label": "per minute", "at": "center", "start": 0.3, "dur": 2.2 }],
+      "fx": [{ "kind": "coins", "at": "me", "start": 0.5, "dur": 2.0 }],
+      "sfx": [{ "name": "coin", "at": 2.5 }]
+    },
+    {
+      "dur": 3.0, "scene": "title_card", "time": "night",
+      "actors": [],
+      "narration": "It all started with one calf.",
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    }
+  ]
+}

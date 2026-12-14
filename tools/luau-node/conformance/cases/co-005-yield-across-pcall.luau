@@ -1,0 +1,11 @@
+local co = coroutine.wrap(function()
+  local ok, v = pcall(function()
+    local x = coroutine.yield(1)
+    error("e" .. x, 0)
+  end)
+  coroutine.yield(tostring(ok) .. ":" .. v)
+  return "end"
+end)
+print(co())
+print(co("Z"))
+print(co())

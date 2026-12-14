@@ -1,0 +1,149 @@
+--!strict
+local TestKit = require("../TestKit")
+local Helpers = require("../Helpers")
+local Wallet = require("../../src/shared/Core/Wallet")
+local Stats = require("../../src/shared/Core/Stats")
+local Balance = require("../../src/shared/Config/Balance")
+
+return function(T: TestKit.T)
+	local expect = T.expect
+	local CTX: any = { config = {} }
+	local LN2 = math.log(2)
+
+	local function walletState(yen: number): any
+		return { wallet = { yen = yen, incomeEma = 0 }, stats = {}, runStats = {} }
+	end
+
+	T.describe("Wallet balance / canAfford / spend", function()
+		T.it("balance is 0 without a wallet", function()
+			expect(Wallet.balance({} :: any)).toBe(0)
+			expect(Wallet.balance({ wallet = { yen = 0 / 0 } } :: any)).toBe(0)
+		end)
+
+		T.it("canAfford rounds and rejects hostile amounts", function()
+			local s = walletState(100)
+			expect(Wallet.canAfford(s, 100)).toBe(true)
+			expect(Wallet.canAfford(s, 100.4)).toBe(true)
+			expect(Wallet.canAfford(s, 100.6)).toBe(false)
+			expect(Wallet.canAfford(s, -1)).toBe(false)
+			expect(Wallet.canAfford(s, 0 / 0)).toBe(false)
+			expect(Wallet.canAfford(s, math.huge)).toBe(false)
+			expect(Wallet.canAfford(s, "5" :: any)).toBe(false)
+		end)
+
+		T.it("spend removes rounded yen and bumps yen.spent", function()
+			local s = walletState(100)
+			expect(Wallet.spend(s, 10.5, "test", CTX)).toBe(true)
+			expect(Wallet.balance(s)).toBe(89)
+			expect(Stats.get(s, "yen.spent")).toBe(11)
+			expect(Stats.getRun(s, "yen.spent")).toBe(11)
+		end)
+
+		T.it("spend refuses insufficient or invalid amounts without any change", function()
+			local s = walletState(100)
+			expect(Wallet.spend(s, 101, "test", CTX)).toBe(false)
+			expect(Wallet.spend(s, -5, "test", CTX)).toBe(false)
+			expect(Wallet.spend(s, 0 / 0, "test", CTX)).toBe(false)
+			expect(Wallet.spend(s, math.huge, "test", CTX)).toBe(false)
+			expect(Wallet.balance(s)).toBe(100)
+			expect(Stats.get(s, "yen.spent")).toBe(0)
+		end)
+
+		T.it("spending 0 succeeds without a stat", function()
+			local s = walletState(100)
+			expect(Wallet.spend(s, 0, "test", CTX)).toBe(true)
+			expect(s.stats["yen.spent"]).toBeNil()
+		end)
+	end)
+
+	T.describe("Wallet.earn", function()
+		T.it("adds rounded yen, bumps yen.earned and returns the amount", function()
+			local s = walletState(0)
+			expect(Wallet.earn(s, 1234.5, "sale", CTX)).toBe(1235)
+			expect(Wallet.balance(s)).toBe(1235)
+			expect(Stats.get(s, "yen.earned")).toBe(1235)
+		end)
+
+		T.it("returns 0 for non-positive or invalid amounts", function()
+			local s = walletState(10)
+			expect(Wallet.earn(s, 0, "x", CTX)).toBe(0)
+			expect(Wallet.earn(s, -5, "x", CTX)).toBe(0)
+			expect(Wallet.earn(s, 0 / 0, "x", CTX)).toBe(0)
+			expect(Wallet.earn(s, math.huge, "x", CTX)).toBe(0)
+			expect(Wallet.earn(s, 0.4, "x", CTX)).toBe(0)
+			expect(Wallet.balance(s)).toBe(10)
+		end)
+
+		T.it("caps the wallet at YEN_MAX", function()
+			local s = walletState(Balance.YEN_MAX - 10)
+			expect(Wallet.earn(s, 100, "x", CTX)).toBe(10)
+			expect(Wallet.balance(s)).toBe(Balance.YEN_MAX)
+			expect(Wallet.earn(s, 100, "x", CTX)).toBe(0)
+		end)
+
+		T.it("creates a wallet when missing", function()
+			local s: any = {}
+			expect(Wallet.earn(s, 5, "x", CTX)).toBe(5)
+			expect(s.wallet.yen).toBe(5)
+		end)
+	end)
+
+	T.describe("Wallet income average", function()
+		T.it("each earn adds an impulse that halves every half-life", function()
+			local s = walletState(0)
+			Wallet.earn(s, 1200, "sale", CTX)
+			local h = Balance.INCOME_EMA_HALFLIFE
+			local expected = 1200 * LN2 / h * 60
+			expect(Wallet.incomePerMin(s)).toBeCloseTo(expected, 1e-6)
+			Wallet.tick(s, h, CTX)
+			expect(Wallet.incomePerMin(s)).toBeCloseTo(expected / 2, 1e-6)
+			Wallet.tick(s, h * 40, CTX)
+			expect(Wallet.incomePerMin(s)).toBe(0)
+		end)
+
+		T.it("ignores purchased and gifted yen", function()
+			local s = walletState(0)
+			Wallet.earn(s, 5000, "iap:yen_small", CTX)
+			Wallet.earn(s, 700, "gift:vip_daily", CTX)
+			expect(Wallet.balance(s)).toBe(5700)
+			expect(Stats.get(s, "yen.earned")).toBe(5700)
+			expect(Wallet.incomePerMin(s)).toBe(0)
+		end)
+
+		T.it("uses the injected Balance half-life", function()
+			local s = walletState(0)
+			Wallet.earn(s, 600, "sale", { config = { Balance = { INCOME_EMA_HALFLIFE = 60 } } })
+			expect(Wallet.incomePerMin(s)).toBeCloseTo(600 * LN2 / 60 * 60, 1e-6)
+		end)
+
+		T.it("tick ignores bad dt and incomePerMin is never negative", function()
+			local s = walletState(0)
+			s.wallet.incomeEma = 100
+			Wallet.tick(s, 0 / 0, CTX)
+			Wallet.tick(s, -5, CTX)
+			expect(Wallet.incomePerMin(s)).toBe(100)
+			s.wallet.incomeEma = -3
+			expect(Wallet.incomePerMin(s)).toBe(0)
+		end)
+
+		T.it("steady income of r yen/s converges to about r * 60 per minute in the kernel", function()
+			local earner: any = { name = "Earner" }
+			function earner.step(state, dt, ctx)
+				Wallet.earn(state, 10 * dt, "test", ctx)
+			end
+			local game = Helpers.newGame({ systems = { earner }, config = {} })
+			game:advance(1200, 1)
+			expect(Wallet.incomePerMin(game.state)).toBeCloseTo(600, 5)
+		end)
+
+		T.it("reset sets the balance and clears the average", function()
+			local s = walletState(50)
+			s.wallet.incomeEma = 99
+			Wallet.reset(s, 3000.4)
+			expect(Wallet.balance(s)).toBe(3000)
+			expect(Wallet.incomePerMin(s)).toBe(0)
+			Wallet.reset(s, 0 / 0)
+			expect(Wallet.balance(s)).toBe(0)
+		end)
+	end)
+end

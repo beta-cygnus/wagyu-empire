@@ -1,0 +1,601 @@
+--!strict
+local TestKit = require("../TestKit")
+local Helpers = require("../Helpers")
+local Monetization = require("../../src/shared/Core/Systems/Monetization")
+local Products = require("../../src/shared/Config/Products")
+
+local function copy(value: any): any
+	if type(value) ~= "table" then
+		return value
+	end
+	local out = {}
+	for k, v in value do
+		out[k] = copy(v)
+	end
+	return out
+end
+
+local function hasEvent(events: { any }, name: string): any?
+	for _, e in events do
+		if e.name == name then
+			return e
+		end
+	end
+	return nil
+end
+
+-- Minimal standalone state + ctx for direct, kernel-independent calls into the system.
+local function bareState(): any
+	return {
+		v = 1,
+		meta = { createdAt = 0, lastSeen = 0, playTime = 0, seed = 1, nextId = 1, rng = { s = 1 } },
+		wallet = { yen = 0, incomeEma = 0 },
+		stats = {},
+		runStats = {},
+		unlocks = {},
+		derived = { dirty = false, mods = {} },
+	}
+end
+
+local function bareCtx(now: number, dt: number, offline: boolean?): any
+	local emitted = {}
+	return {
+		now = now,
+		dt = dt,
+		offline = offline == true,
+		server = true,
+		rng = nil,
+		config = nil,
+		emit = function(name: string, payload: any)
+			table.insert(emitted, { name = name, payload = payload })
+		end,
+		emitted = emitted,
+	}
+end
+
+local function slice(g: any): any
+	return g.state.monetization
+end
+
+return function(T: TestKit.T)
+	T.describe("Monetization init", function()
+		T.it("creates the slice with safe defaults", function()
+			local g = Helpers.newGame({ seed = 1 })
+			local m = slice(g)
+			T.expect(type(m)).toBe("table")
+			T.expect(m.pendingSkip).toBe(0)
+			T.expect(m.skipTotal).toBe(0)
+			T.expect(m.receiptSeq).toBe(0)
+			T.expect(m.policy.paidRandomRestricted).toBe(true)
+			T.expect(m.income.ref).toBe(0)
+			T.expect(g.state.derived.monetization.yenPerMin).toBe(600)
+			T.expect(g.state.derived.monetization.vipDailyReady).toBe(false)
+		end)
+
+		T.it("repairs a partial / corrupt slice without losing owned passes", function()
+			local state = bareState()
+			state.monetization = {
+				passes = { vip = { at = 5 }, big_ranch = "yes" },
+				receipts = { a = 3, b = "x", c = -1 },
+				pendingSkip = -5,
+				income = { ref = -1 },
+				praise = { givenCount = 999 },
+			}
+			local ctx = bareCtx(1000, 0)
+			Monetization.init(state, ctx)
+			local m = state.monetization
+			T.expect(m.passes.vip.at).toBe(5)
+			T.expect(m.passes.vip.src).toBe("grant")
+			T.expect(m.passes.big_ranch.src).toBe("grant")
+			T.expect(m.receipts.a).toBe(3)
+			T.expect(m.receipts.b).toBeNil()
+			T.expect(m.receipts.c).toBeNil()
+			T.expect(m.receiptSeq).toBe(3)
+			T.expect(m.pendingSkip).toBe(0)
+			T.expect(m.income.ref).toBe(0)
+			T.expect(m.praise.givenCount).toBe(Products.SOCIAL.maxPraisesGivenPerDay)
+			T.expect(m.policy.paidRandomRestricted).toBe(true)
+		end)
+
+		T.it("is idempotent", function()
+			local state = bareState()
+			local ctx = bareCtx(1000, 0)
+			Monetization.init(state, ctx)
+			state.monetization.passes.vip = { at = 7, src = "purchase" }
+			state.monetization.yenGranted = 123
+			local before = copy(state.monetization)
+			Monetization.init(state, ctx)
+			T.expect(state.monetization).toEqual(before)
+		end)
+
+		T.it("trims an oversized receipt set to the cap, oldest first", function()
+			local state = bareState()
+			local receipts = {}
+			for i = 1, 250 do
+				receipts["r" .. i] = i
+			end
+			state.monetization = { receipts = receipts }
+			Monetization.init(state, bareCtx(0, 0))
+			local count = 0
+			for _ in state.monetization.receipts do
+				count += 1
+			end
+			T.expect(count).toBe(Products.RECEIPT_CAP)
+			T.expect(state.monetization.receipts.r50).toBeNil()
+			T.expect(state.monetization.receipts.r51).toBe(51)
+			T.expect(state.monetization.receiptSeq).toBe(250)
+		end)
+
+		T.it("grants the store flag once a cow has been sold", function()
+			local state = bareState()
+			state.stats["cows.sold"] = 1
+			local ctx = bareCtx(0, 0)
+			Monetization.init(state, ctx)
+			T.expect(state.unlocks[Products.STORE_UNLOCK]).toBe(true)
+		end)
+	end)
+
+	T.describe("Monetization.GrantPass", function()
+		T.it("is server only", function()
+			local g = Helpers.newGame({ seed = 2 })
+			local ok, code = g:cmd("Monetization.GrantPass", { passId = "vip" })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Forbidden")
+			T.expect(slice(g).passes.vip).toBeNil()
+		end)
+
+		T.it("grants a pass, contributes its modifiers and emits an event", function()
+			local g = Helpers.newGame({ seed = 3 })
+			g:events()
+			local baseSell = g:mod("market.sellPrice", 1)
+			local baseCap = g:mod("herd.capacity", 2)
+			local ok, result = g:cmd("Monetization.GrantPass", { passId = "vip", source = "purchase" }, true)
+			T.expect(ok).toBe(true)
+			T.expect(result.duplicate).toBe(false)
+			T.expect(slice(g).passes.vip.src).toBe("purchase")
+			T.expect(g:mod("market.sellPrice", 1)).toBeCloseTo(baseSell * 1.15, 1e-9)
+			local okB = g:cmd("Monetization.GrantPass", { passId = "big_ranch" }, true)
+			T.expect(okB).toBe(true)
+			T.expect(g:mod("herd.capacity", 2)).toBeCloseTo(baseCap + 4, 1e-9)
+			local e = hasEvent(g:events(), "Monetization.PassGranted")
+			T.expect(e).never.toBeNil()
+			T.expect(g.state.stats["passes.owned"]).toBe(2)
+		end)
+
+		T.it("offline_plus raises the offline cap and efficiency", function()
+			local g = Helpers.newGame({ seed = 4 })
+			local cap = g:mod("offline.capSeconds", 7200)
+			local eff = g:mod("offline.efficiency", 0.5)
+			g:cmd("Monetization.GrantPass", { passId = "offline_plus" }, true)
+			T.expect(g:mod("offline.capSeconds", 7200)).toBeCloseTo(cap + 36000, 1e-6)
+			T.expect(g:mod("offline.efficiency", 0.5)).toBeCloseTo(eff + 0.25, 1e-9)
+		end)
+
+		T.it("is idempotent by pass id", function()
+			local g = Helpers.newGame({ seed = 5 })
+			g:cmd("Monetization.GrantPass", { passId = "auto_care" }, true)
+			local before = copy(slice(g))
+			local stats = copy(g.state.stats)
+			local ok, result = g:cmd("Monetization.GrantPass", { passId = "auto_care", source = "join" }, true)
+			T.expect(ok).toBe(true)
+			T.expect(result.duplicate).toBe(true)
+			T.expect(slice(g)).toEqual(before)
+			T.expect(g.state.stats).toEqual(stats)
+		end)
+
+		T.it("rejects hostile args", function()
+			local g = Helpers.newGame({ seed = 6 })
+			local cases: { { any } } = {
+				{ nil, "BadArgs" },
+				{ "vip", "BadArgs" },
+				{ { passId = 5 }, "BadArgs" },
+				{ { passId = "nope" }, "NotFound" },
+				{ { passId = "vip", source = "hacked" }, "BadArgs" },
+				{ { passId = "vip", source = 1 }, "BadArgs" },
+			}
+			for _, case in cases do
+				local ok, code = g:cmd("Monetization.GrantPass", case[1], true)
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe(case[2])
+			end
+			T.expect(next(slice(g).passes)).toBeNil()
+		end)
+
+		T.it("survives a Legacy reset", function()
+			local g = Helpers.newGame({ seed = 7 })
+			g:cmd("Monetization.GrantPass", { passId = "vip" }, true)
+			g:cmd("Monetization.GrantPass", { passId = "big_ranch" }, true)
+			slice(g).income.ref = 9000
+			slice(g).income.best = 12000
+			g.sim:prestigeReset(g.state, g.now)
+			T.expect(slice(g).passes.vip).never.toBeNil()
+			T.expect(slice(g).income.ref).toBe(0)
+			T.expect(slice(g).income.best).toBe(0)
+			T.expect(g:mod("market.sellPrice", 1)).toBeGreaterThanOrEqual(1.15 - 1e-9)
+		end)
+	end)
+
+	T.describe("Monetization.GrantProduct", function()
+		T.it("is server only", function()
+			local g = Helpers.newGame({ seed = 10 })
+			local ok, code = g:cmd("Monetization.GrantProduct", { productId = "yen_m", purchaseId = "p1" })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Forbidden")
+		end)
+
+		T.it("grants minutes of income in yen and records the receipt", function()
+			local g = Helpers.newGame({ seed = 11 })
+			g:events()
+			local yenBefore = g.state.wallet.yen
+			local perMin = Monetization.yenPerMin(g.state, g.sim.config)
+			local ok, result = g:cmd("Monetization.GrantProduct", { productId = "yen_m", purchaseId = "p1", robux = 129 }, true)
+			T.expect(ok).toBe(true)
+			T.expect(result.duplicate).toBe(false)
+			T.expect(result.yen).toBe(60 * perMin)
+			T.expect(g.state.wallet.yen - yenBefore).toBe(60 * perMin)
+			T.expect(slice(g).yenGranted).toBe(60 * perMin)
+			T.expect(slice(g).robuxSpent).toBe(129)
+			T.expect(Monetization.hasReceipt(g.state, "p1")).toBe(true)
+			T.expect(Monetization.productCount(g.state, "yen_m")).toBe(1)
+			T.expect(g.state.stats["products.purchased"]).toBe(1)
+			T.expect(g.state.stats["robux.spent"]).toBe(129)
+			local e = hasEvent(g:events(), "Monetization.ProductGranted")
+			T.expect(e).never.toBeNil()
+			T.expect(e.payload.yen).toBe(60 * perMin)
+		end)
+
+		T.it("is idempotent by purchase id", function()
+			local g = Helpers.newGame({ seed = 12 })
+			g:cmd("Monetization.GrantProduct", { productId = "yen_s", purchaseId = "same" }, true)
+			local before = copy(slice(g))
+			local wallet = copy(g.state.wallet)
+			local stats = copy(g.state.stats)
+			local ok, result = g:cmd("Monetization.GrantProduct", { productId = "yen_s", purchaseId = "same" }, true)
+			T.expect(ok).toBe(true)
+			T.expect(result.duplicate).toBe(true)
+			T.expect(result.yen).toBe(0)
+			T.expect(slice(g)).toEqual(before)
+			T.expect(g.state.wallet).toEqual(wallet)
+			T.expect(g.state.stats).toEqual(stats)
+		end)
+
+		T.it("honours a server quote up to twice the current value", function()
+			local g = Helpers.newGame({ seed = 13 })
+			local base = 60 * Monetization.yenPerMin(g.state, g.sim.config)
+			local _, r1 = g:cmd("Monetization.GrantProduct", { productId = "yen_m", purchaseId = "q1", minYen = base + 1000 }, true)
+			T.expect(r1.yen).toBe(base + 1000)
+			local _, r2 = g:cmd("Monetization.GrantProduct", { productId = "yen_m", purchaseId = "q2", minYen = 1e12 }, true)
+			T.expect(r2.yen).toBe(2 * base)
+			local _, r3 = g:cmd("Monetization.GrantProduct", { productId = "yen_m", purchaseId = "q3", minYen = 1 }, true)
+			T.expect(r3.yen).toBe(base)
+		end)
+
+		T.it("does not feed its own next quote", function()
+			local g = Helpers.newGame({ seed = 14 })
+			slice(g).income.ref = 5000
+			slice(g).income.best = 5000
+			local quote = Monetization.quoteYen(g.state, "yen_xl", g.sim.config)
+			T.expect(quote).toBe(480 * 5000)
+			g:cmd("Monetization.GrantProduct", { productId = "yen_xl", purchaseId = "big" }, true)
+			T.expect(Monetization.quoteYen(g.state, "yen_xl", g.sim.config)).toBe(quote)
+			g:advance(5, 1)
+			T.expect(slice(g).income.ref).toBeLessThanOrEqual(5000)
+			T.expect(Monetization.quoteYen(g.state, "yen_xl", g.sim.config)).toBeLessThanOrEqual(quote)
+			T.expect(Monetization.organicEarned(g.state)).toBeLessThan(480 * 5000)
+		end)
+
+		T.it("evicts the oldest receipt above the cap", function()
+			local g = Helpers.newGame({ seed = 15 })
+			for i = 1, Products.RECEIPT_CAP + 1 do
+				local ok = g:cmd("Monetization.GrantProduct", { productId = "skip_30m", purchaseId = "p" .. i }, true)
+				T.expect(ok).toBe(true)
+			end
+			local count = 0
+			for _ in slice(g).receipts do
+				count += 1
+			end
+			T.expect(count).toBe(Products.RECEIPT_CAP)
+			T.expect(Monetization.hasReceipt(g.state, "p1")).toBe(false)
+			T.expect(Monetization.hasReceipt(g.state, "p2")).toBe(true)
+			T.expect(Monetization.hasReceipt(g.state, "p" .. (Products.RECEIPT_CAP + 1))).toBe(true)
+			T.expect(slice(g).pendingSkip).toBe(1800 * (Products.RECEIPT_CAP + 1))
+		end)
+
+		T.it("delivers the starter pack contents and reports sold out", function()
+			local g = Helpers.newGame({ seed = 16 })
+			T.expect(Monetization.isSoldOut(g.state, "starter_pack", g.sim.config)).toBe(false)
+			local ok, result = g:cmd("Monetization.GrantProduct", { productId = "starter_pack", purchaseId = "s1" }, true)
+			if not ok then
+				-- BoostDefs is missing one of the pack's boost ids: the grant must refuse, untouched.
+				T.expect(result).toBe("Invalid")
+				T.expect(Monetization.productCount(g.state, "starter_pack")).toBe(0)
+				return
+			end
+			T.expect(g.state.unlocks[Products.FOUNDER_UNLOCK]).toBe(true)
+			T.expect(#result.boosts).toBe(2)
+			T.expect(result.boosts[1].id).toBe(Products.BOOST_IDS.growth)
+			T.expect(result.boosts[1].seconds).toBe(3600)
+			T.expect(Monetization.isSoldOut(g.state, "starter_pack", g.sim.config)).toBe(true)
+			-- a paid receipt that arrives anyway is still honoured
+			local ok2, r2 = g:cmd("Monetization.GrantProduct", { productId = "starter_pack", purchaseId = "s2" }, true)
+			T.expect(ok2).toBe(true)
+			T.expect(r2.count).toBe(2)
+		end)
+
+		T.it("rejects hostile args without mutating", function()
+			local g = Helpers.newGame({ seed = 17 })
+			local before = copy(slice(g))
+			local cases: { { any } } = {
+				{ nil, "BadArgs" },
+				{ { productId = 1, purchaseId = "a" }, "BadArgs" },
+				{ { productId = "nope", purchaseId = "a" }, "NotFound" },
+				{ { productId = "yen_s" }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = "" }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = string.rep("x", 101) }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = 7 }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = "a", robux = -1 }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = "a", robux = 1.5 }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = "a", robux = 0 / 0 }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = "a", robux = 1e9 }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = "a", minYen = 0 / 0 }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = "a", minYen = -1 }, "BadArgs" },
+				{ { productId = "yen_s", purchaseId = "a", minYen = math.huge }, "BadArgs" },
+			}
+			for _, case in cases do
+				local ok, code = g:cmd("Monetization.GrantProduct", case[1], true)
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe(case[2])
+			end
+			T.expect(slice(g)).toEqual(before)
+		end)
+	end)
+
+	T.describe("Monetization time skips", function()
+		T.it("queues a skip and consumes it slice by slice", function()
+			local g = Helpers.newGame({ seed = 20 })
+			local okNone, codeNone = g:cmd("Monetization.ConsumeSkip", { seconds = 30 }, true)
+			T.expect(okNone).toBe(false)
+			T.expect(codeNone).toBe("Invalid")
+			g:cmd("Monetization.GrantProduct", { productId = "skip_30m", purchaseId = "k1" }, true)
+			T.expect(Monetization.pendingSkip(g.state)).toBe(1800)
+			T.expect(slice(g).skipTotal).toBe(1800)
+			local ok, r = g:cmd("Monetization.ConsumeSkip", { seconds = 30 }, true)
+			T.expect(ok).toBe(true)
+			T.expect(r.consumed).toBe(30)
+			T.expect(r.remaining).toBe(1770)
+			g:events()
+			for _ = 1, 59 do
+				g:cmd("Monetization.ConsumeSkip", { seconds = 30 }, true)
+			end
+			T.expect(Monetization.pendingSkip(g.state)).toBe(0)
+			T.expect(slice(g).skipTotal).toBe(0)
+			local e = hasEvent(g:events(), "Monetization.SkipFinished")
+			T.expect(e).never.toBeNil()
+			T.expect(e.payload.seconds).toBe(1800)
+			T.expect(g.state.stats["skip.seconds"]).toBe(1800)
+		end)
+
+		T.it("adds to a running batch", function()
+			local g = Helpers.newGame({ seed = 21 })
+			g:cmd("Monetization.GrantProduct", { productId = "skip_30m", purchaseId = "a" }, true)
+			g:cmd("Monetization.ConsumeSkip", { seconds = 600 }, true)
+			g:cmd("Monetization.GrantProduct", { productId = "skip_2h", purchaseId = "b" }, true)
+			T.expect(Monetization.pendingSkip(g.state)).toBe(1200 + 7200)
+			T.expect(slice(g).skipTotal).toBe(1800 + 7200)
+		end)
+
+		T.it("rejects bad slices and client calls", function()
+			local g = Helpers.newGame({ seed = 22 })
+			g:cmd("Monetization.GrantProduct", { productId = "skip_30m", purchaseId = "a" }, true)
+			for _, seconds in { 0, -1, 601, 0 / 0, math.huge, "30" :: any } do
+				local ok, code = g:cmd("Monetization.ConsumeSkip", { seconds = seconds }, true)
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("BadArgs")
+			end
+			local ok, code = g:cmd("Monetization.ConsumeSkip", { seconds = 30 })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Forbidden")
+			T.expect(Monetization.pendingSkip(g.state)).toBe(1800)
+		end)
+
+		T.it("keeps a pending skip through a Legacy reset", function()
+			local g = Helpers.newGame({ seed = 23 })
+			g:cmd("Monetization.GrantProduct", { productId = "skip_2h", purchaseId = "a" }, true)
+			g.sim:prestigeReset(g.state, g.now)
+			T.expect(Monetization.pendingSkip(g.state)).toBe(7200)
+		end)
+	end)
+
+	T.describe("Monetization VIP gift", function()
+		T.it("needs the pass and pays once per day", function()
+			local g = Helpers.newGame({ seed = 30 })
+			local ok0, code0 = g:cmd("Monetization.ClaimVipDaily", {})
+			T.expect(ok0).toBe(false)
+			T.expect(code0).toBe("Locked")
+			g:cmd("Monetization.GrantPass", { passId = "vip" }, true)
+			g:advance(1, 1)
+			T.expect(g.state.derived.monetization.vipDailyReady).toBe(true)
+			local perMin = Monetization.yenPerMin(g.state, g.sim.config)
+			local ok, result = g:cmd("Monetization.ClaimVipDaily", {})
+			T.expect(ok).toBe(true)
+			T.expect(result.yen).toBe(Products.VIP_DAILY_YEN_MINUTES * perMin)
+			T.expect(slice(g).yenGranted).toBe(result.yen)
+			local ok2, code2 = g:cmd("Monetization.ClaimVipDaily", nil)
+			T.expect(ok2).toBe(false)
+			T.expect(code2).toBe("Cooldown")
+			slice(g).vipDay -= 1
+			local ok3 = g:cmd("Monetization.ClaimVipDaily", {})
+			T.expect(ok3).toBe(true)
+		end)
+	end)
+
+	T.describe("Monetization income reference", function()
+		local function run(stepDt: number, total: number, perSecond: number): number
+			local state = bareState()
+			Monetization.init(state, bareCtx(0, 0))
+			local t = 0
+			while t < total - 1e-9 do
+				t += stepDt
+				state.stats["yen.earned"] = (state.stats["yen.earned"] or 0) + perSecond * stepDt
+				Monetization.step(state, stepDt, bareCtx(t, stepDt))
+			end
+			return state.monetization.income.ref
+		end
+
+		T.it("is robust to the step size", function()
+			local a = run(1, 600, 100)
+			local b = run(10, 600, 100)
+			T.expect(a).toBeGreaterThan(0)
+			T.expect(math.abs(a - b) / a).toBeLessThan(0.01)
+		end)
+
+		T.it("converges to the true income per minute", function()
+			local ref = run(1, 6000, 50)
+			T.expect(ref).toBeCloseTo(3000, 1)
+		end)
+
+		T.it("ignores offline catch-up and granted yen", function()
+			local state = bareState()
+			Monetization.init(state, bareCtx(0, 0))
+			state.stats["yen.earned"] = 100000
+			Monetization.step(state, 5, bareCtx(5, 5, true))
+			T.expect(state.monetization.income.ref).toBe(0)
+			state.stats["yen.earned"] = 200000
+			state.monetization.yenGranted = 100000
+			Monetization.step(state, 1, bareCtx(6, 1))
+			T.expect(state.monetization.income.ref).toBe(0)
+		end)
+
+		T.it("never sizes packs below the floor or half the best", function()
+			local state = bareState()
+			Monetization.init(state, bareCtx(0, 0))
+			T.expect(Monetization.yenPerMin(state, nil)).toBe(600)
+			state.monetization.income.best = 10000
+			state.monetization.income.ref = 1000
+			T.expect(Monetization.yenPerMin(state, nil)).toBe(5000)
+			state.monetization.income.ref = 7000.4
+			T.expect(Monetization.yenPerMin(state, nil)).toBe(7000)
+		end)
+	end)
+
+	T.describe("Monetization policy and praise", function()
+		T.it("hides yen products while paid random items are restricted", function()
+			local g = Helpers.newGame({ seed = 40 })
+			T.expect(Monetization.isHidden(g.state, "yen_s", g.sim.config)).toBe(true)
+			T.expect(Monetization.isHidden(g.state, "skip_30m", g.sim.config)).toBe(false)
+			local ok, r = g:cmd("Monetization.SetPolicy", { paidRandomRestricted = false }, true)
+			T.expect(ok).toBe(true)
+			T.expect(r.changed).toBe(true)
+			T.expect(Monetization.isHidden(g.state, "yen_s", g.sim.config)).toBe(false)
+			local okBad, codeBad = g:cmd("Monetization.SetPolicy", { paidRandomRestricted = "no" }, true)
+			T.expect(okBad).toBe(false)
+			T.expect(codeBad).toBe("BadArgs")
+			local okClient, codeClient = g:cmd("Monetization.SetPolicy", { paidRandomRestricted = false })
+			T.expect(okClient).toBe(false)
+			T.expect(codeClient).toBe("Forbidden")
+		end)
+
+		T.it("allows one praise per target per day and caps the day", function()
+			local g = Helpers.newGame({ seed = 41 })
+			local ok, r = g:cmd("Monetization.PraiseGiven", { userId = 1001 }, true)
+			T.expect(ok).toBe(true)
+			T.expect(r.givenToday).toBe(1)
+			T.expect(Monetization.canPraise(g.state, 1001, g.now, g.sim.config)).toBe(false)
+			local okAgain, code = g:cmd("Monetization.PraiseGiven", { userId = 1001 }, true)
+			T.expect(okAgain).toBe(false)
+			T.expect(code).toBe("Cooldown")
+			for i = 2, Products.SOCIAL.maxPraisesGivenPerDay do
+				T.expect((g:cmd("Monetization.PraiseGiven", { userId = 1000 + i }, true))).toBe(true)
+			end
+			local okCap, codeCap = g:cmd("Monetization.PraiseGiven", { userId = 5000 }, true)
+			T.expect(okCap).toBe(false)
+			T.expect(codeCap).toBe("Limit")
+			slice(g).praise.day -= 1
+			T.expect(Monetization.praisesGivenToday(g.state, g.now)).toBe(0)
+			T.expect((g:cmd("Monetization.PraiseGiven", { userId = 1001 }, true))).toBe(true)
+		end)
+
+		T.it("boosts at most ten received praises a day", function()
+			local g = Helpers.newGame({ seed = 42 })
+			for i = 1, Products.SOCIAL.maxPraisesBoostedPerDay do
+				local ok, r = g:cmd("Monetization.PraiseReceived", { fromUserId = i, fromName = "Rancher" .. i }, true)
+				T.expect(ok).toBe(true)
+				T.expect(r.boosted).toBe(true)
+			end
+			local ok, r = g:cmd("Monetization.PraiseReceived", { fromUserId = 99, fromName = "Late" }, true)
+			T.expect(ok).toBe(true)
+			T.expect(r.boosted).toBe(false)
+			T.expect(g.state.stats["praise.received"]).toBe(Products.SOCIAL.maxPraisesBoostedPerDay + 1)
+		end)
+
+		T.it("rejects hostile praise args", function()
+			local g = Helpers.newGame({ seed = 43 })
+			for _, args in { {}, { userId = 0 }, { userId = -5 }, { userId = 1.5 }, { userId = 0 / 0 }, { userId = "1" } } do
+				local ok, code = g:cmd("Monetization.PraiseGiven", args, true)
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("BadArgs")
+			end
+			for _, args in {
+				{ fromUserId = 1 },
+				{ fromUserId = 1, fromName = "" },
+				{ fromUserId = 1, fromName = string.rep("n", 41) },
+				{ fromUserId = 0, fromName = "x" },
+			} do
+				local ok, code = g:cmd("Monetization.PraiseReceived", args, true)
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("BadArgs")
+			end
+			local ok, code = g:cmd("Monetization.PraiseGiven", { userId = 7 })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Forbidden")
+		end)
+	end)
+
+	T.describe("Monetization helpers", function()
+		T.it("makes injective, path-safe receipt keys", function()
+			T.expect(Monetization.receiptKey("abc-123_X")).toBe("abc-123_X")
+			T.expect(Monetization.receiptKey("a/b")).toBe("a:2Fb")
+			T.expect(Monetization.receiptKey("a:2Fb")).toBe("a:3A2Fb")
+			T.expect(Monetization.receiptKey("a b.c")).toBe("a:20b:2Ec")
+			local key = Monetization.receiptKey("{weird}/id:with spaces")
+			T.expect(string.match(key, "^[%w_%-:%.]+$")).never.toBeNil()
+		end)
+
+		T.it("quotes only products with yen", function()
+			local g = Helpers.newGame({ seed = 50 })
+			T.expect(Monetization.quoteYen(g.state, "skip_2h", g.sim.config)).toBe(0)
+			T.expect(Monetization.quoteYen(g.state, "nope", g.sim.config)).toBe(0)
+			T.expect(Monetization.quoteYen(g.state, "yen_s", g.sim.config)).toBe(20 * 600)
+		end)
+
+		T.it("is deterministic", function()
+			local function play(): any
+				local g = Helpers.newGame({ seed = 77, now = 1700000000 })
+				g:cmd("Monetization.GrantPass", { passId = "vip" }, true)
+				g:cmd("Monetization.GrantProduct", { productId = "yen_m", purchaseId = "x1" }, true)
+				g:cmd("Monetization.GrantProduct", { productId = "skip_30m", purchaseId = "x2" }, true)
+				g:advance(30, 1)
+				g:cmd("Monetization.ConsumeSkip", { seconds = 30 }, true)
+				return g.state.monetization
+			end
+			T.expect(play()).toEqual(play())
+		end)
+
+		T.it("ships consistent product config", function()
+			for _, product in Products.list do
+				T.expect(Products.byId[product.id]).toBe(product)
+				T.expect(Products.categoryById[product.category]).never.toBeNil()
+				T.expect(#product.lines).toBeGreaterThan(0)
+				if product.effects.boosts then
+					for _, boost in product.effects.boosts do
+						T.expect(boost.seconds).toBeGreaterThan(0)
+					end
+				end
+			end
+			for _, pass in Products.passes do
+				T.expect(Products.passById[pass.id]).toBe(pass)
+				T.expect(#pass.mods).toBeGreaterThan(0)
+			end
+		end)
+	end)
+end

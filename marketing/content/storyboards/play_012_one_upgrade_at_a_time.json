@@ -1,0 +1,121 @@
+{
+  "_note": "Satisfying build loop: the ranch physically grows (GAME_FRAME pillar 4). Each shot adds one real facility in unlock order (s3, s12 ids: pens, barn, feed_mill, butchery, genetics_lab, farm_shop). Same slow crane move every shot so the growth reads as one continuous timelapse; pop sfx on every build. No voice, no counters: pure visual loop, ends where the next video could start.",
+  "id": "play_012_one_upgrade_at_a_time",
+  "title": "Two pens. Watch it grow.",
+  "format": "satisfying",
+  "pillar": "ranch_glowup",
+  "hook": "Two pens. Watch it grow.",
+  "music": "lofi_farm",
+  "voice": { "name": "none", "rate": 1.0 },
+  "captions": "none",
+  "cover": 16.0,
+  "post": {
+    "caption": "Wagyu Empire, one upgrade at a time: pens, barn, feed mill, butchery, genetics lab, farm shop. Animated, not gameplay. Made with code and AI tools.",
+    "hashtags": ["#WagyuEmpire", "#roblox", "#tycoon", "#satisfying", "#farm"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 2.4,
+      "scene": "ranch_small", "time": "dawn",
+      "camera": { "move": "crane_up", "target": null, "intensity": 0.3 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "black", "size": 0.6, "stars": 1, "action": "graze", "at": [0, 0], "heading": 150 },
+        { "id": "sign", "type": "signboard", "label": "Pens", "at": [-3, -2] }
+      ],
+      "overlay": [
+        { "kind": "bigText", "text": "Two pens. Watch it grow.", "at": "top", "start": 0.0, "dur": 2.4 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.0 }
+      ],
+      "sfx": [{ "name": "moo", "at": 0.6, "gain": 0.5 }]
+    },
+    {
+      "dur": 2.0,
+      "scene": "ranch_small", "time": "day",
+      "camera": { "move": "crane_up", "target": null, "intensity": 0.3 },
+      "actors": [
+        { "id": "c1", "type": "cow", "coat": "black", "size": 0.8, "stars": 2, "action": "graze", "at": [0, 0], "heading": 150 },
+        { "id": "c2", "type": "cow", "coat": "brown", "size": 0.8, "stars": 2, "action": "graze", "at": [2, 1], "heading": 200 },
+        { "id": "sign", "type": "signboard", "label": "Barn", "at": [-3, -2] }
+      ],
+      "overlay": [{ "kind": "badge", "text": "+ Barn", "at": "top", "start": 0.2, "color": "vermilion" }],
+      "fx": [{ "kind": "dust", "at": "sign", "start": 0.1, "dur": 1.0 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    },
+    {
+      "dur": 2.0,
+      "scene": "ranch_small", "time": "day",
+      "camera": { "move": "crane_up", "target": null, "intensity": 0.3 },
+      "actors": [
+        { "id": "c1", "type": "cow", "coat": "black", "size": 1.0, "stars": 2, "action": "eat", "at": [0, 0], "heading": 150 },
+        { "id": "c2", "type": "cow", "coat": "brown", "size": 0.9, "stars": 2, "action": "eat", "at": [2, 1], "heading": 200 },
+        { "id": "c3", "type": "cow", "coat": "red", "size": 0.8, "stars": 3, "action": "graze", "at": [-2, 2], "heading": 100 },
+        { "id": "sign", "type": "signboard", "label": "Feed mill", "at": [-3, -2] }
+      ],
+      "overlay": [{ "kind": "badge", "text": "+ Feed mill", "at": "top", "start": 0.2, "color": "vermilion" }],
+      "fx": [{ "kind": "dust", "at": "sign", "start": 0.1, "dur": 1.0 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    },
+    {
+      "dur": 2.0,
+      "scene": "butchery_shop", "time": "day",
+      "camera": { "move": "crane_up", "target": null, "intensity": 0.3 },
+      "actors": [
+        { "id": "crate1", "type": "crate", "at": [-1, 0] },
+        { "id": "crate2", "type": "crate", "at": [0.5, 0.2] },
+        { "id": "sign", "type": "signboard", "label": "Butchery", "at": [-3, -2] }
+      ],
+      "overlay": [{ "kind": "badge", "text": "+ Butchery", "at": "top", "start": 0.2, "color": "vermilion" }],
+      "fx": [{ "kind": "dust", "at": "sign", "start": 0.1, "dur": 1.0 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    },
+    {
+      "dur": 2.0,
+      "scene": "lab", "time": "sunset",
+      "camera": { "move": "crane_up", "target": null, "intensity": 0.3 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "silver", "size": 0.6, "stars": 4, "action": "happy", "at": [0, 0], "heading": 180 },
+        { "id": "sign", "type": "signboard", "label": "Genetics Lab", "at": [-3, -2] }
+      ],
+      "overlay": [{ "kind": "badge", "text": "+ Genetics Lab", "at": "top", "start": 0.2, "color": "vermilion" }],
+      "fx": [{ "kind": "sparkles", "at": "calf", "start": 0.2, "dur": 1.4 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    },
+    {
+      "dur": 2.0,
+      "scene": "town", "time": "sunset",
+      "camera": { "move": "crane_up", "target": null, "intensity": 0.3 },
+      "actors": [
+        { "id": "chef", "type": "chef", "action": "cheer", "at": [1, 0], "heading": 180 },
+        { "id": "crowd", "type": "crowd", "count": 20, "action": "idle", "at": [0, 4] },
+        { "id": "sign", "type": "signboard", "label": "Farm shop", "at": [-3, -2] }
+      ],
+      "overlay": [{ "kind": "badge", "text": "+ Farm shop", "at": "top", "start": 0.2, "color": "vermilion" }],
+      "fx": [{ "kind": "dust", "at": "sign", "start": 0.1, "dur": 1.0 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    },
+    {
+      "dur": 3.2,
+      "scene": "ranch_big", "time": "night",
+      "camera": { "move": "pull_out", "target": null, "intensity": 0.8 },
+      "actors": [
+        { "id": "c1", "type": "cow", "coat": "gold", "size": 1.3, "stars": 5, "accessory": "crown", "action": "sleep", "at": [0, 0], "heading": 180 },
+        { "id": "c2", "type": "cow", "coat": "black", "size": 1.2, "stars": 4, "action": "sleep", "at": [-4, 2], "heading": 90 },
+        { "id": "c3", "type": "cow", "coat": "silver", "size": 1.2, "stars": 5, "action": "sleep", "at": [4, 2], "heading": 270 },
+        { "id": "c4", "type": "cow", "coat": "black", "size": 1.1, "stars": 4, "action": "sleep", "at": [-6, -4], "heading": 45 },
+        { "id": "c5", "type": "cow", "coat": "red", "size": 1.0, "stars": 3, "action": "sleep", "at": [6, -4], "heading": 315 }
+      ],
+      "overlay": [{ "kind": "bigText", "text": "Same ranch. Hour 4.", "at": "top", "start": 0.3, "dur": 2.8 }],
+      "fx": [{ "kind": "sparkles", "at": "c1", "start": 0.5, "dur": 2.4 }],
+      "sfx": [{ "name": "sparkle", "at": 0.5 }]
+    },
+    {
+      "dur": 2.6,
+      "scene": "title_card", "time": "night",
+      "camera": { "move": "static", "target": null, "intensity": 0.2 },
+      "actors": [{ "id": "c1", "type": "cow", "coat": "gold", "size": 1.0, "stars": 5, "accessory": "crown", "action": "sleep", "at": [0, 0], "heading": 180 }],
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming to Roblox", "at": "center", "start": 0.2 }]
+    }
+  ]
+}

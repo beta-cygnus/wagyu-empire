@@ -1,0 +1,7 @@
+print(("a.b"):gsub("%.", "%%"))
+print(("1+1=2"):find("+", 1, true))
+print(("a+b"):gsub("%+", " plus "))
+print(("path/to/file.txt"):match("([^/]+)$"))
+print(("path/to/file.txt"):match("^(.*)/"))
+print(("file.tar.gz"):match("^(.-)%.(.*)$"))
+print(("file.tar.gz"):match("%.(%w+)$"))

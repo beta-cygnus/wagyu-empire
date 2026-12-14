@@ -1,103 +1,236 @@
-# G6a — Reputation, Boosts, Prestige ("Legacy") and the Rewards library — interface spec v1
+# G6a — Reputation, Boosts, Prestige ("Legacy"), Rewards lib — AS-BUILT interface
 
-Owner: G6a. Binding companions: `design/TECH_FRAME.md`, `design/GAME_FRAME.md`.
+Binding companions: `design/TECH_FRAME.md`, `design/GAME_FRAME.md`. This file describes the code as shipped.
 
 | File | Layer | Kind |
 |---|---|---|
-| `src/shared/Core/Systems/Reputation.luau` | L1 | system, slice `state.reputation` |
-| `src/shared/Core/Systems/Boosts.luau` | L1 | system, slice `state.boosts` |
-| `src/shared/Core/Lib/Rewards.luau` | L2 | pure library, no slice |
-| `src/shared/Core/Systems/Prestige.luau` | L7 | system, slice `state.prestige` |
-| `src/shared/Config/ReputationTiers.luau`, `BoostDefs.luau`, `PrestigePerks.luau` | config | data |
-| `tests/specs/{Rewards,Reputation,Boosts,Prestige}.spec.luau` | tests | |
+| `src/shared/Core/Systems/Reputation.luau` | L1 | system `Reputation`, slice `state.reputation` |
+| `src/shared/Core/Systems/Boosts.luau` | L1 | system `Boosts`, slice `state.boosts` |
+| `src/shared/Core/Lib/Rewards.luau` | L2 | pure library (requires Wallet, Unlocks, Format, Reputation, Boosts) |
+| `src/shared/Core/Systems/Prestige.luau` | L7 | system `Prestige`, slice `state.prestige` |
+| `src/shared/Config/{ReputationTiers,BoostDefs,PrestigePerks}.luau` | config | `list` + `byId` + constants |
 
-Global facts about this group:
+No module uses `ctx.rng`. Boost timers are sim-seconds (decremented by `dt`). Every exported "pure" function is safe to
+call on the client's read-only state copy.
 
-* **No randomness.** Nothing in G6a draws from `ctx.rng`. Every result is a pure function of state + config.
-* **No wall-clock logic.** Boost timers are *sim-seconds* decremented by `dt`; `ctx.now` is only stored as a display stamp.
-* All four modules are callable from the client on its read-only state copy for display (`require(Shared.Core.Systems.Prestige)`);
-  functions marked **pure** below never mutate and never emit.
-* Error codes are the shared `Errors` strings. A failed command never mutates.
-
----
-
-## 1. Purpose and player experience
-
-* **Reputation** — the fame of the ranch's brand. Every good sale, delivered contract and finished quest adds points.
-  Six tiers (Unknown → Legendary). A tier-up is a celebration: banner, new perks (sell price, contract quality) and new
-  content (unlock flags). Within a run a tier is never lost.
-* **Boosts** — named, timed multipliers ("Spring Flush: cattle mature 50 % faster, 4m 12s left") earned from quests,
-  dailies, achievements and the store. Getting the same boost again simply **extends its time**. Always visible as
-  countdown chips on the HUD.
-* **Rewards** — the single granter every other system uses to pay the player (yen, minutes-of-income, reputation,
-  boost, unlock, Legacy Points, sire straw), plus the text that describes a reward.
-* **Legacy (prestige)** — at National reputation the player may hand the ranch to the next generation: the run resets,
-  and this run's earnings become **Legacy Points (LP)**, spent in a 32-perk heirloom tree (3 branches: Husbandry,
-  Commerce, Estate) that makes every later generation faster, richer from minute one and more automated.
-
----
-
-## 2. State slices
-
-All three slices are created by `init` with `Util.defaults`, are JSON-safe, and are sanitised on every `init`
-(non-finite → default, clamped to the ranges below, unknown config ids dropped).
+## 1. State slices
 
 ```lua
--- state.reputation                                   (Systems/Reputation.luau)
-export type ReputationState = {
-  points: number,                 -- 0 .. ReputationTiers.POINTS_CAP (1e9). Stored rounded to 2 decimals.
-  tier: number,                   -- integer 1..6. Invariant: tier == Reputation.tierFor(points, config).
-  sources: { [string]: number },  -- category -> points gained THIS RUN (2 decimals, > 0).
-                                  -- <= ReputationTiers.SOURCE_KEYS_MAX (16) keys; overflow goes to "other".
-}
-
--- state.boosts                                       (Systems/Boosts.luau)
-export type ActiveBoost = {
-  remaining: number,              -- sim-seconds left. 0 < remaining <= def.maxSeconds (28 800).
-  total: number,                  -- `remaining` right after the most recent grant (>= remaining); progress-bar denominator.
-}
-export type BoostsState = {
-  active: { [string]: ActiveBoost },   -- key = BoostDefs id. Absent key = not active. <= #BoostDefs.list (12) keys.
-}
-
--- state.prestige                                     (Systems/Prestige.luau)
-export type LegacyRun = {
-  n: number,                      -- 1-based index of the Legacy this run ended with
-  at: number,                     -- unix seconds (ctx.now) of the reset
-  seconds: number,                -- run stat "playtime" at the reset
-  earnings: number,               -- run stat "yen.earned" at the reset
-  points: number,                 -- LP granted by that reset
-  tier: number,                   -- reputation tier at the reset (1..6)
-  rep: number,                    -- reputation points at the reset (floored)
-}
-export type PrestigeState = {
-  points: number,                 -- UNSPENT Legacy Points. Integer 0 .. PrestigePerks.POINTS_CAP (1e9).
-  earned: number,                 -- LP ever earned (integer, never decreases). Invariant: points == earned - spent.
-  spent: number,                  -- LP invested in perks == sum of costs of all owned ranks (recomputed in init).
-  count: number,                  -- completed Legacy resets (integer >= 0).
-  perks: { [string]: number },    -- perkId -> owned rank, integer 1..maxRank. Absent = rank 0. <= 32 keys.
-  history: { LegacyRun },         -- dense array, oldest -> newest, <= PrestigePerks.HISTORY_MAX (10).
-  best: { points: number, earnings: number, seconds: number },
-                                  -- single-run records: most LP, most earnings, fastest run in seconds (0 = none yet).
-  runStartedAt: number,           -- unix seconds the current run began (display only).
-}
+state.reputation : { points: number,            -- 0..1e9, 2 decimals
+                     tier: number,              -- 1..6, always == Reputation.tierFor(points)
+                     sources: {[string]: number} }  -- category -> points this run; <= 16 keys (overflow "other")
+state.boosts     : { active: {[boostId]: { remaining: number,  -- sim-seconds left (> 0, <= def.maxSeconds)
+                                          total: number }} }    -- remaining right after the last grant (bar denominator)
+state.prestige   : { points: number,            -- UNSPENT Legacy Points (int)
+                     earned: number,            -- LP ever earned (int); points == earned - spent
+                     spent: number,             -- recomputed from config in init
+                     count: number,             -- completed Legacy resets
+                     perks: {[perkId]: number}, -- rank 1..maxRank (absent = 0)
+                     history: {{ n, at, seconds, earnings, points, tier, rep }},  -- oldest->newest, <= 10
+                     best: { points, earnings, seconds },   -- single-run records (seconds = fastest, 0 = none)
+                     runStartedAt: number }     -- ctx.now when this run began (display)
 ```
 
-What a Legacy reset does to them (`onPrestige`):
+Reset behaviour (`onPrestige`): reputation → `points = Reputation.keptOnReset(state)`, `sources = { legacy = kept }`
+(or `{}`), tier recomputed · boosts → all end (`Boosts.Ended { boostId, reason = "prestige" }`) · prestige → only
+`runStartedAt` restarts (LP, perks, history, records are lifetime).
 
-| Slice | On reset |
-|---|---|
-| `reputation` | `points = Reputation.keptOnReset(state)` (0 without the perk), `tier` recomputed, `sources = {}` |
-| `boosts` | `active = {}` (one `Boosts.Ended {reason="prestige"}` per boost) |
-| `prestige` | untouched (LP, perks, history, records are lifetime) |
+`init` (idempotent, repairs old/partial slices): Reputation sanitises numbers/sources, recomputes tier, re-grants every
+tier's `unlocks` up to the current tier, `Stats.max("rep.tier", tier)` and `Stats.max("rep.points", floor(points))`
+(this restores run stats after a reset). Boosts drops unknown / non-positive / malformed entries and clamps to
+`maxSeconds`. Prestige drops unknown perks, clamps ranks, recomputes `spent`, refunds the whole tree if
+`spent > earned`, caps history, re-grants every owned perk's `flags`, grants `perm.legacy` when `earned > 0 or
+count > 0`, and grants `sys.prestige` whenever `perm.legacy` is set (perk tree reachable from minute one after the
+first Legacy).
 
-`init` details that matter to others:
+## 2. Commands
 
-* `Reputation.init` re-grants every unlock flag of every tier `<= tier` and re-asserts `Stats.max(rep.tier)` /
-  `Stats.max(rep.points)` — this is what restores them after the kernel wipes flags and run stats on a reset.
-* `Boosts.init` drops entries whose id is not in `BoostDefs.byId` or whose `remaining <= 0`.
-* `Prestige.init` drops unknown perk ids, clamps ranks to `maxRank`, recomputes `spent` from the current config and
-  sets `points = max(0, earned - spent)` (cost changes in a patch refund automatically); re-grants every flag of every
-  owned perk rank; grants `perm.legacy` when `earned > 0 or count > 0`; grants `sys.prestige` when `perm.legacy` is set.
+| Full name | Args | Result | Errors |
+|---|---|---|---|
+| `Boosts.Grant` (**serverCommand**) | `{ boostId: string, seconds: number }` (`id` accepted as alias of `boostId`) | `{ boostId, remaining }` | `BadArgs` (not a table, id not string, seconds not finite or outside 1..604800), `NotFound` (unknown id), `NotReady`, `Invalid`, `Forbidden` (kernel, client call) |
+| `Prestige.Preview` | none | `Preview` (§4) | `NotReady` |
+| `Prestige.Reset` | `{ confirm = true }` | `{ points, unspent, count }` | `BadArgs` (confirm ~= true), `Locked` (no `sys.prestige`), `Requirements` (detail = `missing` list), `NotReady` |
+| `Prestige.BuyPerk` | `{ perkId: string }` | `{ perkId, rank, cost, unspent }` | `BadArgs`, `NotFound`, `Limit` (max rank; detail maxRank), `Requirements` (detail `{"perk:<id>>=<rank>"}`), `InsufficientFunds` (detail cost) |
 
-<!-- G6A-CONTINUES -->
+Reputation has no commands. Boosts has no client commands (no client can grant itself a boost).
+
+`Prestige.Reset` succeeds when: `sys.prestige` is set, `Requirements.met(PrestigePerks.RESET_REQUIREMENT)`
+(= run stat `rep.tier >= 4`), run `yen.earned >= MIN_EARNINGS (1e8)` and the preview grants ≥ 1 LP. It adds the LP,
+`count += 1`, appends history, updates `best`, `Stats.inc("prestige.count")`, `Stats.inc("legacy.earned", lp)`, grants
+`perm.legacy`, emits `Prestige.Completed`, then emits **`Kernel.PrestigeReset { n }`** — the kernel runs every
+`onPrestige`, resets wallet to `Balance.START_YEN + Mods.get("prestige.startYen", 0)`, clears run stats and non-`perm.`
+flags, re-inits and emits `Kernel.PrestigeDone`.
+
+## 3. Events emitted
+
+| Event | Payload | When |
+|---|---|---|
+| `Reputation.Gained` | `{ amount, reason (source category), points (new total) }` | every successful `Reputation.add` |
+| `Reputation.TierUp` | `{ tier, name }` | once per tier crossed (several in a row on a big gain) |
+| `Boosts.Started` | `{ boostId, seconds (actually added, may be 0 at cap), remaining }` | every successful `Boosts.add` |
+| `Boosts.Ended` | `{ boostId, reason? }` (`reason = "prestige"` on reset) | expiry inside `step`, or reset |
+| `Rewards.Granted` | `{ reason, yen, rep }` | every `Rewards.grant` call |
+| `Rewards.LegacyGranted` | `{ points (int ≥ 1), reason }` | reward with `legacy` (consumed by Prestige) |
+| `Rewards.StrawGranted` | `{ breedId, quality (clamped 0..1) }` | reward with `straw` (consumed by Breeding, G2) |
+| `Prestige.Completed` | `{ n, points, earnings, seconds, total (unspent LP) }` | successful reset, before `Kernel.PrestigeReset` |
+| `Prestige.PerkBought` | `{ perkId, rank, cost }` | successful BuyPerk |
+| `Prestige.PointsGained` | `{ points, total }` | LP from a Legacy reward |
+| `Kernel.PrestigeReset` | `{ n }` | kernel hook (see above) |
+
+Events consumed: `Market.CowSold`, `Processing.CowProcessed` (Reputation, grade-based reputation, see §6) ·
+`Rewards.LegacyGranted` (Prestige).
+
+## 4. Exported functions
+
+```lua
+-- Reputation (pure unless noted)
+Reputation.add(state, amount: number, reason: string, ctx): number   -- MUTATES. amount * Mods "reputation.gain", 2 decimals,
+                                                                      -- <= MAX_ADD (1e7) per call, total <= 1e9. Non-finite/<=0 -> 0.
+                                                                      -- reason category = text before first ':' or '.' ("quest:x" -> "quest")
+Reputation.points(state): number                 -- 0 when slice missing
+Reputation.tier(state): number                   -- 1..6 (1 when slice missing)
+Reputation.tierFor(points: number, config): number
+Reputation.progress(state, config): { tier, name, icon, points, floor, nextAt: number?, nextName: string?, frac }
+Reputation.keptOnReset(state, config?): number   -- floor(points * clamp(Mods "prestige.keepRep", 0, 0.5))
+Reputation.saleValue(grade, total: number, channel: "auction"|"butchery", config): number
+
+-- Boosts
+Boosts.add(state, boostId: string, seconds: number, ctx): boolean   -- MUTATES. seconds * Mods "boosts.duration"(base 1), rounded;
+                                                                    -- extends if active; remaining capped at maxSeconds; false on bad id/duration (< 1 s)
+Boosts.remaining(state, boostId: string): number   -- 0 when inactive
+Boosts.isActive(state, boostId: string): boolean
+Boosts.list(state, config): {{ id, name, icon, remaining, total, frac }}   -- soonest-ending first
+
+-- Rewards
+export type Reward = { yen: number?, yenMinutes: number?, rep: number?, boost: { id: string, seconds: number }?,
+                       unlock: string?, legacy: number?, straw: { breedId: string, quality: number }? }
+Rewards.grant(state, reward: Reward, reason: string, ctx): { yen: number, rep: number }   -- MUTATES; invalid parts skipped
+Rewards.describe(reward: Reward, config: any?): string   -- "¥5,000 · 10 min of income · +50 reputation · 🌱 Spring Pasture (15m 00s) · +2 Legacy · <Breed> sire straw · New unlock"
+Rewards.incomeRate(state, config?): number        -- max(Wallet.incomePerMin, Balance.REWARD_MIN_INCOME_PER_MIN)
+Rewards.yenValue(state, reward, config?): number  -- yen + yenMinutes*rate, exactly what grant pays now
+Rewards.scaled(reward, mult: number): Reward      -- yen/yenMinutes/rep x mult (bad mult -> 1); other parts copied
+
+-- Prestige
+Prestige.points(state): number                    -- unspent LP (G9b HUD accessor)
+Prestige.count(state): number
+Prestige.rank(state, perkId): number
+Prestige.pointsFor(earnings, gainMult, config): number   -- floor(10 * (earnings/1e9)^0.2386 * gainMult)
+Prestige.earningsFor(points, gainMult, config): number   -- inverse (ceil), <= 1e18
+Prestige.perkCost(def, rank): number              -- cost of buying `rank`: baseCost + costStep*(rank-1)
+Prestige.perkTotalCost(def, rank): number
+Prestige.perkModValue(mod, rank): number          -- perRank*rank or byRank[rank]
+Prestige.canBuy(state, perkId, config): (boolean, errCode?, detail)
+Prestige.preview(state, config): Preview
+-- Preview = { earnings, points, gainMult, minEarnings, nextPointAt, canReset, missing: {string}, keepRep,
+--             startYen, boostsLost, runSeconds, unspent, count }
+-- missing entries: "unlock:sys.prestige", Requirements.missing strings (e.g. "run:rep.tier>=4"),
+--                  "run:yen.earned>=100000000", "legacy>=1"
+```
+
+`state.derived` (written in `derive`): `derived.reputation` = `Reputation.progress(...)`, `derived.boosts` =
+`Boosts.list(...)`, `derived.prestige` = `Prestige.preview(...)`. Clients may also call the pure functions directly.
+
+## 5. Modifiers
+
+Contributed:
+
+| Source | Key (kind) | Value |
+|---|---|---|
+| Reputation tier 2..6 (total at that tier) | `market.sellPrice` (pct) | .03 / .06 / .10 / .15 / .22 |
+| | `contracts.rewardMult` (pct) | .05 / .10 / .18 / .28 / .40 |
+| | `contracts.quality` (flat, **new key**, base 0) | 1 / 2 / 3 / 4 / 5 |
+| | `retail.salesRate` (pct) | – / .05 / .10 / .15 / .25 |
+| | `contracts.slots` (flat) | – / – / 1 / 1 / 2 |
+| Boost `growth` Spring Pasture | `cattle.growthRate` pct +0.5 | |
+| Boost `marbling` Golden Marbling | `cattle.marblingRate` pct +0.5 | |
+| Boost `sell` Festival Prices | `market.sellPrice` pct +0.25 | |
+| Boost `reputation` Word Spreads | `reputation.gain` pct +1.0 | |
+| Boost `care` Helping Hands | `care.power` pct +0.5, `care.cooldownMult` mult 0.5 | |
+| Boost `research` Late Night Study | `research.speed` pct +1.0 | |
+| Boost `feed` Harvest Surplus | `feed.costMult` mult 0.5 | |
+| Boost `genes` Lucky Genes | `breeding.mutationChance` flat +0.05, `breeding.geneBonus` flat +3 | |
+| Boost `praise` Neighbour's Praise (max 1 h) | `market.sellPrice` pct +0.05, `reputation.gain` pct +0.25 | |
+| Prestige perks | see §7 | |
+
+Consumed: `reputation.gain` (base 1), `boosts.duration` (**new**, base 1), `legacy.gain` (base 1),
+`prestige.keepRep` (**new**, flat, base 0, clamped 0..0.5), `prestige.startYen` (preview only; kernel applies it).
+
+## 6. Reputation sources
+
+* `Reputation.add` — Rewards (`rep`), Contracts deliveries (G4 should call `Reputation.add(state, n, "contract", ctx)`).
+* Grading events, handled inside Reputation (other groups must NOT also add rep for these):
+  `Market.CowSold` → `QUALITY_BASE[q] + 0.08*sqrt(total) + (A5 ? 25 : 0)`, reason `sale`;
+  `Processing.CowProcessed` → `QUALITY_BASE[q]*2 + bms + (A5 ? 25 : 0)`, reason `butchery`;
+  `QUALITY_BASE = {1,2,4,8,16}`, each event capped at 5000 before `reputation.gain`.
+
+## 7. Content shipped
+
+Tiers (`ReputationTiers.list[i]` = tier i; fields `id name icon desc points mods unlocks highlights`):
+`unknown` 0 · `local` 100 · `regional` 1,000 · `national` 10,000 (unlocks `sys.prestige`) · `international` 100,000 ·
+`legendary` 1,000,000. Other groups gate content on run stat `rep.tier` in their own `unlock` requirements.
+
+Boosts (`BoostDefs`: `id name icon desc color mods maxSeconds`; default maxSeconds 28,800):
+`growth marbling sell reputation care research feed genes praise`. Constants `MAX_GRANT_SECONDS = 604800`, `MIN_GRANT_SECONDS = 1`.
+
+Perks (`PrestigePerks.list`: `id name icon desc branch row col maxRank baseCost costStep mods flags requires`;
+`requires = {{ id, rank }}`; `mods = {{ key, kind, perRank? | byRank? }}`). Branches `husbandry commerce estate crown`.
+
+| id | effect per rank | max | cost r1 (+step) | requires |
+|---|---|---|---|---|
+| h_growth | cattle.growthRate +10% | 5 | 1 (+1) | – |
+| h_feed | feed.costMult −5% | 4 | 1 (+1) | – |
+| h_welfare | cattle.stressGain −8% | 5 | 1 (+1) | h_growth 1 |
+| h_marbling | cattle.marblingRate +8% | 5 | 2 (+1) | h_feed 1 |
+| h_calves | calf.priceMult −5% | 4 | 1 (+1) | h_growth 1 |
+| h_care | care.power +10% | 3 | 2 (+1) | h_welfare 1 |
+| h_health | cattle.healthRegen +10% | 3 | 2 (+1) | h_welfare 1 |
+| h_genes | breeding.geneBonus +1 flat | 3 | 3 (+2) | h_marbling 2 |
+| h_grading | grading.bmsBonus +0.25 flat | 4 | 4 (+2) | h_marbling 3, h_care 1 |
+| c_sell | market.sellPrice +5% | 5 | 1 (+1) | – |
+| c_rep | reputation.gain +10% | 5 | 1 (+1) | – |
+| c_auction | market.auctionPrice +6% | 3 | 2 (+1) | c_sell 1 |
+| c_cuts | market.cutPrice +6% | 3 | 2 (+1) | c_sell 1 |
+| c_keeprep | prestige.keepRep +0.10 flat | 5 | 2 (+1) | c_rep 2 |
+| c_contracts | contracts.rewardMult +8% | 3 | 2 (+1) | c_cuts 1 |
+| c_retail | retail.priceMult +6% | 3 | 3 (+1) | c_cuts 1 |
+| c_legacy | legacy.gain +10% | 5 | 3 (+2) | c_keeprep 1 |
+| e_startyen | prestige.startYen byRank 20k/100k/500k/2.5M/10M | 5 | 1 (+1) | – |
+| e_offline | offline.capSeconds +1800 flat | 4 | 1 (+1) | – |
+| e_pens | herd.capacity +1 flat | 3 | 2 (+2) | e_startyen 1 |
+| e_offeff | offline.efficiency +0.05 flat | 4 | 2 (+1) | e_offline 1 |
+| e_festival | boosts.duration +10% | 3 | 2 (+1) | e_offline 1 |
+| e_butchery | flag `perm.start.butchery` | 1 | 3 | e_pens 1 |
+| e_autofeed | auto.feed +0.5 flat | 1 | 3 | e_offeff 1 |
+| e_research | research.speed +10% | 3 | 2 (+1) | e_festival 1 |
+| e_office | flag `perm.start.sales_office` | 1 | 4 | e_butchery 1 |
+| e_autocare | auto.care +0.5 flat | 1 | 4 | e_autofeed 1 |
+| e_wages | staff.wageMult −8% | 3 | 2 (+1) | e_research 1 |
+| e_bunkhouse | flag `perm.start.bunkhouse` | 1 | 5 | e_office 1 |
+| e_lab | flag `perm.start.genetics_lab` | 1 | 6 | e_bunkhouse 1 |
+| x_founder | growth +15%, sellPrice +10%, legacy.gain +15%, flag `perm.founder` | 1 | 20 | h_grading 2, c_legacy 2, e_lab 1 |
+
+PrestigePerks constants: `LEGACY_SCALE 10`, `LEGACY_REF 1e9`, `LEGACY_EXP 0.2386`, `MIN_EARNINGS 1e8`,
+`POINTS_CAP 1e9`, `HISTORY_MAX 10`, `RESET_REQUIREMENT { run = { ["rep.tier"] = 4 } }`, `LEGACY_FLAG "perm.legacy"`,
+`branches`, `branchById`.
+
+## 8. Unlock flags
+
+Granted: `sys.prestige` (Reputation at tier ≥ 4; Prestige whenever `perm.legacy`), `perm.legacy` (first LP),
+`perm.start.butchery`, `perm.start.sales_office`, `perm.start.bunkhouse`, `perm.start.genetics_lab`, `perm.founder`
+(perks), any `reward.unlock` passed to `Rewards.grant`. Checked: `sys.prestige` (Reset).
+`perm.start.<facilityId>` must be honoured by Facilities (G5): the facility starts at level 1 for free in every run.
+
+## 9. Stats bumped
+
+`rep.points` (inc by points added; `Stats.max` to current points in init) · `rep.tier` (`Stats.max`) · `boosts.used`
+(+1 per successful `Boosts.add`, including Grant and reward boosts) · `prestige.count` · `legacy.earned` (reset LP and
+Legacy rewards) · `prestige.perks` (**new**, +1 per rank bought) · `yen.earned` (via `Wallet.earn` in Rewards).
+
+## 10. Screens / HUD notes (G9b, G12a)
+
+* HUD reputation chip: `Reputation.progress` or `state.derived.reputation`. Boost chips: `Boosts.list` or
+  `state.derived.boosts`. Legacy chip: `Prestige.points(state)`.
+* Prestige screen: tree from `Config.PrestigePerks` (`branch`, `row`, `col`), ranks from `Prestige.rank`,
+  cost from `Prestige.perkCost(def, rank + 1)`, lock reasons from `Prestige.canBuy`; reset panel from
+  `Prestige.preview` / command `Prestige.Preview`; must show `boostsLost`, `keepRep`, `startYen` before confirming
+  `Prestige.Reset { confirm = true }`.

@@ -1,0 +1,95 @@
+{
+  "id": "story_001_inheritance",
+  "title": "Grandpa left me two empty pens (part 1)",
+  "format": "story",
+  "pillar": "rags_to_ranch",
+  "hook": "Grandpa left me two empty pens.",
+  "music": "calm_koto",
+  "voice": { "name": "zira", "rate": 1.0 },
+  "captions": "word",
+  "_note": "Part 1 of a serialized arc; ends on a cliffhanger (her grade) that story_002 pays off. Numbers: start ¥3,000, first calf ~¥600, 1-star cycle ~3 min (GAME_FRAME 9).",
+  "post": {
+    "caption": "Wagyu Empire, part 1: I inherited a run-down hill ranch with two empty pens. Animated story, not gameplay. Made with code and AI tools.",
+    "hashtags": ["#wagyuempire", "#roblox", "#tycoon", "#wagyu", "#cowgame"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 3.2, "scene": "ranch_small", "time": "dawn",
+      "camera": { "move": "push_in", "target": "sign", "intensity": 0.6 },
+      "actors": [
+        { "id": "sign", "type": "signboard", "label": "Hill Ranch", "at": [0, -3] },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "walk", "path": [[-8, 6], [-2, 1]] }
+      ],
+      "narration": "Grandpa left me a ranch in the Mizuho hills.",
+      "overlay": [
+        { "kind": "bigText", "text": "TWO EMPTY PENS", "at": "top", "start": 0, "dur": 2.4 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.8 }
+      ],
+      "sfx": [{ "name": "whoosh", "at": 0 }]
+    },
+    {
+      "dur": 4.0, "scene": "ranch_small", "time": "dawn",
+      "camera": { "move": "pan_right", "intensity": 0.4 },
+      "actors": [
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "idle", "at": [-3, 2], "heading": 0 }
+      ],
+      "narration": "Two empty pens, a creaky gate, and three thousand yen.",
+      "overlay": [{ "kind": "badge", "text": "¥3,000 TO START", "at": "top", "start": 1.2 }],
+      "sfx": [{ "name": "coin", "at": 1.2 }]
+    },
+    {
+      "dur": 3.8, "scene": "ranch_small", "time": "day",
+      "camera": { "move": "follow", "target": "calf1", "intensity": 0.5 },
+      "actors": [
+        { "id": "calf1", "type": "cow", "coat": "black", "size": 0.5, "stars": 1, "action": "walk", "path": [[-6, 4], [0, 0]] },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "walk", "path": [[-8, 5], [-2, 1]] }
+      ],
+      "narration": "Six hundred yen got me one tiny black calf.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 3000, "to": 2400, "label": "wallet", "at": "top", "start": 0.6, "dur": 1.6 }],
+      "sfx": [{ "name": "moo", "at": 1.0 }]
+    },
+    {
+      "dur": 4.0, "scene": "barn_interior", "time": "day",
+      "camera": { "move": "push_in", "target": "calf1", "intensity": 0.7 },
+      "actors": [
+        { "id": "calf1", "type": "cow", "coat": "black", "size": 0.7, "stars": 1, "action": "happy", "at": [0, 0], "heading": 90 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "brush", "at": [-1.5, 0.5], "heading": 90 }
+      ],
+      "narration": "Every round I brushed her, fed her, and kept her calm.",
+      "overlay": [{ "kind": "bigText", "text": "CARE CHANGES THE GRADE", "at": "top", "start": 0.8 }],
+      "fx": [{ "kind": "hearts", "at": "calf1", "start": 1.0, "dur": 2.0 }]
+    },
+    {
+      "dur": 3.6, "scene": "ranch_small", "time": "sunset",
+      "camera": { "move": "orbit", "target": "cow1", "intensity": 0.5 },
+      "actors": [
+        { "id": "cow1", "type": "cow", "coat": "black", "size": 1.0, "stars": 1, "action": "graze", "at": [0, 0], "heading": 45 }
+      ],
+      "narration": "Three minutes later, she was fully grown.",
+      "overlay": [{ "kind": "progress", "label": "Finishing", "from": 0.3, "to": 1, "at": "top", "start": 0.2, "dur": 2.6 }],
+      "fx": [{ "kind": "sparkles", "at": "cow1", "start": 2.6, "dur": 1.0 }],
+      "sfx": [{ "name": "sparkle", "at": 2.6 }]
+    },
+    {
+      "dur": 4.0, "scene": "auction_hall", "time": "day",
+      "camera": { "move": "pull_out", "target": "cow1", "intensity": 0.5 },
+      "actors": [
+        { "id": "cow1", "type": "cow", "coat": "black", "size": 1.0, "stars": 1, "action": "idle", "at": [0, 0], "heading": 0 },
+        { "id": "judge", "type": "judge", "action": "point", "at": [3, -1], "heading": -60 },
+        { "id": "crowd", "type": "crowd", "count": 20, "action": "idle", "at": [0, 6] }
+      ],
+      "narration": "Tomorrow, the auction judges her. My first grade ever.",
+      "overlay": [{ "kind": "bigText", "text": "HER GRADE? PART 2", "at": "top", "start": 1.4 }],
+      "sfx": [{ "name": "drum", "at": 1.4 }]
+    },
+    {
+      "dur": 3.4, "scene": "title_card", "time": "day",
+      "actors": [],
+      "narration": "This is how my empire started.",
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    }
+  ]
+}

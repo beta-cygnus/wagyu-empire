@@ -1,0 +1,5 @@
+print(("2024-05-17"):match("(%d+)-(%d+)-(%d+)"))
+print(("abc123"):match("%a+"), ("abc123"):match("%d+"), ("abc"):match("%d"))
+print(("  trim me  "):match("^%s*(.-)%s*$") .. "|")
+print(("hello"):match("()ll()"))
+print(("name: Bob"):match("name:%s*(%a+)"))

@@ -1,0 +1,5 @@
+local counter = require("./req-004-shared-state/counter")
+local user = require("./req-004-shared-state/user")
+counter.inc()
+user.bump()
+print(counter.n, user.read())

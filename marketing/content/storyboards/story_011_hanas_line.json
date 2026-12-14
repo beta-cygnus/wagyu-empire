@@ -1,0 +1,106 @@
+{
+  "id": "story_011_hanas_line",
+  "title": "BMS 11. One step from perfect.",
+  "format": "story",
+  "pillar": "bloodline_lab",
+  "hook": "BMS 11. One step from perfect.",
+  "music": "triumphant",
+  "voice": { "name": "zira", "rate": 1.05 },
+  "captions": "word",
+  "_note": "Three-generation arc toward the BMS 12 line (GAME_FRAME 2 'days' loop). BMS 1..12; inside quality 5 the BMS 8->12 ladder runs x1 -> x2. 4-star well raised ~¥700k, so a BMS 11 A5 granddaughter at ¥1.3M is the right order. Cow name from a curated list (no free text).",
+  "post": {
+    "caption": "Wagyu Empire: grandmother BMS 8, daughter BMS 10, granddaughter BMS 11. Somewhere in this line is a 12. Animated story, not gameplay.",
+    "hashtags": ["#wagyuempire", "#roblox", "#wagyu", "#breeding", "#a5wagyu"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 3.2, "scene": "auction_hall", "time": "night",
+      "camera": { "move": "push_in", "target": "grand", "intensity": 0.7 },
+      "actors": [
+        { "id": "grand", "type": "cow", "coat": "black", "size": 1.2, "stars": 4, "accessory": "ribbon", "action": "happy", "at": [0, 0], "heading": 0 },
+        { "id": "crowd", "type": "crowd", "count": 40, "action": "cheer", "at": [0, 7] }
+      ],
+      "narration": "BMS eleven. One step from perfect.",
+      "overlay": [
+        { "kind": "bigText", "text": "BMS 11", "at": "top", "start": 0, "dur": 2.6 },
+        { "kind": "gradeStamp", "text": "A5", "at": "center", "start": 0.5 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.8 }
+      ],
+      "fx": [{ "kind": "confetti", "at": "grand", "start": 0.5, "dur": 2.6 }],
+      "sfx": [{ "name": "stamp", "at": 0.5 }, { "name": "cheer", "at": 0.8 }]
+    },
+    {
+      "dur": 3.6, "scene": "ranch_small", "time": "dawn",
+      "camera": { "move": "orbit", "target": "hana", "intensity": 0.4 },
+      "actors": [
+        { "id": "hana", "type": "cow", "coat": "black", "size": 1.0, "stars": 3, "accessory": "bell", "action": "graze", "at": [0, 0], "heading": 30 }
+      ],
+      "narration": "It started with her grandmother, Hana. BMS eight.",
+      "overlay": [{ "kind": "lowerThird", "text": "Hana", "sub": "Generation 1, BMS 8", "at": "bottom", "start": 0.6 }],
+      "sfx": [{ "name": "moo", "at": 1.2 }]
+    },
+    {
+      "dur": 3.4, "scene": "lab", "time": "day",
+      "camera": { "move": "pan_right", "intensity": 0.4 },
+      "actors": [
+        { "id": "hana", "type": "cow", "coat": "black", "size": 1.0, "stars": 3, "accessory": "bell", "action": "idle", "at": [-2, 0], "heading": 60 },
+        { "id": "me", "type": "rancher", "outfit": "washi", "hat": "straw", "action": "point", "at": [2, 1], "heading": -120 }
+      ],
+      "narration": "I paired her with my best sire straw, for marbling.",
+      "overlay": [{ "kind": "badge", "text": "BRED FOR MARBLING", "at": "top", "start": 0.8 }],
+      "sfx": [{ "name": "click", "at": 0.8 }]
+    },
+    {
+      "dur": 3.2, "scene": "barn_interior", "time": "day",
+      "camera": { "move": "push_in", "target": "daughter", "intensity": 0.5 },
+      "actors": [
+        { "id": "daughter", "type": "cow", "coat": "black", "size": 1.0, "stars": 4, "action": "eat", "at": [0, 0], "heading": 90 }
+      ],
+      "narration": "Her daughter reached BMS ten.",
+      "overlay": [{ "kind": "counter", "from": 8, "to": 10, "prefix": "BMS ", "at": "center", "start": 0.4, "dur": 1.4 }],
+      "sfx": [{ "name": "sparkle", "at": 1.8 }]
+    },
+    {
+      "dur": 3.4, "scene": "ranch_small", "time": "sunset",
+      "camera": { "move": "follow", "target": "grand", "intensity": 0.4 },
+      "actors": [
+        { "id": "grand", "type": "cow", "coat": "black", "size": 0.6, "stars": 4, "action": "walk", "path": [[-5, 2], [1, 0]] },
+        { "id": "daughter", "type": "cow", "coat": "black", "size": 1.0, "stars": 4, "action": "walk", "path": [[-6, 3], [-1, 1]] }
+      ],
+      "narration": "Then the granddaughter. Same plan. Brushed every single day.",
+      "overlay": [{ "kind": "badge", "text": "GENERATION 3", "at": "top", "start": 0.3 }],
+      "fx": [{ "kind": "hearts", "at": "grand", "start": 1.0, "dur": 1.6 }]
+    },
+    {
+      "dur": 3.6, "scene": "auction_hall", "time": "night",
+      "camera": { "move": "pull_out", "target": "me", "intensity": 0.5 },
+      "actors": [
+        { "id": "me", "type": "rancher", "outfit": "washi", "hat": "straw", "action": "cheer", "at": [0, 1], "heading": 180 },
+        { "id": "grand", "type": "cow", "coat": "black", "size": 1.2, "stars": 4, "accessory": "ribbon", "action": "idle", "at": [2.5, -1], "heading": -60 }
+      ],
+      "narration": "A5, BMS eleven. Over a million yen.",
+      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 0, "to": 1300000, "compact": true, "label": "her sale", "at": "center", "start": 0.4, "dur": 1.8 }],
+      "fx": [{ "kind": "coins", "at": "me", "start": 0.4, "dur": 1.8 }],
+      "sfx": [{ "name": "coin", "at": 2.2 }]
+    },
+    {
+      "dur": 3.4, "scene": "ranch_small", "time": "sunset",
+      "camera": { "move": "crane_up", "target": "calf", "intensity": 0.6 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "black", "size": 0.5, "stars": 4, "action": "happy", "at": [0, 0], "heading": 0 },
+        { "id": "me", "type": "rancher", "outfit": "washi", "hat": "straw", "action": "idle", "at": [-2, 1], "heading": 60 }
+      ],
+      "narration": "Somewhere in this line, there's a twelve.",
+      "overlay": [{ "kind": "bigText", "text": "NEXT: BMS 12", "at": "top", "start": 0.6 }]
+    },
+    {
+      "dur": 3.0, "scene": "title_card", "time": "night",
+      "actors": [],
+      "narration": "Hana's line isn't finished.",
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+# G5 Investment — Facilities, Staff, Research (AS-BUILT)
+
+Files: `src/shared/Core/Systems/{Facilities,Staff,Research}.luau` (layer L2),
+`src/shared/Config/{Facilities,StaffRoles,ResearchTree}.luau`, `tests/specs/{Facilities,Staff,Research}.spec.luau`.
+All three systems read config via `ctx.config.<Module>`; exported query functions are safe on any state
+(missing slice => 0 / false). Error codes are the kernel strings; handlers return `(false, code, detail?)`.
+
+## 1. Facilities (`state.facilities`)
+
+```lua
+state.facilities = { levels = { [facilityId] = integer 1..maxLevel } }   -- absent = 0 (not built)
+```
+
+| Export | Signature | Notes |
+|---|---|---|
+| `Facilities.level` | `(state, facilityId) -> number` | 0 when not built |
+| `Facilities.maxLevel` | `(config, facilityId) -> number` | config = aggregator **or** `Config.Facilities`; 0 for unknown id |
+| `Facilities.visualTier` | `(state, facilityId) -> number` | 0..4 from the level entry; **0 also when unbuilt** (use `level > 0`) |
+| `Facilities.nextCost` | `(state, facilityId, config) -> number?` | nil when maxed / unknown |
+| `Facilities.totalLevels` | `(state) -> number` | sum of all levels |
+
+**Command** `Facilities.Upgrade { facilityId: string }` — builds (0→1) or levels up by one.
+Result `{ facilityId, level, cost }`. Errors in check order: `BadArgs` (args not a table, id not a 1..64-char
+string), `NotFound`, `Locked` (detail `{"unlock:sys.facilities"}`), `Limit` (maxed), `Requirements` (detail =
+`Requirements.missing` list), `InsufficientFunds` (detail = cost).
+
+**Gate** `sys.facilities`: granted in `init`/`step` when run stat `cows.sold >= 1` (or any facility is built),
+and on event `Market.CowSold`.
+
+**On upgrade**: `Wallet.spend(cost, "facility.<id>")`; first build: `Stats.inc facilities.built`, grant
+`facility.<id>`; always `Stats.inc facilities.levels` (+1 per level bought), `Stats.max facility.<id>`
+(level), grant the level's `unlocks`, `Mods.invalidate`. `init` re-grants `facility.<id>`, every reached
+level's flags and the `facility.<id>` stat (old saves). `onPrestige`: `levels = {}`.
+
+**Event** `Facilities.Upgraded { facilityId, level, name, cost, built: boolean (true on 0→1), visualTier, unlocks: {string} }`
+
+**Config shape** (`Config.Facilities`): `list`, `byId`, `MOD_LABELS[key] = {label, unit}`, `UNLOCK_TEXT[flag]`,
+`GATE_STAT = "cows.sold"`, `GATE_FLAG = "sys.facilities"`, `describeMod(ModEntry) -> string` (pure text helper).
+Entry `{ id, name, icon, desc, order, maxLevel, baseCost, growth, levels }`; level
+`{ level, cost, requirement: Requirement?, visualTier 0..4, name, desc, mods: {ModEntry}, unlocks: {string} }`.
+`ModEntry = { key, kind: "flat"|"pct"|"mult", value }`; a level's `mods` are **cumulative totals** at that
+level. Cost(n) = `nice(baseCost * growth^(n-1))` (2 significant digits). visualTier = `floor((n-1)*5/maxLevel)`.
+
+| id | name (level names) | max | base ¥ | growth | grants @L1 | effects (cumulative at max) | requirements |
+|---|---|---|---|---|---|---|---|
+| `pens` | Pens | 14 | 1,500 | 1.6 | – | `herd.capacity` +2/level (+28) | L5 cows.finished≥12, L8 ≥40, L11 ≥120, L13 ≥300 |
+| `barn` | Barn | 12 | 2,500 | 1.6 | – | `cattle.stressGain` −3.5%/lv, `cattle.stressDecay` +6%/lv, `cattle.healthRegen` +6%/lv from L2 | L7 cows.finished≥30 |
+| `feed_mill` | Feed Mill | 12 | 3,000 | 1.6 | – | `feed.costMult` −3%/lv, `cattle.marblingRate` +1.5%/lv from L2, `cattle.growthRate` +1%/lv from L3 | L7 cows.finished≥30 |
+| `butchery` | Butchery | 10 | 30,000 | 1.6 | `sys.processing` | `processing.slots` +1 at L3/6/9, `processing.speed` +10%/lv from L2, `processing.yield` +1%/lv from L2 | L1 cows.finished≥4 |
+| `cold_storage` | Cold Storage | 12 | 20,000 | 1.6 | – | `inventory.capacityKg` +500/lv and +1000 at L4/8/12 (9,000 at L12), `aging.speed` +8%/lv from L2, `aging.bonus` +3%/lv from L3 | L1 facility.butchery≥1 |
+| `sales_office` | Sales Office | 8 | 60,000 | 1.6 | `sys.contracts` | `contracts.slots` +1 at L2/4/6/8, `contracts.rewardMult` +4%/lv from L2 | L1 facility.butchery≥1 |
+| `bunkhouse` | Bunkhouse | 10 | 150,000 | 1.6 | `sys.staff` | `staff.efficiency` +2%/lv from L2; level sets staff caps (§2) | L1 facility.sales_office≥1 |
+| `genetics_lab` | Genetics Lab | 8 | 250,000 | 1.6 | `sys.breeding` | `breeding.slots` +1 at L3/6, `breeding.speed` +8%/lv from L2, `breeding.mutationChance` +0.004/lv from L2, `breeding.geneBonus` +1 at L4/7 | L1 facility.bunkhouse≥1, rep.tier≥2 |
+| `research_institute` | Research Institute | 8 | 600,000 | 1.6 | `sys.research` | `research.speed` +10%/lv from L2, `research.slots` +1 at L4/8 | L1 facility.genetics_lab≥1, rep.tier≥3 |
+| `farm_shop` | Farm Stall → Farm Shop → Steakhouse (L5) → Grand / Flagship Steakhouse | 8 | 6,000,000 | 1.55 | `sys.retail` | `retail.salesRate` +12%/lv from L2, `retail.priceMult` +4%/lv from L2 and +10% at L5 | L1 facility.research_institute≥1, rep.tier≥4; L5 facility.cold_storage≥6 |
+| `ranch_house` | Ranch House | 8 | 5,000 | 1.6 | – | `offline.capSeconds` +1800/lv (+4 h), `offline.efficiency` +0.02/lv from L2 (flat), `care.cooldownMult` −3%/lv | – |
+
+Level names come from five tier names per facility (e.g. Pens: Rope Paddock, Timber Pens, Covered Pens, Stone
+Yards, Grand Pastures). Feed Mill levels 1–4 are what G1 `Feeds[].unlock` keys on.
+
+**derived** `state.derived.facilities = { unlocked, order: {id}, built, totalLevels, upgradable, byId }`,
+`byId[id] = { id, icon, desc, level, maxLevel, maxed, built, name (current level name or base), baseName,
+visualTier, effects: {string}, canAfford, requirementsMet, missing: {string}, canUpgrade,
+[nextLevel, nextCost, nextName, nextDesc, nextEffects: {string}] (absent when maxed) }`.
+
+## 2. Staff (`state.staff`)
+
+```lua
+state.staff = { roles = { [roleId] = { count: int >= 0, level: int 1..5 } },
+                idle: boolean, owed: number (fractional wage yen), eff: number (cached staff.efficiency),
+                wagesPaid: number (this run) }
+```
+
+| Export | Signature |
+|---|---|
+| `Staff.count` | `(state, roleId) -> number` |
+| `Staff.level` | `(state, roleId) -> number` (1 when never hired) |
+| `Staff.total` | `(state) -> number` |
+| `Staff.isIdle` | `(state) -> boolean` |
+| `Staff.cap` | `(state, roleId, config) -> number` = `min(maxCount, capBase + floor((bunkhouseLevel-1)/capEvery))`, 0 without a Bunkhouse |
+| `Staff.hireCost` | `(state, roleId, config) -> number?` = `nice(hireCost * 1.6^count)` |
+| `Staff.trainCost` | `(state, roleId, config) -> number?` = `nice(hireCost * TRAIN_COST[level])`, nil at max |
+| `Staff.wagePerMin` | `(state, config) -> number` = Σ `wage * WAGE_BY_LEVEL[level] * count` × `max(0.25, staff.wageMult)` |
+
+Commands (all args `{ roleId: string }`):
+
+| Command | Result | Errors (in order) |
+|---|---|---|
+| `Staff.Hire` | `{ roleId, count, cost }` | `BadArgs`, `NotFound`, `Locked` (sys.staff), `Requirements` (detail list), `Full` (detail = cap), `InsufficientFunds` |
+| `Staff.Train` | `{ roleId, level, cost }` | `BadArgs`, `NotFound`, `Locked`, `Invalid` ("noStaff"), `Limit`, `InsufficientFunds` |
+| `Staff.Dismiss` | `{ roleId, count }` | `BadArgs`, `NotFound`, `Invalid` ("noStaff"); no refund, training level kept |
+
+Stats: `staff.hired` (+1 per hire), `staff.trained` (+1 per training, new key). Events:
+`Staff.Hired { roleId, name, count, cost }`, `Staff.Trained { roleId, name, level, cost }`,
+`Staff.Dismissed { roleId, name, count }`, `Staff.WentIdle { wagePerMin, resumeAt }`, `Staff.Resumed { wagePerMin }`.
+
+**Wages** (step, any dt): `owed += wagePerMin/60*dt`; whole yen are charged with `Wallet.spend(..., "staff.wages")`.
+If the wallet cannot cover it: `idle = true`, `owed = 0`, modifiers off (no debt, never negative). While idle
+nothing accrues; staff resume once the balance ≥ `ceil(wagePerMin * RESUME_MINUTES(1))`.
+**Contribution** (not idle): per role `perStaff.value * count * STRENGTH_BY_LEVEL[level] * eff`
+(`staff.efficiency` entries are not scaled by eff). `eff = clamp(Mods.get("staff.efficiency",1), 0.25, 3)`,
+refreshed in step (invalidates when it changes). `onPrestige`: slice reset.
+
+| roleId | name | hire ¥ | wage ¥/min | max | capBase/capEvery | requirement | per staff (×strength) |
+|---|---|---|---|---|---|---|---|
+| `ranch_hand` | Ranch Hand | 20,000 | 500 | 4 | 1/3 | – | `auto.feed` +1 flat, `feed.costMult` −3%, `cattle.growthRate` +2% |
+| `groomer` | Groomer | 50,000 | 1,200 | 4 | 1/3 | – | `auto.care` +0.1 flat, `cattle.stressDecay` +4% |
+| `vet` | Veterinarian | 40,000 | 900 | 3 | 1/4 | – | `cattle.healthRegen` +12%, `cattle.stressGain` −3% |
+| `butcher` | Butcher | 100,000 | 2,000 | 3 | 1/4 | run facility.butchery≥1 | `auto.process` +1 flat, `processing.speed` +10% |
+| `sales_agent` | Sales Agent | 80,000 | 1,800 | 3 | 1/4 | – | `auto.sell` +1 flat, `market.auctionPrice` +2% |
+| `delivery_driver` | Delivery Driver | 120,000 | 2,200 | 3 | 1/4 | run facility.sales_office≥1 | `auto.deliver` +1 flat, `contracts.rewardMult` +3% |
+| `ranch_manager` | Ranch Manager | 350,000 | 5,000 | 2 | 1/5 | run facility.bunkhouse≥3 | `staff.efficiency` +10%, `staff.wageMult` −6% |
+
+Constants: `MAX_LEVEL 5`, `HIRE_GROWTH 1.6`, `TRAIN_COST {1.5,3,6,12}`, `WAGE_BY_LEVEL {1,1.5,2.2,3.2,4.5}`,
+`STRENGTH_BY_LEVEL {1,1.2,1.4,1.6,1.8}`, `RESUME_MINUTES 1`, `MIN_WAGE_MULT 0.25`, `MIN/MAX_EFFICIENCY 0.25/3`.
+Automation strengths: `auto.feed/sell/process/deliver` ≈ staff-equivalents (≥1 per member; on when > 0);
+`auto.care` ≈ 0..1 scale where a full trained crew is ≈0.7–1.0 (consumers should clamp at 1).
+
+**derived** `state.derived.staff = { unlocked, idle, wagePerMin, wageMult, efficiency, resumeAt (0 unless idle),
+total, bunkhouseLevel, wagesPaid, order: {roleId}, byId, effects: {string} (all active staff effects) }`,
+`byId[id] = { id, name, icon, desc, count, cap, maxCount, level, maxLevel, full, wageEach, wagePerMin,
+perStaffEffects: {string}, requirementsMet, missing, canAffordHire, canHire, [hireCost], canTrain, [trainCost] }`.
+
+## 3. Research (`state.research`)
+
+```lua
+state.research = { done = { [techId] = true },
+                   queue = { { id: string, progress: number (research-seconds), paid: number } } }  -- <= QUEUE_MAX (5)
+```
+
+| Export | Signature |
+|---|---|
+| `Research.isDone` | `(state, techId) -> boolean` |
+| `Research.isQueued` | `(state, techId) -> boolean` |
+| `Research.completedCount` | `(state) -> number` |
+| `Research.slots` | `(state, config) -> number` = `clamp(floor(Mods.get("research.slots", 1)), 1, 4)` |
+| `Research.speed` | `(state, config) -> number` = `max(0.1, Mods.get("research.speed", 1))` |
+
+Commands (args `{ techId: string }`):
+
+| Command | Result | Errors (in order) |
+|---|---|---|
+| `Research.Start` | `{ techId, position, cost }` (pays now) | `BadArgs`, `NotFound`, `Locked` (sys.research), `Invalid` ("done"), `Busy` ("queued"), `Full` (detail = QUEUE_MAX), `Requirements` (detail: `"tech:<id>"` for prereqs neither done nor queued + `Requirements.missing`), `InsufficientFunds` |
+| `Research.Cancel` | `{ techId, cancelled: {techId}, refund }` | `BadArgs`, `NotFound` ("notQueued") |
+| `Research.Prioritize` | `{ techId, position = 1 }` | `BadArgs`, `NotFound` ("notQueued") |
+
+**Progress**: the first `slots` queue entries whose prereqs are all **done** progress together at `speed`;
+blocked entries wait. Step jumps completion-to-completion inside dt (exact for any dt). **Completion**:
+`done[id] = true`, grant `tech.<id>` (+ entry `unlocks`), `Stats.inc research.completed`, `Mods.invalidate`,
+event `Research.Completed { techId, name, branch, tier }`. **Cancel refund**: 100% of `paid` if `progress == 0`,
+else 50%; queued techs depending (transitively) on a cancelled one are cancelled too, each by the same rule.
+Refunds credit the wallet without counting as income (via `Wallet.refund` if the kernel adds it; until then
+`state.wallet.yen` is credited directly and `yen.spent` reduced). Events `Research.Queued { techId, name,
+position, cost }`, `Research.Cancelled { techId, name, cancelled, refund }`. `onPrestige`: slice reset.
+
+**Config** (`Config.ResearchTree`): `list`, `byId`, `branches {id,name,icon,desc,order}`, `branchById`,
+`TIER_COST {120k,300k,750k,2M,5M,12M,30M,75M}`, `TIER_DURATION {90,150,240,360,540,780,1080,1500}` s,
+`QUEUE_MAX 5`, `MAX_SLOTS 4`, `BASE_SLOTS 1`, `MIN_SPEED 0.1`, `CANCEL_REFUND_UNSTARTED 1`, `CANCEL_REFUND_STARTED 0.5`.
+Tech `{ id, name, icon, desc, branch, tier, cost, duration, prereqs: {id}, requirement, mods: {ModEntry}, unlocks }`.
+Tier t: prereq = previous tier of the branch; requirement `run facility.research_institute >= ceil(t/2)`.
+
+| tier | husbandry | nutrition | craft | commerce |
+|---|---|---|---|---|
+| 1 | `hus_gentle_handling` stressGain −10% | `nut_feed_ratios` feed.costMult −8% | `cra_knife_skills` processing.speed +15% | `com_auction_savvy` auctionPrice +5% |
+| 2 | `hus_pasture_rotation` growthRate +8% | `nut_rice_straw` marblingRate +6% | `cra_carcass_mapping` processing.yield +3% | `com_brand_story` reputation.gain +10% |
+| 3 | `hus_calf_scouting` calf.offerSlots +1, calf.qualityBonus +0.05 | `nut_mineral_licks` healthRegen +10%, growthRate +5% | `cra_cold_chain` inventory.capacityKg +1000 | `com_restaurant_network` contracts.slots +1, rewardMult +5% |
+| 4 | `hus_extended_pens` herd.capacity +2 | `nut_fermented_feed` feed.costMult −10%, marblingRate +6% | `cra_dry_aging_rooms` aging.speed +20% | `com_fair_wages` staff.efficiency +10%, staff.wageMult −10% |
+| 5 | `hus_herd_health` healthRegen +20%, stressDecay +15% | `nut_slow_finishing` marblingRate +10% | `cra_second_line` processing.slots +1 | `com_market_timing` market.saturationMult −15% |
+| 6 | `hus_selective_breeding` breeding.geneBonus +2, breeding.speed +15% | `nut_brewers_mash` stressDecay +15%, marblingRate +6% | `cra_koji_aging` aging.bonus +10% | `com_shop_displays` (+`cra_cold_chain`) retail.salesRate +15%, priceMult +5% |
+| 7 | `hus_bloodline_records` mutationChance +0.01, calf.qualityBonus +0.05 | `nut_precision_rations` feed.costMult −12%, growthRate +8% | `cra_master_cutter` processing.yield +4%, grading.yieldBonus +2 | `com_export_license` market.sellPrice +6% |
+| 8 | `hus_master_stockman` herd.capacity +4, care.power +15% | `nut_master_ration` (+`hus_herd_health`) grading.bmsBonus +1 | `cra_artisan_house` (+`com_market_timing`) market.cutPrice +10% | `com_global_brand` (+`hus_master_stockman`) sellPrice +8%, reputation.gain +15% |
+
+All pct entries are kind `pct`; capacities/slots/bonuses are `flat`.
+
+**derived** `state.derived.research = { unlocked, speed, slots, queueMax, queueFull, completed, total,
+branches: {branchId}, activeEffects: {string}, queue, techs }`; `queue[i] = { id, name, icon, position, progress,
+duration, pct 0..1, active, blocked, refund, [eta seconds when active] }`; `techs[id] = { id, status:
+"done"|"queued"|"available"|"locked", cost, duration, effDuration, effects: {string}, missing: {string},
+canStart, [canAfford] }` ("available" = could be queued now, ignoring money).
+
+## 4. Cross-group summary
+
+* **Mods contributed**: every key in the tables above. New key used: none (all from GAME_FRAME §6).
+* **Mods consumed**: `staff.wageMult`, `staff.efficiency` (Staff), `research.speed`, `research.slots` (Research).
+* **Flags granted**: `sys.facilities`, `facility.<id>`, `sys.processing|contracts|staff|breeding|research|retail`,
+  `tech.<id>`. **Checked**: `sys.facilities`, `sys.staff`, `sys.research`.
+* **Stats bumped**: `facilities.built`, `facilities.levels`, `facility.<id>` (max), `staff.hired`,
+  `staff.trained`, `research.completed`. **Read**: run `cows.sold`, `cows.finished`, `rep.tier`, `facility.<id>`.
+* **Events consumed**: `Market.CowSold` (Facilities gate).
+* Balance intent: an upgrade's price sits around 3–8 minutes of income at the stage it is usually bought
+  (GAME_FRAME §9); first wages ≈ ¥500–1,200/min against ≈ ¥60k/min income at the 60-minute mark.

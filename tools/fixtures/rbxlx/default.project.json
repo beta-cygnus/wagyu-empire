@@ -1,0 +1,5 @@
+{"name":"Fix","tree":{"$className":"DataModel",
+ "ReplicatedStorage":{"Shared":{"$path":"src/shared"}},
+ "ServerScriptService":{"Server":{"$path":"src/server"},"Loose":{"$path":"src/missing"}},
+ "StarterPlayer":{"StarterPlayerScripts":{"Client":{"$path":"src/client"}}},
+ "Workspace":{"$properties":{"FilteringEnabled":true,"Gravity":196.2,"Note":"a<b&c","Bad":[1,2]}}}}

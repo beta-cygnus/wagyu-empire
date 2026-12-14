@@ -1,0 +1,113 @@
+{
+  "id": "story_003_chasing_a5",
+  "title": "Eighty minutes chasing one stamp",
+  "format": "story",
+  "pillar": "rags_to_ranch",
+  "hook": "Eighty minutes chasing one stamp: A5.",
+  "music": "tension_build",
+  "voice": { "name": "david", "rate": 1.0 },
+  "captions": "word",
+  "_note": "Ladder A3 -> A4 -> A5. GAME_FRAME 9: first A4 ~30 min, first A5 in the 60-90 min window; 3-star cycle ~8 min; 3-star well raised ~¥100k (A5 premium -> ¥128k plausible). Quality = min of four sub-scores, so A5 needs 5/5/5/5. A5 triggers gold confetti and a server-wide shout (GAME_FRAME 11).",
+  "post": {
+    "caption": "Wagyu Empire: A3, then A4, then eighty minutes in, the stamp I wanted. Animated story, not gameplay. Made with code and AI tools.",
+    "hashtags": ["#wagyuempire", "#roblox", "#wagyu", "#a5wagyu", "#tycoon"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 3.0, "scene": "auction_hall", "time": "night",
+      "camera": { "move": "push_in", "target": "cow1", "intensity": 0.6 },
+      "actors": [
+        { "id": "cow1", "type": "cow", "coat": "black", "size": 1.0, "stars": 2, "action": "idle", "at": [0, 0], "heading": 10 },
+        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "cap", "action": "idle", "at": [-3, 1], "heading": 60 }
+      ],
+      "narration": "Thirty minutes in, my best cow was A3.",
+      "overlay": [
+        { "kind": "bigText", "text": "CHASING A5", "at": "top", "start": 0, "dur": 2.2 },
+        { "kind": "gradeStamp", "text": "A3", "at": "center", "start": 0.8 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.6 }
+      ],
+      "sfx": [{ "name": "stamp", "at": 0.8 }]
+    },
+    {
+      "dur": 3.4, "scene": "barn_interior", "time": "day",
+      "camera": { "move": "pan_left", "intensity": 0.4 },
+      "actors": [
+        { "id": "cow2", "type": "cow", "coat": "black", "size": 0.9, "stars": 2, "action": "eat", "at": [1, 0], "heading": 90 },
+        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "cap", "action": "carry", "path": [[-5, 1], [-1, 0.5]] }
+      ],
+      "narration": "So I switched to a richer feed plan.",
+      "overlay": [{ "kind": "badge", "text": "RICHER FEED PLAN", "at": "top", "start": 0.6 }]
+    },
+    {
+      "dur": 3.6, "scene": "auction_hall", "time": "day",
+      "camera": { "move": "push_in", "target": "cow2", "intensity": 0.5 },
+      "actors": [
+        { "id": "cow2", "type": "cow", "coat": "black", "size": 1.0, "stars": 2, "action": "idle", "at": [0, 0], "heading": 0 },
+        { "id": "judge", "type": "judge", "action": "point", "at": [3, -1], "heading": -60 }
+      ],
+      "narration": "A4. Close. But firmness held her back.",
+      "overlay": [
+        { "kind": "gradeStamp", "text": "A4", "at": "center", "start": 0.3 },
+        { "kind": "badge", "text": "FIRMNESS: 4 OF 5", "at": "bottom", "start": 1.6 }
+      ],
+      "sfx": [{ "name": "stamp", "at": 0.3 }]
+    },
+    {
+      "dur": 4.2, "scene": "ranch_small", "time": "dawn",
+      "camera": { "move": "follow", "target": "star", "intensity": 0.5 },
+      "actors": [
+        { "id": "star", "type": "cow", "coat": "black", "size": 0.6, "stars": 3, "action": "walk", "path": [[-5, 3], [1, 0]] },
+        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "cap", "action": "walk", "path": [[-7, 4], [-1, 1]] }
+      ],
+      "narration": "Next: a three-star calf. Brushed every round. Never stressed.",
+      "overlay": [{ "kind": "progress", "label": "Calm", "from": 0.5, "to": 0.95, "at": "top", "start": 0.6, "dur": 3.0 }],
+      "fx": [{ "kind": "hearts", "at": "star", "start": 1.5, "dur": 1.5 }]
+    },
+    {
+      "dur": 3.6, "scene": "ranch_small", "time": "day",
+      "camera": { "move": "orbit", "target": "star", "intensity": 0.6 },
+      "actors": [
+        { "id": "star", "type": "cow", "coat": "black", "size": 1.1, "stars": 3, "action": "happy", "at": [0, 0], "heading": 0 },
+        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "cap", "action": "brush", "at": [-1.5, 0.3], "heading": 90 }
+      ],
+      "narration": "Eight minutes of care. I barely left the pen.",
+      "overlay": [{ "kind": "progress", "label": "Finishing", "from": 0, "to": 1, "at": "top", "start": 0.2, "dur": 3.0 }]
+    },
+    {
+      "dur": 4.0, "scene": "auction_hall", "time": "night",
+      "camera": { "move": "push_in", "target": "star", "intensity": 0.9 },
+      "actors": [
+        { "id": "star", "type": "cow", "coat": "black", "size": 1.1, "stars": 3, "action": "idle", "at": [0, 0], "heading": 0 },
+        { "id": "judge", "type": "judge", "action": "idle", "at": [3, -1], "heading": -60 }
+      ],
+      "narration": "Marbling, five. Color, five. Firmness, five. Fat, five.",
+      "overlay": [{ "kind": "bigText", "text": "FIVE. FIVE. FIVE. FIVE.", "at": "top", "start": 0.4 }],
+      "sfx": [{ "name": "drum", "at": 0.4 }, { "name": "drum", "at": 1.4 }, { "name": "drum", "at": 2.4 }, { "name": "drum", "at": 3.4 }]
+    },
+    {
+      "dur": 4.0, "scene": "auction_hall", "time": "night",
+      "camera": { "move": "shake", "target": "star", "intensity": 0.4 },
+      "actors": [
+        { "id": "star", "type": "cow", "coat": "black", "size": 1.1, "stars": 3, "accessory": "ribbon", "action": "moo", "at": [0, 0], "heading": 0 },
+        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "cap", "action": "cheer", "at": [-3, 1], "heading": 60 },
+        { "id": "crowd", "type": "crowd", "count": 40, "action": "cheer", "at": [0, 6] }
+      ],
+      "narration": "A5. The whole server saw it.",
+      "overlay": [
+        { "kind": "gradeStamp", "text": "A5", "at": "center", "start": 0.2 },
+        { "kind": "counter", "prefix": "¥", "from": 0, "to": 128000, "label": "sale", "at": "bottom", "start": 1.2, "dur": 1.6 }
+      ],
+      "fx": [{ "kind": "confetti", "at": "star", "start": 0.3, "dur": 3.0 }, { "kind": "coins", "at": "me", "start": 1.2, "dur": 1.6 }],
+      "sfx": [{ "name": "stamp", "at": 0.2 }, { "name": "cheer", "at": 0.5 }, { "name": "coin", "at": 2.8 }]
+    },
+    {
+      "dur": 3.0, "scene": "title_card", "time": "night",
+      "actors": [],
+      "narration": "Eighty minutes. Worth every one.",
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    }
+  ]
+}

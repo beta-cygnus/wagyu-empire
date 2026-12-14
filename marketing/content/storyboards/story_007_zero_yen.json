@@ -1,0 +1,95 @@
+{
+  "id": "story_007_zero_yen",
+  "title": "I hit zero yen. Then this.",
+  "format": "story",
+  "pillar": "rags_to_ranch",
+  "hook": "I hit zero yen. Then this.",
+  "music": "lofi_farm",
+  "voice": { "name": "none", "rate": 1.0 },
+  "captions": "line",
+  "_note": "Captions-only. GAME_FRAME 9 'no dead ends and no debt': at zero yen cattle fall back to free pasture grass (slow growth, no marbling), a free starter calf offer always exists. Shows the game is forgiving without promising anything paid.",
+  "post": {
+    "caption": "Wagyu Empire: I upgraded too fast and hit zero yen. The ranch has no debt and no dead ends. Animated story, not gameplay. Made with code and AI tools.",
+    "hashtags": ["#wagyuempire", "#roblox", "#tycoon", "#cowgame", "#farming"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 3.0, "scene": "ranch_small", "time": "night",
+      "camera": { "move": "shake", "target": "me", "intensity": 0.3 },
+      "actors": [
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "cap", "action": "shocked", "at": [0, 1], "heading": 180 }
+      ],
+      "narration": "I upgraded too fast. Zero yen.",
+      "overlay": [
+        { "kind": "bigText", "text": "ZERO YEN", "at": "top", "start": 0, "dur": 2.4 },
+        { "kind": "counter", "prefix": "¥", "from": 1200, "to": 0, "label": "wallet", "at": "center", "start": 0.3, "dur": 1.2 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.6 }
+      ],
+      "sfx": [{ "name": "drum", "at": 0.3 }]
+    },
+    {
+      "dur": 3.4, "scene": "ranch_small", "time": "night",
+      "camera": { "move": "pan_right", "intensity": 0.3 },
+      "actors": [
+        { "id": "c1", "type": "cow", "coat": "black", "size": 0.9, "stars": 2, "action": "graze", "at": [-2, 0], "heading": 30 },
+        { "id": "c2", "type": "cow", "coat": "brown", "size": 0.8, "stars": 1, "action": "graze", "at": [2, -1], "heading": 120 }
+      ],
+      "narration": "No feed money. So the cows went back to free pasture grass.",
+      "overlay": [{ "kind": "badge", "text": "FREE PASTURE GRASS", "at": "top", "start": 0.5 }]
+    },
+    {
+      "dur": 3.2, "scene": "ranch_small", "time": "dawn",
+      "camera": { "move": "orbit", "target": "c1", "intensity": 0.4 },
+      "actors": [
+        { "id": "c1", "type": "cow", "coat": "black", "size": 1.0, "stars": 2, "action": "eat", "at": [0, 0], "heading": 60 }
+      ],
+      "narration": "They still grew. Slowly. No marbling. But no debt.",
+      "overlay": [{ "kind": "progress", "label": "Growth, slow", "from": 0.4, "to": 0.55, "at": "top", "start": 0.3, "dur": 2.6 }]
+    },
+    {
+      "dur": 3.0, "scene": "town", "time": "day",
+      "camera": { "move": "push_in", "target": "sign", "intensity": 0.5 },
+      "actors": [
+        { "id": "sign", "type": "signboard", "label": "Calf Market", "at": [0, -2] },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "cap", "action": "walk", "path": [[-6, 4], [-1, 0]] }
+      ],
+      "narration": "And the calf market always has a free starter calf.",
+      "overlay": [{ "kind": "bigText", "text": "ALWAYS ONE FREE CALF", "at": "top", "start": 0.6 }],
+      "sfx": [{ "name": "pop", "at": 0.6 }]
+    },
+    {
+      "dur": 3.2, "scene": "barn_interior", "time": "day",
+      "camera": { "move": "push_in", "target": "calf", "intensity": 0.6 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "black", "size": 0.6, "stars": 1, "action": "happy", "at": [0, 0], "heading": 90 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "cap", "action": "brush", "at": [-1.5, 0.4], "heading": 90 }
+      ],
+      "narration": "I took it, and raised it like a champion.",
+      "fx": [{ "kind": "hearts", "at": "calf", "start": 0.6, "dur": 2.0 }]
+    },
+    {
+      "dur": 3.2, "scene": "auction_hall", "time": "sunset",
+      "camera": { "move": "pull_out", "target": "calf", "intensity": 0.5 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "black", "size": 1.0, "stars": 1, "action": "moo", "at": [0, 0], "heading": 0 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "cap", "action": "cheer", "at": [-3, 1], "heading": 60 }
+      ],
+      "narration": "B3. Three thousand four hundred yen. Back in business.",
+      "overlay": [
+        { "kind": "gradeStamp", "text": "B3", "at": "center", "start": 0.3 },
+        { "kind": "counter", "prefix": "¥", "from": 0, "to": 3400, "label": "wallet", "at": "bottom", "start": 1.0, "dur": 1.4 }
+      ],
+      "fx": [{ "kind": "coins", "at": "me", "start": 1.0, "dur": 1.4 }],
+      "sfx": [{ "name": "stamp", "at": 0.3 }, { "name": "coin", "at": 2.4 }]
+    },
+    {
+      "dur": 3.0, "scene": "title_card", "time": "dawn",
+      "actors": [],
+      "narration": "No dead ends. Just slower days.",
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    }
+  ]
+}

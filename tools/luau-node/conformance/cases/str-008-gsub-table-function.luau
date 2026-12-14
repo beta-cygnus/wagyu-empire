@@ -1,0 +1,6 @@
+print(("$name is $age"):gsub("%$(%w+)", {name = "Bob", age = 30}))
+print(("a b c"):gsub("%a", function(c) if c == "b" then return nil end return c:upper() end))
+print(("a b c"):gsub("%a", function(c) if c == "b" then return false end return "_" end))
+print(("1 2 3"):gsub("%d+", function(d) return tonumber(d) * 2 end))
+print(("hello world"):gsub("%f[%w]%w+", string.upper))
+print(("abc"):gsub(".", {a = "1"}))

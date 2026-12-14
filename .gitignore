@@ -8,3 +8,9 @@ build/
 sourcemap.json
 # scratch
 *.log
+
+# generated media and caches
+marketing/out/
+marketing/pipeline/**/.cache/
+marketing/pipeline/**/.work/
+

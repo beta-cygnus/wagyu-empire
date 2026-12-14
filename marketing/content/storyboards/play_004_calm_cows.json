@@ -1,0 +1,99 @@
+{
+  "_note": "Tips: stress. GAME_FRAME s4: colour sub-score comes from calm (long-run calmness) with health; quality = min of sub-scores, so a colour 2 caps the grade at quality 2 even with perfect marbling. A2 vs A5 split-screen by hard cut. Care actions (brush, massage) are the 30-second loop. Zira voice, lofi.",
+  "id": "play_004_calm_cows",
+  "title": "Why calm cows grade higher",
+  "format": "tips",
+  "pillar": "wagyu_explained",
+  "hook": "Same cow. Same feed. A2?",
+  "music": "lofi_farm",
+  "voice": { "name": "zira", "rate": 1.0 },
+  "captions": "word",
+  "cover": 0.8,
+  "post": {
+    "caption": "Stress is the silent grade wrecker in Wagyu Empire. Calm cows score higher on colour. Animated explainer. Made with code and AI tools.",
+    "hashtags": ["#WagyuEmpire", "#roblox", "#simulator", "#wagyu", "#cows"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 2.4,
+      "scene": "auction_hall", "time": "day",
+      "camera": { "move": "shake", "target": "cow", "intensity": 0.5 },
+      "actors": [
+        { "id": "cow", "type": "cow", "coat": "brown", "size": 1.2, "stars": 4, "action": "idle", "at": [0, 0], "heading": 180 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "cap", "action": "shocked", "at": [-2.5, 1], "heading": 70 }
+      ],
+      "narration": "Perfect marbling. Graded A2.",
+      "overlay": [
+        { "kind": "gradeStamp", "text": "A2", "at": "center", "start": 0.2 },
+        { "kind": "bigText", "text": "Perfect marbling. A2?!", "at": "top", "start": 0.0, "dur": 2.4 }
+      ],
+      "sfx": [{ "name": "stamp", "at": 0.2 }]
+    },
+    {
+      "dur": 2.6,
+      "scene": "ranch_small", "time": "day",
+      "camera": { "move": "follow", "target": "cow", "intensity": 0.6 },
+      "actors": [
+        { "id": "cow", "type": "cow", "coat": "brown", "size": 1.1, "stars": 4, "action": "run", "path": [[-6, 2], [6, -1]] }
+      ],
+      "narration": "The culprit? Stress.",
+      "overlay": [
+        { "kind": "counter", "from": 20, "to": 85, "label": "stress", "at": "top", "start": 0.2, "dur": 1.6 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.0 }
+      ],
+      "fx": [{ "kind": "dust", "at": "cow", "start": 0.0, "dur": 2.4 }]
+    },
+    {
+      "dur": 4.6,
+      "scene": "barn_interior", "time": "day",
+      "camera": { "move": "push_in", "target": "cow", "intensity": 0.4 },
+      "actors": [{ "id": "cow", "type": "cow", "coat": "brown", "size": 1.1, "stars": 4, "action": "idle", "at": [0, 0], "heading": 200 }],
+      "narration": "A stressed life lowers calm, and calm sets the colour score.",
+      "overlay": [{ "kind": "badge", "text": "Colour 2", "at": "top", "start": 0.4, "color": "grey" }],
+      "sfx": [{ "name": "click", "at": 0.4 }]
+    },
+    {
+      "dur": 3.0,
+      "scene": "barn_interior", "time": "dawn",
+      "camera": { "move": "orbit", "target": "cow", "intensity": 0.4 },
+      "actors": [
+        { "id": "cow", "type": "cow", "coat": "brown", "size": 1.1, "stars": 4, "action": "happy", "at": [0, 0], "heading": 100 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "cap", "action": "brush", "at": [-1.5, 0.3], "heading": 80 }
+      ],
+      "narration": "So brush it. Massage it. Keep it healthy.",
+      "overlay": [{ "kind": "counter", "from": 85, "to": 10, "label": "stress", "at": "top", "start": 0.3, "dur": 2.2 }],
+      "fx": [{ "kind": "hearts", "at": "cow", "start": 0.4, "dur": 2.4 }],
+      "sfx": [{ "name": "pop", "at": 0.6 }, { "name": "pop", "at": 1.4 }]
+    },
+    {
+      "dur": 2.6,
+      "scene": "ranch_small", "time": "sunset",
+      "camera": { "move": "pull_out", "target": "cow", "intensity": 0.5 },
+      "actors": [{ "id": "cow", "type": "cow", "coat": "brown", "size": 1.2, "stars": 4, "action": "sleep", "at": [0, 0], "heading": 160 }],
+      "narration": "Same cow, same feed, calmer life.",
+      "overlay": [{ "kind": "badge", "text": "Colour 5", "at": "top", "start": 0.3, "color": "gold" }],
+      "sfx": [{ "name": "sparkle", "at": 0.3 }]
+    },
+    {
+      "dur": 2.4,
+      "scene": "auction_hall", "time": "day",
+      "camera": { "move": "push_in", "target": "cow", "intensity": 0.7 },
+      "actors": [
+        { "id": "cow", "type": "cow", "coat": "brown", "size": 1.2, "stars": 4, "accessory": "ribbon", "action": "happy", "at": [0, 0], "heading": 180 },
+        { "id": "crowd", "type": "crowd", "count": 25, "action": "cheer", "at": [0, -7] }
+      ],
+      "overlay": [{ "kind": "gradeStamp", "text": "A5", "at": "center", "start": 0.2 }],
+      "fx": [{ "kind": "confetti", "at": "cow", "start": 0.3, "dur": 2.0 }],
+      "sfx": [{ "name": "stamp", "at": 0.2 }, { "name": "cheer", "at": 0.5 }]
+    },
+    {
+      "dur": 2.6,
+      "scene": "title_card", "time": "dawn",
+      "camera": { "move": "static", "target": null, "intensity": 0.2 },
+      "actors": [{ "id": "cow", "type": "cow", "coat": "brown", "size": 1.0, "stars": 4, "action": "sleep", "at": [0, 0], "heading": 180 }],
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming to Roblox", "at": "center", "start": 0.2 }]
+    }
+  ]
+}

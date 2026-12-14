@@ -1,0 +1,10 @@
+suspended
+start	1	2
+true	3
+suspended
+got	10
+true	20
+got2	x	y
+true	done	99
+dead
+false	cannot resume dead coroutine

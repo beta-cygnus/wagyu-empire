@@ -1,0 +1,6 @@
+print(table.concat({1, 2, 3}, ", "))
+print("[" .. table.concat({}, "x") .. "]")
+print(table.concat({"a", "b", "c"}, "-", 2, 3))
+print(table.concat({1.5, "x", 2}))
+print((pcall(table.concat, {1, {}, 3})))
+print(table.concat({"a", "b"}, ""))

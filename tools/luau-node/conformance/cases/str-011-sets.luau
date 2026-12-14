@@ -1,0 +1,8 @@
+print(("hello"):find("[aeiou]"))
+print(("hello"):gsub("[^aeiou]", ""))
+print(("a-b_c"):gsub("[%-_]", "+"))
+print(("x9 y"):match("[%a_][%w_]*"))
+print(("abcd"):match("[a-b]+"))
+print(("a]b"):match("[]]"))
+print(("^a"):match("[%^a]+"))
+print(("2024"):match("^[0-9]+$"), ("20x4"):match("^[0-9]+$"))

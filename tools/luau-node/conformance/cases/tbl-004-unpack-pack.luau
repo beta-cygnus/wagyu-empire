@@ -1,0 +1,10 @@
+local t = {1, 2, 3}
+print(table.unpack(t))
+print(table.unpack(t, 2))
+print(table.unpack(t, 2, 3))
+print(table.unpack({}, 1, 2))
+print(select("#", table.unpack({1, nil, 3}, 1, 3)))
+local p = table.pack(1, nil, 3, nil)
+print(p.n, p[1], p[2], p[3])
+local a, b, c = table.unpack({"x", "y"})
+print(a, b, c)

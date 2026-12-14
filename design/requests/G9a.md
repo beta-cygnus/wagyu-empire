@@ -1,0 +1,3 @@
+-> G9b | src/client/App/App.luau | Set `app.Kit = require(UI.Kit.Kit)` (the single Kit entry module, not a per-module lazy table) and `app.Theme = require(UI.Theme)`, then call `app.Kit.init(app)` once the app table has its Sound / Fx / State / Input / Layers / Format / Device fields (boot step 3). Without init the Kit still works but is silent and uses attribute fallbacks.
+-> G9b | src/client/App/Input.luau | `app.Input.onBack(handler)` must return a remove function and run handlers LIFO; Kit Modal / Dropdown register through it to close on Back / gamepad B.
+-> G9b | src/client/App/Layers.luau | Keep `app.Layers.popups` (= `PlayerGui.WE_Popups.Root`) full-screen with the global UIScale as its only scaling; Kit computes popup positions in dp from it.

@@ -1,0 +1,8 @@
+local prot = setmetatable({}, {__metatable = "locked"})
+print(getmetatable(prot))
+local ok, e = pcall(setmetatable, prot, {})
+print(ok, e:find("protected", 1, true) ~= nil)
+print(getmetatable({}), getmetatable(setmetatable({}, nil)))
+local frozen = table.freeze({1})
+local ok2, e2 = pcall(function() frozen[2] = 2 end)
+print(ok2, e2:find("readonly", 1, true) ~= nil)

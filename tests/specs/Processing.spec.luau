@@ -1,0 +1,446 @@
+--!strict
+local TestKit = require("../TestKit")
+local Helpers = require("../Helpers")
+local Cattle = require("../../src/shared/Core/Lib/Cattle")
+local Herd = require("../../src/shared/Core/Systems/Herd")
+local Inventory = require("../../src/shared/Core/Systems/Inventory")
+local Processing = require("../../src/shared/Core/Systems/Processing")
+local Cuts = require("../../src/shared/Config/Cuts")
+local Tuning = require("../../src/shared/Config/ProcessingTuning")
+
+-- Small deterministic rng for the direct-call test ctx (Herd.addCow does not need real randomness).
+local function fakeRng(seed: number): any
+	local s = seed
+	local rng = {}
+	function rng.next(_self: any): number
+		s = (s * 1103515245 + 12345) % 2147483648
+		return s / 2147483648
+	end
+	function rng.range(self: any, a: number, b: number): number
+		return a + (b - a) * self:next()
+	end
+	function rng.int(self: any, a: number, b: number): number
+		return math.min(b, a + math.floor((b - a + 1) * self:next()))
+	end
+	function rng.chance(self: any, p: number): boolean
+		return self:next() < p
+	end
+	function rng.normal(self: any, mean: number, _sd: number): number
+		return mean
+	end
+	function rng.pick(self: any, list: { any }): any
+		return list[self:int(1, #list)]
+	end
+	function rng.weighted(self: any, list: { any }, _w: any): any
+		return list[self:int(1, #list)]
+	end
+	return rng
+end
+
+local function testCtx(game: any): any
+	return {
+		now = game.now,
+		dt = 0,
+		offline = false,
+		server = true,
+		rng = fakeRng(11),
+		config = game.sim.config,
+		emit = function(_name: string, _payload: any?) end,
+	}
+end
+
+local cowCounter = 0
+local function addFinishedCow(game: any, stage: string?): string
+	cowCounter += 1
+	local config = game.sim.config
+	local cow = Cattle.newCow({
+		id = "tcow" .. tostring(cowCounter),
+		name = "Test Cow " .. tostring(cowCounter),
+		breedId = config.Breeds.list[1].id,
+		sex = "F",
+		genes = { marbling = 70, growth = 60, frame = 60, temperament = 60, vitality = 60 },
+		gen = 0,
+	}, config)
+	cow.stage = (stage or "finished") :: any
+	cow.age = 900
+	cow.weight = Cattle.targetWeight(cow, config)
+	cow.marbling = 75
+	cow.stress = 5
+	cow.health = 95
+	cow.fat = 80
+	cow.calm = 90
+	local ok = Herd.addCow(game.state, cow, testCtx(game))
+	assert(ok, "test cow did not fit the pens")
+	-- addCow may repair fields; pin the ones these tests rely on afterwards
+	local live = Herd.getCow(game.state, cow.id) :: any
+	live.stage = stage or "finished"
+	live.lock = nil
+	live.keep = nil
+	return cow.id
+end
+
+local function findEvent(events: { any }, name: string): any
+	for _, e in events do
+		if e.name == name then
+			return e.payload
+		end
+	end
+	return nil
+end
+
+local function secondsFor(game: any, jobId: string): number
+	local job = game.state.processing.jobs[jobId]
+	return math.ceil(job.work / Processing.speed(game.state)) + 2
+end
+
+return function(T: TestKit.T)
+	T.describe("Processing", function()
+		T.describe("config", function()
+			T.it("ships at least ten cuts whose shares sum to one", function()
+				T.expect(#Cuts.list).toBeGreaterThanOrEqual(10)
+				local sum = 0
+				for _, cut in Cuts.list do
+					sum += cut.share
+					T.expect(cut.priceMult).toBeGreaterThan(0)
+					T.expect(cut.demand).toBeGreaterThan(0)
+					T.expect(type(cut.name)).toBe("string")
+					T.expect(type(cut.desc)).toBe("string")
+					T.expect(Cuts.byId[cut.id]).toBe(cut)
+				end
+				T.expect(sum).toBeCloseTo(1, 1e-6)
+				T.expect(Cuts.WEIGHTED_PRICE).toBeCloseTo(1, 0.05)
+			end)
+
+			T.it("splits a carcass into cuts by share and yield", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local yields, total = Processing.yieldsFor(game.state, 300, nil)
+				T.expect(total).toBeCloseTo(300 * Processing.yieldMult(game.state), 1)
+				T.expect(yields.ribeye).toBeCloseTo(300 * 0.085 * Processing.yieldMult(game.state), 0.1)
+			end)
+		end)
+
+		T.describe("Processing.Send", function()
+			T.it("is locked before the butchery exists", function()
+				local game = Helpers.newGame()
+				local cowId = addFinishedCow(game)
+				local ok, code = game:cmd("Processing.Send", { cowId = cowId })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Locked")
+				T.expect(Herd.getCow(game.state, cowId)).never.toBeNil()
+			end)
+
+			T.it("rejects hostile args", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				for _, args in { (nil :: any), {}, { cowId = 5 }, { cowId = 0 / 0 }, { cowId = { "x" } } } do
+					local ok, code = game:cmd("Processing.Send", args)
+					T.expect(ok).toBe(false)
+					T.expect(code).toBe("BadArgs")
+				end
+				local ok, code = game:cmd("Processing.Send", { cowId = "ghost" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("NotFound")
+			end)
+
+			T.it("only takes finished, unlocked cattle", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local young = addFinishedCow(game, "grower")
+				local ok, code = game:cmd("Processing.Send", { cowId = young })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("NotReady")
+				local busy = addFinishedCow(game)
+				Herd.setLock(game.state, busy, "breeding")
+				local ok2, code2 = game:cmd("Processing.Send", { cowId = busy })
+				T.expect(ok2).toBe(false)
+				T.expect(code2).toBe("Busy")
+				T.expect(Herd.getCow(game.state, busy)).never.toBeNil()
+			end)
+
+			T.it("grades the animal, removes it and queues the work", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local cowId = addFinishedCow(game)
+				game:events()
+				local ok, result = game:cmd("Processing.Send", { cowId = cowId })
+				T.expect(ok).toBe(true)
+				T.expect(type(result.jobId)).toBe("string")
+				T.expect(Herd.getCow(game.state, cowId)).toBeNil()
+				T.expect(game.state.processing.jobs[result.jobId]).never.toBeNil()
+				T.expect(#game.state.processing.order).toBe(1)
+				T.expect(game.state.stats["cows.processed"]).toBe(1)
+				T.expect(game.state.stats["cows.graded." .. result.label]).toBe(1)
+				local payload = findEvent(game:events(), "Processing.CowProcessed")
+				T.expect(payload).never.toBeNil()
+				T.expect(payload.cow.id).toBe(cowId)
+				T.expect(payload.channel).toBe("butchery")
+				T.expect(payload.total).toBe(0)
+				T.expect(payload.auto).toBe(false)
+				T.expect(payload.grade.label).toBe(result.label)
+				T.expect(type(payload.lines)).toBe("table")
+				T.expect(#payload.lines).toBeGreaterThan(0)
+				T.expect(type(payload.lines[1].label)).toBe("string")
+				T.expect(type(payload.lines[1].value)).toBe("number")
+				T.expect(type(payload.personalBest)).toBe("boolean")
+			end)
+
+			T.it("refuses when the queue is full", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local p = game.state.processing
+				local slots = Processing.slots(game.state)
+				for i = 1, Processing.queueMax(game.state) do
+					local id = "pjfake" .. tostring(i)
+					p.jobs[id] = {
+						id = id,
+						seq = i,
+						cow = { id = "x" .. tostring(i), name = "X", breedId = "b", stars = 1, sex = "F", gen = 0 },
+						label = "C1",
+						quality = 1,
+						bms = 1,
+						carcassKg = 100,
+						work = 1e6,
+						progress = 0,
+						started = i <= slots,
+						yields = {},
+						kg = 0,
+						auto = false,
+					}
+					table.insert(p.order, id)
+				end
+				local cowId = addFinishedCow(game)
+				local ok, code = game:cmd("Processing.Send", { cowId = cowId })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Full")
+				T.expect(Herd.getCow(game.state, cowId)).never.toBeNil()
+			end)
+		end)
+
+		T.describe("butchery queue", function()
+			T.it("turns the carcass into cuts at the animal's quality", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local cowId = addFinishedCow(game)
+				local _, result = game:cmd("Processing.Send", { cowId = cowId })
+				local seconds = secondsFor(game, result.jobId)
+				game:events()
+				game:advance(seconds, 1)
+				T.expect(game.state.processing.jobs[result.jobId]).toBeNil()
+				T.expect(#game.state.processing.order).toBe(0)
+				local stored = 0
+				for _, cut in Cuts.list do
+					stored += Inventory.amount(game.state, cut.id, result.quality)
+				end
+				T.expect(stored + Processing.outputKg(game.state)).toBeCloseTo(result.kg, 0.05)
+				local ready = findEvent(game:events(), "Processing.BatchReady")
+				T.expect(ready).never.toBeNil()
+				T.expect(ready.jobId).toBe(result.jobId)
+				T.expect(#game.state.processing.history).toBe(1)
+			end)
+
+			T.it("finishes at the same moment for any step size", function()
+				local function run(stepDt: number): any
+					local game = Helpers.newGame({ unlockAll = true, seed = 21 })
+					local cowId = addFinishedCow(game)
+					local _, result = game:cmd("Processing.Send", { cowId = cowId })
+					game:advance(secondsFor(game, result.jobId), stepDt)
+					return game
+				end
+				local a = run(1)
+				local b = run(10)
+				T.expect(#a.state.processing.order).toBe(0)
+				T.expect(#b.state.processing.order).toBe(0)
+				T.expect(Inventory.lotsKg(a.state)).toBeCloseTo(Inventory.lotsKg(b.state), 0.05)
+			end)
+
+			T.it("is deterministic for the same seed and inputs", function()
+				local function run(): any
+					local game = Helpers.newGame({ unlockAll = true, seed = 99 })
+					cowCounter = 1000
+					local cowId = addFinishedCow(game)
+					game:cmd("Processing.Send", { cowId = cowId })
+					game:advance(30, 1)
+					return game.state.processing
+				end
+				T.expect(run()).toEqual(run())
+			end)
+
+			T.it("parks cuts that do not fit cold storage and sells them on request", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				Inventory.add(game.state, "trim", 1, Inventory.capacityKg(game.state), nil)
+				local cowId = addFinishedCow(game)
+				local _, result = game:cmd("Processing.Send", { cowId = cowId })
+				game:advance(secondsFor(game, result.jobId), 5)
+				T.expect(Processing.outputKg(game.state)).toBeGreaterThan(0)
+				local before = game.state.stats["sales.cuts.kg"] or 0
+				local ok, sold = game:cmd("Processing.SellOutput", {})
+				T.expect(ok).toBe(true)
+				T.expect(sold.kg).toBeGreaterThan(0)
+				T.expect(Processing.outputKg(game.state)).toBe(0)
+				T.expect(game.state.stats["sales.cuts.kg"]).toBeCloseTo(before + sold.kg, 0.01)
+				local ok2, code2 = game:cmd("Processing.SellOutput", {})
+				T.expect(ok2).toBe(false)
+				T.expect(code2).toBe("NotFound")
+			end)
+		end)
+
+		T.describe("wholesale", function()
+			T.it("sells part of a lot and then the rest", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				Inventory.add(game.state, "ribeye", 5, 10, nil)
+				local yenBefore = game.state.wallet.yen
+				local ok, result = game:cmd("Processing.SellCuts", { cutId = "ribeye", quality = 5, kg = 4 })
+				T.expect(ok).toBe(true)
+				T.expect(result.kg).toBeCloseTo(4, 0.001)
+				T.expect(result.yen).toBeGreaterThanOrEqual(0)
+				T.expect(game.state.wallet.yen).toBe(yenBefore + result.yen)
+				T.expect(Inventory.amount(game.state, "ribeye", 5)).toBeCloseTo(6, 0.001)
+				T.expect(game.state.stats["sales.cuts.kg"]).toBeCloseTo(4, 0.001)
+				local ok2, result2 = game:cmd("Processing.SellCuts", { cutId = "ribeye", quality = 5 })
+				T.expect(ok2).toBe(true)
+				T.expect(result2.kg).toBeCloseTo(6, 0.001)
+				T.expect(Inventory.amount(game.state, "ribeye", 5)).toBe(0)
+			end)
+
+			T.it("rejects hostile sell requests without changing anything", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				Inventory.add(game.state, "ribeye", 5, 10, nil)
+				local cases: { { any } } = {
+					{ nil, "BadArgs" },
+					{ { cutId = "ribeye", quality = 5, kg = 0 / 0 }, "BadArgs" },
+					{ { cutId = "ribeye", quality = 5, kg = -1 }, "BadArgs" },
+					{ { cutId = "ribeye", quality = 5, kg = 0 }, "BadArgs" },
+					{ { cutId = "ribeye", quality = 7, kg = 1 }, "BadArgs" },
+					{ { cutId = "ribeye", quality = 1.5, kg = 1 }, "BadArgs" },
+					{ { cutId = 12, quality = 5, kg = 1 }, "BadArgs" },
+					{ { cutId = "nope", quality = 5, kg = 1 }, "NotFound" },
+					{ { cutId = "ribeye", quality = 4, kg = 1 }, "NotFound" },
+					{ { cutId = "ribeye", quality = 5, kg = 1e12 }, "Invalid" },
+				}
+				for _, case in cases do
+					local ok, code = game:cmd("Processing.SellCuts", case[1])
+					T.expect(ok).toBe(false)
+					T.expect(code).toBe(case[2])
+				end
+				T.expect(Inventory.amount(game.state, "ribeye", 5)).toBeCloseTo(10, 0.001)
+			end)
+
+			T.it("sell-all keeps what accepted contracts still need", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				game.state.contracts.active["ctKeep"] = {
+					id = "ctKeep",
+					buyerId = "hinode_diner",
+					lines = { { cutId = "chuck", minQuality = 2, kg = 5, delivered = 0 } },
+					yen = 100,
+					rep = 5,
+					deadline = 600,
+					remaining = 600,
+				}
+				Inventory.add(game.state, "chuck", 3, 8, nil)
+				Inventory.add(game.state, "round", 2, 4, nil)
+				local ok, result = game:cmd("Processing.SellAll", {})
+				T.expect(ok).toBe(true)
+				T.expect(result.kg).toBeCloseTo(7, 0.01)
+				T.expect(Inventory.amount(game.state, "chuck", 3)).toBeCloseTo(5, 0.01)
+				T.expect(Inventory.amount(game.state, "round", 2)).toBe(0)
+				local ok2, result2 = game:cmd("Processing.SellAll", { keepReserved = false })
+				T.expect(ok2).toBe(true)
+				T.expect(result2.kg).toBeCloseTo(5, 0.01)
+				local ok3, code3 = game:cmd("Processing.SellAll", {})
+				T.expect(ok3).toBe(false)
+				T.expect(code3).toBe("NotFound")
+				local ok4, code4 = game:cmd("Processing.SellAll", { keepReserved = "yes" })
+				T.expect(ok4).toBe(false)
+				T.expect(code4).toBe("BadArgs")
+			end)
+
+			T.it("sells an aging rack at its aged premium", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				game.state.runStats["facility.cold_storage"] = 1
+				game.state.stats["facility.cold_storage"] = 1
+				Inventory.add(game.state, "ribeye", 5, 20, nil)
+				local _, started = game:cmd("Inventory.StartAging", { cutId = "ribeye", quality = 5, kg = 20 })
+				game:advance(Tuning.AGING.FULL_SECONDS, 10)
+				local ok, result = game:cmd("Processing.SellAged", { rackId = started.rackId })
+				T.expect(ok).toBe(true)
+				T.expect(result.valueMult).toBeGreaterThan(1)
+				T.expect(result.kg).toBeLessThan(20)
+				T.expect(Inventory.getRack(game.state, started.rackId)).toBeNil()
+				local ok2, code2 = game:cmd("Processing.SellAged", { rackId = started.rackId })
+				T.expect(ok2).toBe(false)
+				T.expect(code2).toBe("NotFound")
+				local ok3, code3 = game:cmd("Processing.SellAged", { rackId = 4 })
+				T.expect(ok3).toBe(false)
+				T.expect(code3).toBe("BadArgs")
+			end)
+		end)
+
+		T.describe("Processing.SetAuto", function()
+			T.it("stores the player's auto-queue policy", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local ok, result = game:cmd("Processing.SetAuto", { enabled = false, minBms = 6 })
+				T.expect(ok).toBe(true)
+				T.expect(result.enabled).toBe(false)
+				T.expect(game.state.processing.auto.minBms).toBe(6)
+			end)
+			T.it("rejects invalid policies", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				for _, args in { (nil :: any), {}, { enabled = 1 }, { minBms = 13 }, { minBms = -1 }, { minBms = 2.5 }, { minBms = 0 / 0 } } do
+					local ok, code = game:cmd("Processing.SetAuto", args)
+					T.expect(ok).toBe(false)
+					T.expect(code).toBe("BadArgs")
+				end
+				T.expect(game.state.processing.auto.enabled).toBe(true)
+				T.expect(game.state.processing.auto.minBms).toBe(0)
+			end)
+		end)
+
+		T.describe("init and prestige", function()
+			T.it("repairs a partial slice and is idempotent", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local ctx = testCtx(game)
+				game.state.processing = {
+					jobs = {
+						pj500 = {
+							seq = 2,
+							cow = { id = "a", name = "A", breedId = "b", stars = 1, sex = "F", gen = 0 },
+							label = "B3",
+							quality = 3,
+							bms = 4,
+							carcassKg = 200,
+							work = 56,
+							progress = 80,
+							started = true,
+							yields = { ribeye = 17, nope = 4 },
+							kg = 21,
+							auto = false,
+						},
+						pj501 = { quality = 9 },
+					},
+					order = { "pj501", "pjmissing" },
+					output = { ["ribeye:3"] = 2, ["bad"] = 1 },
+					auto = { enabled = "yes", minBms = 40 },
+				}
+				Processing.init(game.state, ctx)
+				local snapshot = table.clone(game.state.processing)
+				Processing.init(game.state, ctx)
+				local p = game.state.processing
+				T.expect(p.order).toEqual({ "pj500" })
+				T.expect(p.jobs.pj501).toBeNil()
+				T.expect(p.jobs.pj500.progress).toBe(56)
+				T.expect(p.jobs.pj500.yields.nope).toBeNil()
+				T.expect(p.output["bad"]).toBeNil()
+				T.expect(p.output["ribeye:3"]).toBe(2)
+				T.expect(p.auto.enabled).toBe(true)
+				T.expect(p.auto.minBms).toBe(12) -- clamped into 0..12
+				T.expect(p.order).toEqual(snapshot.order)
+			end)
+
+			T.it("clears the queue on prestige but keeps the policy", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local cowId = addFinishedCow(game)
+				game:cmd("Processing.Send", { cowId = cowId })
+				game:cmd("Processing.SetAuto", { minBms = 5 })
+				Processing.onPrestige(game.state, testCtx(game))
+				T.expect(#game.state.processing.order).toBe(0)
+				T.expect(next(game.state.processing.jobs)).toBeNil()
+				T.expect(game.state.processing.auto.minBms).toBe(5)
+			end)
+		end)
+	end)
+end

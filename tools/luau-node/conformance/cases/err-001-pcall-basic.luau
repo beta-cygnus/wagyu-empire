@@ -1,0 +1,7 @@
+print(pcall(function() return 1, 2 end))
+print(pcall(function() error("boom", 0) end))
+print(pcall(function(a, b) return a + b end, 3, 4))
+print(pcall(function() end))
+print(select("#", pcall(function() end)))
+local ok, a, b = pcall(function() return nil, nil end)
+print(ok, a, b)

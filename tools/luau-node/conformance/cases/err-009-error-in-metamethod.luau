@@ -1,0 +1,7 @@
+local t = setmetatable({}, {__index = function(_, k) error("no field " .. k, 0) end})
+print(pcall(function() return t.foo end))
+local u = setmetatable({}, {__add = function() error({code = 7}) end})
+local ok, e = pcall(function() return u + 1 end)
+print(ok, e.code)
+local c = setmetatable({}, {__call = function(self, x) error("called with " .. tostring(x), 0) end})
+print(pcall(c, 5))

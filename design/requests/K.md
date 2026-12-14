@@ -1,0 +1,5 @@
+-> G8 | src/server/Services/GameService.luau | After each sim:step / command batch call sim:takeErrors(state) and log the strings (isolated system-hook errors and "Internal" command throws are only visible there).
+-> G8 | src/server/Services/GameService.luau | sim:catchUp is synchronous: worst case 32,400 simulated s = 6,480 sub-steps x 19 systems; measure the join hitch in Studio and slice it if it exceeds your frame budget (no kernel change needed: catchUp is a single call by contract).
+-> ALL core groups | your Systems/*.luau | ctx.now does not advance during sim:fastForward (time skip): advance every timer by dt in step, never by comparing ctx.now with a stored timestamp, or time skips will not progress it.
+-> ALL core groups | your specs | Helpers.newGame defaults to strict = true (any error in init/step/onEvent/contribute/derive throws in tests); production Sim.new() isolates such errors per hook.
+-> G9b | src/shared/Config/SettingsDefs.luau | Provide byId (the Settings system looks defs up by byId first, then scans list); kinds slider/toggle/choice are accepted as specified.

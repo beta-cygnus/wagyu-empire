@@ -1,0 +1,367 @@
+--!strict
+-- KitMath (G9a): the pure arithmetic behind the UI Kit — layout, charts, reconciliation plans, formatting
+-- fallbacks. No Roblox API at all, so it is unit-tested headlessly (tests/specs/KitMath.spec.luau).
+
+local KitMath = {}
+
+export type Point = { x: number, y: number }
+export type Segment = { cx: number, cy: number, length: number, angle: number }
+export type ReconcilePlan = { order: {string}, add: {string}, keep: {string}, remove: {string}, duplicates: {string} }
+
+local function finite(n: any): boolean
+	return type(n) == "number" and n == n and n ~= math.huge and n ~= -math.huge
+end
+KitMath.finite = finite
+
+function KitMath.num(n: any, fallback: number): number
+	if finite(n) then
+		return n :: number
+	end
+	return fallback
+end
+
+function KitMath.clamp(x: number, lo: number, hi: number): number
+	if hi < lo then
+		lo, hi = hi, lo
+	end
+	if x < lo then
+		return lo
+	elseif x > hi then
+		return hi
+	end
+	return x
+end
+
+function KitMath.lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+function KitMath.round(x: number, decimals: number?): number
+	local m = 10 ^ (decimals or 0)
+	return math.floor(x * m + 0.5) / m
+end
+
+-- Normalised 0..1 position of v inside [lo, hi]; 0 when the range is empty.
+function KitMath.fraction(v: number, lo: number, hi: number): number
+	if not finite(v) or not finite(lo) or not finite(hi) or hi == lo then
+		return 0
+	end
+	return KitMath.clamp((v - lo) / (hi - lo), 0, 1)
+end
+
+-- Ease-out cubic (pure stand-in for TweenService:GetValue in tests and fallbacks).
+function KitMath.easeOut(t: number): number
+	local u = 1 - KitMath.clamp(t, 0, 1)
+	return 1 - u * u * u
+end
+
+function KitMath.easeInOut(t: number): number
+	t = KitMath.clamp(t, 0, 1)
+	if t < 0.5 then
+		return 4 * t * t * t
+	end
+	local u = -2 * t + 2
+	return 1 - u * u * u / 2
+end
+
+------------------------------------------------------------------------------------------- Sliders
+-- Snaps v to the step grid anchored at min, clamped to [min, max]; rounds away float noise.
+function KitMath.snap(v: number, min: number, max: number, step: number?): number
+	if not finite(v) then
+		v = min
+	end
+	local s = step or 0
+	local out = v
+	if finite(s) and s > 0 then
+		out = min + math.floor((v - min) / s + 0.5) * s
+	end
+	return KitMath.round(KitMath.clamp(out, min, max), 6)
+end
+
+-------------------------------------------------------------------------------------------- Layout
+-- How many columns fit in `width` with cells at least `minCell` wide, and the resulting cell width.
+function KitMath.gridColumns(width: number, minCell: number, gap: number, maxCols: number?): (number, number)
+	width = math.max(0, KitMath.num(width, 0))
+	minCell = math.max(1, KitMath.num(minCell, 1))
+	gap = math.max(0, KitMath.num(gap, 0))
+	local cols = math.max(1, math.floor((width + gap) / (minCell + gap)))
+	if maxCols and maxCols >= 1 then
+		cols = math.min(cols, math.floor(maxCols))
+	end
+	local cell = (width - gap * (cols - 1)) / cols
+	return cols, math.max(0, math.floor(cell))
+end
+
+-- "phone" | "tablet" | "desktop" from the safe-area size in dp.
+function KitMath.breakpoint(widthDp: number, heightDp: number, phoneMaxWidth: number?, phoneMaxHeight: number?, tabletMaxWidth: number?): string
+	local pw = phoneMaxWidth or 700
+	local ph = phoneMaxHeight or 480
+	local tw = tabletMaxWidth or 1100
+	if widthDp < pw or heightDp < ph then
+		return "phone"
+	elseif widthDp < tw then
+		return "tablet"
+	end
+	return "desktop"
+end
+
+-- Viewport-derived UI scale (same formula as the App's Device.scale before the user setting).
+function KitMath.autoScale(viewportX: number, viewportY: number, userScale: number?): number
+	local short = math.min(KitMath.num(viewportX, 720), KitMath.num(viewportY, 720))
+	local auto = KitMath.clamp(short / 720, 1, 1.5)
+	return KitMath.clamp(auto * KitMath.num(userScale or 1, 1), 0.75, 2)
+end
+
+-------------------------------------------------------------------------------------------- Charts
+-- A "nice" axis range covering [lo, hi] with about `ticks` divisions. Returns (min, max, step).
+function KitMath.niceRange(lo: number, hi: number, ticks: number?): (number, number, number)
+	local n = math.max(1, math.floor(ticks or 4))
+	if not finite(lo) or not finite(hi) then
+		return 0, 1, 1 / n
+	end
+	if hi < lo then
+		lo, hi = hi, lo
+	end
+	if hi == lo then
+		local pad = if lo == 0 then 1 else math.abs(lo) * 0.1
+		lo, hi = lo - pad, hi + pad
+	end
+	local raw = (hi - lo) / n
+	local mag = 10 ^ math.floor(math.log10(raw))
+	local norm = raw / mag
+	local nice: number
+	if norm <= 1 then
+		nice = 1
+	elseif norm <= 2 then
+		nice = 2
+	elseif norm <= 2.5 then
+		nice = 2.5
+	elseif norm <= 5 then
+		nice = 5
+	else
+		nice = 10
+	end
+	local step = nice * mag
+	local nlo = math.floor(lo / step + 1e-9) * step
+	local nhi = math.ceil(hi / step - 1e-9) * step
+	if nhi <= nlo then
+		nhi = nlo + step
+	end
+	return KitMath.round(nlo, 9), KitMath.round(nhi, 9), KitMath.round(step, 9)
+end
+
+-- Min and max of a numeric array (ignores non-finite entries). Returns (nil, nil) when empty.
+function KitMath.extent(values: {number}): (number?, number?)
+	local lo: number? = nil
+	local hi: number? = nil
+	for _, v in values do
+		if finite(v) then
+			if lo == nil or v < (lo :: number) then
+				lo = v
+			end
+			if hi == nil or v > (hi :: number) then
+				hi = v
+			end
+		end
+	end
+	return lo, hi
+end
+
+-- Maps an evenly spaced series into a w x h box (y grows downwards, as in GUI space).
+function KitMath.plot(values: {number}, w: number, h: number, yMin: number, yMax: number): {Point}
+	local out: {Point} = {}
+	local n = #values
+	if n == 0 then
+		return out
+	end
+	for i, v in values do
+		local x = if n == 1 then w / 2 else (i - 1) / (n - 1) * w
+		local f = KitMath.fraction(KitMath.num(v, yMin), yMin, yMax)
+		table.insert(out, { x = x, y = h - f * h })
+	end
+	return out
+end
+
+-- Rotated-frame geometry joining two points: centre, length, rotation in degrees.
+function KitMath.segment(x1: number, y1: number, x2: number, y2: number): Segment
+	local dx, dy = x2 - x1, y2 - y1
+	return {
+		cx = (x1 + x2) / 2,
+		cy = (y1 + y2) / 2,
+		length = math.sqrt(dx * dx + dy * dy),
+		angle = math.deg(math.atan2(dy, dx)),
+	}
+end
+
+-- Vertex i (1-based) of a regular n-gon, first vertex straight up; frac scales the radius.
+function KitMath.radarPoint(i: number, n: number, frac: number, radius: number, cx: number, cy: number): Point
+	local a = math.rad(-90 + (i - 1) * 360 / math.max(1, n))
+	local r = radius * KitMath.clamp(frac, 0, 1)
+	return { x = cx + math.cos(a) * r, y = cy + math.sin(a) * r }
+end
+
+function KitMath.polygon(n: number, radius: number, cx: number, cy: number): {Point}
+	local pts: {Point} = {}
+	for i = 1, n do
+		table.insert(pts, KitMath.radarPoint(i, n, 1, radius, cx, cy))
+	end
+	return pts
+end
+
+-- Segmented progress: how many whole segments are full and the fill of the next one (0..1).
+function KitMath.segments(value: number, count: number): (number, number)
+	local c = math.max(1, math.floor(count))
+	local v = KitMath.clamp(KitMath.num(value, 0), 0, 1) * c
+	local full = math.floor(v + 1e-9)
+	if full >= c then
+		return c, 0
+	end
+	return full, KitMath.clamp(v - full, 0, 1)
+end
+
+function KitMath.stars(n: any, max: number?): number
+	local m = max or 5
+	return math.clamp(math.floor(KitMath.num(n, 0) + 0.5), 0, m)
+end
+
+function KitMath.deltaTone(delta: any): string
+	if not finite(delta) or delta == 0 then
+		return "flat"
+	end
+	return if delta > 0 then "up" else "down"
+end
+
+------------------------------------------------------------------------------------ Reconciliation
+-- Plans a keyed list update. `oldKeys` = set of keys currently rendered; `newKeys` = keys in display order.
+-- Duplicate keys in newKeys are reported and only the first occurrence is used.
+function KitMath.reconcile(oldKeys: {[string]: any}, newKeys: {string}): ReconcilePlan
+	local plan: ReconcilePlan = { order = {}, add = {}, keep = {}, remove = {}, duplicates = {} }
+	local seen: {[string]: boolean} = {}
+	for _, k in newKeys do
+		if seen[k] then
+			table.insert(plan.duplicates, k)
+			continue
+		end
+		seen[k] = true
+		table.insert(plan.order, k)
+		if oldKeys[k] ~= nil then
+			table.insert(plan.keep, k)
+		else
+			table.insert(plan.add, k)
+		end
+	end
+	local removed: {string} = {}
+	for k in oldKeys do
+		if not seen[k] then
+			table.insert(removed, k)
+		end
+	end
+	table.sort(removed)
+	plan.remove = removed
+	return plan
+end
+
+---------------------------------------------------------------------------------------- Formatting
+-- Fallback formatters, matching Core/Lib/Format's documented output. The Kit prefers app.Format when bound.
+local function group(intStr: string): string
+	local out = intStr
+	while true do
+		local replaced, count = string.gsub(out, "^(-?%d+)(%d%d%d)", "%1,%2")
+		out = replaced
+		if count == 0 then
+			break
+		end
+	end
+	return out
+end
+
+function KitMath.number(n: number): string
+	n = KitMath.num(n, 0)
+	local r = math.floor(math.abs(n) + 0.5)
+	local s = group(string.format("%d", r))
+	return if n < 0 and r ~= 0 then "-" .. s else s
+end
+
+local SUFFIX: {{ base: number, s: string }} = {
+	{ base = 1e15, s = "Q" },
+	{ base = 1e12, s = "T" },
+	{ base = 1e9, s = "B" },
+	{ base = 1e6, s = "M" },
+	{ base = 1e3, s = "K" },
+}
+
+function KitMath.compact(n: number): string
+	n = KitMath.num(n, 0)
+	local a = math.abs(n)
+	local sign = if n < 0 then "-" else ""
+	if a < 1000 then
+		return sign .. tostring(math.floor(a + 0.5))
+	end
+	for _, pair in SUFFIX do
+		local base, suffix = pair.base, pair.s
+		if a >= base then
+			local v = a / base
+			local text: string
+			if v >= 100 then
+				text = string.format("%d", math.floor(v))
+			elseif v >= 10 then
+				text = string.format("%.1f", math.floor(v * 10) / 10)
+			else
+				text = string.format("%.2f", math.floor(v * 100) / 100)
+			end
+			if string.find(text, ".", 1, true) then
+				text = (string.gsub(text, "0+$", ""))
+				text = (string.gsub(text, "%.$", ""))
+			end
+			return sign .. text .. suffix
+		end
+	end
+	return sign .. tostring(math.floor(a))
+end
+
+function KitMath.yen(n: number): string
+	n = KitMath.num(n, 0)
+	local s = KitMath.compact(math.abs(n))
+	return (if n < 0 and math.abs(n) >= 0.5 then "-" else "") .. "¥" .. s
+end
+
+function KitMath.signed(n: number): string
+	n = KitMath.num(n, 0)
+	if n > 0 then
+		return "+" .. KitMath.compact(n)
+	elseif n < 0 then
+		return "−" .. KitMath.compact(-n)
+	end
+	return "0"
+end
+
+function KitMath.percent(x: number, decimals: number?): string
+	x = KitMath.num(x, 0)
+	local d = math.clamp(math.floor(decimals or 0), 0, 3)
+	local text = string.format("%." .. tostring(d) .. "f", x * 100)
+	return text .. "%"
+end
+
+-- "45s", "2m 05s", "1h 05m", "2d 03h"
+function KitMath.duration(seconds: number): string
+	local s = math.max(0, math.floor(KitMath.num(seconds, 0)))
+	if s < 60 then
+		return string.format("%ds", s)
+	elseif s < 3600 then
+		return string.format("%dm %02ds", s // 60, s % 60)
+	elseif s < 86400 then
+		return string.format("%dh %02dm", s // 3600, (s % 3600) // 60)
+	end
+	return string.format("%dd %02dh", s // 86400, (s % 86400) // 3600)
+end
+
+-- Clock style "1:05" / "1:02:03" for compact countdowns.
+function KitMath.clock(seconds: number): string
+	local s = math.max(0, math.floor(KitMath.num(seconds, 0)))
+	if s >= 3600 then
+		return string.format("%d:%02d:%02d", s // 3600, (s % 3600) // 60, s % 60)
+	end
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+return KitMath

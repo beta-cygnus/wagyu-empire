@@ -1,0 +1,9 @@
+UNDEFINED src/server/Typos.luau:4
+UNDEFINED src/server/Typos.luau:8
+UNDEFINED src/server/Typos.luau:10
+UNDEFINED src/server/Typos.luau:12
+GLOBAL_WRITE src/server/Typos.luau:13
+UNDEFINED src/server/Typos.luau:14
+UNDEFINED src/server/Typos.luau:14
+UNDEFINED src/server/Typos.luau:15
+GLOBAL_WRITE src/server/Typos.luau:20

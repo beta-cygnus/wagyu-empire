@@ -57,9 +57,25 @@ if (srcDir) {
 	}
 }
 
+// ---- reconciliation round: the team charters of build-v2.js + reconcile-v1.tail.js (needs no v1 scripts) ----
+{
+	const b = read(path.join(here, 'build-v2.js'))
+	const start = b.indexOf('const ROOT = args.root')
+	const cut = b.indexOf('// ---------------------------------------------------------------------------------------------\n// v2 orchestration.')
+	if (start < 0 || cut < 0) throw new Error('build-v2 anchors not found')
+	const META_REC = [
+		'export const meta = {',
+		"  name: 'wagyu-reconcile',",
+		"  description: 'Reconciliation round: each team applies the requests other teams addressed to it and clears the mechanical findings in its own files',",
+		"  phases: [{ title: 'Reconcile', detail: 'one agent per team, in parallel' }],",
+		'}',
+	].join('\n')
+	fs.writeFileSync(path.join(here, 'reconcile-v1.js'), META_REC + '\n\n' + b.slice(start, cut) + read(path.join(here, 'reconcile-v1.tail.js')))
+}
+
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor
 let bad = 0
-for (const f of fs.readdirSync(here).filter(f => /^(build-v\d+|marketing-v\d+|headless-v\d+)\.js$/.test(f)).sort()) {
+for (const f of fs.readdirSync(here).filter(f => /^(build-v\d+|marketing-v\d+|headless-v\d+|mocks-v\d+|reconcile-v\d+)\.js$/.test(f)).sort()) {
 	const src = read(path.join(here, f))
 	try {
 		if (!/^export const meta = \{/.test(src)) throw new Error('script must begin with export const meta')

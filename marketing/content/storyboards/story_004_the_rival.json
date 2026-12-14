@@ -1,0 +1,100 @@
+{
+  "id": "story_004_the_rival",
+  "title": "My neighbor got A5. I didn't.",
+  "format": "story",
+  "pillar": "rags_to_ranch",
+  "hook": "My neighbor got A5. I didn't.",
+  "music": "upbeat_festival",
+  "voice": { "name": "zira", "rate": 1.05 },
+  "captions": "line",
+  "_note": "No player-vs-player bidding exists in the design, so the 'rival' is a server neighbour whose A5 triggered the server-wide shout (GAME_FRAME 11). Ranches are visible and can be visited (GAME_FRAME 1). Lesson = design pillar 1, quality over quantity. Friendly rivalry, no mocking.",
+  "post": {
+    "caption": "Wagyu Empire: the server shouted my neighbor's A5. So I visited their ranch to see why. Animated story, not gameplay. Made with code and AI tools.",
+    "hashtags": ["#wagyuempire", "#roblox", "#tycoon", "#simulator", "#cowgame"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 3.6, "scene": "auction_hall", "time": "day",
+      "camera": { "move": "push_in", "target": "theircow", "intensity": 0.7 },
+      "actors": [
+        { "id": "theircow", "type": "cow", "coat": "black", "size": 1.1, "stars": 3, "accessory": "ribbon", "action": "happy", "at": [1, 0], "heading": -20 },
+        { "id": "rival", "type": "rancher", "outfit": "green", "hat": "cap", "action": "cheer", "at": [3, 1], "heading": -90 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "shocked", "at": [-4, 2], "heading": 60 },
+        { "id": "crowd", "type": "crowd", "count": 30, "action": "cheer", "at": [0, 7] }
+      ],
+      "narration": "The whole server lit up. My neighbor got an A5.",
+      "overlay": [
+        { "kind": "bigText", "text": "MY NEIGHBOR GOT A5", "at": "top", "start": 0, "dur": 2.4 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.8 }
+      ],
+      "fx": [{ "kind": "confetti", "at": "theircow", "start": 0.1, "dur": 2.5 }],
+      "sfx": [{ "name": "cheer", "at": 0.1 }]
+    },
+    {
+      "dur": 3.0, "scene": "auction_hall", "time": "day",
+      "camera": { "move": "static", "target": "mycow" },
+      "actors": [
+        { "id": "mycow", "type": "cow", "coat": "black", "size": 1.0, "stars": 2, "action": "idle", "at": [0, 0], "heading": 0 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "idle", "at": [-2.5, 1], "heading": 60 }
+      ],
+      "narration": "Same auction, same hour. Mine graded B3.",
+      "overlay": [{ "kind": "gradeStamp", "text": "B3", "at": "center", "start": 0.6 }],
+      "sfx": [{ "name": "stamp", "at": 0.6 }]
+    },
+    {
+      "dur": 3.6, "scene": "ranch_big", "time": "day",
+      "camera": { "move": "follow", "target": "me", "intensity": 0.5 },
+      "actors": [
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "walk", "path": [[-9, 6], [-2, 2]] },
+        { "id": "rival", "type": "rancher", "outfit": "green", "hat": "cap", "action": "wave", "at": [2, 0], "heading": -120 }
+      ],
+      "narration": "Every ranch on the server is open to visit. So I went.",
+      "overlay": [{ "kind": "badge", "text": "RANCH VISIT", "at": "top", "start": 0.4 }]
+    },
+    {
+      "dur": 3.6, "scene": "ranch_big", "time": "day",
+      "camera": { "move": "pan_right", "intensity": 0.4 },
+      "actors": [
+        { "id": "c1", "type": "cow", "coat": "black", "size": 1.0, "stars": 3, "action": "happy", "at": [-3, 0], "heading": 30 },
+        { "id": "c2", "type": "cow", "coat": "black", "size": 0.9, "stars": 3, "action": "graze", "at": [1, -1], "heading": 60 },
+        { "id": "c3", "type": "cow", "coat": "brown", "size": 0.8, "stars": 3, "action": "sleep", "at": [4, 1], "heading": 90 },
+        { "id": "rival", "type": "rancher", "outfit": "green", "hat": "cap", "action": "brush", "at": [-1.8, 0.4], "heading": 90 }
+      ],
+      "narration": "Fewer cows than me. Every one brushed. Every one calm.",
+      "overlay": [{ "kind": "bigText", "text": "FEWER COWS. CALMER COWS.", "at": "top", "start": 0.5 }],
+      "fx": [{ "kind": "hearts", "at": "c1", "start": 0.8, "dur": 2.0 }]
+    },
+    {
+      "dur": 3.8, "scene": "barn_interior", "time": "dawn",
+      "camera": { "move": "push_in", "target": "mine", "intensity": 0.5 },
+      "actors": [
+        { "id": "mine", "type": "cow", "coat": "black", "size": 0.8, "stars": 3, "action": "happy", "at": [0, 0], "heading": 90 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "brush", "at": [-1.5, 0.4], "heading": 90 }
+      ],
+      "narration": "So I stopped crowding my pens, and raised fewer, better cows.",
+      "overlay": [{ "kind": "progress", "label": "Calm", "from": 0.4, "to": 0.95, "at": "top", "start": 0.4, "dur": 3.0 }]
+    },
+    {
+      "dur": 4.0, "scene": "auction_hall", "time": "sunset",
+      "camera": { "move": "orbit", "target": "mine", "intensity": 0.6 },
+      "actors": [
+        { "id": "mine", "type": "cow", "coat": "black", "size": 1.1, "stars": 3, "accessory": "ribbon", "action": "moo", "at": [0, 0], "heading": 0 },
+        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "cheer", "at": [-3, 1], "heading": 60 },
+        { "id": "rival", "type": "rancher", "outfit": "green", "hat": "cap", "action": "cheer", "at": [3, 1], "heading": -60 }
+      ],
+      "narration": "An hour later, the server lit up again. For me.",
+      "overlay": [{ "kind": "gradeStamp", "text": "A5", "at": "center", "start": 0.4 }],
+      "fx": [{ "kind": "confetti", "at": "mine", "start": 0.5, "dur": 3.0 }],
+      "sfx": [{ "name": "stamp", "at": 0.4 }, { "name": "cheer", "at": 0.7 }]
+    },
+    {
+      "dur": 2.8, "scene": "title_card", "time": "sunset",
+      "actors": [],
+      "narration": "Thanks, neighbor.",
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    }
+  ]
+}

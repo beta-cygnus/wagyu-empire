@@ -1,0 +1,10 @@
+local ok, e = pcall(error, {code = 42, msg = "x"})
+print(ok, type(e), e.code, e.msg)
+local E = {}
+local _, got = pcall(function() error(E) end)
+print(got == E)
+print(pcall(error))
+print(pcall(error, nil))
+print(pcall(error, true))
+local _, r = pcall(function() local ok, e = pcall(error, E); error(e) end)
+print(r == E)

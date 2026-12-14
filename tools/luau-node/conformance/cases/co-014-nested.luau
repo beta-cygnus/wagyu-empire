@@ -1,0 +1,10 @@
+local outer = coroutine.wrap(function()
+  local inner = coroutine.wrap(function()
+    coroutine.yield("i1")
+    coroutine.yield("i2")
+  end)
+  coroutine.yield("o:" .. inner())
+  coroutine.yield("o:" .. inner())
+  return "o:end"
+end)
+print(outer(), outer(), outer())

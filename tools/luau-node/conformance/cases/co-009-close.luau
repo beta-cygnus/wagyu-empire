@@ -1,0 +1,8 @@
+local co = coroutine.create(function() coroutine.yield(1) end)
+coroutine.resume(co)
+print(coroutine.status(co))
+print(coroutine.close(co))
+print(coroutine.status(co))
+print(coroutine.resume(co))
+local fresh = coroutine.create(function() end)
+print(coroutine.close(fresh), coroutine.status(fresh))

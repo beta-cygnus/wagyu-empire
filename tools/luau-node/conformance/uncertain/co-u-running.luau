@@ -1,0 +1,5 @@
+-- UNCERTAIN: coroutine.running() return values inside a coroutine (thread only vs thread plus ismain)
+local co = coroutine.create(function()
+  print(select("#", coroutine.running()))
+end)
+coroutine.resume(co)

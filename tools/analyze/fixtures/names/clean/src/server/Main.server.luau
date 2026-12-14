@@ -1,0 +1,10 @@
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Core = Shared:WaitForChild("Core")
+local Boosts = require(Core.Systems.Boosts)
+local Svc = require(script.Parent.Services.Svc)
+Svc.start(Boosts)
+task.spawn(function(...)
+	local args = { ... }
+	print(#args, workspace, Vector3.new(1, 2, 3))
+end)

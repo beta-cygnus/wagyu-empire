@@ -1,0 +1,8 @@
+print(("a.b.c"):find(".", 1, true))
+print(("a.b.c"):find("."))
+print(("abcabc"):find("b", 3))
+print(("abc"):find("x"))
+print(("abc"):find(""))
+print(("abc"):find("", 10))
+print(("abc"):find("c", -1))
+print(("abc"):find("abc", 1, true))

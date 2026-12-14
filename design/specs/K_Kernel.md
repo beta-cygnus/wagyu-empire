@@ -1,0 +1,112 @@
+# K — Kernel and test kit (AS-BUILT)
+
+Everything in TECH_FRAME §2, §3, §5 and §6.1 (StateDiff) exists with exactly the frame signatures. This page
+lists the as-built behaviour and the **extras** other groups may rely on. Paths are under `src/shared/`.
+
+## 1. State (kernel slices)
+
+```lua
+state.v        = 1                                   -- Migrations.CURRENT
+state.meta     = { createdAt, lastSeen, playTime, seed, nextId, rng = { s } }   -- rng.s: integer 1..2^31-2
+state.wallet   = { yen: integer, incomeEma: number }  -- incomeEma = yen/min average (Wallet.incomePerMin)
+state.stats    = { [key] = number }   state.runStats = { [key] = number }
+state.unlocks  = { [flag] = true }
+state.derived  = { dirty: boolean, mods = { [key] = { flat, pct, mult } }, <slice> = ... }  -- rebuilt on load
+state.settings = { [settingId] = boolean | number | string }                    -- Settings system
+```
+
+## 2. Sim (`Core/Sim.luau`)
+
+| Call | As built |
+|---|---|
+| `Sim.new(opts?)` | `opts = { config?, systems?, strict? }`. Defaults: `Config/Config` + `Core/Registry` (required lazily). `strict = true` makes system-hook errors throw (tests); default isolates them (pcall per hook, logged). Errors on a nameless or duplicate system. |
+| `sim:createState(now, seed?)` | kernel slices, `stats.logins += 1`, every `init`, events dispatched, mods computed, every `derive`. Missing seed → derived from `now`. |
+| `sim:prepare(state, now) -> state` | same table mutated: `Migrations.migrate` (nil → table cleared and refilled with a fresh state) → `Validate.sanitize` → kernel repair (bad `nextId` → 1,000,000; bad `rng.s` reseeded; bad yen → 0; non-number stats and non-`true` flags dropped; missing `lastSeen` = now) → `derived` reset → `logins += 1` → every `init` → mods → `derive`. Non-table input returns a new state. |
+| `sim:step(state, dt, now)` | sub-steps ≤ `ONLINE_MAX_STEP` (1 s) of `dt`, the last ending exactly at `now`; `dt > MAX_STEP_CALL` (600) truncated; `dt <= 0`/non-finite ignored. Adds stat `playtime`, sets `meta.playTime`, `meta.lastSeen = now`. |
+| `sim:catchUp(state, now) -> OfflineSummary?` | simulates `min(away, Mods "offline.capSeconds" (7200)) * clamp(Mods "offline.efficiency" (0.5), 0, 1)` s in offline sub-steps ≤ 5 s; `ctx.now` spreads linearly from `lastSeen` to `now`. Sets `lastSeen = now`. Summary returned and emitted only when away ≥ 60 s. Future `lastSeen` → reset to now, nil. |
+| `sim:fastForward(state, seconds, now)` | full efficiency, offline sub-steps of 5 s, `ctx.now == now` throughout (systems must advance on `dt`). Capped at `MAX_FAST_FORWARD` (86,400). `lastSeen`, `playtime` untouched. 30 s slices ≡ one summed call. |
+| `sim:command(state, name, args, now, {server}?) -> (ok, result \| code, detail?)` | see §3 |
+| `sim:drainEvents(state) -> {GameEvent}` | oldest first; outbox capped at 512 (oldest dropped). |
+| `sim:touch(state, now)` | `meta.lastSeen = now` (non-finite ignored). |
+| `sim:prestigeReset(state, now) -> boolean` | Legacy reset outside a command; transactional (failure restores the state; strict mode rethrows). |
+| `sim:mutate(state, now, fn(state, ctx))` | **extra.** Trusted non-transactional access (`ctx.server = true`), then events, mods, derive. For server services and tests. |
+| `sim:takeErrors(state) -> {string}` | **extra.** Isolated hook errors and command throws since the last call (`"Herd.step: msg"`, ≤ 50 kept). G8 should log these. |
+| `sim:getSystem(name)`, `sim:hasCommand(fullName)`, `sim.config`, `sim.systems` | extras |
+| `Sim.EVENT_PRESTIGE_RESET / EVENT_PRESTIGE_DONE / EVENT_OFFLINE_SUMMARY` | event-name constants |
+
+**Sub-step order:** recompute mods if dirty → `Wallet.tick` (EMA decay) → every `step` (Registry order) →
+`playtime` (online only) → dispatch events (FIFO, every `onEvent` in order, cascades ≤ 8 rounds; leftovers go
+to the outbox undispatched and an error is logged) → Legacy reset if requested → recompute if dirty.
+`derive` runs once at the end of every public call, not per sub-step.
+
+## 3. Commands
+
+1. `name` not a string / > 96 chars / unknown → `UnknownCommand`; serverCommand without `server` → `Forbidden`;
+   called from inside another command → `Busy`.
+2. Mods recomputed if dirty; `Util.deepCopy` snapshot; handler in `pcall`.
+3. Handler returns `true` → events dispatched, reset run if requested, mods recomputed, `derive` → `(true, result)`.
+4. Handler returns anything else **or** throws → snapshot restored **into the same table** (clear + refill:
+   nested tables are replaced by their copies), events from this command discarded →
+   `(false, code, detail)` where `code` = returned string, else `"Internal"` (throw or non-boolean result).
+
+## 4. Events
+
+| Event | Payload | When |
+|---|---|---|
+| `Unlocks.Granted` | `{ flag }` | `Unlocks.grant` newly grants |
+| `Offline.Summary` | `{ awaySeconds, simulatedSeconds, yenEarned, stats = {[key]=delta}, capSeconds, efficiency, capped }` | catchUp, away ≥ 60 s |
+| `Kernel.PrestigeReset` | anything (emitted by G6a) | kernel resets after the current command / sub-step |
+| `Kernel.PrestigeDone` | `{ startYen }` | after a reset |
+
+`ctx.emit` deep-copies the payload at emit time; queue capped at 512 per operation.
+
+**Legacy reset:** every `onPrestige` → `runStats` cleared → every flag not starting `perm.` cleared → every
+`init` → mods recomputed → wallet = `round(START_YEN + Mods "prestige.startYen" (base 0))`, `incomeEma = 0` →
+`Kernel.PrestigeDone`. Lifetime `stats` and `settings` untouched.
+
+## 5. Modules
+
+| Module | Exports (frame signatures plus extras marked +) |
+|---|---|
+| `Types` | `Rng Ctx ModAdder CommandHandler System State GameEvent` + `ModKind ModEntry Requirement OfflineSummary PatchOp` |
+| `Mods` | `get invalidate` + `apply(entry, base)`, `breakdown(state, key) -> {flat,pct,mult}`, `isDirty`, `recompute(state, systems, ctx, guard?)` (kernel). Total pct < -100 % clamps the factor at 0; invalid contributions (bad key/kind/non-finite) are ignored. |
+| `Wallet` | `balance canAfford spend earn incomePerMin` + `tick(state, dt, ctx?)` (kernel), `reset(state, yen)` (kernel), `EMA_EXCLUDED_PREFIXES = {"iap:", "gift:"}`. `canAfford`/`spend` round the amount; `spend(0)` → true, no stat; `earn` caps the wallet at `YEN_MAX` (1e15). EMA: impulse `amount·ln2/120·60` per earn, decays per simulated second → steady r yen/s ≈ 60r yen/min. |
+| `Unlocks` | `has grant` + `revoke`, `list` (sorted), `isPermanent`, `clearRun` (kernel). Flags: 1..96 chars, no `/`. `grant(state, flag, nil)` allowed (no event). |
+| `Stats` | `inc max get getRun` + `clearRun`. Non-finite amounts / non-string keys change nothing. |
+| `Requirements` | `met missing` + `parts(state, req) -> {{kind, key, have, need, ok}}`, `progress(state, req) -> 0..1`. Non-table req → never met, missing `{"invalid"}`. |
+| `Ids` | `next(state, prefix)` (one counter for all prefixes) + `peek(state)`, `CORRUPT_RESTART = 1000000` |
+| `Errors` | the 15 codes as fields + `list`, `isCode(x)`; frozen |
+| `Util` | frame list + `isId(x)` (`^[%w_%-:%.]+$`, ≤ 64), `isInt(x, min?, max?)`, `isString(x, maxLen?)`, `sum(list, fn?)`. `deepEqual` treats NaN = NaN; `deepCopy` errors on cycles; `defaults` recurses into non-empty dict defaults, replaces a non-table where a table default exists, never changes scalars. `sortedKeys`: numbers first, then strings. |
+| `Rng` | `new(seed)`, `forState(state)` (ctx.rng), `seedState(any) -> s`, `isValidState(s)`. Methods: frame list + `shuffle(list)`, `getState()`, `setState(s)`. MINSTD (exact in doubles). `chance` = 1 draw, `normal` = 2 draws; `pick({})`/`weighted` with no positive weight → nil; `int` floors bounds, errors on non-finite. |
+| `StateDiff` | `diff(old,new) -> {Op}`, `apply(target, ops) -> target`. Arrays = non-empty dense tables, replaced whole; op values deep-copied by `diff`, assigned as-is by `apply`; path `""` replaces the root contents. |
+| `Validate` | `sanitize(state, maxDepth = 32) -> repairs`, `check(value, maxDepth?) -> (ok, "path (reason)")` (also flags mixed / sparse tables), `jsonSize(value)` |
+| `Migrations` | `CURRENT = 1`, `migrate(data) -> data?` (nil = unusable; newer `v` kept untouched) |
+| `Lib/Format` | `yen` (`¥9,500`, `¥12.5K`, `¥1.25M`; compact from ¥10,000, 3 significant digits, truncated) `yenFull compact number duration percent kg signed` + `signedYen`, `multiplier` (`×1.25`). Non-finite → 0. |
+| `Lib/Signal` | `new connect once fire destroy` + `connectionCount`. `conn.disconnect()` / `conn:disconnect()`, `conn.connected`. `fire` runs every handler then rethrows the first error. |
+| `Registry` | the 19 systems in TECH_FRAME §3.8 order |
+| `Config/Config` | the 25 modules of TECH_FRAME §3.7 by name |
+| `Config/Balance` | frame constants + `MAX_EVENT_ROUNDS 8`, `MAX_QUEUED_EVENTS 512`, `MAX_STEP_CALL 600`, `MAX_FAST_FORWARD 86400`, `OFFLINE_MAX_EFFICIENCY 1`, `YEN_MAX 1e15`, `MAX_ERRORS_KEPT 50`, `list = {}`, `byId = {}`. Sim reads `config.Balance` overrides, falling back per key. |
+
+## 6. Settings system (`Core/Systems/Settings.luau`, slice `settings`)
+
+| Item | As built |
+|---|---|
+| Defs | `ctx.config.SettingsDefs.byId` (falls back to scanning `list`). Kinds `slider`/`number`, `toggle`/`bool`/`boolean`, `choice`/`enum`; options are `{id}` tables or strings. |
+| `init` | fills missing ids with the default, replaces invalid values with the default, removes unknown keys. No SettingsDefs → only ensures the table. Idempotent. |
+| `Settings.Set { key, value }` (client) | `BadArgs` (args not a table, key not a 1..64-char string) → `NotFound` (no def) → `Invalid` (G9b §3.3 rule) → `(true, { key, value = stored })`. Slider: `clamp(round3(min + round((v-min)/step)*step))`. No stat, no event, no mod. Survives prestige. |
+| Exports | `Settings.normalise(def, value) -> (ok, stored)`, `Settings.get(state, key, config?)` |
+
+Stats bumped by the kernel: `logins` (createState, prepare), `playtime` (online sub-steps), `yen.earned`,
+`yen.spent` (Wallet). Mods consumed: `offline.capSeconds`, `offline.efficiency`, `prestige.startYen`.
+
+## 7. Tests (`tests/`)
+
+* `lune run tests/run.luau -- [Filter...]` — exact (case-insensitive) spec-name match wins, else substring;
+  last line `RESULT passed=<n> failed=<n> files=<n> brokenFiles=<n>`; exit 1 on any failure.
+* `TestKit`: frame API + matchers `toBeType(t)`, `toHaveLength(n)`, `toMatch(pattern)`, `toThrow(substring?)`,
+  `T.afterEach`, `T.fail(msg?)`. `toBeCloseTo(x, eps = 1e-6)` uses an **absolute** epsilon.
+* `Helpers.newGame(opts?)` — frame opts + `systems`, `config`, `strict` (default **true**: hook errors throw).
+  Creation events are drained before it returns. `unlockAll` grants every `sys.*` flag and `feed.`/`breed.`/
+  `buyer.<id>` for every config entry (not `facility.*`/`tech.*`). `game:cmd` returns `(ok, result, detail)`;
+  for `"Internal"` the detail is the error text. Extras: `game:offline(seconds) -> summary?`,
+  `game:fastForward(s)`, `game:prestige()`, `game:errors()`, `game:copy()`, `Helpers.eventsNamed(events, name)`.

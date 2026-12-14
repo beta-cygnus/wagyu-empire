@@ -1,0 +1,4 @@
+false	MyErr: bad	true	bad
+fine
+caught MyErr: zz
+caught plain

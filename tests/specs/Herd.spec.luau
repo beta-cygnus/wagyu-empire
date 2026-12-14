@@ -1,0 +1,638 @@
+--!strict
+local TestKit = require("../TestKit")
+local Helpers = require("../Helpers")
+local Herd = require("../../src/shared/Core/Systems/Herd")
+local Cattle = require("../../src/shared/Core/Lib/Cattle")
+
+-- A tiny deterministic Rng (Types.Rng shape) for calling Herd library functions directly.
+local function makeRng(seed: number): any
+	local s = seed % 2147483647
+	if s <= 0 then
+		s += 2147483646
+	end
+	local rng: any = {}
+	function rng.next(_self: any): number
+		s = (s * 16807) % 2147483647
+		return (s - 1) / 2147483646
+	end
+	function rng.range(self: any, lo: number, hi: number): number
+		return lo + (hi - lo) * self:next()
+	end
+	function rng.int(self: any, lo: number, hi: number): number
+		return math.min(hi, lo + math.floor(self:next() * (hi - lo + 1)))
+	end
+	function rng.chance(self: any, p: number): boolean
+		return self:next() < p
+	end
+	function rng.normal(self: any, mean: number, sd: number): number
+		local u1 = math.max(1e-12, self:next())
+		local u2 = self:next()
+		return mean + sd * math.sqrt(-2 * math.log(u1)) * math.cos(2 * math.pi * u2)
+	end
+	function rng.pick(self: any, list: { any }): any
+		return list[self:int(1, #list)]
+	end
+	function rng.weighted(self: any, list: { any }, weightOf: (any) -> number): any
+		local total = 0
+		for _, v in list do
+			total += math.max(0, weightOf(v))
+		end
+		local r = self:next() * total
+		for _, v in list do
+			r -= math.max(0, weightOf(v))
+			if r < 0 then
+				return v
+			end
+		end
+		return list[#list]
+	end
+	return rng
+end
+
+local function makeCtx(game: any): (any, { any })
+	local events = {}
+	local ctx = {
+		now = game.now,
+		dt = 0,
+		offline = false,
+		server = true,
+		rng = makeRng(42),
+		config = game.sim.config,
+		emit = function(name: string, payload: any?)
+			table.insert(events, { name = name, payload = payload })
+		end,
+	}
+	return ctx, events
+end
+
+local function offerIds(game: any, starter: boolean): { string }
+	local ids = {}
+	for id, offer in game.state.herd.offers do
+		if (offer.starter == true) == starter then
+			table.insert(ids, id)
+		end
+	end
+	table.sort(ids)
+	return ids
+end
+
+local function starterId(game: any): string
+	return offerIds(game, true)[1]
+end
+
+local function buyStarter(game: any): string
+	local ok, result = game:cmd("Herd.BuyCalf", { offerId = starterId(game) })
+	assert(ok, "buying the starter calf failed: " .. tostring(result))
+	return result.cowId
+end
+
+local function hasEvent(events: { any }, name: string): any
+	for _, e in events do
+		if e.name == name then
+			return e
+		end
+	end
+	return nil
+end
+
+local function genes(): any
+	return { marbling = 55, growth = 50, frame = 50, temperament = 50, vitality = 50 }
+end
+
+local function breedId(game: any): string
+	return game.sim.config.Breeds.list[1].id
+end
+
+return function(T: TestKit.T)
+	T.describe("Herd", function()
+		T.describe("init", function()
+			T.it("creates the slice with offers including a starter", function()
+				local game = Helpers.newGame()
+				local herd = game.state.herd
+				T.expect(herd).toBeTruthy()
+				T.expect(herd.cows).toEqual({})
+				T.expect(#offerIds(game, true)).toBe(1)
+				T.expect(#offerIds(game, false)).toBe(game.sim.config.CalfOffers.BASE_SLOTS)
+				T.expect(Herd.capacity(game.state)).toBe(2)
+				T.expect(Herd.count(game.state)).toBe(0)
+				T.expect(Herd.hasSpace(game.state)).toBe(true)
+				T.expect(Herd.hasSpace(game.state, 3)).toBe(false)
+			end)
+
+			T.it("shows every offer completely", function()
+				local game = Helpers.newGame()
+				for _, offer in game.state.herd.offers do
+					T.expect(type(offer.breedId)).toBe("string")
+					T.expect(offer.sex == "F" or offer.sex == "M").toBe(true)
+					T.expect(offer.stars).toBeGreaterThanOrEqual(1)
+					T.expect(offer.stars).toBeLessThanOrEqual(5)
+					T.expect(offer.price).toBeGreaterThan(0)
+					T.expect(type(offer.name)).toBe("string")
+					for _, trait in Cattle.TRAITS do
+						T.expect(type(offer.genes[trait])).toBe("number")
+					end
+				end
+			end)
+
+			T.it("grants the free feed flags and not the gated ones", function()
+				local game = Helpers.newGame()
+				T.expect(game.state.unlocks["feed.hay"]).toBe(true)
+				T.expect(game.state.unlocks["feed.grain"]).toBe(true)
+				T.expect(game.state.unlocks["feed.imperial"]).toBeFalsy()
+				T.expect(game.state.unlocks["feed.pasture"]).toBeFalsy()
+			end)
+
+			T.it("is idempotent and repairs an old partial slice", function()
+				local game = Helpers.newGame({ yen = 100000 })
+				local cowId = buyStarter(game)
+				local herd = game.state.herd
+				herd.offersAt = nil
+				herd.feedCarry = 0 / 0
+				herd.cows[cowId].comfort = nil
+				herd.cows[cowId].care = nil
+				herd.cows[cowId].stage = "teenager"
+				herd.offers.bogus = { id = "bogus" }
+				game.sim:prepare(game.state, game.now)
+				herd = game.state.herd
+				local cow = herd.cows[cowId]
+				T.expect(cow).toBeTruthy()
+				T.expect(cow.comfort).toBe(0)
+				T.expect(cow.care).toEqual({})
+				T.expect(cow.stage).toBe("calf")
+				T.expect(type(herd.offersAt)).toBe("number")
+				T.expect(herd.feedCarry).toBe(0)
+				T.expect(herd.offers.bogus).toBeNil()
+				-- a second prepare changes nothing about existing animals or offers
+				local cowsBefore = table.clone(herd.cows[cowId])
+				local offersBefore = {}
+				for id in herd.offers do
+					table.insert(offersBefore, id)
+				end
+				table.sort(offersBefore)
+				game.sim:prepare(game.state, game.now)
+				T.expect(game.state.herd.cows[cowId].name).toBe(cowsBefore.name)
+				T.expect(game.state.herd.cows[cowId].weight).toBe(cowsBefore.weight)
+				local offersAfter = {}
+				for id in game.state.herd.offers do
+					table.insert(offersAfter, id)
+				end
+				table.sort(offersAfter)
+				T.expect(offersAfter).toEqual(offersBefore)
+			end)
+		end)
+
+		T.describe("BuyCalf", function()
+			T.it("buys an offer", function()
+				local game = Helpers.newGame({ yen = 100000 })
+				local id = offerIds(game, false)[1]
+				local offer = game.state.herd.offers[id]
+				local yen0 = game.state.wallet.yen
+				game:events()
+				local ok, result = game:cmd("Herd.BuyCalf", { offerId = id })
+				T.expect(ok).toBe(true)
+				T.expect(result.price).toBe(offer.price)
+				T.expect(game.state.wallet.yen).toBe(yen0 - offer.price)
+				local cow = game.state.herd.cows[result.cowId]
+				T.expect(cow).toBeTruthy()
+				T.expect(cow.name).toBe(offer.name)
+				T.expect(cow.breedId).toBe(offer.breedId)
+				T.expect(cow.stars).toBe(offer.stars)
+				T.expect(cow.genes).toEqual(offer.genes)
+				T.expect(cow.price).toBe(offer.price)
+				T.expect(game.state.herd.offers[id]).toBeNil()
+				T.expect(game.state.stats["cows.bought"]).toBe(1)
+				T.expect(game.state.stats["best.stars"]).toBeGreaterThanOrEqual(cow.stars)
+				T.expect(hasEvent(game:events(), "Herd.CalfBought")).toBeTruthy()
+			end)
+
+			T.it("replaces the starter offer after it is bought", function()
+				local game = Helpers.newGame({ yen = 100000 })
+				local first = starterId(game)
+				buyStarter(game)
+				local second = starterId(game)
+				T.expect(second).toBeTruthy()
+				T.expect(second).never.toBe(first)
+			end)
+
+			T.it("rejects hostile args", function()
+				local game = Helpers.newGame()
+				for _, args in { nil, 5, "x", {}, { offerId = 5 }, { offerId = "" }, { offerId = 0 / 0 },
+					{ offerId = string.rep("a", 500) }, { offerId = "a/b" }, { offerId = true } } do
+					local ok, code = game:cmd("Herd.BuyCalf", args :: any)
+					T.expect(ok).toBe(false)
+					T.expect(code).toBe("BadArgs")
+				end
+				local ok, code = game:cmd("Herd.BuyCalf", { offerId = "nope" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("NotFound")
+			end)
+
+			T.it("refuses when the pens are full", function()
+				local game = Helpers.newGame({ yen = 1e9 })
+				buyStarter(game)
+				buyStarter(game)
+				local yen0 = game.state.wallet.yen
+				local ok, code = game:cmd("Herd.BuyCalf", { offerId = starterId(game) })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Full")
+				T.expect(game.state.wallet.yen).toBe(yen0)
+				T.expect(Herd.count(game.state)).toBe(2)
+			end)
+
+			T.it("refuses without money, but the starter is free for an empty, broke ranch", function()
+				local game = Helpers.newGame({ yen = 0 })
+				local ok, code = game:cmd("Herd.BuyCalf", { offerId = offerIds(game, false)[1] })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("InsufficientFunds")
+				local ok2, result = game:cmd("Herd.BuyCalf", { offerId = starterId(game) })
+				T.expect(ok2).toBe(true)
+				T.expect(result.price).toBe(0)
+				local ok3, code3 = game:cmd("Herd.BuyCalf", { offerId = starterId(game) })
+				T.expect(ok3).toBe(false)
+				T.expect(code3).toBe("InsufficientFunds")
+			end)
+		end)
+
+		T.describe("offers", function()
+			T.it("rerolls for a growing price", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local before = offerIds(game, false)
+				local cost1 = Herd.rerollCost(game.state, game.sim.config)
+				local yen0 = game.state.wallet.yen
+				local ok, result = game:cmd("Herd.RerollOffers", {})
+				T.expect(ok).toBe(true)
+				T.expect(result.cost).toBe(cost1)
+				T.expect(game.state.wallet.yen).toBe(yen0 - cost1)
+				local after = offerIds(game, false)
+				T.expect(#after).toBe(#before)
+				for _, id in after do
+					T.expect(table.find(before, id)).toBeNil()
+				end
+				T.expect(game.state.herd.rerolls).toBe(1)
+				local withCount = Herd.rerollCost(game.state, game.sim.config)
+				game.state.herd.rerolls = 0
+				local fresh = Herd.rerollCost(game.state, game.sim.config)
+				game.state.herd.rerolls = 1
+				T.expect(withCount).toBeGreaterThan(fresh)
+			end)
+
+			T.it("refuses a reroll without money", function()
+				local game = Helpers.newGame({ yen = 0 })
+				local ok, code = game:cmd("Herd.RerollOffers", {})
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("InsufficientFunds")
+			end)
+
+			T.it("refreshes on a timer and resets the reroll counter", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				game:cmd("Herd.RerollOffers", {})
+				local before = offerIds(game, false)
+				game:advance(game.sim.config.CalfOffers.REFRESH_SECONDS + 2, 1)
+				local after = offerIds(game, false)
+				T.expect(#after).toBe(game.sim.config.CalfOffers.BASE_SLOTS)
+				for _, id in after do
+					T.expect(table.find(before, id)).toBeNil()
+				end
+				T.expect(game.state.herd.rerolls).toBe(0)
+			end)
+		end)
+
+		T.describe("SetFeed", function()
+			T.it("sets one cow, all cows and back to automatic", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local a = buyStarter(game)
+				local b = buyStarter(game)
+				local ok, result = game:cmd("Herd.SetFeed", { cowId = a, feedId = "hay" })
+				T.expect(ok).toBe(true)
+				T.expect(result.count).toBe(1)
+				T.expect(game.state.herd.cows[a].feedId).toBe("hay")
+				T.expect(game.state.herd.cows[a].feedPinned).toBe(true)
+				ok, result = game:cmd("Herd.SetFeed", { all = true, feedId = "grain" })
+				T.expect(ok).toBe(true)
+				T.expect(result.count).toBe(2)
+				T.expect(game.state.herd.cows[b].feedId).toBe("grain")
+				ok = game:cmd("Herd.SetFeed", { cowId = a, feedId = "auto" })
+				T.expect(ok).toBe(true)
+				T.expect(game.state.herd.cows[a].feedPinned).toBeNil()
+			end)
+
+			T.it("rejects locked, unknown and malformed feeds", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local a = buyStarter(game)
+				local ok, code = game:cmd("Herd.SetFeed", { cowId = a, feedId = "imperial" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Locked")
+				ok, code = game:cmd("Herd.SetFeed", { cowId = a, feedId = "caviar" })
+				T.expect(code).toBe("NotFound")
+				ok, code = game:cmd("Herd.SetFeed", { cowId = "c999999", feedId = "hay" })
+				T.expect(code).toBe("NotFound")
+				for _, args in { nil, {}, { feedId = 3 }, { feedId = "hay" }, { cowId = a }, { feedId = "hay", all = "yes" },
+					{ feedId = "hay", cowId = 0 / 0 } } do
+					ok, code = game:cmd("Herd.SetFeed", args :: any)
+					T.expect(ok).toBe(false)
+					T.expect(code).toBe("BadArgs")
+				end
+				local empty = Helpers.newGame()
+				ok, code = empty:cmd("Herd.SetFeed", { all = true, feedId = "hay" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("NotFound")
+			end)
+
+			T.it("refuses an animal that is at the butchery", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local a = buyStarter(game)
+				Herd.setLock(game.state, a, "processing")
+				local ok, code = game:cmd("Herd.SetFeed", { cowId = a, feedId = "hay" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Busy")
+			end)
+		end)
+
+		T.describe("care", function()
+			T.it("cares, then enforces the cooldown", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local a = buyStarter(game)
+				game:events()
+				local ok, result = game:cmd("Herd.Care", { cowId = a, actionId = "brush" })
+				T.expect(ok).toBe(true)
+				T.expect(result.readyAt).toBeGreaterThan(game.now)
+				T.expect(game.state.herd.cows[a].care.brush).toBe(result.readyAt)
+				T.expect(game.state.herd.cows[a].comfort).toBeGreaterThan(0)
+				T.expect(game.state.stats["care.actions"]).toBe(1)
+				T.expect(game.state.stats["care.brush"]).toBe(1)
+				local ev = hasEvent(game:events(), "Herd.Cared")
+				T.expect(ev).toBeTruthy()
+				T.expect(ev.payload.cowId).toBe(a)
+				T.expect(ev.payload.actionId).toBe("brush")
+				T.expect(ev.payload.auto).toBe(false)
+				local ok2, code = game:cmd("Herd.Care", { cowId = a, actionId = "brush" })
+				T.expect(ok2).toBe(false)
+				T.expect(code).toBe("Cooldown")
+				game:advance(game.sim.config.CareActions.byId.brush.cooldown + 1, 1)
+				local ok3 = game:cmd("Herd.Care", { cowId = a, actionId = "brush" })
+				T.expect(ok3).toBe(true)
+			end)
+
+			T.it("rejects bad care requests", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local a = buyStarter(game)
+				local ok, code = game:cmd("Herd.Care", { cowId = a, actionId = "tickle" })
+				T.expect(code).toBe("NotFound")
+				ok, code = game:cmd("Herd.Care", { cowId = "c404", actionId = "brush" })
+				T.expect(code).toBe("NotFound")
+				ok, code = game:cmd("Herd.Care", { cowId = a, actionId = "checkup" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Locked")
+				for _, args in { nil, {}, { cowId = a }, { actionId = "brush" }, { cowId = 1, actionId = "brush" } } do
+					ok, code = game:cmd("Herd.Care", args :: any)
+					T.expect(ok).toBe(false)
+					T.expect(code).toBe("BadArgs")
+				end
+				Herd.setLock(game.state, a, "processing")
+				ok, code = game:cmd("Herd.Care", { cowId = a, actionId = "brush" })
+				T.expect(code).toBe("Busy")
+			end)
+
+			T.it("care-for-all is gated by its flag and cares for every animal", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				buyStarter(game)
+				buyStarter(game)
+				local ok, code = game:cmd("Herd.CareAll", {})
+				if not game.state.unlocks["herd.careAll"] then
+					T.expect(ok).toBe(false)
+					T.expect(code).toBe("Locked")
+					game:unlock("herd.careAll")
+				end
+				local actions = game.state.stats["care.actions"] or 0
+				local ok2, result = game:cmd("Herd.CareAll", {})
+				T.expect(ok2).toBe(true)
+				T.expect(result.cows).toBe(2)
+				T.expect(result.count).toBeGreaterThanOrEqual(8)
+				T.expect(game.state.stats["care.actions"]).toBe(actions + result.count)
+				local ok3, code3 = game:cmd("Herd.CareAll", {})
+				T.expect(ok3).toBe(false)
+				T.expect(code3).toBe("Cooldown")
+			end)
+		end)
+
+		T.describe("names, release and keep", function()
+			T.it("rerolls a name from the curated list", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local a = buyStarter(game)
+				local old = game.state.herd.cows[a].name
+				local ok, result = game:cmd("Herd.RerollName", { cowId = a })
+				T.expect(ok).toBe(true)
+				T.expect(result.name).never.toBe(old)
+				T.expect(game.sim.config.Names.byId[string.lower(result.name)]).toBeTruthy()
+				local ok2, code = game:cmd("Herd.RerollName", { cowId = "c404" })
+				T.expect(ok2).toBe(false)
+				T.expect(code).toBe("NotFound")
+			end)
+
+			T.it("releases an animal unless it is locked", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local a = buyStarter(game)
+				local b = buyStarter(game)
+				Herd.setLock(game.state, b, "pregnant")
+				local ok, code = game:cmd("Herd.Release", { cowId = b })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Locked")
+				game:events()
+				ok = game:cmd("Herd.Release", { cowId = a })
+				T.expect(ok).toBe(true)
+				T.expect(game.state.herd.cows[a]).toBeNil()
+				local ev = hasEvent(game:events(), "Herd.CowRemoved")
+				T.expect(ev.payload.reason).toBe("released")
+				ok, code = game:cmd("Herd.Release", { cowId = a })
+				T.expect(code).toBe("NotFound")
+			end)
+
+			T.it("sets and clears the keep flag", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local a = buyStarter(game)
+				T.expect((game:cmd("Herd.SetKeep", { cowId = a, keep = true }))).toBe(true)
+				T.expect(game.state.herd.cows[a].keep).toBe(true)
+				T.expect((game:cmd("Herd.SetKeep", { cowId = a, keep = false }))).toBe(true)
+				T.expect(game.state.herd.cows[a].keep).toBeNil()
+				local ok, code = game:cmd("Herd.SetKeep", { cowId = a, keep = "yes" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("BadArgs")
+			end)
+		end)
+
+		T.describe("simulation", function()
+			T.it("grows a calf to finished, emits the event and bumps the stat", function()
+				local game = Helpers.newGame({ yen = 1e8 })
+				local a = buyStarter(game)
+				game:events()
+				game:advance(1500, 5)
+				local cow = game.state.herd.cows[a]
+				T.expect(cow.stage).toBe("finished")
+				T.expect(game.state.stats["cows.finished"]).toBe(1)
+				local ev = hasEvent(game:events(), "Herd.CowFinished")
+				T.expect(ev).toBeTruthy()
+				T.expect(ev.payload.cowId).toBe(a)
+				T.expect(ev.payload.name).toBe(cow.name)
+				T.expect(game.state.derived.herd.cows[a].eta).toBe(0)
+				T.expect(game.state.derived.herd.cows[a].progress).toBe(1)
+			end)
+
+			T.it("charges feed continuously and records it", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				local a = buyStarter(game)
+				game:cmd("Herd.SetFeed", { cowId = a, feedId = "grain" })
+				local yen0 = game.state.wallet.yen
+				game:advance(60, 1)
+				local spent = yen0 - game.state.wallet.yen
+				T.expect(spent).toBeGreaterThan(0)
+				T.expect(game.state.stats["feed.yen"]).toBe(spent)
+				T.expect(game.state.herd.cows[a].unfed).toBeNil()
+				T.expect(game.state.derived.herd.feedCostPerMin).toBeGreaterThan(0)
+			end)
+
+			T.it("falls back to pasture silently when the wallet is empty", function()
+				local game = Helpers.newGame({ yen = 0 })
+				local a = buyStarter(game)
+				game:cmd("Herd.SetFeed", { cowId = a, feedId = "grain" })
+				game:advance(10, 1)
+				T.expect(game.state.wallet.yen).toBe(0)
+				T.expect(game.state.herd.cows[a].unfed).toBe(true)
+				T.expect(game.state.herd.cows[a].feedId).toBe("grain")
+				T.expect(game.state.derived.herd.cows[a].fallback).toBe(true)
+				T.expect(game.state.derived.herd.cows[a].limit).toBe("hungry")
+				game:give(100000)
+				game:advance(5, 1)
+				T.expect(game.state.herd.cows[a].unfed).toBeNil()
+			end)
+
+			T.it("animals at the butchery do not eat or grow", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				local a = buyStarter(game)
+				Herd.setLock(game.state, a, "processing")
+				local w0 = game.state.herd.cows[a].weight
+				local yen0 = game.state.wallet.yen
+				game:advance(30, 1)
+				T.expect(game.state.herd.cows[a].weight).toBe(w0)
+				T.expect(game.state.wallet.yen).toBe(yen0)
+			end)
+
+			T.it("is robust to the step size", function()
+				local g1 = Helpers.newGame({ seed = 7, yen = 1e6 })
+				local g2 = Helpers.newGame({ seed = 7, yen = 1e6 })
+				local a1, a2 = buyStarter(g1), buyStarter(g2)
+				g1:advance(600, 1)
+				g2:advance(600, 10)
+				local c1, c2 = g1.state.herd.cows[a1], g2.state.herd.cows[a2]
+				T.expect(c2.weight).toBeCloseTo(c1.weight, c1.weight * 0.02)
+				T.expect(c2.marbling).toBeCloseTo(c1.marbling, math.max(0.5, c1.marbling * 0.03))
+				T.expect(c2.stress).toBeCloseTo(c1.stress, 1.5)
+				T.expect(c2.stage).toBe(c1.stage)
+				T.expect(g2.state.wallet.yen).toBeCloseTo(g1.state.wallet.yen, math.max(5, (1e6 - g1.state.wallet.yen) * 0.03))
+			end)
+
+			T.it("is deterministic", function()
+				local function run(): any
+					local g = Helpers.newGame({ seed = 99, yen = 1e6 })
+					local a = buyStarter(g)
+					g:cmd("Herd.Care", { cowId = a, actionId = "brush" })
+					g:cmd("Herd.RerollOffers", {})
+					g:advance(400, 1)
+					g:cmd("Herd.RerollName", { cowId = a })
+					return g.state.herd
+				end
+				T.expect(run()).toEqual(run())
+			end)
+		end)
+
+		T.describe("library functions", function()
+			T.it("createCalf names, ids and adds the calf; nil when full", function()
+				local game = Helpers.newGame()
+				local ctx, events = makeCtx(game)
+				local cow = Herd.createCalf(game.state, { breedId = breedId(game), genes = genes(), gen = 2,
+					sireName = "Kintaro", damName = "Hanako" }, ctx)
+				T.expect(cow).toBeTruthy()
+				local c = cow :: any
+				T.expect(game.state.herd.cows[c.id]).toBe(c)
+				T.expect(c.gen).toBe(2)
+				T.expect(c.damName).toBe("Hanako")
+				T.expect(type(c.name)).toBe("string")
+				T.expect(game.state.stats["cows.born"]).toBe(1)
+				T.expect(hasEvent(events, "Herd.CalfBorn").payload.cowId).toBe(c.id)
+				Herd.createCalf(game.state, { breedId = breedId(game), genes = genes(), sex = "M", name = "Taro" }, ctx)
+				T.expect(Herd.createCalf(game.state, { breedId = breedId(game), genes = genes() }, ctx)).toBeNil()
+				T.expect(Herd.count(game.state)).toBe(2)
+			end)
+
+			T.it("addCow, removeCow, setLock and getCow", function()
+				local game = Helpers.newGame()
+				local ctx, events = makeCtx(game)
+				local cow = Cattle.newCow({ id = "x1", name = "Mochi", breedId = breedId(game), sex = "F", genes = genes() },
+					game.sim.config)
+				T.expect(Herd.addCow(game.state, cow, ctx)).toBe(true)
+				T.expect(Herd.addCow(game.state, cow, ctx)).toBe(false)
+				T.expect(Herd.getCow(game.state, "x1")).toBe(cow)
+				T.expect(Herd.setLock(game.state, "x1", "breeding")).toBe(true)
+				T.expect(cow.lock).toBe("breeding")
+				T.expect(Herd.setLock(game.state, "nope", "breeding")).toBe(false)
+				T.expect(Herd.removeCow(game.state, "x1", "sold", ctx)).toBe(cow)
+				T.expect(Herd.removeCow(game.state, "x1", "sold", ctx)).toBeNil()
+				T.expect(hasEvent(events, "Herd.CowRemoved").payload.reason).toBe("sold")
+				local other = Cattle.newCow({ id = "x2", name = "Kinako", breedId = breedId(game), sex = "M", genes = genes() },
+					game.sim.config)
+				local third = Cattle.newCow({ id = "x3", name = "Azuki", breedId = breedId(game), sex = "M", genes = genes() },
+					game.sim.config)
+				local fourth = Cattle.newCow({ id = "x4", name = "Yuzu", breedId = breedId(game), sex = "M", genes = genes() },
+					game.sim.config)
+				T.expect(Herd.addCow(game.state, other, ctx)).toBe(true)
+				T.expect(Herd.addCow(game.state, third, ctx)).toBe(true)
+				T.expect(Herd.addCow(game.state, fourth, ctx)).toBe(false)
+			end)
+
+			T.it("picks stage-appropriate feed within the animal's budget", function()
+				local game = Helpers.newGame({ yen = 1e9 })
+				for _, feed in game.sim.config.Feeds.list do
+					game:unlock("feed." .. feed.id)
+				end
+				local cfg = game.sim.config
+				local cow: any = Cattle.newCow({ id = "x1", name = "Mochi", breedId = breedId(game), sex = "F", genes = genes() }, cfg)
+				cow.stars = 1
+				T.expect(Herd.bestFeed(game.state, cow, cfg, true).id).toBe("calf_starter")
+				cow.stage = "finisher"
+				T.expect(Herd.bestFeed(game.state, cow, cfg, true).id).toBe("grain")
+				cow.stars = 5
+				T.expect(Herd.bestFeed(game.state, cow, cfg, true).id).toBe("imperial")
+				game.state.wallet.yen = 0
+				T.expect(Herd.bestFeed(game.state, cow, cfg, true).id).toBe("pasture")
+				T.expect(Herd.bestFeed(game.state, cow, cfg, false).id).toBe("imperial")
+			end)
+
+			T.it("publishes derived values for the screens", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				local a = buyStarter(game)
+				game:advance(2, 1)
+				local d = game.state.derived.herd
+				T.expect(d.capacity).toBe(2)
+				T.expect(d.count).toBe(1)
+				T.expect(d.free).toBe(1)
+				T.expect(d.cows[a]).toBeTruthy()
+				T.expect(d.cows[a].eta).toBeGreaterThan(0)
+				T.expect(type(d.cows[a].limit)).toBe("string")
+				T.expect(game.sim.config.CattleTuning.LIMITS[d.cows[a].limit]).toBeTruthy()
+				T.expect(#d.offerOrder).toBe(#offerIds(game, true) + #offerIds(game, false))
+				T.expect(game.state.herd.offers[d.offerOrder[1]].starter).toBe(true)
+				T.expect(d.rerollCost).toBeGreaterThan(0)
+				T.expect(d.offersRefreshIn).toBeGreaterThan(0)
+			end)
+		end)
+
+		T.it("resets the herd on prestige", function()
+			local game = Helpers.newGame({ yen = 1e7 })
+			buyStarter(game)
+			game.sim:prestigeReset(game.state, game.now)
+			T.expect(Herd.count(game.state)).toBe(0)
+			T.expect(#offerIds(game, true)).toBe(1)
+			T.expect(#offerIds(game, false)).toBeGreaterThan(0)
+			T.expect(game.state.unlocks["feed.grain"]).toBe(true)
+		end)
+	end)
+end

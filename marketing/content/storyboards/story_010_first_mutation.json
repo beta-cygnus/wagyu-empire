@@ -1,0 +1,92 @@
+{
+  "id": "story_010_first_mutation",
+  "title": "Two 3-star parents. Then this calf.",
+  "format": "story",
+  "pillar": "bloodline_lab",
+  "hook": "Two 3-star parents. Then this calf.",
+  "music": "calm_koto",
+  "voice": { "name": "zira", "rate": 1.0 },
+  "captions": "word",
+  "_note": "Mystery is allowed here because breeding is a free system and the lab shows trait ranges and mutation odds before you commit (GAME_FRAME 10, STRATEGY 3 notes). Keep flag (cow.keep) is real. Marbling gene 0..100.",
+  "post": {
+    "caption": "Wagyu Empire: two three-star parents, a marbling mutation, and a calf I will never sell. Animated story, not gameplay. Made with code and AI tools.",
+    "hashtags": ["#wagyuempire", "#roblox", "#breeding", "#cowgame", "#simulator"],
+    "cta": "Wagyu Empire. Coming to Roblox.",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 3.4, "scene": "barn_interior", "time": "night",
+      "camera": { "move": "push_in", "target": "calf", "intensity": 0.8 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "silver", "size": 0.5, "stars": 4, "action": "sleep", "at": [0, 0], "heading": 90 }
+      ],
+      "narration": "Two three-star parents. I expected a three-star calf.",
+      "overlay": [
+        { "kind": "bigText", "text": "TWO 3-STAR PARENTS", "at": "top", "start": 0, "dur": 2.6 },
+        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.8 }
+      ],
+      "fx": [{ "kind": "sparkles", "at": "calf", "start": 0.4, "dur": 2.5 }]
+    },
+    {
+      "dur": 5.5, "scene": "lab", "time": "day",
+      "camera": { "move": "pan_left", "intensity": 0.4 },
+      "actors": [
+        { "id": "dam", "type": "cow", "coat": "black", "size": 1.0, "stars": 3, "action": "idle", "at": [-2.5, 0], "heading": 60 },
+        { "id": "sire", "type": "cow", "coat": "black", "size": 1.2, "stars": 3, "action": "idle", "at": [2.5, 0], "heading": 120 },
+        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "none", "action": "point", "at": [0, 2], "heading": 180 }
+      ],
+      "narration": "The lab showed every trait range, and the mutation odds, before I committed.",
+      "overlay": [{ "kind": "badge", "text": "ODDS SHOWN UP FRONT", "at": "top", "start": 1.0 }],
+      "sfx": [{ "name": "click", "at": 1.0 }]
+    },
+    {
+      "dur": 3.0, "scene": "barn_interior", "time": "sunset",
+      "camera": { "move": "orbit", "target": "dam", "intensity": 0.3 },
+      "actors": [
+        { "id": "dam", "type": "cow", "coat": "black", "size": 1.0, "stars": 3, "action": "sleep", "at": [0, 0], "heading": 90 }
+      ],
+      "narration": "Then, gestation. A long wait in the barn.",
+      "overlay": [{ "kind": "progress", "label": "Gestation", "from": 0, "to": 1, "at": "top", "start": 0.2, "dur": 2.6 }]
+    },
+    {
+      "dur": 3.6, "scene": "barn_interior", "time": "dawn",
+      "camera": { "move": "shake", "target": "calf", "intensity": 0.3 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "silver", "size": 0.5, "stars": 4, "action": "happy", "at": [0, 0], "heading": 90 },
+        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "none", "action": "shocked", "at": [-2, 1], "heading": 60 }
+      ],
+      "narration": "Four stars. A mutation, right in the marbling gene.",
+      "overlay": [{ "kind": "bigText", "text": "MUTATION: MARBLING", "at": "top", "start": 0.4 }],
+      "fx": [{ "kind": "confetti", "at": "calf", "start": 0.4, "dur": 2.2 }],
+      "sfx": [{ "name": "sparkle", "at": 0.4 }, { "name": "moo", "at": 1.8 }]
+    },
+    {
+      "dur": 3.2, "scene": "ranch_small", "time": "day",
+      "camera": { "move": "follow", "target": "calf", "intensity": 0.4 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "silver", "size": 0.7, "stars": 4, "action": "run", "path": [[-5, 2], [3, -1]] }
+      ],
+      "narration": "Her marbling gene beat both parents.",
+      "overlay": [{ "kind": "counter", "from": 62, "to": 81, "label": "marbling gene", "at": "center", "start": 0.4, "dur": 1.8 }]
+    },
+    {
+      "dur": 3.6, "scene": "ranch_small", "time": "sunset",
+      "camera": { "move": "pull_out", "target": "calf", "intensity": 0.5 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "silver", "size": 0.8, "stars": 4, "accessory": "bell", "action": "graze", "at": [0, 0], "heading": 60 },
+        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "none", "action": "brush", "at": [-1.5, 0.4], "heading": 90 }
+      ],
+      "narration": "She's not for auction. She's the start of a line.",
+      "overlay": [{ "kind": "badge", "text": "KEPT FOR BREEDING", "at": "top", "start": 1.0 }],
+      "fx": [{ "kind": "hearts", "at": "calf", "start": 1.2, "dur": 1.8 }]
+    },
+    {
+      "dur": 3.0, "scene": "title_card", "time": "dawn",
+      "actors": [],
+      "narration": "Every great line starts with one calf.",
+      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
+      "sfx": [{ "name": "pop", "at": 0.2 }]
+    }
+  ]
+}

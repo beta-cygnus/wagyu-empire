@@ -1,0 +1,13 @@
+local co
+co = coroutine.create(function()
+  print(coroutine.status(co))
+  local inner = coroutine.create(function() print(coroutine.status(co)) end)
+  coroutine.resume(inner)
+  print(coroutine.isyieldable())
+  coroutine.yield()
+end)
+print(coroutine.status(co))
+coroutine.resume(co)
+print(coroutine.status(co))
+coroutine.resume(co)
+print(coroutine.status(co))

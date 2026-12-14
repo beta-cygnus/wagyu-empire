@@ -1,0 +1,20 @@
+{
+  "approved": false,
+  "webhookEnv": "DISCORD_WEBHOOK_ANNOUNCEMENTS",
+  "note": "Agent drafts, owner sets approved:true. Facts only. No pressure language. No codes unless CODES.md gate is cleared.",
+  "payload": {
+    "username": "[GAME_NAME] News",
+    "content": "",
+    "embeds": [
+      {
+        "title": "Update title",
+        "description": "Plain, true description of what changed. Max about 1,500 characters.",
+        "color": 13121325,
+        "fields": [
+          { "name": "What is new", "value": "- item one\n- item two" }
+        ],
+        "footer": { "text": "Search [GAME_NAME] on Roblox. Fan community, not run by Roblox." }
+      }
+    ]
+  }
+}

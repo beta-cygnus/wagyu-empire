@@ -1,0 +1,8 @@
+print(not nil == true)
+print(1 < 2 == true)
+print(nil or false and 1)
+print(1 and 2 or 3)
+print(false and 2 or 3)
+print(nil and nil or "d")
+print(not 0)
+print(not not "")

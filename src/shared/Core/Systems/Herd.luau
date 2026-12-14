@@ -1,0 +1,996 @@
+--!strict
+-- Herd (G1, layer L3): cows, pen capacity, the calf market, feed plans (paid continuously),
+-- care actions, growth via Lib/Cattle, and feed / care automation.
+-- Slice: state.herd (HerdState). Interface summary: design/specs/G1_Herd.md.
+
+local Types = require("../Types")
+local Mods = require("../Mods")
+local Wallet = require("../Wallet")
+local Unlocks = require("../Unlocks")
+local Stats = require("../Stats")
+local Ids = require("../Ids")
+local Requirements = require("../Requirements")
+local Genetics = require("../Lib/Genetics")
+local Cattle = require("../Lib/Cattle")
+local Balance = require("../../Config/Balance")
+
+type State = Types.State
+type Ctx = Types.Ctx
+type Cow = Cattle.Cow
+type Genes = Cattle.Genes
+
+export type CalfOffer = {
+	id: string,
+	breedId: string,
+	sex: "F" | "M",
+	genes: Genes,
+	stars: number,
+	price: number, -- list price in yen (see Herd.offerPrice for the starter rescue)
+	name: string,
+	starter: boolean?, -- the always-present cheap starter-grade offer
+}
+
+export type HerdState = {
+	cows: { [string]: Cow },
+	offers: { [string]: CalfOffer },
+	offersAt: number, -- unix seconds of the next automatic offer refresh
+	rerolls: number, -- paid rerolls since the last automatic refresh
+	feedCarry: number, -- fractional yen of feed eaten but not yet charged (0 <= x < 1)
+	checkAt: number, -- next unlock check (unix seconds)
+	autoFeedAt: number, -- next auto-feed pass (unix seconds)
+}
+
+local Herd = {}
+Herd.name = "Herd"
+
+local PROCESSING = "processing"
+local MAX_NAME_LEN = 40
+
+-- helpers ------------------------------------------------------------------------------------------
+
+local function finite(x: any): boolean
+	return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge
+end
+
+local function clamp(x: number, lo: number, hi: number): number
+	if x ~= x then
+		return lo
+	end
+	return math.max(lo, math.min(hi, x))
+end
+
+local function isId(x: any): boolean
+	return type(x) == "string" and #x > 0 and #x <= 64 and string.match(x, "^[%w_%-:%.]+$") ~= nil
+end
+
+local function sortedKeys(dict: { [string]: any }): { string }
+	local keys = {}
+	for k in dict do
+		table.insert(keys, k)
+	end
+	table.sort(keys)
+	return keys
+end
+
+local function slice(state: State): HerdState
+	return state.herd :: HerdState
+end
+
+local function copyGenes(g: Genes): Genes
+	return {
+		marbling = g.marbling,
+		growth = g.growth,
+		frame = g.frame,
+		temperament = g.temperament,
+		vitality = g.vitality,
+	}
+end
+
+local function newSlice(): HerdState
+	return {
+		cows = {},
+		offers = {},
+		offersAt = 0,
+		rerolls = 0,
+		feedCarry = 0,
+		checkAt = 0,
+		autoFeedAt = 0,
+	}
+end
+
+-- public queries -----------------------------------------------------------------------------------
+
+function Herd.getCow(state: State, cowId: string): Cow?
+	local herd = state.herd
+	if type(herd) ~= "table" or type(cowId) ~= "string" then
+		return nil
+	end
+	return (herd :: HerdState).cows[cowId]
+end
+
+function Herd.count(state: State): number
+	local herd = state.herd
+	if type(herd) ~= "table" then
+		return 0
+	end
+	local n = 0
+	for _ in (herd :: HerdState).cows do
+		n += 1
+	end
+	return n
+end
+
+function Herd.capacity(state: State): number
+	local base = (Balance :: any).BASE_PEN_CAPACITY or 2
+	return math.max(0, math.floor(Mods.get(state, "herd.capacity", base) + 1e-9))
+end
+
+function Herd.hasSpace(state: State, n: number?): boolean
+	local need = if finite(n) then math.max(0, n :: number) else 1
+	return Herd.count(state) + need <= Herd.capacity(state)
+end
+
+--- True when the player may put cows on this feed.
+function Herd.feedUnlocked(state: State, feed: any, config: any): boolean
+	if feed == nil then
+		return false
+	end
+	if feed.id == config.Feeds.FREE_ID then
+		return true
+	end
+	return Unlocks.has(state, "feed." .. feed.id)
+end
+
+--- True when this care action's requirement is met.
+function Herd.careUnlocked(state: State, action: any): boolean
+	return Requirements.met(state, action.unlock)
+end
+
+function Herd.careAllUnlocked(state: State, config: any): boolean
+	return Unlocks.has(state, config.CattleTuning.CARE_ALL_FLAG)
+end
+
+--- Cooldown in seconds of a care action after "care.cooldownMult".
+function Herd.careCooldown(state: State, action: any, config: any): number
+	local mult = Mods.get(state, "care.cooldownMult", 1)
+	mult = math.max(config.CattleTuning.MIN_COOLDOWN_MULT, if finite(mult) then mult else 1)
+	return action.cooldown * mult
+end
+
+--- Shared per-step environment for every cow (modifiers + crowding). env.feed is filled per cow.
+function Herd.environment(state: State, config: any): Cattle.Env
+	local function m(key: string, base: number, lo: number): number
+		local v = Mods.get(state, key, base)
+		if not finite(v) then
+			return base
+		end
+		return math.max(lo, v)
+	end
+	return {
+		feed = config.Feeds.byId[config.Feeds.FREE_ID],
+		growthMult = m("cattle.growthRate", 1, 0),
+		marblingMult = m("cattle.marblingRate", 1, 0),
+		stressGainMult = m("cattle.stressGain", 1, 0),
+		stressDecayMult = m("cattle.stressDecay", 1, 0),
+		healthRegenMult = m("cattle.healthRegen", 1, 0),
+		comfortBonus = clamp(m("cattle.comfort", 0, 0), 0, 100),
+		crowd = Cattle.crowdFactor(Herd.count(state), Herd.capacity(state), config),
+		feedCostMult = m("feed.costMult", 1, 0),
+	}
+end
+
+--- Best stage-appropriate unlocked feed for this cow within its rarity budget.
+--- With checkWallet, only feeds whose cost the wallet covers for AUTO_FEED_RESERVE_MINUTES qualify.
+function Herd.bestFeed(state: State, cow: Cow, config: any, checkWallet: boolean): any
+	local feeds = config.Feeds
+	local tun = config.CattleTuning
+	local costMult = math.max(0, Mods.get(state, "feed.costMult", 1))
+	local budget = Cattle.starRow(cow.stars, config).feedBudget
+	local balance = Wallet.balance(state)
+	local best = feeds.byId[feeds.FREE_ID]
+	local bestScore = Cattle.feedScore(best, cow.stage, config)
+	local bestCost = 0
+	for _, feed in feeds.list do
+		if feed.id == feeds.FREE_ID or not Herd.feedUnlocked(state, feed, config) then
+			continue
+		end
+		if feed.costPerKgMin > budget then
+			continue
+		end
+		local perMin = Cattle.feedCostPerMin(cow, feed, costMult)
+		if checkWallet and balance < perMin * tun.AUTO_FEED_RESERVE_MINUTES then
+			continue
+		end
+		local score = Cattle.feedScore(feed, cow.stage, config)
+		if score > bestScore + 1e-9 or (math.abs(score - bestScore) <= 1e-9 and perMin < bestCost) then
+			best, bestScore, bestCost = feed, score, perMin
+		end
+	end
+	return best
+end
+
+-- names ---------------------------------------------------------------------------------------------
+
+local function pickName(state: State, ctx: Ctx, exclude: string?): string
+	local names = ctx.config.Names
+	local herd = slice(state)
+	local used: { [string]: boolean } = {}
+	for _, cow in herd.cows do
+		used[cow.name] = true
+	end
+	for _, offer in herd.offers do
+		used[offer.name] = true
+	end
+	local fresh: { string } = {}
+	local fallback: { string } = {}
+	for _, entry in names.list do
+		if entry.name ~= exclude then
+			table.insert(fallback, entry.name)
+			if not used[entry.name] then
+				table.insert(fresh, entry.name)
+			end
+		end
+	end
+	if #fresh > 0 then
+		return ctx.rng:pick(fresh)
+	elseif #fallback > 0 then
+		return ctx.rng:pick(fallback)
+	end
+	return names.FALLBACK
+end
+
+-- unlocks -------------------------------------------------------------------------------------------
+
+local function checkUnlocks(state: State, ctx: Ctx)
+	local config = ctx.config
+	for _, feed in config.Feeds.list do
+		if feed.id ~= config.Feeds.FREE_ID then
+			local flag = "feed." .. feed.id
+			if not Unlocks.has(state, flag) and Requirements.met(state, feed.unlock) then
+				Unlocks.grant(state, flag, ctx)
+			end
+		end
+	end
+	local tun = config.CattleTuning
+	if not Unlocks.has(state, tun.CARE_ALL_FLAG) and Requirements.met(state, tun.CARE_ALL_UNLOCK) then
+		Unlocks.grant(state, tun.CARE_ALL_FLAG, ctx)
+	end
+end
+Herd.checkUnlocks = checkUnlocks
+
+-- calf market ---------------------------------------------------------------------------------------
+
+--- Breeds the calf market may offer: flag "breed.<id>" or no unlock requirement at all.
+function Herd.availableBreeds(state: State, config: any): { any }
+	local out = {}
+	local breeds = config.Breeds
+	if breeds == nil or breeds.list == nil then
+		return out
+	end
+	for _, breed in breeds.list do
+		if breed.unlock == nil or Unlocks.has(state, "breed." .. breed.id) then
+			table.insert(out, breed)
+		end
+	end
+	return out
+end
+
+local function repTier(state: State, config: any): number
+	local n = #config.CalfOffers.list
+	return math.floor(clamp(Stats.getRun(state, "rep.tier"), 1, n))
+end
+
+--- Calf list price for these genes (before the starter discount / rescue).
+function Herd.calfPrice(state: State, breed: any, genes: Genes, stars: number, starter: boolean, config: any): number
+	local offersCfg = config.CalfOffers
+	local base = Cattle.starRow(stars, config).calfPrice
+	local breedMult = if finite(breed.priceMult) and breed.priceMult > 0 then breed.priceMult else 1
+	local score = clamp(Genetics.score(genes, config.BreedingTuning), 0, 100)
+	local mult = math.max(0, Mods.get(state, "calf.priceMult", 1))
+	local price = base * breedMult * (0.85 + 0.3 * score / 100) * mult
+	if starter then
+		price *= offersCfg.STARTER_DISCOUNT
+	end
+	return math.max(offersCfg.MIN_PRICE, math.floor(price + 0.5))
+end
+
+local function makeOffer(state: State, ctx: Ctx, breed: any, quality: number, starter: boolean): CalfOffer
+	local config = ctx.config
+	local genes = Genetics.random(breed, clamp(quality, 0, 1), ctx.rng, config.BreedingTuning)
+	local stars = Cattle.clampStars(Genetics.stars(genes, config.BreedingTuning))
+	local sex: "F" | "M" = if ctx.rng:chance(config.CalfOffers.FEMALE_CHANCE) then "F" else "M"
+	local offer: CalfOffer = {
+		id = Ids.next(state, "o"),
+		breedId = breed.id,
+		sex = sex,
+		genes = copyGenes(genes),
+		stars = stars,
+		price = Herd.calfPrice(state, breed, genes, stars, starter, config),
+		name = pickName(state, ctx, nil),
+		starter = if starter then true else nil,
+	}
+	return offer
+end
+
+local function hasStarter(herd: HerdState): boolean
+	for _, offer in herd.offers do
+		if offer.starter then
+			return true
+		end
+	end
+	return false
+end
+
+local function ensureStarter(state: State, ctx: Ctx)
+	local herd = slice(state)
+	if hasStarter(herd) then
+		return
+	end
+	local breeds = Herd.availableBreeds(state, ctx.config)
+	if #breeds == 0 then
+		return
+	end
+	local cheapest = breeds[1]
+	for _, breed in breeds do
+		if (breed.tier or 1) < (cheapest.tier or 1) then
+			cheapest = breed
+		end
+	end
+	local offer = makeOffer(state, ctx, cheapest, ctx.config.CalfOffers.STARTER_QUALITY, true)
+	herd.offers[offer.id] = offer
+end
+
+function Herd.offerSlots(state: State, config: any): number
+	local cfg = config.CalfOffers
+	local v = Mods.get(state, "calf.offerSlots", cfg.BASE_SLOTS)
+	if not finite(v) then
+		v = cfg.BASE_SLOTS
+	end
+	return math.floor(clamp(v + 1e-9, 1, cfg.MAX_SLOTS))
+end
+
+--- Replaces every regular offer (the starter stays unless missing). Returns false when no breed is available.
+local function refreshOffers(state: State, ctx: Ctx, paid: boolean): boolean
+	local config = ctx.config
+	local herd = slice(state)
+	local breeds = Herd.availableBreeds(state, config)
+	if not paid then
+		herd.offersAt = ctx.now + config.CalfOffers.REFRESH_SECONDS
+		herd.rerolls = 0
+	end
+	if #breeds == 0 then
+		herd.offersAt = ctx.now + 1 -- no breed available yet (e.g. Breeding grants its flags later): retry soon
+		return false
+	end
+	for _, id in sortedKeys(herd.offers) do
+		if not herd.offers[id].starter then
+			herd.offers[id] = nil
+		end
+	end
+	local cfg = config.CalfOffers
+	local row = cfg.list[repTier(state, config)]
+	local bonus = Mods.get(state, "calf.qualityBonus", 0)
+	if not finite(bonus) then
+		bonus = 0
+	end
+	local slots = Herd.offerSlots(state, config)
+	for _ = 1, slots do
+		local breed = ctx.rng:weighted(breeds, function(b: any): number
+			return 1 + row.tierBias * math.max(0, (b.tier or 1) - 1)
+		end)
+		local q = row.quality + ctx.rng:range(-cfg.QUALITY_SPREAD, cfg.QUALITY_SPREAD) + bonus
+		local offer = makeOffer(state, ctx, breed, q, false)
+		herd.offers[offer.id] = offer
+	end
+	ensureStarter(state, ctx)
+	ctx.emit("Herd.OffersRefreshed", { paid = paid, count = slots })
+	return true
+end
+
+--- What buying this offer costs right now. The starter offer is free while the player owns no
+--- animals and cannot afford it, so nobody can soft-lock.
+function Herd.offerPrice(state: State, offer: CalfOffer): number
+	if offer.starter and Herd.count(state) == 0 and Wallet.balance(state) < offer.price then
+		return 0
+	end
+	return offer.price
+end
+
+--- Price of the next paid reroll.
+function Herd.rerollCost(state: State, config: any): number
+	local cfg = config.CalfOffers
+	local herd = slice(state)
+	local total, n = 0, 0
+	for _, offer in herd.offers do
+		if not offer.starter then
+			total += offer.price
+			n += 1
+		end
+	end
+	local base = if n > 0 then math.max(cfg.REROLL_MIN, cfg.REROLL_FRACTION * total / n) else cfg.REROLL_MIN
+	return math.floor(base * (1 + cfg.REROLL_GROWTH * herd.rerolls) + 0.5)
+end
+
+-- herd membership -----------------------------------------------------------------------------------
+
+function Herd.addCow(state: State, cow: Cow, ctx: Ctx): boolean
+	local herd = slice(state)
+	if type(cow) ~= "table" or not isId(cow.id) or herd.cows[cow.id] ~= nil then
+		return false
+	end
+	if not Herd.hasSpace(state, 1) then
+		return false
+	end
+	Cattle.repair(cow, ctx.config)
+	herd.cows[cow.id] = cow
+	return true
+end
+
+function Herd.removeCow(state: State, cowId: string, reason: string, ctx: Ctx): Cow?
+	local herd = slice(state)
+	local cow = herd.cows[cowId]
+	if cow == nil then
+		return nil
+	end
+	herd.cows[cowId] = nil
+	ctx.emit("Herd.CowRemoved", { cowId = cowId, name = cow.name, reason = reason })
+	return cow
+end
+
+function Herd.setLock(state: State, cowId: string, lock: string?): boolean
+	local cow = Herd.getCow(state, cowId)
+	if cow == nil then
+		return false
+	end
+	cow.lock = lock
+	return true
+end
+
+function Herd.createCalf(
+	state: State,
+	params: {
+		breedId: string,
+		genes: Genes,
+		sex: ("F" | "M")?,
+		gen: number?,
+		sireName: string?,
+		damName: string?,
+		name: string?,
+	},
+	ctx: Ctx
+): Cow?
+	if type(params) ~= "table" or type(params.breedId) ~= "string" or type(params.genes) ~= "table" then
+		return nil
+	end
+	if not Herd.hasSpace(state, 1) then
+		return nil
+	end
+	local config = ctx.config
+	local name = params.name
+	if type(name) ~= "string" or #name == 0 or #name > MAX_NAME_LEN then
+		name = pickName(state, ctx, nil)
+	end
+	local wanted: any = params.sex
+	local sex: "F" | "M" = if wanted == "F" then "F"
+		elseif wanted == "M" then "M"
+		elseif ctx.rng:chance(config.CalfOffers.FEMALE_CHANCE) then "F"
+		else "M"
+	local cow = Cattle.newCow({
+		id = Ids.next(state, "c"),
+		name = name :: string,
+		breedId = params.breedId,
+		sex = sex,
+		genes = params.genes,
+		gen = params.gen,
+		sireName = params.sireName,
+		damName = params.damName,
+	}, config)
+	cow.feedId = Herd.bestFeed(state, cow, config, false).id
+	slice(state).cows[cow.id] = cow
+	Stats.inc(state, "cows.born", 1)
+	Stats.max(state, "best.stars", cow.stars)
+	ctx.emit("Herd.CalfBorn", { cowId = cow.id, name = cow.name, breedId = cow.breedId, stars = cow.stars })
+	return cow
+end
+
+-- care ----------------------------------------------------------------------------------------------
+
+local function carePower(state: State): number
+	local p = Mods.get(state, "care.power", 1)
+	if not finite(p) then
+		return 1
+	end
+	return math.max(0, p)
+end
+
+-- Applies every ready, unlocked action to one cow. Returns the action ids performed.
+local function careCow(state: State, cow: Cow, now: number, power: number, grace: number, config: any): { string }
+	local done: { string } = {}
+	for _, action in config.CareActions.list do
+		if not Herd.careUnlocked(state, action) then
+			continue
+		end
+		local readyAt = cow.care[action.id] or 0
+		if now >= readyAt + grace then
+			Cattle.applyCare(cow, action, power)
+			cow.care[action.id] = now + Herd.careCooldown(state, action, config)
+			table.insert(done, action.id)
+		end
+	end
+	return done
+end
+
+-- lifecycle -----------------------------------------------------------------------------------------
+
+function Herd.init(state: State, ctx: Ctx)
+	local config = ctx.config
+	if type(state.herd) ~= "table" then
+		state.herd = newSlice()
+	end
+	local herd = state.herd :: any
+	local defaults = newSlice() :: any
+	for key, value in defaults do
+		if herd[key] == nil or type(herd[key]) ~= type(value) then
+			herd[key] = value
+		end
+	end
+	for _, key in { "offersAt", "rerolls", "feedCarry", "checkAt", "autoFeedAt" } do
+		if not finite(herd[key]) then
+			herd[key] = 0
+		end
+	end
+	herd.rerolls = math.max(0, math.floor(herd.rerolls))
+	herd.feedCarry = clamp(herd.feedCarry, 0, 1)
+	-- repair cows (old / partial saves)
+	for _, id in sortedKeys(herd.cows) do
+		local cow = herd.cows[id]
+		if type(cow) ~= "table" then
+			herd.cows[id] = nil
+		else
+			cow.id = id
+			Cattle.repair(cow, config)
+		end
+	end
+	-- drop malformed offers
+	for _, id in sortedKeys(herd.offers) do
+		local offer = herd.offers[id]
+		if
+			type(offer) ~= "table"
+			or type(offer.genes) ~= "table"
+			or not finite(offer.price)
+			or config.Breeds == nil
+			or config.Breeds.byId == nil
+			or config.Breeds.byId[offer.breedId] == nil
+		then
+			herd.offers[id] = nil
+		end
+	end
+	checkUnlocks(state, ctx)
+	local regular = 0
+	for _, offer in herd.offers do
+		if not offer.starter then
+			regular += 1
+		end
+	end
+	if regular == 0 then
+		refreshOffers(state, ctx, false)
+	else
+		ensureStarter(state, ctx)
+	end
+end
+
+function Herd.step(state: State, dt: number, ctx: Ctx)
+	local config = ctx.config
+	local herd = slice(state)
+	local now = ctx.now
+
+	if now >= herd.checkAt then
+		checkUnlocks(state, ctx)
+		herd.checkAt = now + 1
+	end
+	if now >= herd.offersAt then
+		refreshOffers(state, ctx, false)
+	elseif not hasStarter(herd) then
+		ensureStarter(state, ctx)
+	end
+
+	local tun = config.CattleTuning
+	local feeds = config.Feeds
+	local pasture = feeds.byId[feeds.FREE_ID]
+	local env = Herd.environment(state, config)
+
+	if Mods.get(state, "auto.feed", 0) > 0 and now >= herd.autoFeedAt then
+		herd.autoFeedAt = now + tun.AUTO_FEED_INTERVAL
+		for _, id in sortedKeys(herd.cows) do
+			local cow = herd.cows[id]
+			if not cow.feedPinned and cow.lock ~= PROCESSING then
+				cow.feedId = Herd.bestFeed(state, cow, config, true).id
+			end
+		end
+	end
+
+	local autoCare = clamp(Mods.get(state, "auto.care", 0), 0, 1)
+	local power = carePower(state)
+
+	for _, id in sortedKeys(herd.cows) do
+		local cow = herd.cows[id]
+		if cow.lock == PROCESSING then
+			continue -- at the butchery: not fed, not growing
+		end
+
+		-- feed: paid continuously; unpaid => grazes pasture this step
+		local feed = feeds.byId[cow.feedId] or pasture
+		local eaten = feed
+		if feed.costPerKgMin > 0 then
+			local cost = Cattle.feedCostPerMin(cow, feed, env.feedCostMult) * dt / 60
+			local carry = herd.feedCarry + cost
+			if Wallet.balance(state) >= carry then
+				local whole = math.floor(carry)
+				if whole > 0 then
+					if Wallet.spend(state, whole, "feed", ctx) then
+						carry -= whole
+						Stats.inc(state, "feed.yen", whole)
+						herd.feedCarry = clamp(carry, 0, 1)
+					else
+						eaten = pasture
+					end
+				else
+					herd.feedCarry = clamp(carry, 0, 1)
+				end
+			else
+				eaten = pasture
+			end
+		end
+		cow.unfed = if eaten ~= feed then true else nil
+		env.feed = eaten
+
+		-- automated care (strength = fraction of ideal manual care)
+		if autoCare > 0 then
+			local done = careCow(state, cow, now, power * autoCare, tun.AUTO_CARE_GRACE, config)
+			if #done > 0 and not ctx.offline then
+				ctx.emit("Herd.Cared", { cowId = id, actionId = done[1], actionIds = done, auto = true })
+			end
+		end
+
+		if Cattle.simulate(cow, dt, env, config) then
+			Stats.inc(state, "cows.finished", 1)
+			ctx.emit("Herd.CowFinished", { cowId = id, name = cow.name })
+		end
+	end
+end
+
+function Herd.derive(state: State, ctx: Ctx)
+	if type(state.derived) ~= "table" or type(state.herd) ~= "table" then
+		return
+	end
+	local config = ctx.config
+	local herd = slice(state)
+	local feeds = config.Feeds
+	local env = Herd.environment(state, config)
+	local cows: { [string]: any } = {}
+	local totalCost = 0
+	for id, cow in herd.cows do
+		local feed = feeds.byId[cow.feedId] or feeds.byId[feeds.FREE_ID]
+		local perMin = if cow.lock == PROCESSING then 0 else Cattle.feedCostPerMin(cow, feed, env.feedCostMult)
+		totalCost += perMin
+		env.feed = if cow.unfed then feeds.byId[feeds.FREE_ID] else feed
+		local eta = Cattle.etaSeconds(cow, env, config)
+		cows[id] = {
+			eta = if eta < 0 then -1 else math.ceil(eta),
+			limit = Cattle.limitingFactor(cow, env, config),
+			fallback = cow.unfed == true,
+			feedCostPerMin = math.floor(perMin + 0.5),
+			progress = math.floor(Cattle.finishProgress(cow, config) * 1000 + 0.5) / 1000,
+		}
+	end
+	local order = sortedKeys(herd.offers)
+	table.sort(order, function(a: string, b: string): boolean
+		local oa, ob = herd.offers[a], herd.offers[b]
+		if (oa.starter == true) ~= (ob.starter == true) then
+			return oa.starter == true
+		end
+		if oa.price ~= ob.price then
+			return oa.price < ob.price
+		end
+		return a < b
+	end)
+	local starterFree = false
+	for _, offer in herd.offers do
+		if offer.starter and Herd.offerPrice(state, offer) == 0 then
+			starterFree = true
+		end
+	end
+	local capacity = Herd.capacity(state)
+	local count = Herd.count(state)
+	state.derived.herd = {
+		capacity = capacity,
+		count = count,
+		free = math.max(0, capacity - count),
+		feedCostPerMin = math.floor(totalCost + 0.5),
+		offerOrder = order,
+		offerSlots = Herd.offerSlots(state, config),
+		offersRefreshIn = math.max(0, math.ceil(herd.offersAt - ctx.now)),
+		rerollCost = Herd.rerollCost(state, config),
+		starterFree = starterFree,
+		careAllUnlocked = Herd.careAllUnlocked(state, config),
+		autoFeed = Mods.get(state, "auto.feed", 0) > 0,
+		autoCare = clamp(Mods.get(state, "auto.care", 0), 0, 1),
+		cows = cows,
+	}
+end
+
+local UNLOCK_EVENTS = {
+	["Unlocks.Granted"] = true,
+	["Reputation.TierUp"] = true,
+	["Market.CowSold"] = true,
+	["Processing.CowProcessed"] = true,
+	["Kernel.PrestigeDone"] = true,
+}
+
+function Herd.onEvent(state: State, name: string, _payload: any, ctx: Ctx)
+	if UNLOCK_EVENTS[name] and type(state.herd) == "table" then
+		checkUnlocks(state, ctx)
+	end
+end
+
+function Herd.onPrestige(state: State, _ctx: Ctx)
+	state.herd = newSlice()
+end
+
+-- commands ------------------------------------------------------------------------------------------
+
+local commands = {}
+
+-- Herd.BuyCalf { offerId } -> { cowId, price }
+function commands.BuyCalf(state: State, args: any, ctx: Ctx): (boolean, any)
+	if type(args) ~= "table" or not isId(args.offerId) then
+		return false, "BadArgs"
+	end
+	local config = ctx.config
+	local herd = slice(state)
+	local offer = herd.offers[args.offerId]
+	if offer == nil then
+		return false, "NotFound"
+	end
+	local breed = config.Breeds and config.Breeds.byId and config.Breeds.byId[offer.breedId]
+	if breed == nil then
+		return false, "NotFound"
+	end
+	if not Herd.hasSpace(state, 1) then
+		return false, "Full"
+	end
+	local price = Herd.offerPrice(state, offer)
+	if price > 0 and not Wallet.canAfford(state, price) then
+		return false, "InsufficientFunds"
+	end
+	-- mutate
+	if price > 0 and not Wallet.spend(state, price, "calf", ctx) then
+		return false, "InsufficientFunds"
+	end
+	local cow = Cattle.newCow({
+		id = Ids.next(state, "c"),
+		name = offer.name,
+		breedId = offer.breedId,
+		sex = offer.sex,
+		genes = copyGenes(offer.genes),
+		gen = 0,
+	}, config)
+	cow.price = price
+	herd.offers[offer.id] = nil
+	cow.feedId = Herd.bestFeed(state, cow, config, false).id
+	herd.cows[cow.id] = cow
+	Stats.inc(state, "cows.bought", 1)
+	Stats.max(state, "best.stars", cow.stars)
+	if offer.starter then
+		ensureStarter(state, ctx)
+	end
+	ctx.emit("Herd.CalfBought", {
+		cowId = cow.id,
+		name = cow.name,
+		breedId = cow.breedId,
+		stars = cow.stars,
+		price = price,
+	})
+	return true, { cowId = cow.id, price = price }
+end
+
+-- Herd.RerollOffers {} -> { cost }
+function commands.RerollOffers(state: State, _args: any, ctx: Ctx): (boolean, any)
+	if #Herd.availableBreeds(state, ctx.config) == 0 then
+		return false, "Locked"
+	end
+	local cost = Herd.rerollCost(state, ctx.config)
+	if not Wallet.canAfford(state, cost) then
+		return false, "InsufficientFunds"
+	end
+	if not Wallet.spend(state, cost, "calfReroll", ctx) then
+		return false, "InsufficientFunds"
+	end
+	refreshOffers(state, ctx, true)
+	slice(state).rerolls += 1
+	return true, { cost = cost }
+end
+
+-- Herd.SetFeed { feedId = <id> | "auto", cowId = <id> } or { feedId, all = true } -> { count }
+function commands.SetFeed(state: State, args: any, ctx: Ctx): (boolean, any)
+	if type(args) ~= "table" or not isId(args.feedId) then
+		return false, "BadArgs"
+	end
+	local config = ctx.config
+	local herd = slice(state)
+	local auto = args.feedId == "auto"
+	if not auto then
+		local feed = config.Feeds.byId[args.feedId]
+		if feed == nil then
+			return false, "NotFound"
+		end
+		if not Herd.feedUnlocked(state, feed, config) then
+			return false, "Locked"
+		end
+	end
+	local targets: { Cow } = {}
+	if args.all == true then
+		for _, id in sortedKeys(herd.cows) do
+			local cow = herd.cows[id]
+			if cow.lock ~= PROCESSING then
+				table.insert(targets, cow)
+			end
+		end
+		if #targets == 0 then
+			return false, "NotFound"
+		end
+	elseif args.all == nil or args.all == false then
+		if not isId(args.cowId) then
+			return false, "BadArgs"
+		end
+		local cow = herd.cows[args.cowId]
+		if cow == nil then
+			return false, "NotFound"
+		end
+		if cow.lock == PROCESSING then
+			return false, "Busy"
+		end
+		table.insert(targets, cow)
+	else
+		return false, "BadArgs"
+	end
+	for _, cow in targets do
+		if auto then
+			cow.feedPinned = nil
+			cow.feedId = Herd.bestFeed(state, cow, config, true).id
+		else
+			cow.feedPinned = true
+			cow.feedId = args.feedId
+		end
+	end
+	ctx.emit("Herd.FeedChanged", { feedId = args.feedId, count = #targets })
+	return true, { count = #targets }
+end
+
+-- Herd.Care { cowId, actionId } -> { cowId, actionId, readyAt }
+function commands.Care(state: State, args: any, ctx: Ctx): (boolean, any)
+	if type(args) ~= "table" or not isId(args.cowId) or not isId(args.actionId) then
+		return false, "BadArgs"
+	end
+	local config = ctx.config
+	local cow = Herd.getCow(state, args.cowId)
+	if cow == nil then
+		return false, "NotFound"
+	end
+	local action = config.CareActions.byId[args.actionId]
+	if action == nil then
+		return false, "NotFound"
+	end
+	if cow.lock == PROCESSING then
+		return false, "Busy"
+	end
+	if not Herd.careUnlocked(state, action) then
+		return false, "Locked"
+	end
+	local readyAt = cow.care[action.id] or 0
+	if ctx.now < readyAt then
+		return false, "Cooldown" -- the ready time is replicated in cow.care[actionId]
+	end
+	Cattle.applyCare(cow, action, carePower(state))
+	local nextReady = ctx.now + Herd.careCooldown(state, action, config)
+	cow.care[action.id] = nextReady
+	Stats.inc(state, "care.actions", 1)
+	Stats.inc(state, "care." .. action.id, 1)
+	ctx.emit("Herd.Cared", { cowId = cow.id, actionId = action.id, actionIds = { action.id }, auto = false })
+	return true, { cowId = cow.id, actionId = action.id, readyAt = nextReady }
+end
+
+-- Herd.CareAll {} -> { count, cows }
+function commands.CareAll(state: State, _args: any, ctx: Ctx): (boolean, any)
+	local config = ctx.config
+	if not Herd.careAllUnlocked(state, config) then
+		return false, "Locked"
+	end
+	local herd = slice(state)
+	local now = ctx.now
+	-- validate first: is anything ready?
+	local ready = false
+	for _, cow in herd.cows do
+		if cow.lock ~= PROCESSING then
+			for _, action in config.CareActions.list do
+				if Herd.careUnlocked(state, action) and now >= (cow.care[action.id] or 0) then
+					ready = true
+					break
+				end
+			end
+		end
+		if ready then
+			break
+		end
+	end
+	if not ready then
+		return false, "Cooldown"
+	end
+	local power = carePower(state)
+	local count, cowsCared = 0, 0
+	for _, id in sortedKeys(herd.cows) do
+		local cow = herd.cows[id]
+		if cow.lock == PROCESSING then
+			continue
+		end
+		local done = careCow(state, cow, now, power, 0, config)
+		if #done > 0 then
+			cowsCared += 1
+			count += #done
+			for _, actionId in done do
+				Stats.inc(state, "care." .. actionId, 1)
+			end
+			ctx.emit("Herd.Cared", { cowId = id, actionId = done[1], actionIds = done, auto = false })
+		end
+	end
+	Stats.inc(state, "care.actions", count)
+	return true, { count = count, cows = cowsCared }
+end
+
+-- Herd.RerollName { cowId } -> { name }
+function commands.RerollName(state: State, args: any, ctx: Ctx): (boolean, any)
+	if type(args) ~= "table" or not isId(args.cowId) then
+		return false, "BadArgs"
+	end
+	local cow = Herd.getCow(state, args.cowId)
+	if cow == nil then
+		return false, "NotFound"
+	end
+	local name = pickName(state, ctx, cow.name)
+	cow.name = name
+	ctx.emit("Herd.CowRenamed", { cowId = cow.id, name = name })
+	return true, { name = name }
+end
+
+-- Herd.Release { cowId } -> { cowId }
+function commands.Release(state: State, args: any, ctx: Ctx): (boolean, any)
+	if type(args) ~= "table" or not isId(args.cowId) then
+		return false, "BadArgs"
+	end
+	local cow = Herd.getCow(state, args.cowId)
+	if cow == nil then
+		return false, "NotFound"
+	end
+	if cow.lock ~= nil then
+		return false, "Locked"
+	end
+	Herd.removeCow(state, cow.id, "released", ctx)
+	return true, { cowId = cow.id }
+end
+
+-- Herd.SetKeep { cowId, keep: boolean } -> { keep }
+function commands.SetKeep(state: State, args: any, _ctx: Ctx): (boolean, any)
+	if type(args) ~= "table" or not isId(args.cowId) or type(args.keep) ~= "boolean" then
+		return false, "BadArgs"
+	end
+	local cow = Herd.getCow(state, args.cowId)
+	if cow == nil then
+		return false, "NotFound"
+	end
+	cow.keep = if args.keep then true else nil
+	return true, { keep = args.keep }
+end
+
+Herd.commands = commands
+
+return Herd

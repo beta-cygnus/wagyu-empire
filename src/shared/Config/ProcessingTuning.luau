@@ -1,0 +1,96 @@
+--!strict
+-- ProcessingTuning (G4): every tuning number of the butchery, cold storage, dry-aging, contracts and
+-- retail systems. Nothing here is per-entry content, so `list` / `byId` are empty (TECH_FRAME §3.7 shape).
+
+export type Requirement = { unlocks: { string }?, run: { [string]: number }?, life: { [string]: number }? }
+
+-- Butchery queue (Systems/Processing) ----------------------------------------------------------------
+local PROCESSING = {
+	BASE_SLOTS = 1, -- Mods "processing.slots" (flat) base: animals cut in parallel
+	MAX_SLOTS = 8, -- hard cap after modifiers
+	QUEUE_EXTRA = 3, -- waiting places beyond the working slots
+	QUEUE_HARD_CAP = 16, -- absolute cap of queued jobs (working + waiting)
+	WORK_BASE_SECONDS = 40, -- work time = (base + carcassKg × perKg) / processing.speed
+	WORK_SECONDS_PER_KG = 0.08,
+	MIN_SPEED = 0.1, -- processing.speed is floored here
+	BASE_YIELD = 1, -- Mods "processing.yield" base: carcass kg → cut kg factor
+	MAX_YIELD = 1.5,
+	KG_DECIMALS = 1, -- cut yields are rounded to 0.1 kg
+	OUTPUT_BLOCK_KG = 2000, -- new jobs are refused while this much finished meat waits for storage
+	AUTO_INTERVAL = 2, -- seconds between auto-queue scans (auto.process > 0)
+	HISTORY_MAX = 10, -- recent butchery results kept for the UI
+	REVEAL_LINES = 4, -- top cuts listed individually in the grade-reveal payload
+}
+
+-- Cold storage (Systems/Inventory) ---------------------------------------------------------------------
+local INVENTORY = {
+	BASE_CAPACITY_KG = 600, -- Mods "inventory.capacityKg" (flat) base
+	MAX_CAPACITY_KG = 1e7,
+	KG_EPSILON = 0.001, -- lots below this are deleted
+	KG_DECIMALS = 3, -- lot amounts are stored to the gram
+}
+
+-- Dry-aging racks (Systems/Inventory, sold by Processing.SellAged) ------------------------------------
+local AGING: {
+	FULL_SECONDS: number,
+	MAX_BONUS: number,
+	WEIGHT_LOSS: number,
+	BASE_RACKS: number,
+	MAX_RACKS: number,
+	RACK_MIN_KG: number,
+	RACK_MAX_KG: number,
+	unlock: Requirement,
+} = {
+	FULL_SECONDS = 1200, -- seconds at aging.speed 1 to reach full maturity (progress 0 → 1)
+	MAX_BONUS = 0.6, -- value per kg at full maturity: × (1 + MAX_BONUS × aging.bonus)
+	WEIGHT_LOSS = 0.1, -- kg lost to moisture at full maturity (fraction of the starting weight)
+	BASE_RACKS = 2, -- Mods "aging.racks" (flat) base
+	MAX_RACKS = 12,
+	RACK_MIN_KG = 1,
+	RACK_MAX_KG = 40, -- per rack, × Mods "aging.rackKg" (mult, base 1)
+	unlock = { run = { ["facility.cold_storage"] = 1 } }, -- the racks live in the Cold Storage building
+}
+
+-- Contracts (Systems/Contracts) --------------------------------------------------------------------------
+local CONTRACTS = {
+	BASE_SLOTS = 2, -- Mods "contracts.slots" (flat) base: accepted contracts at once
+	MAX_SLOTS = 8,
+	BOARD_SIZE = 4, -- open offers on the board
+	OFFER_LIFETIME = 600, -- seconds an un-accepted offer stays on the board
+	REFILL_SECONDS = 75, -- one new offer per this many seconds (÷ contracts.refreshMult)
+	MIN_REFRESH_MULT = 0.1,
+	EXTRA_TIME_PER_LINE = 0.15, -- deadline × (1 + this × (lines − 1))
+	STREAK_STEP = 0.1, -- reward × (1 + STEP × min(streak, CAP)) for consecutive completions per buyer
+	STREAK_CAP = 5,
+	FAIL_REP_FRACTION = 0.25, -- reputation lost on failure = ceil(offer rep × this)
+	PARTIAL_PAY = 0.6, -- a failed order still pays this share of the delivered fraction (never debt)
+	QUALITY_PAY_STEP = 0.03, -- offer reward + this per point of Mods "contracts.quality"
+	STAGE_SCALE_MAX = 4, -- kg scale = clamp(sqrt(capacityKg / BASE_CAPACITY_KG), 1, max)
+	MAX_SHARE_OF_CAPACITY = 0.6, -- one order never asks for more than this share of cold storage
+	KG_STEP = 0.5, -- line kg are rounded to this
+	DELIVER_EPSILON = 0.01, -- a line is complete within this many kg
+	AUTO_INTERVAL = 3, -- seconds between auto-deliveries (auto.deliver > 0)
+	UNLOCK_CHECK_SECONDS = 1, -- buyer unlock checks in step
+	HISTORY_MAX = 20,
+}
+
+-- Retail shop / steakhouse (Systems/Retail) ---------------------------------------------------------------
+local RETAIL = {
+	BASE_KG_PER_MIN = 1.5, -- per menu item at demand 1, before retail.salesRate and scale
+	PREMIUM = 1.2, -- price = wholesale quote × PREMIUM × retail.priceMult
+	BASE_MENU_SLOTS = 3, -- Mods "retail.menuSlots" (flat) base
+	MAX_MENU_SLOTS = 12,
+	VARIETY_STEP = 0.15, -- every stocked item beyond the first: all items sell this much faster
+	VARIETY_MAX = 0.6,
+	STAGE_SCALE_MAX = 6, -- kg scale = clamp(sqrt(capacityKg / BASE_CAPACITY_KG), 1, max)
+}
+
+return {
+	list = {},
+	byId = {},
+	PROCESSING = PROCESSING,
+	INVENTORY = INVENTORY,
+	AGING = AGING,
+	CONTRACTS = CONTRACTS,
+	RETAIL = RETAIL,
+}
