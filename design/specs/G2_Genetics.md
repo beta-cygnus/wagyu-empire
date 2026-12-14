@@ -51,7 +51,9 @@ Tier bands: T1 12..40, T2 25..55, T3 38..68, T4 52..80, T5 65..92; signature tra
 `FEMALE_CHANCE 0.5`, `NURSERY_CAP 3`, `STRAW_LOT_CAP 12`, `STRAW_HARD_CAP 20`, `CATALOGUE_SIZE 4`,
 `CATALOGUE_REFRESH_SECONDS 900`, `STRAW_PRICE_BY_TIER {1200,7500,45000,280000,1800000}`, `REROLL_MIN_COST 500`,
 `REROLL_INCOME_MINUTES 2`, `REWARD_STRAW_USES 2`, `OWN_SIRE_USES_BASE 2` + `OWN_SIRE_USES_PER_STAR 1`, `SIRE_NAMES`,
-`COLLECTION_GENE_BONUS_PER_BREED 0.2`.
+`COLLECTION_GENE_BONUS_PER_BREED 0.2`, `JOB_BONUS_MAX 6` (cap on a loaded pregnancy's geneBonus snapshot; all real sources < 5).
+Icons (breeds and milestones) are single code-point emoji with no variation selector or joiner (Round C: the real engine
+draws a missing-glyph box for those); visible text uses "4-star", not the ★ glyph.
 
 ## 3. Breeding system (`state.breeding`, gate `sys.breeding`)
 
@@ -131,6 +133,11 @@ per second in `step` (independent of `sys.breeding`, so G1 calf offers see them 
 refreshIn, nurseryCap, nurseryCount, lotCap, lotCount, jobs = {[jobId] = {progress, remaining, waiting}} }`.
 
 **init** repairs every field, drops malformed lots / jobs / nursery calves, clears `"pregnant"` locks with no job.
+Round C (nothing loaded is trusted): genes clamped 0..100 and `stars` recomputed for lots, nursery calves and job
+parents; unknown breeds dropped; a record whose inner `id` names another record (duplicated under a second key) is
+dropped; catalogue offers rebuilt (≤ `CATALOGUE_SIZE`, unique ids, uses clamped to `CATALOGUE_USES`, `price` =
+`strawPrice`); jobs: one per dam, dam must exist and be free or `"pregnant"` (re-locked), `seconds` recomputed from
+config, `mutationChance` via `clampChance`, `bonus` clamped 0..`JOB_BONUS_MAX`; gen clamped 0..9999; names ≤ 40 chars.
 **onPrestige**: clears jobs, nursery, catalogue, timers; the straw bank survives (family legacy).
 
 ## 4. Collection system (`state.collection`, always on, lifetime)
@@ -142,6 +149,12 @@ CollectionState = {
   claimed = { [milestoneId] = true }, discoveredCount, ownedCount, scanIn,   -- scanIn: sim-time countdown (old `scanAt` dropped)
 }
 ```
+
+* **init fails closed on the claim ledger** (Round C): any recorded value for a config milestone (`1`, `"true"`, `false`,
+  NaN, a table) is kept as `true`; only non-milestone ids are dropped. If the slice exists but `claimed` (or the whole
+  slice) is not a table, every milestone already complete after the load scan is marked claimed. A brand-new player
+  (slice nil) starts empty. Entry numbers are clamped (stars/quality 0..5, bms 0..12, counts ≥ 0 integers, bestGenes
+  sanitized and bestScore recomputed, grade label ≤ 8 chars).
 
 * discovered = `breed.<id>` unlocked, or an animal / straw lot / nursery calf of the breed was held. owned = an animal
   of the breed was in the herd, born (`Herd.CalfBorn`), sold or processed. Entries exist only for config breeds.

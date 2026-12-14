@@ -73,17 +73,17 @@ export type MonetizationState = {
 | `income.last` | whole yen — organic (sales) lifetime earnings seen by the last step | ≥ 0 | current organic value | kept |
 | `income.win` / `pos` / `fill` / `tracked` | 6 × 300 s ring of online sales yen; current bucket; seconds into it; online seconds seen (≤ 1800) | array of 6 numbers ≥ 0 | zeros / 1 / 0 / 0 | **cleared** |
 | `income.v` | layout version (2); anything else is migrated to an empty window | 2 | 2 | kept |
-| `vipDay` | `Util.dayIndex` of the last VIP gift claim; a value more than 1 day in the future (fast server clock) counts as claimable | integer ≥ 0 | 0 | kept |
-| `vipBase` | organic earnings at the last VIP gift claim (caps the next gift, §5.2) | ≥ 0 | current organic value | kept |
+| `vipDay` | `Util.dayIndex` of the last VIP gift claim; a value more than 1 day in the future (fast server clock) counts as claimable; missing = 0 (never claimed), present but unreadable = today (fails closed) | integer ≥ 0 | 0 | kept |
+| `vipBase` | organic earnings at the last VIP gift claim (caps the next gift, §5.2); clamped to ≤ organic total on load, unreadable = current organic value | ≥ 0 | current organic value | kept |
 | `policy.paidRandomRestricted` | last `PolicyService` answer for this player | boolean | `true` (restricted until proven otherwise) | kept |
 | `praise.day` | `Util.dayIndex` the three fields below belong to | integer ≥ 0 | 0 | kept |
 | `praise.given[tostring(userId)]` | players praised that day | ≤ 20 entries | `{}` | kept |
 | `praise.givenCount` | praises given that day | 0 … 20 | 0 | kept |
 | `praise.receivedCount` | boosted praises received that day | 0 … 10 | 0 | kept |
 
-* `praise.*` is **stale** whenever `praise.day ~= Util.dayIndex(now)` and then counts as empty; use `Monetization.canPraise` (§6.3), never the raw table.
+* `praise.*` is **stale** unless `praise.day` is today or today + 1 (a stamp from a server up to one day fast keeps its ledger; further ahead it is a skew and rolls over), and then counts as empty. An unreadable ledger (day, `given`, or a counter non-finite / negative) fails closed on load: day = today, both counters at their caps; use `Monetization.canPraise` (§6.3), never the raw table.
 * Social (praise) data lives in this slice because the kernel Registry has no social system; only G8 writes it.
-* `init` is idempotent: fills missing fields, clamps non-finite / negative numbers to defaults, trims `receipts` to the cap, never clears owned passes. Worst-case JSON size ≈ 10 KB (200 receipts), typically < 1 KB.
+* `init` is idempotent: fills missing fields, clamps non-finite / negative numbers to defaults, trims `receipts` to the cap, never clears owned passes. Round C: an income window whose sum exceeds the lifetime organic total is cleared, `income.ref` is recomputed from the window (never trusted), `income.best` and `income.last` are clamped to the organic total, and an unreadable counter of a limited product (starter pack) loads as sold out. Worst-case JSON size ≈ 10 KB (200 receipts), typically < 1 KB.
 * The system uses **no rng**.
 
 ### 2.2 What is *not* replicated
@@ -182,7 +182,7 @@ Products.SOCIAL = {
 | id | name | icon | mods (key, kind, value) | perks shown | R$ ref |
 |---|---|---|---|---|---|
 | `vip` | VIP Rancher | 👑 | `market.sellPrice` pct +0.15 | "+15% sell price on everything you sell" · "Gold name on your ranch" · "Daily VIP gift: 15 minutes of income" | 399 |
-| `offline_plus` | Night Shift | 🌙 | `offline.capSeconds` flat +36000 · `offline.efficiency` flat +0.25 | "Offline progress cap: 2h → 12h" · "Offline efficiency: 50% → 75%" | 249 |
+| `offline_plus` | Night Shift | 🌙 | `offline.capSeconds` flat +36000 · `offline.efficiency` flat +0.25 | "Offline progress cap: 2h to 12h" · "Offline efficiency: 50% to 75%" | 249 |
 | `auto_care` | Gentle Hands | 🤲 | `auto.care` flat +0.35 | "Basic automatic care for every animal, from minute one" · "Hands-on care and staff still do better" | 199 |
 | `big_ranch` | Grand Pasture | 🌾 | `herd.capacity` flat +4 | "+4 pens, forever" | 299 |
 | `lucky_genes` | Lucky Genes | 🧬 | `breeding.mutationChance` flat +0.05 | "+5% mutation chance on every pairing (always shown in the preview)" | 199 |
@@ -197,7 +197,7 @@ Products.SOCIAL = {
 | `yen_l` | Ranch Safe | 🏦 | yen | `yenMinutes = 180` | — | true | 349 |
 | `yen_xl` | Mizuho Treasury | 🏯 | yen | `yenMinutes = 480` | — | true | 799 |
 | `skip_30m` | Half-Hour Leap | ⏩ | skip | `timeSkip = 1800` | — | false | 39 |
-| `skip_2h` | Two-Hour Leap | ⏭ | skip | `timeSkip = 7200` | — | false | 119 |
+| `skip_2h` | Two-Hour Leap | ⌛ | skip | `timeSkip = 7200` | — | false | 119 |
 | `boost_s` | Rancher's Bento | 🍱 | boost | boosts `growth` 1800 s + `sell` 1800 s | — | false | 59 |
 | `boost_l` | Festival Feast | 🏮 | boost | boosts `growth` 7200 s + `marbling` 7200 s + `sell` 7200 s | — | false | 179 |
 
@@ -553,7 +553,7 @@ Timers and time skips (`ctx.now` does not advance during `sim:fastForward`):
 
 ### 5.11 Leaderboards and leaderstats
 
-* Stores: `WE_LB_earnings_v1`, `WE_LB_bestSale_v1`, `WE_LB_legacy_v1`, `WE_LB_a5_v1` (OrderedDataStore, key = userId, value = `floor(min(v, 9e15))`).
+* Stores: `WE_LB_earnings_v1`, `WE_LB_bestSale_v1`, `WE_LB_legacy_v1`, `WE_LB_a5_v1` (OrderedDataStore, key = userId, value = `floor(min(v, 9e15))`). When `GetOrderedDataStore` fails at init (unpublished place in Studio, outage) LeaderboardService prints **one** warning naming the failed stores and saying the boards show only this server's players; those boards are then never fetched or written.
 * Submit: only when the value grew, at most once per 300 s per player per board, and once on leave. Zero is never written.
 * Top lists: top 50 per board fetched every 120 s (first 5 s after boot), names resolved once per userId (`UserService:GetUserInfosByUserIdsAsync`, cached; fallback "Rancher"). All calls in pcall and budget-checked; failures keep the previous cache.
 * `leaderstats` written at most 1× / s per player, only on change.

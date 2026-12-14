@@ -12,6 +12,7 @@ export type ButtonData = {
 	id: string,
 	icon: string,
 	title: string,
+	shortTitle: string?,
 	order: number,
 	badge: (number | boolean)?,
 	isNew: boolean,
@@ -20,6 +21,7 @@ export type ButtonData = {
 
 type View = {
 	id: string,
+	tile: boolean,
 	button: TextButton,
 	badge: TextLabel,
 	newTag: TextLabel,
@@ -70,17 +72,23 @@ local function makeButton(app: any, theme: any, parent: Instance, id: string, ti
 		TextScaled = false,
 		Parent = button,
 	})
-	UiBits.label(theme, {
+	-- Rail buttons show AppLogic.railLabel (short, never truncated: scaled down to 7 dp at worst); drawer
+	-- tiles have room for the full title.
+	local titleLabel = UiBits.label(theme, {
 		Name = "Title",
 		style = "medium",
 		Text = "",
 		TextSize = 10,
+		TextScaled = not tile,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -3),
 		Size = UDim2.new(1, -4, 0.32, 0),
 		Parent = button,
 	})
+	if not tile then
+		UiBits.new("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 7, Parent = titleLabel })
+	end
 	local badge = UiBits.label(theme, {
 		Name = "Badge",
 		style = "bold",
@@ -115,6 +123,7 @@ local function makeButton(app: any, theme: any, parent: Instance, id: string, ti
 	UiBits.corner(newTag, 5)
 	return {
 		id = id,
+		tile = tile,
 		button = button,
 		badge = badge,
 		newTag = newTag,
@@ -278,10 +287,10 @@ function HudRail.new(app: any, parent: Frame, drawerParent: Frame): Rail
 		local icon = view.button:FindFirstChild("Icon") :: TextLabel?
 		local title = view.button:FindFirstChild("Title") :: TextLabel?
 		if icon then
-			icon.Text = data.icon
+			icon.Text = AppLogic.safeText(data.icon)
 		end
 		if title then
-			title.Text = data.title
+			title.Text = if view.tile then AppLogic.safeText(data.title) else AppLogic.railLabel(data.title, data.shortTitle)
 		end
 		applyBadge(view, data.badge)
 		local wasNew = view.newTag.Visible

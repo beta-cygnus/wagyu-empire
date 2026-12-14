@@ -50,7 +50,7 @@ app.Screens.open("GradeReveal", { kind = "single", payload = payload })   -- que
 
 Tabs `sell` / `prices` / `auto` (badges: finished count; dot while a market event is live).
 
-* **Sell**: pills (auction index ×n.nn ▲▼▬ from `derived.market.index/trend`, appetite % from `saturation.auction`,
+* **Sell**: pills (auction index ×n.nn 📈📉➖ from `derived.market.index/trend`, appetite % from `saturation.auction`,
   live auction event), **Sell all finished** (gold; subText `count · ¥estimate` from `derived.market.quotes`;
   confirm dialog; `Market.SellAllFinished {}`; disabled with reason when nothing qualifies). List of finisher + finished
   cows (finished first, then by quote): grade range pill (`labelMin–labelMax`), quote `NumberTicker`, ¥/kg + BMS range,
@@ -94,6 +94,9 @@ noted underneath), or cuts value when nothing went to auction.
 **Input**: while animating a full-screen catcher (and Back via `Input.onBack`, and the Skip/Continue button) skips
 to the end state (remaining steps applied instantly; the stamp still slams). Afterwards: Continue or a tap outside
 the card closes; butchery reveals also show **Butchery** (close + open Processing). Card max 700 × 520 dp, scrolls.
+The card is centred in the area below `GuiService.TopbarInset` (Roblox top-bar buttons) unless the overlay layer
+already uses CoreUISafeInsets / TopbarSafeInsets (`fitBelowTopbar`, on open and when the inset changes; at most a third
+of the layer height).
 
 ## 4. Processing (title "Butchery")
 
@@ -123,7 +126,7 @@ Tabs `offers` (badge: offer count) / `active` (badge: deliverable count, dot whe
 
 * **Offers**: pills Active n/slots, Pay ×rewardMult; refill countdown (`stamp() + refillIn`, "Board full" when
   `boardSize` reached). Offer card: buyer icon / name, kind · tier · tier name · 🔥 streak, buyer `desc` +
-  personality tags (🕰️ Patient / ⚡ In a hurry / 💴 Generous / 🎯 Top grades only / 🍱 Everyday quality / 📦 Big orders —
+  personality tags (⌛ Patient / ⚡ In a hurry / 💴 Generous / 🎯 Top grades only / 🍱 Everyday quality / 📦 Big orders —
   config vs median buyer), lines `icon cut · Qn+ · kg · in stock kg` (sellable kg), reward `derived payout`, rep,
   delivery time (`deadline`), stock pill (`canFill`), streak pill (`streakMult > 1`), expiry countdown
   (`stamp() + expiresIn`). **Decline** → `Contracts.Decline { offerId }`; **Accept** → `Contracts.Accept { offerId }`
@@ -179,3 +182,13 @@ and `kg/min at ¥/kg · ~time of stock · sold kg` from `derived.retail.items[cu
 Sounds used (all in G9b §7.4): `sale.auction processing.start processing.done contract.accept contract.deliver
 contract.complete contract.fail grade.tick grade.fill grade.fanfare grade.a5 coin.tick ui.toggle ui.back fx.sparkle`
 (`grade.stamp` via Kit). Fx: `confetti`, `coinBurst` (sale / sell / deliver buttons → HUD yen chip).
+
+## 9. Real-engine text rules (round C)
+
+Visible strings in the five files use only ASCII, Latin-1 (· × ¥), – — … • and single-codepoint emoji with default
+emoji presentation from Unicode 10 or older: no U+FE0F variation selectors, no U+200D joiners, no text-presentation
+symbols (★ ▲ ▼ ▬ ▶ ◀ ✔ ❄ ⏱ ⏸ 🕰 🏗 🍽 − ≥) and no recent emoji (🧈 🧹 🧾). Replacements made: stars "n⭐", trend
+📈 📉 ➖, storage ⛄, ageing ⌛, timers ⏰, paused 💤, skip ⏩, done ✅, marbling and best-BMS 🌸, fat 💧, restaurant
+buyer fallback 🍴, upgrade 🚧, receipts 📒, clear menu 🚫, unmet contract line ⬜, "at least" for ≥, "-" for −.
+Enforced by `tests/specs/ScreensBGlyphs.spec.luau` (fails with file:line and code point for anything else).
+Labels never truncate: every label is a Kit label with auto-shrink (no `autoShrink = false`); tab texts are one word.

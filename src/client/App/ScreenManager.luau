@@ -36,6 +36,7 @@ type Entry = {
 	id: string,
 	module: any,
 	title: string,
+	shortTitle: string?,
 	icon: string,
 	order: number,
 	hasButton: boolean,
@@ -205,6 +206,7 @@ function ScreenManager.new(app: any, layers: Layers.LayerSet, hud: any, input: a
 					id = id,
 					icon = e.icon,
 					title = e.title,
+					shortTitle = e.shortTitle,
 					order = e.order,
 					badge = e.badge,
 					isNew = e.isNew,
@@ -245,6 +247,11 @@ function ScreenManager.new(app: any, layers: Layers.LayerSet, hud: any, input: a
 			local slotSize = Vector2.new(math.max(120, vp.X - margin * 2), math.max(120, vp.Y - margin * 2))
 			size = Vector2.new(math.min(slotSize.X, e.maxSize.X), math.min(slotSize.Y, e.maxSize.Y))
 			pos = Vector2.new(margin, margin) + (slotSize - size) / 2
+			-- never under Roblox's own top-bar buttons (STUDIO round C)
+			local band = if type(hud.topBand) == "function" then hud.topBand() else nil
+			local r = AppLogic.avoidBand(pos.X, pos.Y, size.X, size.Y, vp.Y, band, margin)
+			pos = Vector2.new(r.x, r.y)
+			size = Vector2.new(r.w, r.h)
 		else
 			size = vp
 			pos = Vector2.zero
@@ -801,6 +808,7 @@ function ScreenManager.new(app: any, layers: Layers.LayerSet, hud: any, input: a
 			id = id,
 			module = module,
 			title = title,
+			shortTitle = if type(module.shortTitle) == "string" then module.shortTitle else nil,
 			icon = icon,
 			order = if defaults then defaults.order else ownOrder,
 			hasButton = ownOrder > 0,

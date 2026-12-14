@@ -71,6 +71,9 @@ Kit.padding = Base.padding
 Kit.list = Base.list
 Kit.frame = Base.frame
 Kit.text = Base.text
+Kit.safeText = Base.safeText
+Kit.guardGlyphs = Base.guardGlyphs
+Kit.checkmark = Base.checkmark
 Kit.spawn = Base.spawn
 
 -- hintFor("Herd") → function(target, "BuyButton") sets HintId "Herd.BuyButton"; returns target.
@@ -108,7 +111,7 @@ Kit.EmptyState = Display.EmptyState
 -- Grade pill: Kit.GradePill({ label = "A5", quality = 5 }) — a Pill in the grade colour.
 function Kit.GradePill(props: any?): any
 	local p = table.clone(props or {})
-	p.text = p.label or p.text or "—"
+	p.text = p.label or p.text or Theme.Glyph.dash
 	p.color = Theme.gradeColor(p.quality)
 	return Surface.Pill(p)
 end

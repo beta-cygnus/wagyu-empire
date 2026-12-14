@@ -10,6 +10,7 @@
 --   jobs      { [jobId] = Job }           every queued animal (working + waiting)
 --   order     { jobId }                   queue order (dense); the first `processing.slots` started jobs work
 --   output    { [lotKey] = kg }           finished cuts that did not fit cold storage (flushed every step)
+--   outputPedigree { [lotKey] = mult }    kg-weighted pedigree of the waiting output (absent = 1)
 --   auto      { enabled: boolean, minBms: int 0..12 }   player policy for auto-queue (auto.process > 0)
 --   autoTimer number                      seconds until the next auto-queue scan
 --   history   { HistoryEntry }            last HISTORY_MAX finished batches, oldest first
@@ -44,6 +45,7 @@ export type Job = {
 	yields: { [string]: number }, -- cutId -> kg
 	kg: number, -- Σ yields
 	auto: boolean,
+	pedigree: number?, -- Market.pedigreeMult of the animal (breed × star premium), carried onto the lots
 }
 
 export type HistoryEntry = { jobId: string, name: string, label: string, kg: number, storedKg: number, at: number }
@@ -52,6 +54,7 @@ export type ProcessingState = {
 	jobs: { [string]: Job },
 	order: { string },
 	output: { [string]: number },
+	outputPedigree: { [string]: number },
 	auto: { enabled: boolean, minBms: number },
 	autoTimer: number,
 	history: { HistoryEntry },
@@ -221,14 +224,30 @@ local function startedCount(p: ProcessingState): number
 	return n
 end
 
-local function buildLines(state: any, yields: { [string]: number }, quality: number, ctx: any): ({ any }, number)
+-- Market.pedigreeMult of an animal record, clamped (1 when Market cannot price it).
+local function pedigreeOf(cow: any, ctx: any): number
+	local config = if ctx ~= nil and type(ctx.config) == "table" then ctx.config else nil
+	local ok, mult = pcall(Market.pedigreeMult, cow, config)
+	if not ok then
+		return 1
+	end
+	return Inventory.clampPedigree(mult)
+end
+
+local function buildLines(
+	state: any,
+	yields: { [string]: number },
+	quality: number,
+	pedigree: number,
+	ctx: any
+): ({ any }, number)
 	local t = tuning(ctx).PROCESSING
 	local rows = {}
 	local total = 0
 	for _, cut in cutsCfg(ctx).list do
 		local kg = yields[cut.id]
 		if kg ~= nil and kg > 0 then
-			local value = math.floor(safeQuote(state, cut.id, quality, kg, ctx) + 0.5)
+			local value = math.floor(safeQuote(state, cut.id, quality, kg, ctx) * pedigree + 0.5)
 			total += value
 			table.insert(rows, { name = cut.name, kg = kg, value = value, order = cut.order })
 		end
@@ -273,6 +292,7 @@ local function sendCow(state: any, cowId: string, ctx: any, auto: boolean): any
 	end
 	local label = if type(grade.label) == "string" then grade.label else "A" .. tostring(quality)
 	local yields, totalKg = Processing.yieldsFor(state, carcassKg, ctx)
+	local pedigree = pedigreeOf(cow, ctx)
 
 	local prevBest = Stats.get(state, "best.bms")
 	local personalBest = bms > prevBest
@@ -301,6 +321,7 @@ local function sendCow(state: any, cowId: string, ctx: any, auto: boolean): any
 		yields = yields,
 		kg = totalKg,
 		auto = auto,
+		pedigree = pedigree,
 	}
 	p.jobs[jobId] = job
 	table.insert(p.order, jobId)
@@ -309,7 +330,7 @@ local function sendCow(state: any, cowId: string, ctx: any, auto: boolean): any
 	Stats.inc(state, "cows.graded." .. label, 1)
 	Stats.max(state, "best.bms", bms)
 
-	local lines, value = buildLines(state, yields, quality, ctx)
+	local lines, value = buildLines(state, yields, quality, pedigree, ctx)
 	ctx.emit("Processing.CowProcessed", {
 		cow = summary,
 		grade = grade,
@@ -335,12 +356,13 @@ end
 local function sellLot(state: any, cutId: string, quality: number, kg: number, ctx: any, reason: string): number
 	local have = Inventory.amount(state, cutId, quality)
 	local whole = kg >= have - tuning(ctx).INVENTORY.KG_EPSILON
+	local pedigree = Inventory.pedigree(state, cutId, quality)
 	local yen
 	if whole then
-		yen = math.floor(safeQuote(state, cutId, quality, kg, ctx) + 0.5)
+		yen = math.floor(safeQuote(state, cutId, quality, kg, ctx) * pedigree + 0.5)
 	else
 		local refKg = tuning(ctx).PROCESSING.PRICE_REF_KG or 1000
-		local exact = safeQuote(state, cutId, quality, refKg, ctx) / refKg * kg
+		local exact = safeQuote(state, cutId, quality, refKg, ctx) / refKg * kg * pedigree
 		local p = slice(state)
 		local till = if Util.isFiniteNumber(p.till) and p.till >= 0 and p.till < 1 then p.till else 0
 		till += exact
@@ -366,30 +388,56 @@ function Processing.quoteLot(state: any, cutId: string, quality: number, ctx: an
 	if kg <= 0 then
 		return 0
 	end
-	return math.floor(safeQuote(state, cutId, quality, kg, ctx) + 0.5)
+	return math.floor(safeQuote(state, cutId, quality, kg, ctx) * Inventory.pedigree(state, cutId, quality) + 0.5)
 end
 
 -- Value of an aging rack sold now (display and SellAged).
 function Processing.quoteRack(state: any, rack: any, ctx: any): number
-	return math.floor(safeQuote(state, rack.cutId, rack.quality, rack.kg, ctx) * Inventory.rackValueMult(state, rack) + 0.5)
+	local pedigree = Inventory.clampPedigree(if rack.pedigree == nil then 1 else rack.pedigree)
+	return math.floor(
+		safeQuote(state, rack.cutId, rack.quality, rack.kg, ctx) * Inventory.rackValueMult(state, rack) * pedigree + 0.5
+	)
 end
 
 -- Queue mechanics ----------------------------------------------------------------------------------------------------------
+
+local function outputPedigree(p: ProcessingState, key: string): number
+	local v = if type(p.outputPedigree) == "table" then p.outputPedigree[key] else nil
+	if v == nil then
+		return 1
+	end
+	return Inventory.clampPedigree(v)
+end
+
+local function setOutputPedigree(p: ProcessingState, key: string, mult: number?)
+	if type(p.outputPedigree) ~= "table" then
+		p.outputPedigree = {}
+	end
+	if mult == nil or math.abs(mult - 1) < 1e-9 then
+		p.outputPedigree[key] = nil
+	else
+		p.outputPedigree[key] = Inventory.clampPedigree(mult)
+	end
+end
 
 local function completeJob(state: any, p: ProcessingState, job: Job, ctx: any)
 	local t = tuning(ctx)
 	local eps = t.INVENTORY.KG_EPSILON
 	local stored = 0
 	local waiting = 0
+	local pedigree = Inventory.clampPedigree(if job.pedigree == nil then 1 else job.pedigree)
 	for _, cut in cutsCfg(ctx).list do
 		local kg = job.yields[cut.id]
 		if kg ~= nil and kg > 0 then
-			local got = Inventory.add(state, cut.id, job.quality, kg, ctx)
+			local got = Inventory.add(state, cut.id, job.quality, kg, ctx, pedigree)
 			stored += got
 			local left = kg - got
 			if left > eps then
 				local key = Inventory.key(cut.id, job.quality)
-				p.output[key] = roundTo((p.output[key] or 0) + left, 3)
+				local before = p.output[key] or 0
+				local merged = (before * outputPedigree(p, key) + left * pedigree) / (before + left)
+				p.output[key] = roundTo(before + left, 3)
+				setOutputPedigree(p, key, merged)
 				waiting += left
 			end
 		end
@@ -435,7 +483,10 @@ local function advanceQueue(state: any, p: ProcessingState, dt: number, ctx: any
 			end
 		end
 	end
-	-- 2. complete finished jobs; freed slots pass their leftover work to the next waiting job
+	-- 2. complete finished jobs; freed slots pass their leftover work to the next waiting job. While
+	--    OUTPUT_BLOCK_KG or more waits for storage, finished jobs hold their slot instead of completing, so
+	--    the waiting output never exceeds OUTPUT_BLOCK_KG + one job.
+	local blockKg = tuning(ctx).PROCESSING.OUTPUT_BLOCK_KG
 	local carries: { number } = {}
 	local changed = true
 	local guard = 0
@@ -448,7 +499,7 @@ local function advanceQueue(state: any, p: ProcessingState, dt: number, ctx: any
 			if job == nil then
 				table.remove(p.order, i)
 				changed = true
-			elseif job.started and job.progress >= job.work - 1e-9 then
+			elseif job.started and job.progress >= job.work - 1e-9 and Processing.outputKg(state) < blockKg then
 				table.insert(carries, math.max(0, job.progress - job.work))
 				table.remove(p.order, i)
 				completeJob(state, p, job, ctx)
@@ -493,10 +544,11 @@ local function flushOutput(state: any, p: ProcessingState, ctx: any)
 		if cutId == nil or q == nil or cutsCfg(ctx).byId[cutId] == nil then
 			p.output[key] = nil
 		else
-			local got = Inventory.add(state, cutId, q, kg, ctx)
+			local got = Inventory.add(state, cutId, q, kg, ctx, outputPedigree(p, key))
 			local left = kg - got
 			if left < eps then
 				p.output[key] = nil
+				setOutputPedigree(p, key, nil)
 			else
 				p.output[key] = roundTo(left, 3)
 			end
@@ -549,6 +601,9 @@ function Processing.init(state: any, ctx: any)
 	if type(p.output) ~= "table" then
 		p.output = {}
 	end
+	if type(p.outputPedigree) ~= "table" then
+		p.outputPedigree = {}
+	end
 	if type(p.auto) ~= "table" then
 		p.auto = { enabled = true, minBms = 0 }
 	end
@@ -562,6 +617,7 @@ function Processing.init(state: any, ctx: any)
 	if not Util.isFiniteNumber(p.autoTimer) then
 		p.autoTimer = 0
 	end
+	p.autoTimer = math.clamp(p.autoTimer, 0, tuning(ctx).PROCESSING.AUTO_INTERVAL)
 	if type(p.history) ~= "table" then
 		p.history = {}
 	end
@@ -571,8 +627,12 @@ function Processing.init(state: any, ctx: any)
 	if not Util.isFiniteNumber(p.till) or p.till < 0 or p.till >= 1 then
 		p.till = 0
 	end
-	-- sanitize jobs: drop malformed entries, rebuild order (dense, unique, only existing jobs, by seq)
+	-- sanitize jobs: drop malformed entries, rebuild order (dense, unique, only existing jobs, by seq).
+	-- Loaded numbers are bounded (RT4): carcassKg to MAX_CARCASS_KG, each cut's yield to what that carcass can
+	-- give at the highest processing.yield, kg = Σ yields, work recomputed from the carcass.
 	local cfgCuts = cutsCfg(ctx)
+	local pt = tuning(ctx).PROCESSING
+	local maxCarcass = pt.MAX_CARCASS_KG or 650
 	for id, job in p.jobs do
 		local ok = type(job) == "table"
 			and type(job.cow) == "table"
@@ -583,14 +643,44 @@ function Processing.init(state: any, ctx: any)
 		if ok then
 			job.id = id
 			job.started = job.started == true
-			job.progress = math.clamp(job.progress, 0, math.max(0, job.work))
+			if not Util.isFiniteNumber(job.carcassKg) or job.carcassKg < 0 then
+				job.carcassKg = 0
+			end
+			job.carcassKg = math.min(job.carcassKg, maxCarcass)
+			local total = 0
+			for cutId, kg in job.yields do
+				local cut = cfgCuts.byId[cutId]
+				if cut == nil or not Util.isFiniteNumber(kg) or kg <= 0 then
+					job.yields[cutId] = nil
+				else
+					-- + one rounding step: carcassKg is stored rounded, the yields were cut from the exact weight
+					local most = roundTo(job.carcassKg * cut.share * pt.MAX_YIELD, pt.KG_DECIMALS) + 10 ^ -pt.KG_DECIMALS
+					job.yields[cutId] = math.min(kg, most)
+					if job.yields[cutId] <= 0 then
+						job.yields[cutId] = nil
+					else
+						total += job.yields[cutId]
+					end
+				end
+			end
+			if not Util.isFiniteNumber(job.kg) or math.abs(job.kg - total) > 0.05 then
+				job.kg = roundTo(total, pt.KG_DECIMALS)
+			end
+			-- work follows from the carcass; a stored value off by more than rounding is replaced (a save/reload
+			-- must not shift a legitimate job's finish time)
+			local expectedWork = roundTo(Processing.workFor(job.carcassKg, ctx), 2)
+			if math.abs(job.work - expectedWork) > 0.5 then
+				job.work = expectedWork
+			end
+			job.progress = math.clamp(job.progress, 0, job.work)
 			if not Util.isFiniteNumber(job.seq) then
 				job.seq = 0
 			end
-			for cutId, kg in job.yields do
-				if cfgCuts.byId[cutId] == nil or not Util.isFiniteNumber(kg) or kg <= 0 then
-					job.yields[cutId] = nil
-				end
+			if job.pedigree ~= nil then
+				job.pedigree = Inventory.clampPedigree(job.pedigree)
+			end
+			if job.auto ~= true then
+				job.auto = false
 			end
 		else
 			p.jobs[id] = nil
@@ -607,11 +697,45 @@ function Processing.init(state: any, ctx: any)
 		end
 		return a < b
 	end)
+	-- never more jobs than the queue's hard cap (the newest are dropped)
+	for i = #ids, pt.QUEUE_HARD_CAP + 1, -1 do
+		p.jobs[ids[i]] = nil
+		table.remove(ids, i)
+	end
 	p.order = ids
 	for key, kg in p.output do
 		local cutId, q = Inventory.parseKey(key)
 		if cutId == nil or q == nil or cfgCuts.byId[cutId] == nil or not Util.isFiniteNumber(kg) or kg <= 0 then
 			p.output[key] = nil
+		end
+	end
+	-- the waiting output is bounded (RT4): jobs stop completing at OUTPUT_BLOCK_KG, so play never leaves more
+	-- than that plus one maximal job; a larger loaded amount is trimmed, largest lots first.
+	local maxOutput = pt.OUTPUT_BLOCK_KG + maxCarcass * pt.MAX_YIELD
+	local excess = Processing.outputKg(state) - maxOutput
+	if excess > 0 then
+		local keys = Util.sortedKeys(p.output)
+		table.sort(keys, function(a, b)
+			if p.output[a] ~= p.output[b] then
+				return p.output[a] > p.output[b]
+			end
+			return a < b
+		end)
+		for _, key in keys do
+			if excess <= 0 then
+				break
+			end
+			local have = p.output[key]
+			local left = roundTo(math.max(0, have - math.ceil(excess * 1000) / 1000), 3)
+			excess -= have - left
+			p.output[key] = if left > 0 then left else nil
+		end
+	end
+	for key, mult in p.outputPedigree do
+		if p.output[key] == nil or not Util.isFiniteNumber(mult) or math.abs(mult - 1) < 1e-9 then
+			p.outputPedigree[key] = nil
+		else
+			p.outputPedigree[key] = Inventory.clampPedigree(mult)
 		end
 	end
 	while #p.history > tuning(ctx).PROCESSING.HISTORY_MAX do
@@ -638,6 +762,7 @@ function Processing.onPrestige(state: any, ctx: any)
 	p.jobs = {}
 	p.order = {}
 	p.output = {}
+	p.outputPedigree = {}
 	p.history = {}
 	p.autoTimer = 0
 	p.till = 0
@@ -797,9 +922,11 @@ commands.SellOutput = function(state: any, args: any, ctx: any): (boolean, any, 
 	for _, key in Util.sortedKeys(p.output) do
 		local cutId, q = Inventory.parseKey(key)
 		local kg = p.output[key]
+		local pedigree = outputPedigree(p, key)
 		p.output[key] = nil
+		setOutputPedigree(p, key, nil)
 		if cutId ~= nil and q ~= nil and kg > 0 then
-			local yen = math.floor(safeQuote(state, cutId, q, kg, ctx) + 0.5)
+			local yen = math.floor(safeQuote(state, cutId, q, kg, ctx) * pedigree + 0.5)
 			local paid = if yen > 0 then Wallet.earn(state, yen, "cuts", ctx) else 0
 			Market.recordSale(state, "cuts", kg, ctx)
 			Stats.inc(state, "sales.cuts.yen", paid)

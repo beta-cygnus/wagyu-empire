@@ -1,6 +1,7 @@
 --!strict
 local TestKit = require("../TestKit")
 local Helpers = require("../Helpers")
+local Market = require("../../src/shared/Core/Systems/Market")
 local Cattle = require("../../src/shared/Core/Lib/Cattle")
 local Herd = require("../../src/shared/Core/Systems/Herd")
 local Inventory = require("../../src/shared/Core/Systems/Inventory")
@@ -474,6 +475,91 @@ return function(T: TestKit.T)
 				T.expect(#game.state.processing.order).toBe(0)
 				T.expect(next(game.state.processing.jobs)).toBeNil()
 				T.expect(game.state.processing.auto.minBms).toBe(5)
+			end)
+		end)
+
+		T.describe("pedigree and load bounds (round C)", function()
+			T.it("a carcass's cuts keep the animal's pedigree, and SellCuts pays it", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local cowId = addFinishedCow(game)
+				local live = Herd.getCow(game.state, cowId) :: any
+				live.stars = 5
+				local expected = Inventory.clampPedigree(Market.pedigreeMult(live, game.sim.config))
+				T.expect(expected).toBeGreaterThan(1)
+				local ok, res = game:cmd("Processing.Send", { cowId = cowId })
+				T.expect(ok).toBe(true)
+				T.expect(game.state.processing.jobs[res.jobId].pedigree).toBeCloseTo(expected, 1e-9)
+				game:advance(secondsFor(game, res.jobId), 1)
+				local q = res.quality
+				T.expect(Inventory.pedigree(game.state, "chuck", q)).toBeCloseTo(expected, 1e-9)
+				local kg = Inventory.amount(game.state, "chuck", q)
+				local ctx = testCtx(game)
+				local base = Market.quoteCuts(game.state, "chuck", q, kg, ctx)
+				local shown = Processing.quoteLot(game.state, "chuck", q, ctx)
+				T.expect(shown).toBe(math.floor(base * expected + 0.5))
+				local yen0 = game.state.wallet.yen
+				local okSell, sold = game:cmd("Processing.SellCuts", { cutId = "chuck", quality = q })
+				T.expect(okSell).toBe(true)
+				T.expect(sold.yen).toBe(shown)
+				T.expect(game.state.wallet.yen - yen0).toBe(shown)
+			end)
+
+			T.it("bounds a loaded job's carcass, yields and work, and the queue length (RT4)", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local ctx = testCtx(game)
+				local jobs = {}
+				for i = 1, Tuning.PROCESSING.QUEUE_HARD_CAP + 4 do
+					jobs["pj" .. tostring(1000 + i)] = {
+						seq = i,
+						cow = { id = "c" .. i, name = "C", breedId = "mizuho_black", stars = 1, sex = "F", gen = 0 },
+						label = "B3", quality = 3, bms = 4, carcassKg = 1e9, work = 1e9, progress = 0,
+						started = i == 1, yields = { chuck = 1e9, ribeye = 5 }, kg = 1e9, auto = false, pedigree = 1e9,
+					}
+				end
+				game.state.processing.jobs = jobs
+				Processing.init(game.state, ctx)
+				local p = game.state.processing
+				T.expect(#p.order).toBe(Tuning.PROCESSING.QUEUE_HARD_CAP)
+				local job = p.jobs[p.order[1]]
+				local maxCarcass = Tuning.PROCESSING.MAX_CARCASS_KG
+				T.expect(job.carcassKg).toBe(maxCarcass)
+				T.expect(job.yields.chuck).toBeLessThanOrEqual(maxCarcass * Cuts.byId.chuck.share * Tuning.PROCESSING.MAX_YIELD + 0.2)
+				T.expect(job.yields.ribeye).toBe(5)
+				T.expect(job.kg).toBeCloseTo(job.yields.chuck + 5, 0.01)
+				T.expect(job.work).toBeCloseTo(Processing.workFor(maxCarcass, ctx), 0.01)
+				T.expect(job.pedigree).toBe(Tuning.INVENTORY.PEDIGREE_MAX)
+			end)
+
+			T.it("bounds the waiting output after load (RT4)", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local ctx = testCtx(game)
+				game.state.processing.output = { ["ribeye:4"] = 1e9, ["chuck:2"] = 40 }
+				game.state.processing.outputPedigree = { ["ribeye:4"] = 3, ["gone:1"] = 2 }
+				Processing.init(game.state, ctx)
+				local p = game.state.processing
+				local bound = Tuning.PROCESSING.OUTPUT_BLOCK_KG + Tuning.PROCESSING.MAX_CARCASS_KG * Tuning.PROCESSING.MAX_YIELD
+				T.expect(Processing.outputKg(game.state)).toBeLessThanOrEqual(bound + 0.001)
+				T.expect(p.output["chuck:2"]).toBe(40)
+				T.expect(p.outputPedigree["ribeye:4"]).toBe(3)
+				T.expect(p.outputPedigree["gone:1"]).toBeNil()
+			end)
+
+			T.it("a finished job holds its slot while too much meat waits for storage", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local cowId = addFinishedCow(game)
+				local ok, res = game:cmd("Processing.Send", { cowId = cowId })
+				T.expect(ok).toBe(true)
+				-- cold storage full and the output at the blocking threshold
+				Inventory.add(game.state, "trim", 1, Inventory.capacityKg(game.state), nil)
+				game.state.processing.output = { ["trim:2"] = Tuning.PROCESSING.OUTPUT_BLOCK_KG }
+				game:advance(secondsFor(game, res.jobId), 1)
+				local job = game.state.processing.jobs[res.jobId]
+				T.expect(job).never.toBeNil()
+				T.expect(job.progress).toBe(job.work)
+				T.expect(Processing.outputKg(game.state)).toBe(Tuning.PROCESSING.OUTPUT_BLOCK_KG)
+				game:cmd("Processing.SellOutput", {})
+				game:advance(2, 1)
+				T.expect(game.state.processing.jobs[res.jobId]).toBeNil()
 			end)
 		end)
 	end)

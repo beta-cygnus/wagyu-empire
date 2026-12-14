@@ -199,13 +199,16 @@ end
 
 -- Server-side: make a cow of the player a finished A5 candidate (setup only; verified with Grading.evaluate).
 -- Returns the cow id and the label the server's grading gives it.
-function L.makeA5Cow(g, p)
+function L.makeA5Cow(g, p, wantId)
 	local GameService = g:_module("src/server/Services/GameService.luau", "server")
 	local Grading = g:_module("src/shared/Core/Lib/Grading.luau", "server")
 	local Cattle = g:_module("src/shared/Core/Lib/Cattle.luau", "server")
 	local state = g:serverState(p, true)
 	local cowId, cow = next(state.herd.cows)
-	assert(cowId, "player has no cow")
+	if wantId then
+		cowId, cow = wantId, state.herd.cows[wantId]
+	end
+	assert(cowId and cow, "player has no such cow")
 	local sim = GameService.getSim()
 	local ctx = { config = sim.config }
 	cow.genes = cow.genes or {}

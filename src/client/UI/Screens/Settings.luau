@@ -15,7 +15,7 @@ type App = AppTypes.App
 local Screen = {
 	id = "Settings",
 	title = "Settings",
-	icon = "⚙️",
+	icon = "🔧",
 	order = 190,
 	slices = { "settings" },
 }
@@ -42,7 +42,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		parent = root,
 		size = UDim2.fromScale(1, 1),
 		gap = Theme.Space.sm,
-		empty = { icon = "⚙️", title = "Settings are unavailable", body = "Please rejoin the game to load your settings." },
+		empty = { icon = "🔧", title = "Settings are unavailable", body = "Please rejoin the game to load your settings." },
 	})
 	maid:add(list)
 
@@ -206,7 +206,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		})
 		local reset = Kit.Button({
 			text = "Reset all settings",
-			icon = "↺",
+			icon = "🔄",
 			variant = "secondary",
 			sizeName = "sm",
 			hint = "Settings.Reset",
@@ -216,7 +216,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 				local yes = Kit.confirm({
 					title = "Reset all settings?",
 					body = "Sound, interface size, number format, notifications, motion and performance go back to their defaults.",
-					icon = "⚙️",
+					icon = "🔧",
 					confirmText = "Reset",
 					cancelText = "Keep",
 				})
@@ -258,7 +258,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		for _, def in settingsDefs.list do
 			if not placed[def.id] then
 				if not leftovers then
-					table.insert(items, { key = "cat:other", kind = "header", icon = "⚙️", name = "Other" })
+					table.insert(items, { key = "cat:other", kind = "header", icon = "🔧", name = "Other" })
 					leftovers = true
 				end
 				table.insert(items, { key = "set:" .. def.id, kind = "setting", def = def })

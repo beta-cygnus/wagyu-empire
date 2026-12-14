@@ -628,6 +628,106 @@ return function(T: TestKit.T)
 				T.expect(game.state.herd.cows[dam].lock).toBeNil()
 			end)
 
+			-- Round C (verifier (a)): nothing loaded is trusted beyond what the game itself can produce.
+			T.it("loaded straws and nursery calves are clamped, re-starred and never duplicated", function()
+				local game, ctx = newGame(41)
+				local BT = game.sim.config.BreedingTuning
+				addLot(game, "lotA", nil, { marbling = 1e308, growth = -40, frame = 50, temperament = 50, vitality = 50 }, 2)
+				local a: any = game.state.breeding.straws.lotA
+				a.stars = 5
+				a.gen = 1e12
+				a.source = "hax"
+				a.name = string.rep("x", 500)
+				-- the same lot stored a second time under another key
+				game.state.breeding.straws.zz_copy = deepCopy(a)
+				addLot(game, "lotUnknown", "no_such_breed")
+				game.state.breeding.nursery.n1 = {
+					id = "n1", breedId = "mizuho_black", genes = uniform(1e300), sex = "M", gen = -4, stars = 1,
+					sireName = 7, damName = "D", bornAt = 0,
+				}
+				game.state.breeding.nursery.n_copy = deepCopy(game.state.breeding.nursery.n1)
+				Breeding.init(game.state, ctx)
+				local b = game.state.breeding
+				T.expect(b.straws.zz_copy).toBeNil()
+				T.expect(b.straws.lotUnknown).toBeNil()
+				T.expect(a.genes.marbling).toBe(100)
+				T.expect(a.genes.growth).toBe(0)
+				T.expect(a.stars).toBe(Genetics.stars(a.genes, BT))
+				T.expect(a.gen).toBeLessThanOrEqual(9999)
+				T.expect(a.source).toBe("catalogue")
+				T.expect(a.name).toBe("Sire")
+				T.expect(b.nursery.n_copy).toBeNil()
+				local calf = b.nursery.n1
+				T.expect(calf.genes.marbling).toBe(100)
+				T.expect(calf.stars).toBe(Genetics.stars(calf.genes, BT))
+				T.expect(calf.gen).toBe(0)
+				T.expect(calf.sireName).toBe("Sire")
+			end)
+
+			T.it("loaded catalogue offers are rebuilt: server price, uses in range, junk dropped", function()
+				local game, ctx = newGame(42)
+				local BT = game.sim.config.BreedingTuning
+				local genes = uniform(55)
+				game.state.breeding.catalogue = {
+					{ id = "o1", breedId = "mizuho_black", name = "Taro", genes = genes, stars = 5, score = 99, uses = 1e9, price = -500 },
+					{ id = "o1", breedId = "mizuho_black", name = "Dup", genes = genes, stars = 1, score = 1, uses = 1, price = 1 },
+					{ id = "o2", breedId = "no_such_breed", name = "X", genes = genes, stars = 1, score = 1, uses = 1, price = 1 },
+					"garbage",
+				}
+				Breeding.init(game.state, ctx)
+				local cat = game.state.breeding.catalogue
+				T.expect(#cat).toBe(1)
+				local o = cat[1]
+				T.expect(o.uses).toBe(BT.CATALOGUE_USES.max)
+				T.expect(o.price).toBe(Breeding.strawPrice(game.sim.config, "mizuho_black", o.genes, o.uses))
+				T.expect(o.stars).toBe(Genetics.stars(o.genes, BT))
+				local yen = game.state.wallet.yen
+				local ok, res = game:cmd("Breeding.BuyStraw", { offerId = "o1" })
+				T.expect(ok).toBe(true)
+				T.expect(res.price).toBeGreaterThan(0)
+				T.expect(game.state.wallet.yen).toBe(yen - res.price)
+			end)
+
+			T.it("a loaded pregnancy cannot be shortened, boosted, doubled or orphaned", function()
+				local game, ctx = newGame(43)
+				local BT = game.sim.config.BreedingTuning
+				local dam = addCow(game, ctx, "F", "grower")
+				addLot(game, "lotP", nil, nil, 3)
+				local ok, res = game:cmd("Breeding.Start", { damId = dam, lotId = "lotP" })
+				T.expect(ok).toBe(true)
+				local b = game.state.breeding
+				local job: any = b.jobs[res.jobId]
+				local gestation = job.seconds
+				job.seconds = 0.001
+				job.bonus = 1e9
+				job.mutationChance = 1
+				job.damGenes = uniform(1e300)
+				-- a second pregnancy of the same dam under another key, and one whose dam does not exist
+				local copy = deepCopy(job)
+				copy.id = "zz_twin"
+				b.jobs.zz_twin = copy
+				local ghost = deepCopy(job)
+				ghost.id = "zz_ghost"
+				ghost.damId = "c_missing"
+				b.jobs.zz_ghost = ghost
+				Breeding.init(game.state, ctx)
+				T.expect(count(b.jobs)).toBe(1)
+				T.expect(b.jobs[res.jobId]).never.toBeNil()
+				T.expect(job.seconds).toBe(gestation)
+				T.expect(job.bonus).toBeLessThanOrEqual(BT.JOB_BONUS_MAX)
+				T.expect(job.mutationChance).toBeLessThanOrEqual(BT.MUTATION_MAX_CHANCE)
+				T.expect(job.damGenes.marbling).toBe(100)
+				T.expect(game.state.herd.cows[dam].lock).toBe("pregnant")
+				-- a pregnancy whose dam lost its lock in the save is re-locked (the dam cannot be sold mid-gestation)
+				Herd.setLock(game.state, dam, nil)
+				Breeding.init(game.state, ctx)
+				T.expect(game.state.herd.cows[dam].lock).toBe("pregnant")
+				-- one dam, one calf
+				local before = Stats.get(game.state, "cows.born")
+				finishGestation(game)
+				T.expect(Stats.get(game.state, "cows.born")).toBe(before + 1)
+			end)
+
 			T.it("onPrestige resets run data and keeps the straw bank", function()
 				local game, ctx = newGame()
 				local dam = addCow(game, ctx, "F", "grower")

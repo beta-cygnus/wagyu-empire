@@ -118,6 +118,11 @@ export type Options = {
 	keyPrefix: string?,
 	bindToClose: boolean?, -- default true on a live DataStore (never with injected / mock stores)
 	tuning: { [string]: number }?,
+	-- Highest game-state version (`data.v`) this build understands (G8 passes Migrations.CURRENT). When set,
+	-- a load whose stored data carries a numeric `v` above it is refused with SchemaTooNew before the lock is
+	-- taken, so an older build can never load, "repair" and overwrite a save written by a newer build.
+	-- nil = no check (storage stays game-agnostic). Defence in depth next to Sim.prepare's own refusal.
+	maxDataVersion: number?,
 }
 
 export type SessionInfo = {
@@ -155,6 +160,7 @@ type ServiceFields = {
 	log: (string, string) -> (),
 	keyPrefix: string,
 	tuning: Tuning,
+	maxDataVersion: number?,
 	sessions: { [number]: SessionInfo },
 	lastWrite: { [string]: number },
 	busy: { [number]: boolean },
@@ -357,6 +363,12 @@ function DataService.new(opts: Options?): Service
 		log = log,
 		keyPrefix = o.keyPrefix or SessionLock.KEY_PREFIX,
 		tuning = mergeTuning(o.tuning),
+		-- ignore anything but a finite number (a bad option must not refuse every player)
+		maxDataVersion = if type(o.maxDataVersion) == "number"
+				and o.maxDataVersion == o.maxDataVersion
+				and math.abs(o.maxDataVersion) ~= math.huge
+			then o.maxDataVersion
+			else nil,
 		sessions = {},
 		lastWrite = {},
 		busy = {},
@@ -564,6 +576,21 @@ end
 -- load
 -- ---------------------------------------------------------------------------------------------------------
 
+-- True when the envelope's game state was written by a newer game build than `maxVersion` allows.
+-- Only a finite number `data.v` strictly above the limit counts: a missing / unreadable version is the game
+-- kernel's call (Sim.prepare / Migrations), never a reason for storage to discard or refuse a save.
+local function dataTooNew(env: Envelope?, maxVersion: number?): boolean
+	if maxVersion == nil or env == nil then
+		return false
+	end
+	local data = (env :: Envelope).data
+	if type(data) ~= "table" then
+		return false
+	end
+	local v = rawget(data, "v")
+	return type(v) == "number" and v == v and v ~= math.huge and v > (maxVersion :: number)
+end
+
 function Service._load(self: Service, userId: number): (boolean, any)
 	local key = SessionLock.keyFor(userId, self.keyPrefix)
 	local sid = self.sessionId
@@ -604,6 +631,10 @@ function Service._load(self: Service, userId: number): (boolean, any)
 						return nil
 					end
 					env = recovered
+				end
+				if dataTooNew(env, self.maxDataVersion) then
+					verdict = "future"
+					return nil -- cancel: neither the lock nor the data is touched
 				end
 				local v, h = SessionLock.decideAcquire(env, sid, now, tuning.staleAfter)
 				holder = h

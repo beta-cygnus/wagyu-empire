@@ -326,6 +326,197 @@ function AppLogic.repProgress(points: number, tier: number, tiers: { any }): Rep
 	return { tier = t, nextTier = t + 1, current = current, nextPoints = nextDef.points, progress = p }
 end
 
+------------------------------------------------------------------------------------------- real-engine safety
+-- Glyphs the real engine's fonts may draw as a missing-glyph box (STUDIO round C): emoji newer than Emoji 13
+-- (Unicode 14 / 15 pictographs). Plain older emoji render fine.
+local function riskyGlyph(cp: number): boolean
+	return (cp >= 0x1F6DC and cp <= 0x1F6DF)
+		or cp == 0x1F7F0
+		or cp == 0x1F979
+		or cp == 0x1F9CC
+		or (cp >= 0x1FA75 and cp <= 0x1FA77)
+		or (cp >= 0x1FA7B and cp <= 0x1FA7F)
+		or (cp >= 0x1FA87 and cp <= 0x1FA8F)
+		or (cp >= 0x1FAA9 and cp <= 0x1FAAF)
+		or (cp >= 0x1FAB7 and cp <= 0x1FABF)
+		or (cp >= 0x1FAC3 and cp <= 0x1FACF)
+		or (cp >= 0x1FAD7 and cp <= 0x1FADF)
+		or (cp >= 0x1FAE0 and cp <= 0x1FAFF)
+end
+
+-- Text that renders on the real engine without missing-glyph boxes: drops variation selectors (U+FE0E/FE0F),
+-- tag characters, Emoji 14+ pictographs, and every zero-width-joined component after the first one
+-- ("farmer" ZWJ sequence -> its first person glyph). Spaces left doubled or at the ends by a drop are tidied.
+-- ASCII-only and invalid UTF-8 strings are returned unchanged.
+function AppLogic.safeText(text: any): string
+	local s = if type(text) == "string" then text else tostring(text)
+	if not string.find(s, "[\128-\255]") or utf8.len(s) == nil then
+		return s
+	end
+	local out: { string } = {}
+	local dropped = false
+	local skipJoined = false
+	for _, cp in utf8.codes(s) do
+		if skipJoined then
+			skipJoined = false
+			dropped = true
+		elseif cp == 0x200D then
+			skipJoined = true
+			dropped = true
+		elseif cp == 0xFE0F or cp == 0xFE0E or (cp >= 0xE0020 and cp <= 0xE007F) or riskyGlyph(cp) then
+			dropped = true
+		else
+			table.insert(out, utf8.char(cp))
+		end
+	end
+	local result = table.concat(out)
+	if dropped then
+		result = string.gsub(result, "  +", " ")
+		result = string.match(result, "^%s*(.-)%s*$") or result
+	end
+	return result
+end
+
+-- Short labels for the 56-dp rail buttons (STUDIO round C: "Achievem...", "Leaderboa..."). The More drawer
+-- tiles keep the full title.
+AppLogic.RAIL_SHORT = {
+	Achievements = "Awards",
+	Leaderboard = "Ranks",
+	Leaderboards = "Ranks",
+	["Calf Market"] = "Calves",
+	["Daily Gifts"] = "Daily",
+	Neighbours = "Social",
+} :: { [string]: string }
+AppLogic.RAIL_LABEL_MAX = 10 -- characters; longer labels fall back to their first word, then are cut
+
+function AppLogic.railLabel(title: any, shortTitle: any): string
+	local label = if type(shortTitle) == "string" and shortTitle ~= "" then shortTitle
+		elseif type(title) == "string" then (AppLogic.RAIL_SHORT[title] or title)
+		else ""
+	label = AppLogic.safeText(label)
+	local len = utf8.len(label) or #label
+	if len <= AppLogic.RAIL_LABEL_MAX then
+		return label
+	end
+	local first = string.match(label, "^(%S+)%s")
+	if first and (utf8.len(first) or #first) <= AppLogic.RAIL_LABEL_MAX then
+		return first
+	end
+	local cut = utf8.offset(label, AppLogic.RAIL_LABEL_MAX)
+	return if cut then string.sub(label, 1, cut - 1) .. "." else string.sub(label, 1, AppLogic.RAIL_LABEL_MAX - 1) .. "."
+end
+
+-- The free part of Roblox's own top bar (GuiService.TopbarInset, screen pixels) in dp of a layer whose origin
+-- is `origin` screen pixels from the screen's top-left. nil when there is no band or it lies above the layer.
+export type Band = { left: number, top: number, right: number, bottom: number }
+
+local function finite(x: any): boolean
+	return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge
+end
+
+function AppLogic.topbarBand(minX: number, minY: number, maxX: number, maxY: number, originX: number, originY: number, scale: number): Band?
+	if not (finite(minX) and finite(minY) and finite(maxX) and finite(maxY) and finite(originX) and finite(originY)) then
+		return nil
+	end
+	if maxX - minX <= 0 or maxY - minY <= 0 then
+		return nil
+	end
+	local s = if finite(scale) and scale > 0 then scale else 1
+	local band = {
+		left = (minX - originX) / s,
+		top = (minY - originY) / s,
+		right = (maxX - originX) / s,
+		bottom = (maxY - originY) / s,
+	}
+	if band.bottom <= 0 then
+		return nil
+	end
+	return band
+end
+
+-- HUD top-row geometry (dp). Without a band the classic layout is used. With one, the yen / reputation row
+-- sits inside the free part of Roblox's top bar when it fits (else just below the bar), and nothing of ours
+-- is placed under Roblox's own buttons. rowRight / trackerRight are insets from the right edge.
+export type HudTopInput = { vpX: number, compact: boolean, rowH: number, trackerW: number, margin: number, band: Band? }
+export type HudTop = {
+	rowLeft: number,
+	rowTop: number,
+	rowRight: number,
+	trackerInRow: boolean,
+	trackerTop: number,
+	trackerRight: number,
+	bottom: number,
+	inBand: boolean,
+}
+
+AppLogic.HUD_ROW_MIN_WIDTH = { compact = 280, normal = 334 } -- yen + reputation chips + gap
+
+function AppLogic.hudTop(p: HudTopInput): HudTop
+	local m = p.margin
+	local gap = if p.compact then 4 else 6
+	local wantTracker = (not p.compact) and p.vpX >= 1000
+	local minRow = if p.compact then AppLogic.HUD_ROW_MIN_WIDTH.compact else AppLogic.HUD_ROW_MIN_WIDTH.normal
+	local band = p.band
+	local below = 0
+	if band ~= nil and band.right - band.left > 0 then
+		local bandTop = math.max(0, band.top)
+		local bandH = band.bottom - bandTop
+		local left = math.max(m, band.left + 6)
+		local right = math.min(p.vpX - m, band.right - 6)
+		if bandH >= p.rowH and right - left >= minRow then
+			local rowTop = bandTop + math.floor((bandH - p.rowH) / 2)
+			local bottom = math.max(band.bottom, rowTop + p.rowH)
+			local trackerFits = wantTracker and right - left >= minRow + p.trackerW + m
+			if trackerFits then
+				return {
+					rowLeft = left,
+					rowTop = rowTop,
+					rowRight = p.vpX - right + p.trackerW + m,
+					trackerInRow = true,
+					trackerTop = rowTop,
+					trackerRight = p.vpX - right,
+					bottom = bottom,
+					inBand = true,
+				}
+			end
+			return {
+				rowLeft = left,
+				rowTop = rowTop,
+				rowRight = p.vpX - right,
+				trackerInRow = false,
+				trackerTop = bottom + 6,
+				trackerRight = m,
+				bottom = bottom,
+				inBand = true,
+			}
+		end
+		below = band.bottom
+	end
+	local rowTop = below + gap
+	return {
+		rowLeft = m,
+		rowTop = rowTop,
+		rowRight = if wantTracker then p.trackerW + m * 2 else m,
+		trackerInRow = wantTracker,
+		trackerTop = if wantTracker then rowTop else rowTop + p.rowH + 6,
+		trackerRight = m,
+		bottom = rowTop + p.rowH,
+		inBand = false,
+	}
+end
+
+-- Moves a centred window down out of the occupied parts of Roblox's top bar (left of band.left or right of
+-- band.right), shrinking it to fit when needed. Returns { x, y, w, h } in dp.
+function AppLogic.avoidBand(x: number, y: number, w: number, h: number, vpY: number, band: Band?, margin: number): { x: number, y: number, w: number, h: number }
+	if band == nil or y >= band.bottom or (x >= band.left and x + w <= band.right) then
+		return { x = x, y = y, w = w, h = h }
+	end
+	local top = band.bottom + margin
+	local avail = math.max(120, vpY - top - margin)
+	local newH = math.min(h, avail)
+	return { x = x, y = top + math.max(0, (avail - newH) / 2), w = w, h = newH }
+end
+
 ------------------------------------------------------------------------------------------- toasts
 AppLogic.TOAST_SECONDS = { info = 3, success = 3, reward = 4, warn = 4, error = 5 }
 
@@ -353,7 +544,7 @@ function AppLogic.toastSeconds(kind: string, seconds: any): number
 end
 
 function AppLogic.toastText(text: any): string
-	local s = if type(text) == "string" then text else tostring(text)
+	local s = AppLogic.safeText(if type(text) == "string" then text else tostring(text))
 	s = string.gsub(s, "[\r\n\t]+", " ")
 	if utf8.len(s) ~= nil and (utf8.len(s) :: number) > 140 then
 		local cut = utf8.offset(s, 138)

@@ -320,8 +320,13 @@ end
 ----------------------------------------------------------------------------------------------------
 
 function Collection.init(state: any, ctx: any)
+	-- The claim ledger fails closed: a slice that exists but whose ledger cannot be read (slice or `claimed`
+	-- replaced by a non-table) marks every milestone that is already complete at load as claimed, so a
+	-- corrupted save never re-opens a reward. A brand-new player has no slice at all (nil) and starts empty.
+	local ledgerLost = false
 	local c = state.collection
 	if type(c) ~= "table" then
+		ledgerLost = c ~= nil
 		c = {}
 		state.collection = c
 	end
@@ -329,6 +334,7 @@ function Collection.init(state: any, ctx: any)
 		c.breeds = {}
 	end
 	if type(c.claimed) ~= "table" then
+		ledgerLost = true
 		c.claimed = {}
 	end
 	if not isFinite(c.discoveredCount) then
@@ -361,17 +367,48 @@ function Collection.init(state: any, ctx: any)
 				e.bestGenes = nil
 				e.bestScore = 0
 			end
-			if e.bestGrade ~= nil and type(e.bestGrade) ~= "string" then
+			-- Out-of-range records are clamped to what the game can produce (score recomputed from the genes).
+			if e.bestGenes ~= nil then
+				e.bestGenes = Genetics.sanitize(e.bestGenes)
+				e.bestScore = Genetics.score(e.bestGenes :: Genes, tuning(ctx))
+			else
+				e.bestScore = 0
+			end
+			e.bestStars = math.clamp(math.floor(e.bestStars), 0, 5)
+			e.bestQuality = math.clamp(math.floor(e.bestQuality), 0, 5)
+			e.bestBms = math.clamp(math.floor(e.bestBms), 0, 12)
+			e.bestRank = math.clamp(math.floor(e.bestRank), 0, 5 * 1000 + 12 * 10 + 3)
+			e.bred = math.max(0, math.floor(e.bred))
+			e.sold = math.max(0, math.floor(e.sold))
+			e.processed = math.max(0, math.floor(e.processed))
+			if e.bestGrade ~= nil and (type(e.bestGrade) ~= "string" or #e.bestGrade > 8) then
 				e.bestGrade = nil
 			end
 		end
 	end
-	for id, v in c.claimed do
-		if v ~= true then
+	-- Ledger repair, failing closed: the game only ever writes `true`, so any recorded value for a known milestone
+	-- (true, 1, "true", false, NaN, a table...) counts as claimed; only ids that are not config milestones are
+	-- dropped. Iterate a key snapshot because entries are rewritten.
+	local T = tuning(ctx)
+	local claimedIds = {}
+	for id in c.claimed do
+		table.insert(claimedIds, id)
+	end
+	for _, id in claimedIds do
+		if type(id) ~= "string" or T.byId[id] == nil then
 			c.claimed[id] = nil
+		else
+			c.claimed[id] = true
 		end
 	end
 	scan(state, ctx, false)
+	if ledgerLost then
+		for _, m in T.list do
+			if Collection.isReady(state, ctx.config, m) then
+				c.claimed[m.id] = true
+			end
+		end
+	end
 end
 
 function Collection.step(state: any, dt: number, ctx: any)

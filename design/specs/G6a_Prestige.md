@@ -39,11 +39,14 @@ Reset behaviour (`onPrestige`): reputation → `points = Reputation.keptOnReset(
 (or `{}`), tier recomputed · boosts → all end (`Boosts.Ended { boostId, reason = "prestige" }`) · prestige → only
 `runStartedAt` restarts (LP, perks, history, records are lifetime).
 
-`init` (idempotent, repairs old/partial slices): Reputation sanitises numbers/sources, recomputes tier, re-grants every
+`init` (idempotent, repairs old/partial/hostile slices; loaded saves are untrusted): Reputation clamps points to
+0..POINTS_CAP, drops source keys that `sourceKey` could not have produced and clamps each source to POINTS_CAP,
+recomputes tier from points (a stored tier is ignored), re-grants every
 tier's `unlocks` up to the current tier, `Stats.max("rep.tier", tier)` and `Stats.max("rep.points", floor(points))`
 (this restores run stats after a reset). Boosts drops unknown / non-positive / malformed entries and clamps to
-`maxSeconds`. Prestige drops unknown perks, clamps ranks, recomputes `spent`, refunds the whole tree if
-`spent > earned`, caps history, re-grants every owned perk's `flags`, grants `perm.legacy` when `earned > 0 or
+`maxSeconds`. Prestige drops unknown perks, clamps ranks, drops (and refunds) perks whose prerequisites are not held,
+recomputes `spent`, refunds the whole tree if `spent > earned`, clamps `count` (0..1e6), history and best records
+(LP to POINTS_CAP, other numbers 0..1e18) and caps history length, re-grants every owned perk's `flags`, grants `perm.legacy` when `earned > 0 or
 count > 0`, and grants `sys.prestige` whenever `perm.legacy` is set (perk tree reachable from minute one after the
 first Legacy).
 
@@ -186,6 +189,8 @@ Boosts (`BoostDefs`: `id name icon desc color mods maxSeconds`; default maxSecon
 
 Perks (`PrestigePerks.list`: `id name icon desc branch row col maxRank baseCost costStep mods flags requires`;
 `requires = {{ id, rank }}`; `mods = {{ key, kind, perRank? | byRank? }}`). Branches `husbandry commerce estate crown`.
+Icons and names in all three configs use single-codepoint emoji only: no U+FE0F variation selector, no U+200D joiner,
+nothing from U+1FA70.. (they may draw a missing-glyph box on the real engine; Prestige.spec enforces it).
 
 | id | effect per rank | max | cost r1 (+step) | requires |
 |---|---|---|---|---|
@@ -219,7 +224,7 @@ Perks (`PrestigePerks.list`: `id name icon desc branch row col maxRank baseCost 
 | e_wages | staff.wageMult −8% | 3 | 2 (+1) | e_research 1 |
 | e_bunkhouse | flag `perm.start.bunkhouse` | 1 | 5 | e_office 1 |
 | e_lab | flag `perm.start.genetics_lab` | 1 | 6 | e_bunkhouse 1 |
-| x_founder | growth +15%, sellPrice +10%, legacy.gain +15%, flag `perm.empire_founder` (not `perm.founder`, which is the paid starter-pack tag) | 1 | 20 | h_grading 2, c_legacy 2, e_lab 1 |
+| x_founder | growth +15%, sellPrice +10%, legacy.gain +15%; no flag (never `perm.founder`, the paid starter-pack tag) | 1 | 20 | h_grading 2, c_legacy 2, e_lab 1 |
 
 PrestigePerks constants: `LEGACY_SCALE 10`, `LEGACY_REF 1e9`, `LEGACY_EXP 0.2386`, `MIN_EARNINGS 1e8`,
 `POINTS_CAP 1e9`, `HISTORY_MAX 10`, `RESET_REQUIREMENT { run = { ["rep.tier"] = 4 } }`, `LEGACY_FLAG "perm.legacy"`,
@@ -228,8 +233,9 @@ PrestigePerks constants: `LEGACY_SCALE 10`, `LEGACY_REF 1e9`, `LEGACY_EXP 0.2386
 ## 8. Unlock flags
 
 Granted: `sys.prestige` (Reputation at tier ≥ 4; Prestige whenever `perm.legacy`), `perm.legacy` (first LP),
-`perm.start.butchery`, `perm.start.sales_office`, `perm.start.bunkhouse`, `perm.start.genetics_lab`, `perm.empire_founder`
-(perks), any `reward.unlock` passed to `Rewards.grant`. Checked: `sys.prestige` (Reset).
+`perm.start.butchery`, `perm.start.sales_office`, `perm.start.bunkhouse`, `perm.start.genetics_lab` (perks; checked
+by Facilities; every perk flag must be a `perm.start.<shipped facility>`: `perm.empire_founder` was removed in round C
+because nothing read it), any `reward.unlock` passed to `Rewards.grant`. Checked: `sys.prestige` (Reset).
 `perm.start.<facilityId>` must be honoured by Facilities (G5): the facility starts at level 1 for free in every run.
 
 ## 9. Stats bumped

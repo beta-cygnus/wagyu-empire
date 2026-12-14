@@ -223,7 +223,7 @@ function Overlay.Modal(props: any?): any
 	local closeButton: any = nil
 	if closable then
 		closeButton = ButtonModule.IconButton({
-			icon = "✕",
+			icon = Theme.Glyph.close,
 			variant = "ghost",
 			sizeName = "sm",
 			label = "Close",

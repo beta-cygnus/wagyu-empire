@@ -33,7 +33,7 @@ local PROMPT_ERRORS = {
 local Screen = {
 	id = "Store",
 	title = "Store",
-	icon = "🛍️",
+	icon = "🛒",
 	order = 180,
 	unlock = "perm.store",
 	slices = { "monetization", "derived", "unlocks" },
@@ -155,7 +155,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local header = Kit.Panel({ tone = "paper", elevation = 1, layout = "vertical", gap = Theme.Space.xs, padding = Theme.Space.md,
 		autoSize = "y", name = "StoreHeader" })
 	header.instance.Size = UDim2.new(1, 0, 0, 0)
-	local headTitle = Kit.text("🛍️ Ranch Store", "heading", { autoSize = "y" })
+	local headTitle = Kit.text("🛒 Ranch Store", "heading", { autoSize = "y" })
 	headTitle.LayoutOrder = 1
 	headTitle.Parent = header.content
 	local headBody = Kit.text("", "caption", { autoSize = "y", color = C.inkSoft })
@@ -274,7 +274,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		row.lines.Text = bullets(def.perks or {})
 		row.value.Visible = false
 		if owned then
-			setPill(row, "Owned ✓", "success")
+			setPill(row, "Owned", "success")
 			row.card.setAccent(C.gold)
 			row.note.Text = "Active forever — it survives every Legacy reset."
 			setBuy(row, false, "", true, nil)
@@ -322,7 +322,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local count = if info and type(info.count) == "number" then info.count else 0
 		local soldOut = (info and info.soldOut) or (limited and count >= def.limit)
 		if soldOut then
-			setPill(row, "Purchased ✓", "success")
+			setPill(row, "Purchased", "success")
 			row.card.setAccent(C.gold)
 			row.note.Text = "Already purchased — this one is offered once."
 			setBuy(row, false, "", true, nil)
@@ -419,8 +419,13 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local ready = type(d) == "table" and d.vipDailyReady == true
 		vipBtn.instance.Visible = ready
 		if ready then
-			local minutes = products.VIP_DAILY_YEN_MINUTES or 15
-			vipBtn.setSubText(app.Format.yen(minutes * perMin))
+			-- G8 round C: `vipGiftYen` is exactly what Monetization.ClaimVipDaily pays (capped by the sales since
+			-- the last gift); the minutes x income product is only a fallback for an older derived table.
+			local gift = d.vipGiftYen
+			if type(gift) ~= "number" or gift ~= gift or gift <= 0 then
+				gift = (products.VIP_DAILY_YEN_MINUTES or 15) * perMin
+			end
+			vipBtn.setSubText(app.Format.yen(gift))
 		end
 	end
 

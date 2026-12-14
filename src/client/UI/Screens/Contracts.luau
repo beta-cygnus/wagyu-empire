@@ -86,7 +86,7 @@ local function missingText(app: any, s: string): string
 			local f = app.Config and app.Config.Facilities and app.Config.Facilities.byId and app.Config.Facilities.byId[fac]
 			return "Build " .. (if f then f.name else fac) .. " to level " .. need
 		end
-		return key .. " ≥ " .. need .. (if scope == "life" then " (lifetime)" else "")
+		return key .. " at least " .. need .. (if scope == "life" then " (lifetime)" else "")
 	end
 	local flag = string.match(s, "^unlock:(.+)$")
 	if flag then
@@ -169,7 +169,7 @@ local function personalityOf(app: any): (buyer: any) -> { string }
 	return function(b: any): { string }
 		local tags = {}
 		if mPatience > 0 and (tonumber(b.patience) or 0) >= mPatience * 1.25 then
-			table.insert(tags, "🕰️ Patient")
+			table.insert(tags, "⌛ Patient")
 		elseif mPatience > 0 and (tonumber(b.patience) or 0) <= mPatience * 0.75 then
 			table.insert(tags, "⚡ In a hurry")
 		end
@@ -293,7 +293,7 @@ function Screen.build(app: any): any
 	local function createOfferRow(item: any): any
 		local row: any = { id = item.id }
 		local b = buyerDef(app, item.offer.buyerId)
-		local card = Kit.Card({ icon = if b then b.icon else "🍽️", title = if b then b.name else "Buyer", subtitle = "" })
+		local card = Kit.Card({ icon = if b then b.icon else "🍴", title = if b then b.name else "Buyer", subtitle = "" })
 		row.card = card
 		row.instance = card.instance
 		row.expires = Kit.Countdown({ prefix = "⌛ ", doneText = "Expiring", style = "caption", autoSize = "x", urgentBelow = 60, parent = card.trailing })
@@ -367,7 +367,7 @@ function Screen.build(app: any): any
 		end
 		row.lines.setText(table.concat(texts, "\n"))
 		local deadline = tonumber(offer.deadline) or 0
-		row.reward.setText("💴 " .. F.yen(tonumber(d.payout) or tonumber(offer.yen) or 0) .. "   ⭐ +" .. F.number(tonumber(d.rep) or tonumber(offer.rep) or 0) .. " rep   ⏱ " .. F.duration(deadline) .. " to deliver")
+		row.reward.setText("💴 " .. F.yen(tonumber(d.payout) or tonumber(offer.yen) or 0) .. "   ⭐ +" .. F.number(tonumber(d.rep) or tonumber(offer.rep) or 0) .. " rep   ⏰ " .. F.duration(deadline) .. " to deliver")
 		local canFill = if d.canFill ~= nil then d.canFill == true else allStock
 		row.stock.setText(if canFill then "✅ In stock now" else "🥩 Needs more cuts")
 		row.stock.setTone(if canFill then "success" else "neutral")
@@ -409,10 +409,10 @@ function Screen.build(app: any): any
 	local function createActiveRow(item: any): any
 		local row: any = { id = item.id }
 		local b = buyerDef(app, item.contract.buyerId)
-		local card = Kit.Card({ icon = if b then b.icon else "🍽️", title = if b then b.name else "Buyer", subtitle = "" })
+		local card = Kit.Card({ icon = if b then b.icon else "🍴", title = if b then b.name else "Buyer", subtitle = "" })
 		row.card = card
 		row.instance = card.instance
-		row.deadline = Kit.Countdown({ prefix = "⏱ ", doneText = "Time's up", style = "bodyStrong", autoSize = "x", urgentBelow = 60, parent = card.trailing })
+		row.deadline = Kit.Countdown({ prefix = "⏰ ", doneText = "Time's up", style = "bodyStrong", autoSize = "x", urgentBelow = 60, parent = card.trailing })
 		row.bar = Kit.ProgressBar({ value = 0, color = Theme.Color.green, height = 12, parent = card.content, layoutOrder = 1 })
 		row.lines = Kit.Label({ text = "", style = "body", autoSize = "y", wrap = true, parent = card.content, layoutOrder = 2 })
 		row.reward = Kit.Label({ text = "", style = "caption", color = Theme.Color.inkMuted, autoSize = "y", wrap = true, parent = card.content, layoutOrder = 3 })
@@ -431,7 +431,7 @@ function Screen.build(app: any): any
 				local ok, result = app.Net.command("Contracts.Abandon", { contractId = row.id }, { errors = { NotFound = "That contract has already ended." } })
 				if ok and type(result) == "table" then
 					app.Sound.play("contract.fail")
-					app.Toasts.show("Contract abandoned · partial pay " .. F.yen(result.partialYen or 0) .. (if (tonumber(result.repLost) or 0) > 0 then (" · −" .. F.number(result.repLost) .. " rep") else ""), "warn")
+					app.Toasts.show("Contract abandoned · partial pay " .. F.yen(result.partialYen or 0) .. (if (tonumber(result.repLost) or 0) > 0 then (" · -" .. F.number(result.repLost) .. " rep") else ""), "warn")
 				end
 			end,
 		})
@@ -486,7 +486,7 @@ function Screen.build(app: any): any
 			local delivered = tonumber(line.delivered) or 0
 			local done = delivered >= kg - 0.01
 			local have = lineAvailable(state, line, true)
-			table.insert(texts, (if done then "✅ " else "▫️ ") .. lineText(line, " · " .. F.kg(delivered) .. " delivered" .. (if done then "" else (" · stock " .. F.kg(have)))))
+			table.insert(texts, (if done then "✅ " else "⬜ ") .. lineText(line, " · " .. F.kg(delivered) .. " delivered" .. (if done then "" else (" · stock " .. F.kg(have)))))
 			if not done and have < 0.05 then
 				local cut = cutDef(app, line.cutId)
 				table.insert(needs, (if cut then cut.name else tostring(line.cutId)) .. " Q" .. tostring(line.minQuality) .. "+")
@@ -521,13 +521,13 @@ function Screen.build(app: any): any
 		layoutOrder = 1,
 	}))
 	local buyerList = maid:add(Kit.ScrollList({ parent = bPage, scroll = false, layoutOrder = 2, hint = "Contracts.Buyers" }))
-	maid:add(Kit.Label({ text = "🧾 Recent results", style = "title", parent = bPage, layoutOrder = 3 }))
-	local historyList = maid:add(Kit.ScrollList({ parent = bPage, scroll = false, layoutOrder = 4, empty = { icon = "🧾", title = "No finished contracts yet", compact = true } }))
+	maid:add(Kit.Label({ text = "📒 Recent results", style = "title", parent = bPage, layoutOrder = 3 }))
+	local historyList = maid:add(Kit.ScrollList({ parent = bPage, scroll = false, layoutOrder = 4, empty = { icon = "📒", title = "No finished contracts yet", compact = true } }))
 
 	local function createBuyerRow(item: any): any
 		local row: any = {}
 		local b = item.buyer
-		local card = Kit.Card({ icon = b.icon or "🍽️", title = b.name, subtitle = "" })
+		local card = Kit.Card({ icon = b.icon or "🍴", title = b.name, subtitle = "" })
 		row.card = card
 		row.instance = card.instance
 		row.lock = Kit.Pill({ text = "", small = true, tone = "neutral", parent = card.trailing })
@@ -569,7 +569,7 @@ function Screen.build(app: any): any
 
 	local function createHistoryRow(item: any): any
 		local row: any = {}
-		local card = Kit.Card({ icon = "🧾", title = "", subtitle = "", elevation = 0 })
+		local card = Kit.Card({ icon = "📒", title = "", subtitle = "", elevation = 0 })
 		row.card = card
 		row.instance = card.instance
 		function row.destroy()

@@ -146,18 +146,18 @@ function Screen.build(app: any): any
 	local incomeStat = maid:add(Kit.Stat({ label = "Shop income", icon = "💴", value = 0, format = F.yen, deltaSuffix = "/min", parent = statsRow, layoutOrder = 1, hint = "Retail.Income" }))
 	local menuStat = maid:add(Kit.Stat({ label = "Menu", icon = "📋", value = "0/3", parent = statsRow, layoutOrder = 2 }))
 	local varietyStat = maid:add(Kit.Stat({ label = "Variety bonus", icon = "🌈", value = "×1.00", parent = statsRow, layoutOrder = 3 }))
-	local runStat = maid:add(Kit.Stat({ label = "Sold this run", icon = "🧾", value = 0, format = F.yen, parent = statsRow, layoutOrder = 4 }))
+	local runStat = maid:add(Kit.Stat({ label = "Sold this run", icon = "📒", value = 0, format = F.yen, parent = statsRow, layoutOrder = 4 }))
 
 	local _, sLeft, sRight = splitRow(scroll, 44, 2)
 	local multLabel = maid:add(Kit.Label({ text = "", style = "caption", color = Theme.Color.inkMuted, autoSize = "x", parent = sLeft }))
 	local clearBtn = maid:add(Kit.Button({
 		text = "Clear menu",
-		icon = "🧹",
+		icon = "🚫",
 		variant = "secondary",
 		sizeName = "sm",
 		parent = sRight,
 		onActivated = function()
-			local ok = Kit.confirm({ title = "Clear the whole menu?", body = "Every item comes off the shop menu. Your stock stays in cold storage.", icon = "🧹", confirmText = "Clear" })
+			local ok = Kit.confirm({ title = "Clear the whole menu?", body = "Every item comes off the shop menu. Your stock stays in cold storage.", icon = "🚫", confirmText = "Clear" })
 			if ok then
 				app.Net.command("Retail.ClearMenu", {})
 			end
@@ -289,7 +289,7 @@ function Screen.build(app: any): any
 		local q = math.clamp(math.floor(tonumber(d.quality) or 0), 0, 5)
 		if d.active == false then
 			row.card.setAccent(Theme.Color.warn)
-			row.status.setText("⏸ Over the menu limit")
+			row.status.setText("💤 Over the menu limit")
 			row.status.setTone("warn")
 			row.sales.setText("Only the first " .. tostring(dret(state).menuSlots or 0) .. " menu items sell. Take another item off or upgrade the Farm Shop.")
 		elseif stockKg <= 0 then

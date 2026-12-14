@@ -37,6 +37,74 @@ Plan: build place → open in Studio → Play → read log for errors → route 
 in-Studio self-test harness (same harness on mock and in Studio) → multi-client local server test → leave a test
 instance running for the owner.
 
+## State at 21:50 (read this block first after a resume)
+
+OWNER DECISIONS at 21:20: "Yes, private only" (publish the game as a private Roblox place so real saves can be
+tested) and "Yes, turn it on" (Enable Studio Access to API Services for that private place). Nothing else is approved:
+no public release, no invites, no social posts, no downloads.
+
+DONE 21:31–21:43 (by me, with the owner's screen for 6 minutes, given back at 21:38):
+- Published the build of 21:02 as the PRIVATE experience "Wagyu Empire (private test)"; Team Create OFF, Data
+  Sharing (AI training) OFF; Studio API access ON. Ids: `tools/studio/published.local.json` (git-ignored).
+- Proved real saves in scripted play tests of a LOCAL file (driver sets the ids): probe counter nil→1→2 across two
+  sessions; the game's own profile was saved on shutdown (4,266 bytes, 25 data keys) and loaded by the next session;
+  no DataService/Leaderboard warnings. Facts 19–26 in `design/STUDIO_FRAME.md` §5. Probe:
+  `tools/studio/probes/run-datastore-probe.ps1` (needs the Studio lock held by an "OWNER-…" holder).
+- Memory incident 21:23: 22 headless test runs of ours held 15 GB, 2 GB free. Fixed in `tools/luau-node/bigstack.mjs`:
+  machine-wide gate (8 runs at a time, none below 3 GB free, 1.5 GB heap cap per run; env LUAU_NODE_SLOTS,
+  LUAU_NODE_MIN_FREE_MB, LUAU_NODE_MAX_HEAP_MB). Verified: cap stops a memory hog (exit 1), specs still pass.
+- How I hold the Studio lock for manual work: start a hidden PowerShell "holder", write `build/run/studio.lock` with
+  `runnerPid` = holder pid and a runId starting `OWNER-`; release by creating `build/run/publish.done`.
+
+RUNNING NOW (all notify on completion):
+| what | script | run id | task id |
+|---|---|---|---|
+| Real saves: SD suite `saves` + `--real-saves` runner option with protection of the owner's key; SO `tools/studio/review.mjs` (the owner's review session); then SDV verifier | `tools/workflows/studio-saves-v1.js` | `wf_2865d7ca-ce9` | `ws4kgpjpx` |
+| Studio lane (runner done 21:30: boot suite 7/0 clean; suites ST/SC/SF/SM then SV) | `studio-v1.js` | `wf_b77f64ef-e1b` | `wd9okbizl` |
+| Round C, 18 teams | `reconcile-v1.js` | `wf_5d5c757a-e1f` | `wjo76161g` |
+| Headless boot lane | `boot-v1.js` | `wf_140c3f01-7a4` | `wuqts2073` |
+| Balance + red team | `balance-v1.js` | `wf_5c6e1be1-951` | `wgujbxkz8` |
+| Video batch (14 of 24 at 21:44; slow under load) | background shell | — | `bv30ufk7u` |
+
+NEXT: as in the 21:18 list below, plus: the owner's review session is opened with `node tools/studio/review.mjs`
+(local build + private place ids = real saves, no re-publish needed). Re-publishing a newer build to the private
+place (needed only for phone testing) takes a one-minute real-click pass: ask for the screen again, never pick the
+other existing experience in the dialog. Usage 21:47: weekly all models 20 %, Fable 7 %; context 63 %.
+
+## State at 21:18 (checkpoint 7 = `d79fdcb`)
+
+DONE since 20:50: computer-use access to Roblox Studio granted (background mode preferred; background clicks/keys do
+NOT reach Studio, background screenshots do: `app_list_windows` + `app_screenshot` on app id
+`c:\users\jhngo\appdata\local\roblox\versions\version-1c723b482cbb4ba4\robloxstudiobeta.exe`). Found Studio's
+`-task RunScript` launch mode + `StudioTestService:ExecutePlayModeAsync` = real play tests with NO input. All facts
+and the lane contract: `design/STUDIO_FRAME.md` (read it first after a resume). First real play test 21:07: 0 script
+errors, world + HUD + tutorial rendered (screenshot seen by me). Round B verified on disk at 20:54: product specs
+902/0 in 43 files, smoke boot errors=0 unknown=0, check-names 0, check-contracts 20.
+Toolchain workflow finished 20:59 (11/11, `design/reports/headless-v1.result.txt`); marketing finished 20:41.
+
+RUNNING NOW:
+| what | script | run id | task id |
+|---|---|---|---|
+| Studio lane: SR runner → ST unit-on-real-VM, SC client audit + tour, SF first-session flow, SM multiplayer → SV verifier (mutants, `design/studio/REPORT.md`) | `tools/workflows/studio-v1.js` | `wf_b77f64ef-e1b` | `wd9okbizl` |
+| Round C, all 18 teams (STUDIO lines, RT1–RT4 red-team findings, verifier findings a–g in the note) | `tools/workflows/reconcile-v1.js` | `wf_5d5c757a-e1f` | `wjo76161g` |
+| Headless boot lane (MI done; E1–E4 writing `tests/e2e/*`), launched 20:41 | `tools/workflows/boot-v1.js` | `wf_140c3f01-7a4` | `wuqts2073` |
+| Balance + red team, launched 20:19 | `tools/workflows/balance-v1.js` | `wf_5c6e1be1-951` | `wgujbxkz8` |
+| Video batch render (13 of 24 at 21:15), log `marketing/out/batch_render.log` | background shell | — | `bv30ufk7u` |
+
+NEXT (in order):
+1. On each completion: save the result to `design/reports/`, verify on disk (product specs with names, smoke boot,
+   `tests/e2e/run.luau`, analyzers, and once the runner exists `node tools/studio/run.mjs --suite boot|unit|client|flow|multi`).
+2. Route new requests (`node tools/route-requests.mjs --mark`; 2 lines are unrouted: find and fix their targets) and
+   launch round D for BOOT/E1–E4/BAL/STUDIO findings. Loop until e2e, red-team specs and Studio suites are green.
+3. Screenshot tour: `node tools/studio/run.mjs --suite tour --show`, capture with `app_screenshot` (files land in the
+   session's tool-results folder; copy to `design/studio/shots/`), have reviewers critique every screen, fix, repeat.
+4. Hand-over to the owner: open Studio on the verified place in play mode (a driver that calls
+   `ExecutePlayModeAsync(nil)` without `-quitAfterExecution`, or plain `RobloxStudioBeta.exe <place>` and the owner
+   presses Play). Ask for full-screen control only for a short real-click pass, and ask before publishing anything.
+5. Still waiting on the owner: the master prompt was never attached; toolchain download (Lune/Rojo/luau-lsp/selene/
+   stylua) unapproved — less important now that specs can run on the real VM inside Studio; social accounts; video batch.
+Usage 21:14: weekly all models 16 %, Fable 5 %.
+
 ## The usage limit (the measured bottleneck so far)
 
 * Run 1 (14:35–15:16): 51 agents, all on Fable at max effort → "You've hit your Fable limit" → **0 agents

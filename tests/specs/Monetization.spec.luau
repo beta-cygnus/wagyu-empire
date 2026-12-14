@@ -664,6 +664,109 @@ return function(T: TestKit.T)
 		end)
 	end)
 
+	-- Round C (verifier): loads clamp what they cannot trust and claim ledgers fail closed.
+	T.describe("Monetization load robustness", function()
+		local NOW = 1700000000
+		local TODAY = math.floor(NOW / 86400)
+
+		T.it("treats an unreadable VIP claim day as claimed today, a missing one as never claimed", function()
+			for _, bad in { 0 / 0, -5, math.huge, "yesterday", true } do
+				local state = bareState()
+				state.monetization = { passes = { vip = { at = 1, src = "purchase" } }, vipDay = bad }
+				Monetization.init(state, bareCtx(NOW, 0))
+				T.expect(state.monetization.vipDay).toBe(TODAY)
+				T.expect(Monetization.canClaimVipDaily(state, NOW)).toBe(false)
+				T.expect(Monetization.canClaimVipDaily(state, NOW + 86400)).toBe(true)
+			end
+			local fresh = bareState()
+			fresh.monetization = { passes = { vip = { at = 1, src = "purchase" } } }
+			Monetization.init(fresh, bareCtx(NOW, 0))
+			T.expect(fresh.monetization.vipDay).toBe(0)
+			T.expect(Monetization.canClaimVipDaily(fresh, NOW)).toBe(true)
+		end)
+
+		T.it("fails a corrupted praise ledger closed for the rest of the day", function()
+			local corruptions: { any } = {
+				{ day = 0 / 0, given = { ["7"] = true }, givenCount = 1, receivedCount = 0 },
+				{ day = TODAY, given = "oops", givenCount = 1, receivedCount = 0 },
+				{ day = TODAY, given = {}, givenCount = 0 / 0, receivedCount = 0 },
+				{ day = TODAY, given = {}, givenCount = 0, receivedCount = -1 },
+			}
+			for _, praise in corruptions do
+				local state = bareState()
+				state.monetization = { praise = praise }
+				Monetization.init(state, bareCtx(NOW, 0))
+				local pr = state.monetization.praise
+				T.expect(pr.day).toBe(TODAY)
+				T.expect(pr.givenCount).toBe(Products.SOCIAL.maxPraisesGivenPerDay)
+				T.expect(pr.receivedCount).toBe(Products.SOCIAL.maxPraisesBoostedPerDay)
+				T.expect(Monetization.canPraise(state, 12345, NOW, nil)).toBe(false)
+				T.expect(Monetization.canPraise(state, 12345, NOW + 2 * 86400, nil)).toBe(true)
+			end
+		end)
+
+		T.it("counts listed praise targets even when the counter was lost", function()
+			local state = bareState()
+			state.monetization = { praise = { day = TODAY, given = { ["7"] = true, ["8"] = true } } }
+			Monetization.init(state, bareCtx(NOW, 0))
+			T.expect(state.monetization.praise.givenCount).toBe(2)
+			T.expect(Monetization.canPraise(state, 7, NOW, nil)).toBe(false)
+		end)
+
+		T.it("does not reopen praises after a hop onto a clock up to one day slower", function()
+			local g = Helpers.newGame({ seed = 91, now = NOW })
+			T.expect((g:cmd("Monetization.PraiseGiven", { userId = 4242 }, true))).toBe(true)
+			-- the praise was given on a server one day fast; the next server is on the true clock
+			slice(g).praise.day = TODAY + 1
+			T.expect(Monetization.canPraise(g.state, 4242, NOW, g.sim.config)).toBe(false)
+			local again, code = g:cmd("Monetization.PraiseGiven", { userId = 4242 }, true)
+			T.expect(again).toBe(false)
+			T.expect(code).toBe("Cooldown")
+			-- a far-future day is a skew and never locks praising for days
+			slice(g).praise.day = TODAY + 30
+			T.expect(Monetization.canPraise(g.state, 4242, NOW, g.sim.config)).toBe(true)
+		end)
+
+		T.it("drops an income window larger than everything ever earned and clamps the VIP base", function()
+			local state = bareState()
+			state.stats["sales.auction.yen"] = 1000
+			state.monetization = {
+				income = { v = 2, win = { 1e12, 0, 0, 0, 0, 0 }, pos = 1, fill = 10, tracked = 600, ref = 1e12, best = 1e12, last = 1e15 },
+				vipBase = 1e12,
+			}
+			Monetization.init(state, bareCtx(NOW, 0))
+			local inc = state.monetization.income
+			T.expect(inc.ref).toBe(0)
+			T.expect(inc.best).toBe(0)
+			T.expect(inc.last).toBe(1000)
+			for i = 1, #inc.win do
+				T.expect(inc.win[i]).toBe(0)
+			end
+			T.expect(state.monetization.vipBase).toBe(1000)
+			T.expect(Monetization.yenPerMin(state, nil)).toBe(600)
+		end)
+
+		T.it("recomputes a stored reference from its window instead of trusting it", function()
+			local state = bareState()
+			state.stats["sales.auction.yen"] = 50000
+			state.monetization = {
+				income = { v = 2, win = { 20000, 0, 0, 0, 0, 0 }, pos = 1, fill = 0, tracked = 300, ref = 9e9, best = 9e9, last = 50000 },
+			}
+			Monetization.init(state, bareCtx(NOW, 0))
+			T.expect(state.monetization.income.ref).toBe(20000 / Products.INCOME_MIN_MINUTES)
+			T.expect(state.monetization.income.best).toBe(50000)
+		end)
+
+		T.it("keeps a limited product sold out when its counter is unreadable", function()
+			local state = bareState()
+			state.monetization = { products = { starter_pack = { count = 0 / 0, last = 5 }, yen_s = { count = -3, last = 1 } } }
+			Monetization.init(state, bareCtx(NOW, 0))
+			T.expect(Monetization.productCount(state, "starter_pack")).toBe(Products.byId.starter_pack.limit)
+			T.expect(Monetization.isSoldOut(state, "starter_pack", nil)).toBe(true)
+			T.expect(Monetization.productCount(state, "yen_s")).toBe(0)
+		end)
+	end)
+
 	T.describe("Monetization helpers", function()
 		T.it("makes injective, path-safe receipt keys", function()
 			T.expect(Monetization.receiptKey("abc-123_X")).toBe("abc-123_X")

@@ -299,18 +299,67 @@ local function repTier(state: State, config: any): number
 	return math.floor(clamp(Stats.getRun(state, "rep.tier"), 1, n))
 end
 
---- Calf list price for these genes (before the starter discount / rescue).
-function Herd.calfPrice(state: State, breed: any, genes: Genes, stars: number, starter: boolean, config: any): number
-	local offersCfg = config.CalfOffers
+--- Un-rounded calf price for these genes before "calf.priceMult" (starter discount included).
+function Herd.calfBasePrice(breed: any, genes: Genes, stars: number, starter: boolean, config: any): number
 	local base = Cattle.starRow(stars, config).calfPrice
 	local breedMult = if finite(breed.priceMult) and breed.priceMult > 0 then breed.priceMult else 1
 	local score = clamp(Genetics.score(genes, config.BreedingTuning), 0, 100)
-	local mult = Herd.mult(state, "calf.priceMult", config)
-	local price = base * breedMult * (0.85 + 0.3 * score / 100) * mult
+	local price = base * breedMult * (0.85 + 0.3 * score / 100)
 	if starter then
-		price *= offersCfg.STARTER_DISCOUNT
+		price *= config.CalfOffers.STARTER_DISCOUNT
 	end
-	return math.max(offersCfg.MIN_PRICE, math.floor(price + 0.5))
+	return price
+end
+
+--- Calf list price for these genes (starter discount included; the rescue is Herd.offerPrice).
+function Herd.calfPrice(state: State, breed: any, genes: Genes, stars: number, starter: boolean, config: any): number
+	local price = Herd.calfBasePrice(breed, genes, stars, starter, config) * Herd.mult(state, "calf.priceMult", config)
+	return math.max(config.CalfOffers.MIN_PRICE, math.floor(price + 0.5))
+end
+
+--- True when g is a complete gene set of integers in 0..100 (what Genetics produces).
+local function genesValid(g: any): boolean
+	if type(g) ~= "table" then
+		return false
+	end
+	for _, trait in Cattle.TRAITS do
+		local v = g[trait]
+		if not finite(v) or v < 0 or v > 100 or v ~= math.floor(v) then
+			return false
+		end
+	end
+	return true
+end
+
+--- Repairs one saved calf offer in place; returns false when it must be dropped. The offer must show
+--- exactly what BuyCalf will sell: valid genes, stars recomputed from them, a known breed and sex, and a
+--- price inside [MIN_PRICE or the lowest modded price, MAX_PRICE_RATIO x the un-modified price]
+--- (outside it the price is recomputed with today's modifiers, never kept at a corrupted value).
+local function repairOffer(state: State, id: string, offer: any, config: any): boolean
+	if type(offer) ~= "table" or not isId(id) or not genesValid(offer.genes) then
+		return false
+	end
+	local breed = config.Breeds and config.Breeds.byId and config.Breeds.byId[offer.breedId]
+	if breed == nil or (offer.sex ~= "F" and offer.sex ~= "M") then
+		return false
+	end
+	offer.id = id
+	offer.genes = copyGenes(offer.genes)
+	offer.stars = Cattle.clampStars(Genetics.stars(offer.genes, config.BreedingTuning))
+	offer.starter = if offer.starter == true then true else nil
+	if type(offer.name) ~= "string" or #offer.name == 0 or #offer.name > MAX_NAME_LEN then
+		offer.name = config.Names.FALLBACK
+	end
+	local cfg = config.CalfOffers
+	local base = Herd.calfBasePrice(breed, offer.genes, offer.stars, offer.starter == true, config)
+	local floors = config.CattleTuning.MOD_FLOORS
+	local floorMult = if type(floors) == "table" and finite(floors["calf.priceMult"]) then floors["calf.priceMult"] else 0
+	local lo = math.max(cfg.MIN_PRICE, math.floor(base * floorMult + 0.5))
+	local hi = math.max(lo, math.floor(base * cfg.MAX_PRICE_RATIO + 0.5))
+	if not finite(offer.price) or offer.price < lo or offer.price > hi or offer.price ~= math.floor(offer.price) then
+		offer.price = Herd.calfPrice(state, breed, offer.genes, offer.stars, offer.starter == true, config)
+	end
+	return true
 end
 
 local function makeOffer(state: State, ctx: Ctx, breed: any, quality: number, starter: boolean): CalfOffer
@@ -574,9 +623,16 @@ end
 
 -- lifecycle -----------------------------------------------------------------------------------------
 
+-- Locks some system still explains and releases after a load: Breeding.init clears a "pregnant" lock
+-- whose gestation job is gone. Any other lock string in a save ("processing" is never set on a herd cow:
+-- Processing removes the animal) would leave the cow unsellable and unreleasable forever, so it is dropped.
+local PERSISTENT_LOCKS: { [string]: boolean } = { pregnant = true }
+Herd.PERSISTENT_LOCKS = PERSISTENT_LOCKS
+
 function Herd.init(state: State, ctx: Ctx)
 	local config = ctx.config
-	if type(state.herd) ~= "table" then
+	local fresh = type(state.herd) ~= "table"
+	if fresh then
 		state.herd = newSlice()
 	end
 	local herd = state.herd :: any
@@ -604,39 +660,60 @@ function Herd.init(state: State, ctx: Ctx)
 	herd.autoFeedIn = clamp(herd.autoFeedIn, 0, config.CattleTuning.AUTO_FEED_INTERVAL)
 	if finite(ctx.now) then
 		herd.offersAt = ctx.now + herd.offersIn
+		-- a step marker from a clock ahead of this server would pull care cooldowns forward on the next step
+		if herd.lastNow > ctx.now then
+			herd.lastNow = ctx.now
+		end
 	end
-	-- repair cows (old / partial saves)
+	if type(herd.cows) ~= "table" then
+		herd.cows = {}
+	end
+	if type(herd.offers) ~= "table" then
+		herd.offers = {}
+	end
+	-- repair cows (old / partial / damaged saves)
 	for _, id in sortedKeys(herd.cows) do
 		local cow = herd.cows[id]
-		if type(cow) ~= "table" then
+		if type(cow) ~= "table" or not isId(id) then
+			herd.cows[id] = nil
+		elseif isId(cow.id) and cow.id ~= id and type(herd.cows[cow.id]) == "table" then
+			-- the same animal stored under a second key: the copy is not a second cow
 			herd.cows[id] = nil
 		else
 			cow.id = id
 			Cattle.repair(cow, config)
+			if cow.lock ~= nil and not PERSISTENT_LOCKS[cow.lock] then
+				cow.lock = nil
+			end
+			-- care ready-times written by a server whose clock ran ahead must not lock an action for longer
+			-- than one cooldown on this clock; actions that no longer exist are forgotten. The bound uses
+			-- max(1, care.cooldownMult) so a legitimate ready-time is never shortened (modifiers may be
+			-- partial while systems are still initialising).
+			if finite(ctx.now) then
+				local cdMult = Mods.get(state, "care.cooldownMult", 1)
+				cdMult = if finite(cdMult) then math.max(1, cdMult) else 1
+				for _, actionId in sortedKeys(cow.care) do
+					local action = config.CareActions.byId[actionId]
+					if action == nil then
+						cow.care[actionId] = nil
+					else
+						cow.care[actionId] = math.min(cow.care[actionId], ctx.now + action.cooldown * cdMult)
+					end
+				end
+			end
 		end
 	end
-	-- drop malformed offers
+	-- repair or drop damaged offers (they must sell exactly what they show)
 	for _, id in sortedKeys(herd.offers) do
-		local offer = herd.offers[id]
-		if
-			type(offer) ~= "table"
-			or type(offer.genes) ~= "table"
-			or not finite(offer.price)
-			or config.Breeds == nil
-			or config.Breeds.byId == nil
-			or config.Breeds.byId[offer.breedId] == nil
-		then
+		if not repairOffer(state, id, herd.offers[id], config) then
 			herd.offers[id] = nil
 		end
 	end
 	checkUnlocks(state, ctx)
-	local regular = 0
-	for _, offer in herd.offers do
-		if not offer.starter then
-			regular += 1
-		end
-	end
-	if regular == 0 then
+	-- A brand-new slice (or a refresh already due) gets a full board. A loaded board is kept as it is, even
+	-- when every regular offer was bought: the refresh timer and the paid-reroll counter stand, and no rng
+	-- is drawn, so a rejoin neither refreshes the offers early nor changes the future of the run.
+	if fresh or herd.offersIn <= 0 then
 		refreshOffers(state, ctx, false)
 	else
 		ensureStarter(state, ctx)
@@ -860,6 +937,10 @@ function commands.BuyCalf(state: State, args: any, ctx: Ctx): (boolean, any)
 		genes = copyGenes(offer.genes),
 		gen = 0,
 	}, config)
+	-- defence in depth: the animal sold must be exactly the one the offer showed
+	if cow.stars ~= offer.stars then
+		return false, "Invalid"
+	end
 	cow.price = price
 	herd.offers[offer.id] = nil
 	cow.feedId = Herd.bestFeed(state, cow, config, false).id

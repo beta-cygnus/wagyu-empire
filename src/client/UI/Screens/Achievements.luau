@@ -26,6 +26,7 @@ local CLAIM_ALL_LIMIT = 40 -- commands per "Claim all" tap (client bucket is 24 
 local Screen = {
 	id = "Achievements",
 	title = "Achievements",
+	shortTitle = "Awards", -- rail label (STUDIO round C: "Achievem..." was cut on the 56-dp rail)
 	icon = "🏆",
 	order = 150,
 	slices = { "achievements", "derived" },
@@ -58,7 +59,7 @@ end
 
 local function tierIcon(defs: any, def: any, tier: number): string
 	if #def.tiers <= 1 then
-		return defs.FEAT_ICON or "🎖️"
+		return defs.FEAT_ICON or "🏅"
 	end
 	return (defs.TIER_ICONS and defs.TIER_ICONS[tier]) or "🏅"
 end

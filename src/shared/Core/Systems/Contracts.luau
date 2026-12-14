@@ -31,6 +31,8 @@ local Inventory = require("./Inventory")
 local BuyersConfig = require("../../Config/Buyers")
 local CutsConfig = require("../../Config/Cuts")
 local TuningConfig = require("../../Config/ProcessingTuning")
+local MarketTuningConfig = require("../../Config/MarketTuning")
+local GradesConfig = require("../../Config/Grades")
 
 export type Line = { cutId: string, minQuality: number, kg: number, delivered: number }
 
@@ -44,6 +46,7 @@ export type Contract = {
 	expiresIn: number?, -- offers only: seconds left on the board
 	remaining: number?, -- active only: seconds left to deliver
 	acceptedAt: number?, -- active only: ctx.now at acceptance (display)
+	pedigreeKg: number?, -- active only: Σ kg × lot pedigree delivered so far (absent = everything at ×1)
 }
 
 export type BuyerRecord = { streak: number, completed: number, failed: number, bestStreak: number }
@@ -185,10 +188,28 @@ function Contracts.streakMult(state: any, buyerId: string): number
 	return 1 + t.STREAK_STEP * math.clamp(streak, 0, t.STREAK_CAP)
 end
 
+-- kg-weighted pedigree of the meat delivered so far (1 before any delivery). Pedigree meat (G3 request)
+-- pays its premium in contracts too, so delivering a 5-star carcass never pays a 1-star price.
+function Contracts.pedigreeMult(contract: Contract): number
+	if type(contract) ~= "table" or contract.pedigreeKg == nil or type(contract.lines) ~= "table" then
+		return 1
+	end
+	local delivered = 0
+	for _, line in contract.lines do
+		delivered += math.min(line.delivered, line.kg)
+	end
+	if delivered <= 0 or not Util.isFiniteNumber(contract.pedigreeKg) then
+		return 1
+	end
+	return Inventory.clampPedigree(contract.pedigreeKg / delivered)
+end
+
 -- What completing this contract would pay right now: (yen, rep).
 function Contracts.payout(state: any, contract: Contract): (number, number)
 	local streakMult = Contracts.streakMult(state, contract.buyerId)
-	local yen = math.floor(contract.yen * Contracts.rewardMult(state) * streakMult + 0.5)
+	local yen = math.floor(
+		contract.yen * Contracts.rewardMult(state) * streakMult * Contracts.pedigreeMult(contract) + 0.5
+	)
 	local rep = math.floor(contract.rep * streakMult + 0.5)
 	return yen, rep
 end
@@ -378,7 +399,18 @@ local function deliver(state: any, contract: Contract, lineIdx: number?, quality
 						end
 						local have = Inventory.amount(state, line.cutId, q)
 						local take = roundTo(math.min(need, have), 3)
+						local pedigree = Inventory.pedigree(state, line.cutId, q)
 						if take > 0 and Inventory.remove(state, line.cutId, q, take) then
+							if contract.pedigreeKg ~= nil or math.abs(pedigree - 1) > 1e-9 then
+								if contract.pedigreeKg == nil then
+									local before = 0
+									for _, l in contract.lines do
+										before += math.min(l.delivered, l.kg)
+									end
+									contract.pedigreeKg = before
+								end
+								contract.pedigreeKg = (contract.pedigreeKg :: number) + take * pedigree
+							end
 							line.delivered = roundTo(line.delivered + take, 3)
 							need -= take
 							total += take
@@ -450,7 +482,7 @@ local function fail(state: any, c: ContractsState, contract: Contract, reason: s
 	local buyer = buyersCfg(ctx).byId[contract.buyerId]
 	local kg, delivered = totals(contract)
 	local fraction = if kg > 0 then math.clamp(delivered / kg, 0, 1) else 0
-	local partial = math.floor(contract.yen * fraction * ct.PARTIAL_PAY + 0.5)
+	local partial = math.floor(contract.yen * fraction * ct.PARTIAL_PAY * Contracts.pedigreeMult(contract) + 0.5)
 	local paid = if partial > 0 then Wallet.earn(state, partial, "contract_partial", ctx) else 0
 	local penalty = math.max(1, math.ceil(contract.rep * ct.FAIL_REP_FRACTION))
 	local repLost = 0
@@ -500,11 +532,73 @@ end
 
 -- Sanitizing --------------------------------------------------------------------------------------------------------------
 
+-- Wholesale yen per kg of a cut at a quality from config alone (no market index, mods or saturation).
+local function configUnitPrice(cutId: string, quality: number, ctx: any): number
+	local config = if ctx ~= nil and type(ctx.config) == "table" then ctx.config else nil
+	local mt = if config ~= nil and type(config.MarketTuning) == "table" then config.MarketTuning else MarketTuningConfig
+	local grades = if config ~= nil and type(config.Grades) == "table" then config.Grades else GradesConfig
+	local cut = cutsCfg(ctx).byId[cutId]
+	if cut == nil then
+		return 0
+	end
+	local qm = if type(grades.QUALITY_MULT) == "table" then tonumber(grades.QUALITY_MULT[quality]) else nil
+	return (tonumber(mt.BASE_PRICE_PER_KG) or 0) * (tonumber(mt.CUTS_VALUE_ADD) or 1) * cut.priceMult * (qm or 1)
+end
+
+-- Bounds every stored number of a loaded offer/contract to what generateOffer can produce for its buyer
+-- (RT4: a corrupted base reward of 1e12 was paid). Mods are not computed during init, so the yen ceiling is
+-- the config wholesale value × the buyer's premium × the largest contracts.quality boost × LOAD_YEN_SLACK.
+local function boundContract(contract: Contract, buyer: any, ctx: any)
+	local ct = tuning(ctx).CONTRACTS
+	local maxLines = math.max(1, math.floor(tonumber(buyer.maxLines) or 1))
+	while #contract.lines > maxLines do
+		table.remove(contract.lines)
+	end
+	local maxKg = math.ceil(
+		(tonumber(buyer.kgMax) or ct.KG_STEP) * ct.STAGE_SCALE_MAX * (1 + ct.QUALITY_SIZE_STEP * ct.MAX_QUALITY_MOD) / ct.KG_STEP
+	) * ct.KG_STEP
+	local value = 0
+	for _, line in contract.lines do
+		line.kg = math.clamp(line.kg, ct.KG_STEP, maxKg)
+		line.delivered = math.clamp(line.delivered, 0, line.kg)
+		value += configUnitPrice(line.cutId, line.minQuality, ctx) * line.kg
+	end
+	local maxYen = math.max(
+		1,
+		math.ceil(value * (tonumber(buyer.payMult) or 1) * (1 + ct.QUALITY_PAY_STEP * ct.MAX_QUALITY_MOD) * (ct.LOAD_YEN_SLACK or 20))
+	)
+	contract.yen = math.min(contract.yen, maxYen)
+	local maxRep = math.max(
+		1,
+		math.ceil(
+			(tonumber(buyer.rep) or 1)
+				* (1 + 0.35 * (5 - (tonumber(buyer.minQuality) or 1)))
+				* (1 + 0.25 * (maxLines - 1))
+		)
+	)
+	contract.rep = math.min(contract.rep, maxRep)
+	local maxDeadline = math.max(1, math.ceil((tonumber(buyer.patience) or 1) * (1 + ct.EXTRA_TIME_PER_LINE * (maxLines - 1))))
+	contract.deadline = math.clamp(math.floor(contract.deadline + 0.5), 1, maxDeadline)
+	if contract.pedigreeKg ~= nil then
+		local delivered = 0
+		for _, line in contract.lines do
+			delivered += line.delivered
+		end
+		local inv = tuning(ctx).INVENTORY
+		if not Util.isFiniteNumber(contract.pedigreeKg) or delivered <= 0 then
+			contract.pedigreeKg = nil
+		else
+			contract.pedigreeKg = math.clamp(contract.pedigreeKg, delivered * inv.PEDIGREE_MIN, delivered * inv.PEDIGREE_MAX)
+		end
+	end
+end
+
 local function validContract(contract: any, ctx: any): boolean
 	if type(contract) ~= "table" or type(contract.buyerId) ~= "string" then
 		return false
 	end
-	if buyersCfg(ctx).byId[contract.buyerId] == nil then
+	local buyer = buyersCfg(ctx).byId[contract.buyerId]
+	if buyer == nil then
 		return false
 	end
 	if not Util.isFiniteNumber(contract.yen) or not Util.isFiniteNumber(contract.rep) then
@@ -527,6 +621,7 @@ local function validContract(contract: any, ctx: any): boolean
 	end
 	contract.yen = math.max(0, math.floor(contract.yen))
 	contract.rep = math.max(0, math.floor(contract.rep))
+	boundContract(contract, buyer, ctx)
 	return true
 end
 
@@ -558,27 +653,49 @@ function Contracts.init(state: any, ctx: any)
 	if not Util.isFiniteNumber(c.unlockTimer) then
 		c.unlockTimer = 0
 	end
-	for id, offer in c.offers do
-		if validContract(offer, ctx) then
-			offer.id = id
-			if not Util.isFiniteNumber(offer.expiresIn) then
-				offer.expiresIn = tuning(ctx).CONTRACTS.OFFER_LIFETIME
-			end
-			offer.remaining = nil
-		else
-			c.offers[id] = nil
-		end
-	end
+	-- timers are bounded so a corrupted value cannot freeze the board or auto-delivery
+	local ctn = tuning(ctx).CONTRACTS
+	c.refill = math.clamp(c.refill, 0, ctn.REFILL_SECONDS / ctn.MIN_REFRESH_MULT)
+	c.autoTimer = math.clamp(c.autoTimer, 0, ctn.AUTO_INTERVAL)
+	c.unlockTimer = math.clamp(c.unlockTimer, 0, ctn.UNLOCK_CHECK_SECONDS)
 	for id, contract in c.active do
 		if validContract(contract, ctx) then
 			contract.id = id
 			if not Util.isFiniteNumber(contract.remaining) then
 				contract.remaining = contract.deadline
 			end
+			contract.remaining = math.min(contract.remaining, contract.deadline)
 			contract.expiresIn = nil
 		else
 			c.active[id] = nil
 		end
+	end
+	for id, offer in c.offers do
+		-- an id both on the board and accepted is the accepted contract (never two copies)
+		if c.active[id] == nil and validContract(offer, ctx) then
+			offer.id = id
+			if not Util.isFiniteNumber(offer.expiresIn) then
+				offer.expiresIn = ctn.OFFER_LIFETIME
+			end
+			offer.expiresIn = math.min(offer.expiresIn, ctn.OFFER_LIFETIME)
+			offer.remaining = nil
+			offer.acceptedAt = nil
+			offer.pedigreeKg = nil
+			for _, line in offer.lines do
+				line.delivered = 0
+			end
+		else
+			c.offers[id] = nil
+		end
+	end
+	-- counts are bounded by the hard caps (extra entries in sorted id order are dropped)
+	local activeIds = Util.sortedKeys(c.active)
+	for i = ctn.MAX_SLOTS + 1, #activeIds do
+		c.active[activeIds[i]] = nil
+	end
+	local offerIds = Util.sortedKeys(c.offers)
+	for i = ctn.BOARD_SIZE + 1, #offerIds do
+		c.offers[offerIds[i]] = nil
 	end
 	for buyerId, rec in c.buyers do
 		if type(rec) ~= "table" or buyersCfg(ctx).byId[buyerId] == nil then

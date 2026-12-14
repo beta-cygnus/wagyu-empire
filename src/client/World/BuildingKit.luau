@@ -204,7 +204,7 @@ local function sign(b: Builder, x: number, y: number, z: number, w: number, h: n
 	label.Font = Enum.Font.GothamBold
 	label.TextScaled = true
 	label.TextColor3 = WorldCore.color(fg)
-	label.Text = text
+	label.Text = WorldCore.safeText(text, 28)
 	label.Parent = gui
 	gui.Parent = p
 end
@@ -679,7 +679,7 @@ local function emptyLot(b: Builder)
 		label.Font = Enum.Font.GothamBold
 		label.TextScaled = true
 		label.TextColor3 = WorldCore.color("sumi")
-		label.Text = "🔨 " .. b.label
+		label.Text = WorldCore.safeText("🔨 " .. b.label, 28)
 		label.Parent = gui
 		gui.Parent = board
 	end

@@ -188,6 +188,9 @@ local MarketTuning = {
 		MIN_FACTOR = 0.65,
 		-- loads below this are dropped from the save to keep the state small
 		FORGET_BELOW = 0.5,
+		-- a loaded save's load is clamped to this (far past MIN_FACTOR: about 1,000 finished cows at once), so a
+		-- corrupted value cannot pin the factor at the floor for hours
+		MAX_LOAD = 500000,
 	},
 
 	-- Reputation per auction sale = Reputation.saleValue (G6a ReputationTiers.SALE_REP) × active events' effect.rep,

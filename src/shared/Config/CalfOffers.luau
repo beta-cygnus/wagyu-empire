@@ -33,6 +33,9 @@ CalfOffers.MAX_SLOTS = 8
 CalfOffers.REFRESH_SECONDS = 180 -- automatic refresh timer
 CalfOffers.QUALITY_SPREAD = 0.15
 CalfOffers.MIN_PRICE = 100
+-- Load-time sanity bound (Herd.init): a saved offer price above MAX_PRICE_RATIO x its un-modified list price
+-- (or below MIN_PRICE / the floored "calf.priceMult" price) is recomputed with the current modifiers.
+CalfOffers.MAX_PRICE_RATIO = 4
 
 CalfOffers.STARTER_QUALITY = 0.06
 CalfOffers.STARTER_DISCOUNT = 0.65

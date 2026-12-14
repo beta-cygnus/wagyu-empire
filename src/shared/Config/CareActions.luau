@@ -68,7 +68,7 @@ CareActions.list = {
 	{
 		id = "bedding",
 		name = "Fresh Bedding",
-		icon = "🛏️",
+		icon = "🧹", -- a plain single-codepoint emoji: the bed glyph needs a variation selector the engine may not draw
 		desc = "Clean, dry rice straw to lie down on. Good for body and mind.",
 		order = 4,
 		cooldown = 90,

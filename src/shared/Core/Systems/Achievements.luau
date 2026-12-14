@@ -98,46 +98,86 @@ function Achievements.claimable(state: State, config: any): number
 	return n
 end
 
+-- Ledger repair FAILS CLOSED (RT4): an unreadable claimed count (NaN, which sanitize turns into 0, a string,
+-- a fraction, a negative) is set to the unlocked tier count, an unreadable `claimed` table becomes a copy of
+-- `unlocked`, and a claimed count above `unlocked` raises `unlocked` instead of being dropped. A lost or
+-- unreadable `unlocked` entry is rebuilt silently from the live stat value (no second stat bump or toast).
+-- Only a genuinely new slice (no slice and no "achievements.claimed" history) starts empty.
 local function ensureSlice(state: State, defs: any): any
-	local a = state.achievements
-	if type(a) ~= "table" then
-		a = {}
-		state.achievements = a
+	local fresh = type(state.achievements) ~= "table"
+	local a: any = if fresh then {} else state.achievements
+	state.achievements = a
+	local claimedStat = Stats.get(state, "achievements.claimed")
+	local history = not fresh or (isFinite(claimedStat) and claimedStat > 0)
+
+	local unlockedReadable = type(a.unlocked) == "table"
+	if not unlockedReadable then
+		a.unlocked = {}
 	end
-	for _, field in { "unlocked", "claimed" } do
-		if type(a[field]) ~= "table" then
-			a[field] = {}
-		end
-		local dict = a[field]
-		local drop = {}
-		for id, n in dict do
-			local def: AchievementDef? = if type(id) == "string" then defs.byId[id] else nil
-			if def == nil or not isInt(n) or n <= 0 then
-				table.insert(drop, id)
-			elseif n > #def.tiers then
-				dict[id] = #def.tiers
-			end
-		end
-		for _, id in drop do
-			dict[id] = nil
-		end
-	end
-	local total = 0
+	local unlocked = a.unlocked
 	local drop = {}
-	for id, c in a.claimed do
-		local u = a.unlocked[id] or 0
-		if c > u then
-			if u <= 0 then
-				table.insert(drop, id)
-				continue
-			end
-			a.claimed[id] = u
-			c = u
+	for id, n in unlocked do
+		local def: AchievementDef? = if type(id) == "string" then defs.byId[id] else nil
+		if def == nil then
+			table.insert(drop, id)
+		elseif not isInt(n) or n <= 0 then
+			local t = reachedTier(def, Achievements.value(state, def), 0)
+			unlocked[id] = if t > 0 then t else false -- false: removed below
+		elseif n > #def.tiers then
+			unlocked[id] = #def.tiers
 		end
-		total += c
+	end
+	for id, n in unlocked do
+		if n == false then
+			table.insert(drop, id)
+		end
 	end
 	for _, id in drop do
-		a.claimed[id] = nil
+		unlocked[id] = nil
+	end
+	if not unlockedReadable and history then
+		for _, def: AchievementDef in defs.list do
+			local t = reachedTier(def, Achievements.value(state, def), 0)
+			if t > 0 then
+				unlocked[def.id] = t
+			end
+		end
+	end
+
+	if type(a.claimed) ~= "table" then
+		a.claimed = {}
+		if history then
+			for id, n in unlocked do
+				a.claimed[id] = n -- unreadable ledger: every unlocked tier counts as claimed
+			end
+		end
+	end
+	local claimed = a.claimed
+	table.clear(drop)
+	for id, c in claimed do
+		local def: AchievementDef? = if type(id) == "string" then defs.byId[id] else nil
+		if def == nil then
+			table.insert(drop, id)
+		elseif not isInt(c) or c <= 0 then
+			claimed[id] = unlocked[id] or false -- unreadable count: assume every unlocked tier claimed
+		elseif c > #def.tiers then
+			claimed[id] = #def.tiers
+		end
+	end
+	for id, c in claimed do
+		if c == false then
+			table.insert(drop, id)
+		end
+	end
+	for _, id in drop do
+		claimed[id] = nil
+	end
+	local total = 0
+	for id, c in claimed do
+		if c > (unlocked[id] or 0) then
+			unlocked[id] = c -- the unlocked ledger lost entries: trust the claims, never reopen them
+		end
+		total += c
 	end
 	a.claimedTiers = total
 	return a

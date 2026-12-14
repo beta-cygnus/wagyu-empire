@@ -760,18 +760,109 @@ return function(T: TestKit.T)
 			expect(ahead.meta.nextId).toBe(500)
 		end)
 
-		T.it("upgrades an unversioned save and keeps a newer-version save", function()
+		T.it("content ids that only look like ids never move the counter, so rejoins keep the future (RT2)", function()
+			local game = newGame()
+			local saved: any = game:copy()
+			saved.meta.nextId = 45
+			saved.gifts = { claimed = { play60 = true }, last = "play60", stars = { "star5", "day7", "q5", "lot900" } }
+			expect(Ids.highestInUse(saved)).toBe(0)
+			for _ = 1, 3 do
+				game.sim:prepare(saved, game.now)
+				expect(saved.meta.nextId).toBe(45)
+			end
+			-- a prefix issued through Ids.next is recorded and then counts
+			local s: any = { meta = { nextId = 1 } }
+			expect(Ids.next(s, "lot")).toBe("lot1")
+			expect(s.meta.idPrefixes.lot).toBe(true)
+			s.stock = { "lot900" }
+			expect(Ids.highestInUse(s)).toBe(900)
+			expect(Ids.ISSUED_PREFIXES[1]).toBe("c")
+		end)
+
+		T.it("upgrades an unversioned save", function()
 			local game = newGame()
 			local old: any = game:copy()
 			old.v = nil
 			game.sim:prepare(old, game.now)
 			expect(old.v).toBe(1)
+		end)
+
+		T.it("refuses a save written by a newer build without changing it (RT4)", function()
+			local game = newGame()
 			local newer: any = game:copy()
 			newer.v = 5
 			newer.counter.value = 77
-			game.sim:prepare(newer, game.now)
-			expect(newer.v).toBe(5)
-			expect(newer.counter.value).toBe(77)
+			newer.counter.futureField = { kept = true }
+			newer.wallet.yen = 0 / 0 -- would be "repaired" if prepare touched it
+			local original = Util.deepCopy(newer)
+			local ok, err = pcall(game.sim.prepare, game.sim, newer, game.now + 60)
+			expect(ok).toBe(false)
+			expect(tostring(err)).toBe(Sim.ERR_SCHEMA_TOO_NEW)
+			expect(Sim.ERR_SCHEMA_TOO_NEW).toBe("SchemaTooNew")
+			expect(Util.deepEqual(newer, original)).toBe(true)
+		end)
+
+		T.it("repairs a ranch whose version field is corrupted instead of replacing it (RT4)", function()
+			for _, bad in { "1" :: any, 1.5, -1, 0 / 0, true, "abc", math.huge, 1e301, "7" } do
+				local game = newGame()
+				game:advance(10)
+				local saved: any = game:copy()
+				saved.v = bad
+				saved.counter.value = 1234
+				saved.wallet.yen = 98765
+				local ok, perr = pcall(game.sim.prepare, game.sim, saved, game.now)
+				expect(if ok then nil else tostring(bad) .. ": " .. tostring(perr)).toBeNil()
+				expect(saved.v).toBe(1)
+				expect(saved.counter.value).toBe(1234)
+				expect(saved.counter.inits).toBe(2)
+				expect(saved.wallet.yen).toBe(98765)
+			end
+			-- data with no `meta` table is still not a ranch: fresh state
+			local game = newGame()
+			local junk: any = { v = "1", counter = { value = 5 } }
+			game.sim:prepare(junk, NOW)
+			expect(junk.meta ~= nil).toBe(true)
+			expect(junk.counter.value).toBe(0)
+		end)
+
+		T.it("bounds a loaded income average and pool by lifetime earnings (RT4)", function()
+			local game = newGame()
+			local saved: any = game:copy()
+			saved.stats["yen.earned"] = 10000
+			saved.wallet.incomeEma = 1e12
+			saved.wallet.incomePending = 2 ^ 53
+			game.sim:prepare(saved, game.now)
+			local cap = 10000 * math.log(2) / Balance.INCOME_EMA_HALFLIFE * 60
+			expect(saved.wallet.incomeEma).toBeCloseTo(cap, 1e-6)
+			expect(saved.wallet.incomePending).toBe(10000)
+			expect(Wallet.incomePerMin(saved)).toBeLessThanOrEqual(10000)
+			-- an honest average is kept as is
+			local honest: any = game:copy()
+			honest.stats["yen.earned"] = 10000
+			honest.wallet.incomeEma = 50
+			honest.wallet.incomePending = 300
+			game.sim:prepare(honest, game.now)
+			expect(honest.wallet.incomeEma).toBe(50)
+			expect(honest.wallet.incomePending).toBe(300)
+			-- no lifetime earnings: nothing to average
+			local none: any = game:copy()
+			none.stats["yen.earned"] = nil
+			none.wallet.incomeEma = 99
+			game.sim:prepare(none, game.now)
+			expect(none.wallet.incomeEma).toBe(0)
+		end)
+
+		T.it("the income average reached by real earnings never exceeds the load clamp", function()
+			local game = newGame()
+			game.sim:mutate(game.state, game.now, function(state: any, ctx: any)
+				Wallet.earn(state, 1e6, "sale", ctx)
+			end)
+			game:advance(600)
+			local ema = game.state.wallet.incomeEma
+			expect(ema).toBeGreaterThan(0)
+			local saved: any = game:copy()
+			game.sim:prepare(saved, game.now)
+			expect(saved.wallet.incomeEma).toBe(ema)
 		end)
 
 		T.it("a save without lastSeen gets no offline progress", function()

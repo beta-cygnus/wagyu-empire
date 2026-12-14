@@ -31,6 +31,32 @@ local function openSocialWith(g, p, other)
 	end, 5, "Social lists " .. other.DisplayName .. " for " .. p.Name)
 end
 
+-- Buys n calves through the Calf Shop screen; returns their ids in purchase order.
+local function buyCalves(g, t, p, n)
+	local ids = {}
+	local have = {}
+	for id in pairs(g:serverState(p).herd.cows) do
+		have[id] = true
+	end
+	t.ok(g:openScreen(p, "CalfShop"), "CalfShop opens")
+	for i = 1, n do
+		g:tap(p, "CalfShop.Buy")
+		g:expectWait(function()
+			for id in pairs(g:serverState(p).herd.cows) do
+				if not have[id] then
+					have[id] = true
+					table.insert(ids, id)
+					return true
+				end
+			end
+			return false
+		end, 5, "calf " .. i .. " bought")
+		g:advance(0.5)
+	end
+	g:closeScreen(p, "CalfShop")
+	return table.unpack(ids)
+end
+
 local function boostSeconds(g, p, id)
 	local s = g:serverState(p)
 	local e = s.boosts and s.boosts.active and s.boosts.active[id]
@@ -162,48 +188,38 @@ return function(t)
 		g:expectNoErrors()
 	end)
 
-	t.test("an A5 sale is shouted to every client exactly once; leaderboards fill and refresh", function(g)
+	t.test("an A5 sale is shouted to all eight clients exactly once and shows in every ticker", function(g)
 		local ps = L.joinMany(g, 8, 4400)
 		local seller = ps[1]
 		local counts = {}
 		for i, p in ipairs(ps) do
 			counts[i] = L.countGlobals(g, p)
 		end
-		-- the seller buys two calves through the shop
-		t.ok(g:openScreen(seller, "CalfShop"))
-		g:tap(seller, "CalfShop.Buy")
-		g:expectWait(function()
-			return next(g:serverState(seller).herd.cows) ~= nil
-		end, 5, "first calf")
-		g:advance(0.5)
-		g:tap(seller, "CalfShop.Buy")
-		g:expectWait(function()
-			local n = 0
-			for _ in pairs(g:serverState(seller).herd.cows) do
-				n += 1
-			end
-			return n == 2
-		end, 5, "second calf")
-		g:closeScreen(seller, "CalfShop")
+		local cowA, cowB = buyCalves(g, t, seller, 2)
 		-- setup: the first cow becomes a perfect finished animal
-		local cowId, label = L.makeA5Cow(g, seller)
+		local _, label = L.makeA5Cow(g, seller, cowA)
 		t.eq(label, "A5", "setup cow grades A5")
-		local ok, r = g:command(seller, "Market.SellCow", { cowId = cowId })
+		local ok, r = g:command(seller, "Market.SellCow", { cowId = cowA })
 		t.ok(ok, "sold: " .. tostring(r))
 		t.eq(type(r) == "table" and r.grade and r.grade.label, "A5", "graded A5 at sale")
+		-- every player sees the shout in the HUD ticker (before the next shout may replace it)
+		local line = seller.DisplayName .. " landed their first A5"
+		g:expectWait(function()
+			for _, p in ipairs(ps) do
+				if g:findByText(p, line) == nil then
+					return false
+				end
+			end
+			return true
+		end, 2, "ticker line on every client")
 		g:advance(4)
 		for i, p in ipairs(ps) do
 			t.eq(counts[i]["Global.A5Landed"] or 0, 1, "A5 shout reached " .. p.Name .. " once")
 		end
-		-- every player sees it in the HUD ticker
-		for _, p in ipairs(ps) do
-			g:expectWait(function()
-				return g:findByText(p, seller.DisplayName .. " landed their first A5") ~= nil
-			end, 12, "ticker line on " .. p.Name)
-		end
 		-- a second A5 by the same rancher within a minute is not shouted again
-		local cow2 = L.makeA5Cow(g, seller)
-		ok = g:command(seller, "Market.SellCow", { cowId = cow2 })
+		local _, label2 = L.makeA5Cow(g, seller, cowB)
+		t.eq(label2, "A5")
+		ok = g:command(seller, "Market.SellCow", { cowId = cowB })
 		t.ok(ok, "second sale")
 		g:advance(4)
 		for i, p in ipairs(ps) do
@@ -214,9 +230,30 @@ return function(t)
 			local s = L.summary(g, seller:GetAttribute("PlotIndex"))
 			return s and s.cowCount == 0
 		end, 5, "summary empty after the sales")
+		g:expectNoErrors()
+	end)
+
+	t.test("leaderboards fill and refresh; a shout stays readable when another follows", function(g)
+		local seller = g:join({ userId = 4451, name = "Ranch4451" })
+		local viewer = g:join({ userId = 4452, name = "Ranch4452" })
+		local third = g:join({ userId = 4453, name = "Ranch4453" })
+		local cow = buyCalves(g, t, seller, 1)
+		local _, label = L.makeA5Cow(g, seller, cow)
+		t.eq(label, "A5", "setup cow grades A5")
+		local ok = g:command(seller, "Market.SellCow", { cowId = cow })
+		t.ok(ok, "sold")
+		-- the first A5 is followed by the BMS 12 milestone 2 s later: measure how long the A5 line stays readable
+		local line = seller.DisplayName .. " landed their first A5"
+		local shownFor, step = 0, 0.25
+		for _ = 1, 40 do
+			g.world:advance(step, 1 / 30)
+			local tk = g:findHint(viewer, "Hud.Ticker")
+			if tk and string.find(L.texts(g, tk), line, 1, true) then
+				shownFor += step
+			end
+		end
 
 		-- leaderboards: the in-game screen of another player lists the seller
-		local viewer = ps[2]
 		t.ok(g:openScreen(viewer, "Leaderboard"), "Leaderboard opens")
 		g:expectWait(function()
 			return g:findByText(viewer, seller.DisplayName, { root = g:screenRoot(viewer, "Leaderboard") }) ~= nil
@@ -227,7 +264,7 @@ return function(t)
 		t.ok(string.find(L.texts(g, boards.Board_earnings), seller.DisplayName, 1, true), "earnings board: " .. L.texts(g, boards.Board_earnings))
 		t.ok(string.find(L.texts(g, boards.Board_grades), seller.DisplayName, 1, true), "grades board: " .. L.texts(g, boards.Board_grades))
 
-		-- the seller leaves: its score is submitted and the global list keeps it after the next fetch
+		-- the seller leaves: its score is submitted and the global list keeps it after the next fetch (120 s)
 		g:leave(seller)
 		g.world:advance(130, 0.5)
 		local okLb, lb = g:command(viewer, "Server.GetLeaderboard", { board = "earnings" })
@@ -240,6 +277,11 @@ return function(t)
 		end
 		t.ok(found ~= nil and found.value > 0 and not found.here, "the departed seller stays on the global list")
 		t.ok((lb.updatedAt or 0) > 0, "global fetch happened")
+		-- the open screen refreshes by itself (every 30 s) and still shows the departed seller
+		t.ok(g:findByText(viewer, seller.DisplayName, { root = g:screenRoot(viewer, "Leaderboard") }), "screen keeps the seller")
 		g:expectNoErrors()
+		-- HudTicker: a pushed shout is shown for its own duration (6 s) before the next pushed one
+		t.ok(shownFor >= 5, string.format("A5 shout readable %.2f s before the milestone shout replaced it (expected >= 5 s)", shownFor))
+		local _ = third
 	end)
 end

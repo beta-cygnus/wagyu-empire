@@ -13,6 +13,8 @@
 --     is busy elsewhere: an unrelated window, a ceremony, or a dialog is open, or the target is off-screen;
 --   * can be hidden with ✕ and resumed from the Quests screen (LocalPlayer attribute WE_TutorialPaused).
 
+local GuiService = game:GetService("GuiService")
+
 local Kit = require(script.Parent.Parent.Kit.Kit)
 local Theme = require(script.Parent.Parent.Theme)
 local AppTypes = require(script.Parent.Parent.Parent.App.Types)
@@ -44,9 +46,9 @@ local REACHED_VIA: { [string]: { screen: string, hintId: string } } = {
 -- In-screen targets that only exist on one tab or while a matching item exists (G11 as-built): when the hint's own
 -- element is not found while its screen is open, point at these instead (first visible wins).
 local FALLBACKS: { [string]: { string } } = {
-	["Processing.Sell"] = { "Processing.TabStorage" }, -- Sell lives on Processing › Storage
+	["Processing.Sell"] = { "Processing.TabStorage" }, -- Sell lives on Processing > Storage
 	["Processing.Queue"] = { "Processing.Ready" }, -- only while a finished cow exists
-	["Contracts.Deliver"] = { "Contracts.TabActive" }, -- Deliver lives on Contracts › Active
+	["Contracts.Deliver"] = { "Contracts.TabActive" }, -- Deliver lives on Contracts > Active
 	["Market.Sell"] = { "Market.List" }, -- only while a finisher / finished cow is in the herd
 }
 
@@ -64,7 +66,7 @@ end
 local Screen = {
 	id = "Tutorial",
 	title = "Guide",
-	icon = "🧭",
+	icon = "📖",
 	order = 0,
 	layer = "overlay",
 	modal = false,
@@ -93,6 +95,15 @@ local function shorten(text: string, max: number): string
 	end
 	local cut = utf8.offset(text, max) or (max + 1)
 	return string.sub(text, 1, cut - 1) .. "…"
+end
+
+-- STUDIO (round C): "[box] A Gentle Brush" on the real engine. The step icon comes from QuestDefs; keep only the
+-- glyphs the engine can draw (Kit.safeText) and drop the icon (and its separating space) when nothing is left.
+local function titleWithIcon(icon: any, title: any): string
+	local t = tostring(title or "")
+	local i = if type(icon) == "string" then Kit.safeText(icon) else ""
+	i = string.match(i, "^%s*(.-)%s*$") or ""
+	return if i ~= "" then i .. " " .. t else t
 end
 
 local function makeInputTransparent(gui: Instance)
@@ -144,20 +155,48 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local glow, glowStroke = ringFrame("Glow", Theme.Color.vermilion, 2, 0.35)
 	local ring, ringStroke = ringFrame("Ring", Theme.Color.gold, 3, 0)
 
-	local arrow = Instance.new("TextLabel")
+	-- STUDIO (round C): the arrow is drawn from three rounded bars (shaft + two head strokes) instead of a "▼"
+	-- glyph, which the real engine's fonts are not guaranteed to have. At Rotation 0 it points down (its tip at
+	-- the bottom centre of the 40 x 40 box); layoutRing rotates the whole frame.
+	local arrow = Instance.new("Frame")
 	arrow.Name = "Arrow"
 	arrow.BackgroundTransparency = 1
 	arrow.AnchorPoint = Vector2.new(0.5, 0.5)
 	arrow.Size = UDim2.fromOffset(40, 40)
-	arrow.Text = "▼"
-	arrow.Font = Theme.Font.heavy
-	arrow.TextSize = 34
-	arrow.TextColor3 = Theme.Color.vermilion
-	arrow.TextStrokeColor3 = Theme.Color.paper
-	arrow.TextStrokeTransparency = 0
 	arrow.Active = false
 	arrow.Visible = false
 	arrow.Parent = root
+	local arrowBars: { Frame } = {}
+	for _, seg in {
+		{ name = "Shaft", x = 20, y = 16, w = 8, h = 26, rot = 0 },
+		{ name = "HeadLeft", x = 13.5, y = 27.5, w = 24, h = 8, rot = 45 },
+		{ name = "HeadRight", x = 26.5, y = 27.5, w = 24, h = 8, rot = -45 },
+	} do
+		local bar = Instance.new("Frame")
+		bar.Name = seg.name
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = Theme.Color.vermilion
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromOffset(seg.x, seg.y)
+		bar.Size = UDim2.fromOffset(seg.w, seg.h)
+		bar.Rotation = seg.rot
+		bar.Active = false
+		local barCorner = Instance.new("UICorner")
+		barCorner.CornerRadius = UDim.new(0, 4)
+		barCorner.Parent = bar
+		local outline = Instance.new("UIStroke")
+		outline.Color = Theme.Color.paper
+		outline.Thickness = 2
+		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		outline.Parent = bar
+		bar.Parent = arrow
+		table.insert(arrowBars, bar)
+	end
+	local function setArrowColor(color: Color3)
+		for _, bar in arrowBars do
+			bar.BackgroundColor3 = color
+		end
+	end
 
 	local bubble = Kit.Panel({
 		tone = "ink",
@@ -206,7 +245,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		parent = bubble,
 	})
 	local hideButton = Kit.IconButton({
-		icon = "✕",
+		icon = "X",
 		variant = "ghost",
 		label = "Hide the guide (resume it from Quests)",
 		hint = "Tutorial.Hide",
@@ -215,7 +254,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		parent = headerRow,
 		onActivated = function()
 			app.player:SetAttribute(PAUSE_ATTR, true)
-			app.Toasts.show("Guide hidden. Resume it any time from Quests → Story.", "info")
+			app.Toasts.show("Guide hidden. Resume it any time from Quests (Story tab).", "info")
 		end,
 	})
 	for _, c in { stepLabel, titleLabel, textLabel, hideButton } do
@@ -304,7 +343,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 				Kit.Tween.pop(bubble.instance)
 			end
 		else
-			plan.title = if quest then `{quest.icon} {quest.title}` else "Next step"
+			plan.title = if quest then titleWithIcon(quest.icon, quest.title) else "Next step"
 			plan.text = if quest then quest.desc else ""
 		end
 		stepLabel.setText(plan.step)
@@ -429,6 +468,40 @@ function Screen.build(app: App): AppTypes.ScreenController
 		return s
 	end
 
+	-- STUDIO (round C): the overlay layer may use DeviceSafeInsets, which does not reserve Roblox's own top bar
+	-- (logo, menu, chat buttons). The bubble never goes above the bottom of that bar: returns the dp below the
+	-- root's top that the bar covers (0 when the layer already avoids the core UI or the engine reports no bar).
+	-- GuiService.TopbarInset is in screen pixels; the full-bleed scrim layer's origin is the screen's top-left.
+	local function topReserve(): number
+		local gui = root:FindFirstAncestorOfClass("ScreenGui")
+		if gui then
+			local okI, insets = pcall(function()
+				return (gui :: ScreenGui).ScreenInsets
+			end)
+			if okI and (insets == Enum.ScreenInsets.CoreUISafeInsets or insets == Enum.ScreenInsets.TopbarSafeInsets) then
+				return 0
+			end
+		end
+		local ok, dp = pcall(function(): number
+			local bottomPx = GuiService.TopbarInset.Max.Y
+			if type(bottomPx) ~= "number" or bottomPx ~= bottomPx or bottomPx <= 0 then
+				return 0
+			end
+			local originY = 0
+			local scrim = (app.Layers :: any).scrim
+			if typeof(scrim) == "Instance" and scrim:IsA("GuiObject") then
+				originY = root.AbsolutePosition.Y - (scrim :: GuiObject).AbsolutePosition.Y
+			end
+			local scale = math.max(0.01, app.Device.scale())
+			return (bottomPx - originY) / scale
+		end)
+		if not ok or type(dp) ~= "number" or dp ~= dp or dp <= 0 then
+			return 0
+		end
+		-- never give away more than a third of the layer to the bar (tiny or odd viewports)
+		return math.floor(math.min(dp, rootSize().Y / 3) + 0.5)
+	end
+
 	local function overlaps(ax: number, ay: number, aw: number, ah: number, r: Rect): boolean
 		return ax < r.Max.X and ax + aw > r.Min.X and ay < r.Max.Y and ay + ah > r.Min.Y
 	end
@@ -492,7 +565,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		arrow.Position = UDim2.fromOffset(ax, ay)
 		arrow.Rotation = rot
-		arrow.TextColor3 = if plan.ready then Theme.Color.green else Theme.Color.vermilion
+		setArrowColor(if plan.ready then Theme.Color.green else Theme.Color.vermilion)
 
 		local bs = bubbleSize()
 		local bx, by
@@ -503,13 +576,14 @@ function Screen.build(app: App): AppTypes.ScreenController
 		else
 			bx, by = cur.cx - bs.X / 2, ay - 22 - bs.Y
 		end
+		local minY = topReserve() + 8
 		bx = math.clamp(bx, 8, math.max(8, W - bs.X - 8))
-		by = math.clamp(by, 8, math.max(8, H - bs.Y - 8))
+		by = math.clamp(by, minY, math.max(minY, H - bs.Y - 8))
 		local covered = overlaps(bx, by, bs.X, bs.Y, rect)
 		if covered and placement ~= "right" then
 			-- try the other side of the target
 			local alt = if placement == "below" then cur.cy - cur.h / 2 - ARROW_GAP - 22 - bs.Y else cur.cy + cur.h / 2 + ARROW_GAP + 22
-			alt = math.clamp(alt, 8, math.max(8, H - bs.Y - 8))
+			alt = math.clamp(alt, minY, math.max(minY, H - bs.Y - 8))
 			if not overlaps(bx, alt, bs.X, bs.Y, rect) then
 				by = alt
 				covered = false

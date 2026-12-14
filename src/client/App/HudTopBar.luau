@@ -23,7 +23,7 @@ export type TopBar = {
 	height: () -> number,
 	update: (state: any, changed: { [string]: boolean }?) -> (),
 	snap: () -> (),
-	layout: (compact: boolean, leftInset: number, rightInset: number) -> (),
+	layout: (compact: boolean, leftInset: number, rightInset: number, top: number?) -> (),
 	anchor: (name: string) -> GuiObject?,
 }
 
@@ -100,6 +100,18 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 	local repChip = chip(theme, "Reputation", "Hud.Reputation", row, 2)
 	repChip.Size = UDim2.new(0, 150, 1, 0)
 	local repIcon = UiBits.label(theme, { Name = "Icon", Text = "🌾", TextSize = 18, Size = UDim2.new(0, 28, 1, 0), Position = UDim2.fromOffset(4, -2), Parent = repChip })
+	-- STUDIO round C: the tier name alone ("Unknown") read like a missing value, so the chip says what it is.
+	local repCaption = UiBits.label(theme, {
+		Name = "Caption",
+		style = "medium",
+		Text = "Reputation",
+		TextSize = 9,
+		TextColor3 = UiBits.color(theme, "inkSoft"),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Position = UDim2.fromOffset(34, 3),
+		Size = UDim2.new(1, -40, 0, 10),
+		Parent = repChip,
+	})
 	local repName = UiBits.label(theme, {
 		Name = "Tier",
 		style = "bold",
@@ -107,14 +119,14 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 		TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-		Position = UDim2.fromOffset(34, 4),
-		Size = UDim2.new(1, -40, 0.5, -2),
+		Position = UDim2.fromOffset(34, 13),
+		Size = UDim2.new(1, -40, 0, 16),
 		Parent = repChip,
 	})
 	local repTrack = UiBits.new("Frame", {
 		Name = "Track",
 		BackgroundColor3 = UiBits.color(theme, "paperDark"),
-		Position = UDim2.new(0, 34, 0.62, 0),
+		Position = UDim2.new(0, 34, 1, -11),
 		Size = UDim2.new(1, -44, 0, 6),
 		Parent = repChip,
 	})
@@ -310,7 +322,7 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 		local text = if rep.nextName and rep.nextPoints
 			then string.format("%s / %s to %s", app.Format.number(math.floor(rep.points)), app.Format.number(rep.nextPoints), rep.nextName)
 			else string.format("%s — the highest tier (%s points)", rep.name, app.Format.number(math.floor(rep.points)))
-		showBubble(app, repChip, text)
+		showBubble(app, repChip, AppLogic.safeText("Reputation: " .. text))
 	end)
 	legacyChip.Activated:Connect(function()
 		if app.Screens.isUnlocked("Prestige") then
@@ -350,7 +362,7 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 				UiBits.corner(button, 8)
 				local accent = if b.color then Color3.fromHex(b.color) else UiBits.color(theme, "gold")
 				UiBits.stroke(button, accent, 2, 0.1)
-				UiBits.label(theme, { Name = "Icon", Text = b.icon, TextSize = 15, Size = UDim2.new(0, 24, 1, 0), Position = UDim2.fromOffset(4, 0), Parent = button })
+				UiBits.label(theme, { Name = "Icon", Text = AppLogic.safeText(b.icon), TextSize = 15, Size = UDim2.new(0, 24, 1, 0), Position = UDim2.fromOffset(4, 0), Parent = button })
 				local label = UiBits.label(theme, {
 					Name = "Time",
 					style = "bold",
@@ -370,7 +382,7 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 						if v then
 							left = math.max(0, v.endsAtLocal - os.clock())
 						end
-						showBubble(app, button, string.format("%s %s — %s (%s left)", data.icon, data.name, data.desc, app.Format.duration(left)))
+						showBubble(app, button, AppLogic.safeText(string.format("%s %s — %s (%s left)", data.icon, data.name, data.desc, app.Format.duration(left))))
 					end
 				end)
 				view = { button = button, label = label, id = b.id, endsAtLocal = now + b.remaining }
@@ -422,8 +434,8 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 			local rep = HudData.reputation(state, app.Config)
 			repChip.Visible = rep ~= nil
 			if rep then
-				repIcon.Text = rep.icon
-				repName.Text = rep.name
+				repIcon.Text = AppLogic.safeText(rep.icon)
+				repName.Text = AppLogic.safeText(rep.name)
 				repFill.Size = UDim2.fromScale(rep.progress, 1)
 			end
 		end
@@ -444,10 +456,16 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 		return if compact then 36 else 44
 	end
 
-	local function layout(isCompact: boolean, leftInset: number, rightInset: number)
+	local function layout(isCompact: boolean, leftInset: number, rightInset: number, top: number?)
 		compact = isCompact
 		local h = height()
-		frame.Position = UDim2.fromOffset(leftInset, if isCompact then 4 else 6)
+		frame.Position = UDim2.fromOffset(leftInset, if type(top) == "number" then top else (if isCompact then 4 else 6))
+		repCaption.TextSize = if isCompact then 8 else 9
+		repCaption.Position = UDim2.fromOffset(34, if isCompact then 2 else 3)
+		repName.TextSize = if isCompact then 11 else 13
+		repName.Position = UDim2.fromOffset(34, if isCompact then 10 else 13)
+		repName.Size = UDim2.new(1, -40, 0, if isCompact then 14 else 16)
+		repTrack.Position = UDim2.new(0, 34, 1, if isCompact then -9 else -11)
 		frame.Size = UDim2.new(1, -(leftInset + rightInset), 0, h)
 		yenChip.Size = UDim2.new(0, if isCompact then 150 else 178, 1, 0)
 		repChip.Size = UDim2.new(0, if isCompact then 124 else 150, 1, 0)

@@ -28,6 +28,7 @@ local MEDALS = { "🥇", "🥈", "🥉" }
 local Screen = {
 	id = "Leaderboard",
 	title = "Leaderboard",
+	shortTitle = "Ranks", -- rail label (STUDIO round C: "Leaderboa..." was cut on the 56-dp rail)
 	icon = "🏆",
 	order = 160,
 	slices = {},

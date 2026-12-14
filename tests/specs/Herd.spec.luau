@@ -4,6 +4,9 @@ local Helpers = require("../Helpers")
 local Herd = require("../../src/shared/Core/Systems/Herd")
 local Cattle = require("../../src/shared/Core/Lib/Cattle")
 local Registry = require("../../src/shared/Core/Registry")
+local Sim = require("../../src/shared/Core/Sim")
+local Util = require("../../src/shared/Core/Util")
+local Genetics = require("../../src/shared/Core/Lib/Genetics")
 
 -- A tiny deterministic Rng (Types.Rng shape) for calling Herd library functions directly.
 local function makeRng(seed: number): any
@@ -747,6 +750,109 @@ return function(T: TestKit.T)
 				for _, offer in game.state.herd.offers do
 					T.expect(offer.price).toBeGreaterThan(0)
 				end
+			end)
+		end)
+
+		T.describe("loading a save (round C)", function()
+			-- save (deep copy) and load on a fresh server at `at`
+			local function reload(game: any, mutate: ((any) -> ())?, at: number?): any
+				local saved = Util.deepCopy(game.state)
+				if mutate then
+					mutate(saved)
+				end
+				local sim2 = Sim.new({ strict = true })
+				sim2:prepare(saved, at or game.now)
+				return saved, sim2
+			end
+
+			T.it("a rejoin keeps an empty board, the refresh timer, the reroll count and the rng", function()
+				local systems = table.clone(Registry)
+				table.insert(systems, {
+					name = "TestBigPens",
+					contribute = function(_state: any, add: any, _ctx: any)
+						add("herd.capacity", "flat", 20)
+					end,
+				} :: any)
+				local game = Helpers.newGame({ yen = 1e9, unlockAll = true, systems = systems })
+				game:advance(2, 1)
+				T.expect((game:cmd("Herd.RerollOffers", {}))).toBe(true)
+				for _, id in offerIds(game, false) do
+					T.expect((game:cmd("Herd.BuyCalf", { offerId = id }))).toBe(true)
+				end
+				T.expect(#offerIds(game, false)).toBe(0)
+				local herd = game.state.herd
+				local saved = reload(game)
+				T.expect(#offerIds({ state = saved }, false)).toBe(0)
+				T.expect(saved.herd.offersIn).toBe(herd.offersIn)
+				T.expect(saved.herd.rerolls).toBe(1)
+				T.expect(starterId({ state = saved })).toBe(starterId(game))
+				T.expect(Util.deepEqual(saved.meta.rng, game.state.meta.rng) and "same rng" or "rng drawn on load").toBe("same rng")
+				T.expect(saved.meta.nextId).toBe(game.state.meta.nextId)
+			end)
+
+			T.it("clamps care ready-times written by a fast clock to one cooldown", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				local normalId = buyStarter(game)
+				local fastId = buyStarter(game)
+				local action = game.sim.config.CareActions.byId.brush
+				T.expect((game:cmd("Herd.Care", { cowId = normalId, actionId = "brush" }))).toBe(true)
+				local normal = game.state.herd.cows[normalId].care.brush
+				T.expect((game.sim:command(game.state, "Herd.Care", { cowId = fastId, actionId = "brush" }, game.now + 86400, nil))).toBe(true)
+				local saved = reload(game, function(s)
+					s.herd.cows[fastId].care.gone_action = game.now + 1e9
+				end)
+				local bound = game.now + action.cooldown * math.max(1, game:mod("care.cooldownMult", 1))
+				T.expect(saved.herd.cows[fastId].care.brush <= bound + 1e-6).toBe(true)
+				T.expect(saved.herd.cows[fastId].care.gone_action).toBeNil()
+				-- a ready-time from this clock is never shortened
+				T.expect(saved.herd.cows[normalId].care.brush).toBe(normal)
+			end)
+
+			T.it("drops a lock no system explains, keeps 'pregnant' for Breeding to reconcile", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				local cowId = buyStarter(game)
+				local saved = reload(game, function(s)
+					s.herd.cows[cowId].lock = "zz_unknown_lock"
+				end)
+				T.expect(saved.herd.cows[cowId].lock).toBeNil()
+				T.expect(Herd.PERSISTENT_LOCKS.pregnant).toBe(true)
+			end)
+
+			T.it("a cow record duplicated under a second key is not a second animal", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				local cowId = buyStarter(game)
+				local saved = reload(game, function(s)
+					s.herd.cows[cowId .. "_dup"] = Util.deepCopy(s.herd.cows[cowId])
+					s.herd.cows["bad key!"] = Util.deepCopy(s.herd.cows[cowId])
+				end)
+				T.expect(Herd.count(saved)).toBe(1)
+				T.expect(saved.herd.cows[cowId] ~= nil).toBe(true)
+			end)
+
+			T.it("an offer with garbage genes is dropped; corrupted stars and prices are repaired", function()
+				local game = Helpers.newGame({ yen = 1e9, unlockAll = true })
+				game:advance(2, 1)
+				local ids = offerIds(game, false)
+				T.expect(#ids >= 3).toBe(true)
+				local a, b, c = ids[1], ids[2], ids[3]
+				local listB = game.state.herd.offers[b].price
+				local saved, sim2 = reload(game, function(s)
+					for _, trait in Cattle.TRAITS do
+						s.herd.offers[a].genes[trait] = 1e308
+					end
+					s.herd.offers[b].price = -1e6
+					s.herd.offers[c].stars = 5
+				end)
+				T.expect(saved.herd.offers[a]).toBeNil()
+				T.expect(saved.herd.offers[b].price).toBe(listB)
+				local oc = saved.herd.offers[c]
+				T.expect(oc.stars).toBe(Cattle.clampStars(Genetics.stars(oc.genes, game.sim.config.BreedingTuning)))
+				-- what is shown is what is sold
+				local before = saved.wallet.yen
+				local ok, res = sim2:command(saved, "Herd.BuyCalf", { offerId = b }, game.now, nil)
+				T.expect(ok).toBe(true)
+				T.expect(res.price).toBe(listB)
+				T.expect(saved.wallet.yen).toBe(before - listB)
 			end)
 		end)
 

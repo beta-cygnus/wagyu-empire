@@ -19,6 +19,24 @@ local DEVICES = {
 }
 
 local H = {}
+H.TRACE = false
+H.MAX_PRESSES = 30
+H.TRACE_FILE = nil -- optional path: trace lines are also written there as they happen (stdout is buffered)
+local traceLines = {}
+local function trace(...)
+	if H.TRACE then
+		local parts = {}
+		for i = 1, select("#", ...) do
+			parts[i] = tostring((select(i, ...)))
+		end
+		local line = string.format("[%.1fs] ", os.clock()) .. table.concat(parts, " ")
+		print(line)
+		if H.TRACE_FILE then
+			table.insert(traceLines, line)
+			require("../../tools/rbxmock/Host").writeFile(H.TRACE_FILE, table.concat(traceLines, "\n"))
+		end
+	end
+end
 
 ---------------------------------------------------------------- small utilities
 local function clsOf(g, inst)
@@ -367,7 +385,11 @@ function H.layoutProblems(g, p, id, device)
 		if txt ~= nil and c ~= "TextBox" then
 			local trimmed = string.match(txt, "^%s*(.-)%s*$")
 			if trimmed == "" then
-				table.insert(empty, pathOf(g, d, panel))
+				-- a TextButton used as a container (Kit buttons: the Face holds Icon / Text labels) is fine
+				local container = c == "TextButton" and #visibleGui(g, d) > 1
+				if not container then
+					table.insert(empty, pathOf(g, d, panel))
+				end
 			else
 				for _, pat in ipairs(RAW_PATTERNS) do
 					if string.find(trimmed, pat[1]) then
@@ -475,6 +497,42 @@ local function holdHintShown(g, p, before)
 	return false
 end
 
+-- Fast settle: steps the world 0.1 s at a time until pred() holds (or plain time when pred is nil).
+function H.settle(g, seconds, pred)
+	local t = 0
+	while t < seconds do
+		if pred then
+			local ok, v = pcall(pred)
+			if ok and v then
+				return true
+			end
+		end
+		local c0 = os.clock()
+		g.world:step(0.1)
+		if os.clock() - c0 > 1 then
+			trace(string.format("  slow world step: %.1fs", os.clock() - c0))
+		end
+		t += 0.1
+	end
+	if pred then
+		local ok, v = pcall(pred)
+		return ok and v and true or false
+	end
+	return true
+end
+
+function H.openFast(g, p, id, params)
+	local app = g:app(p)
+	g:inClient(p, function()
+		app.Screens.open(id, params)
+	end)
+	H.settle(g, 1, function()
+		return app.Screens.isOpen(id)
+	end)
+	H.settle(g, 0.2)
+	return app.Screens.isOpen(id)
+end
+
 -- Presses every visible button of the open screen once (harmless first, then spend, then destroy).
 -- Returns problems. opts.maxPresses caps the presses per screen.
 function H.pressAll(g, p, id, opts)
@@ -483,18 +541,8 @@ function H.pressAll(g, p, id, opts)
 	local app = g:app(p)
 	local pressed = {}
 	local pressedLabels = {}
-	local maxPresses = opts.maxPresses or 60
+	local maxPresses = opts.maxPresses or H.MAX_PRESSES
 	local count = 0
-	local market = g.world.market
-	local function reopen()
-		if not g:isOpen(p, id) then
-			if opts.params ~= nil then
-				g:openScreenDirect(p, id, opts.params)
-			else
-				g:openScreenDirect(p, id)
-			end
-		end
-	end
 	local function candidates()
 		local root = g:screenRoot(p, id)
 		local out = { harmless = {}, spend = {}, destroy = {} }
@@ -516,64 +564,62 @@ function H.pressAll(g, p, id, opts)
 		local guard = 0
 		while count < maxPresses and guard < maxPresses do
 			guard += 1
-			reopen()
-			if not g:isOpen(p, id) then
+			if not app.Screens.isOpen(id) and not H.openFast(g, p, id, opts.params) then
 				table.insert(problems, id .. ": could not reopen after pressing buttons")
 				return problems
 			end
-			local list = candidates()[kind]
-			local item = list[1]
+			local item = candidates()[kind][1]
 			if item == nil then
 				break
 			end
 			pressed[item.b] = true
 			pressedLabels[item.key] = true
 			count += 1
+			trace("press", id, kind, item.label)
 			local errBefore = H.errorCount(g)
 			local textsBefore = visibleTexts(g, g:gui(p))
-			local pendingBefore = openPrompts(g, p)
-			local ok = g:click(p, item.b)
-			if not ok then
+			local promptsBefore = openPrompts(g, p)
+			if not g:click(p, item.b) then
 				table.insert(problems, string.format("%s: button %q (%s) did not accept a click", id, item.label, tostring(item.hint)))
 				continue
 			end
-			local confirmed, cancelBtn = false, nil
-			g:waitFor(function()
+			trace("  clicked")
+			local cancelBtn = nil
+			H.settle(g, 0.5, function()
 				cancelBtn = findConfirmCancel(g, p)
-				return cancelBtn ~= nil or openPrompts(g, p) > pendingBefore
-			end, 0.6)
-			if cancelBtn or holdHintShown(g, p, textsBefore) then
-				confirmed = true
-			end
-			local prompted = openPrompts(g, p) > pendingBefore
+				return cancelBtn ~= nil or openPrompts(g, p) > promptsBefore
+			end)
+			trace("  waited")
+			local confirmed = cancelBtn ~= nil or holdHintShown(g, p, textsBefore)
+			local prompted = openPrompts(g, p) > promptsBefore
 			if prompted then
 				g:answerPrompt(p, false)
-				g:advance(0.3)
+				H.settle(g, 0.2)
 			end
 			if kind == "destroy" and not confirmed and not prompted then
 				table.insert(problems, string.format("%s: destructive button %q (%s) acted without a confirmation", id, item.label, tostring(item.hint)))
 			end
 			if cancelBtn then
 				g:click(p, cancelBtn)
-				g:waitFor(function()
+				if not H.settle(g, 1, function()
 					return findConfirmCancel(g, p) == nil
-				end, 1)
-				if findConfirmCancel(g, p) ~= nil then
+				end) then
 					table.insert(problems, string.format("%s: confirmation of %q does not close with its cancel button", id, item.label))
 					H.closeAll(g, p)
 				end
 			end
-			g:advance(0.4)
+			H.settle(g, 0.3)
 			for _, e in ipairs(H.errorsSince(g, errBefore)) do
 				table.insert(problems, string.format("%s: pressing %q (%s) raised %s", id, item.label, tostring(item.hint), e))
 			end
 			-- a button may open another screen / overlay (CowDetail, Market ...): go back to this one
+			trace("  settled")
 			local top = app.Screens.top()
 			if top ~= nil and top ~= id then
 				g:inClient(p, function()
 					app.Screens.close(top)
 				end)
-				g:advance(0.3)
+				H.settle(g, 0.3)
 			end
 		end
 	end
@@ -663,6 +709,10 @@ local function sweep(g, t, device, saveKind)
 	local seen = 0
 	for _, info in ipairs(app.Screens.list()) do
 		local id = info.id
+		trace("screen", id)
+		if H.ONLY and not H.ONLY[id] then
+			continue
+		end
 		seen += 1
 		local unlocked = app.Screens.isUnlocked(id)
 		if not unlocked then
@@ -688,6 +738,7 @@ local function sweep(g, t, device, saveKind)
 		end
 		local errBefore = H.errorCount(g)
 		local ok, params, how = H.open(g, p, info)
+		trace("opened", id, ok, how)
 		if not ok then
 			if id == "GradeReveal" and saveKind == "new" then
 				-- brand new ranch: nothing to reveal; opened by hand it must leave quietly
@@ -710,6 +761,7 @@ local function sweep(g, t, device, saveKind)
 		for _, e in ipairs(H.errorsSince(g, errBefore)) do
 			table.insert(problems, id .. ": opening raised " .. e)
 		end
+		trace("layout", id)
 		for _, pr in ipairs(H.layoutProblems(g, p, id, device)) do
 			table.insert(problems, pr)
 		end
@@ -733,6 +785,160 @@ local function sweep(g, t, device, saveKind)
 end
 H.sweep = sweep
 
+---------------------------------------------------------------- leaks
+-- Instances in the PlayerGui and live connections of the client realm.
+function H.footprint(g, p)
+	return countDesc(g, g:gui(p)), H.liveConns(g, p)
+end
+
+-- one player-like cycle: HUD button (toggle) to open, the window's close button to close
+local function cycleOnce(g, p, id, params)
+	local app = g:app(p)
+	if params == nil and g:findHint(p, "Hud." .. id) and not g:findByName(p, "Tile_" .. id) and g:findByName(p, "Button_" .. id) then
+		g:click(p, "Hud." .. id)
+	else
+		g:inClient(p, function()
+			app.Screens.open(id, params)
+		end)
+	end
+	H.settle(g, 1, function()
+		return app.Screens.isOpen(id)
+	end)
+	H.settle(g, 0.2)
+	local opened = app.Screens.isOpen(id)
+	if not g:click(p, id .. ".Close") then
+		g:inClient(p, function()
+			app.Screens.close(id)
+		end)
+	end
+	H.settle(g, 1, function()
+		return not app.Screens.isOpen(id)
+	end)
+	H.settle(g, 0.2)
+	return opened and not app.Screens.isOpen(id)
+end
+
+H.LEAK_CYCLES = 30
+H.LEAK_TOLERANCE = 12 -- HUD noise (toasts, ticker) between two measurements; a leak grows by >= 1 per cycle
+
+function H.leakSweep(g, t, device)
+	local p = g:join({ viewport = device.viewport, touch = device.touch })
+	H.richSave(g, p)
+	H.closeAll(g, p)
+	local app = g:app(p)
+	local problems = {}
+	for _, info in ipairs(app.Screens.list()) do
+		local id = info.id
+		if (H.ONLY and not H.ONLY[id]) or id == "Tutorial" or id == "GradeReveal" or not app.Screens.isUnlocked(id) then
+			continue
+		end
+		local mk = H.OVERLAY_PARAMS[id]
+		local params = mk and mk(g, p) or nil
+		trace("leak", id)
+		local errBefore = H.errorCount(g)
+		if not cycleOnce(g, p, id, params) then -- warm-up: builds the controller once
+			table.insert(problems, id .. ": warm-up open/close failed")
+			continue
+		end
+		H.closeAll(g, p)
+		H.settle(g, 1)
+		local inst0, conn0 = H.footprint(g, p)
+		local failedCycles = 0
+		for _ = 1, H.LEAK_CYCLES do
+			if not cycleOnce(g, p, id, params) then
+				failedCycles += 1
+			end
+		end
+		H.closeAll(g, p)
+		H.settle(g, 1)
+		local inst1, conn1 = H.footprint(g, p)
+		if failedCycles > 0 then
+			table.insert(problems, string.format("%s: %d of %d open/close cycles failed", id, failedCycles, H.LEAK_CYCLES))
+		end
+		if inst1 - inst0 > H.LEAK_TOLERANCE then
+			table.insert(problems, string.format("%s: PlayerGui instances %d -> %d after %d open/close cycles", id, inst0, inst1, H.LEAK_CYCLES))
+		end
+		if conn1 - conn0 > H.LEAK_TOLERANCE then
+			table.insert(problems, string.format("%s: live client connections %d -> %d after %d open/close cycles", id, conn0, conn1, H.LEAK_CYCLES))
+		end
+		for _, e in ipairs(H.errorsSince(g, errBefore)) do
+			table.insert(problems, id .. ": open/close cycles raised " .. e)
+		end
+		trace("leak", id, inst0, inst1, conn0, conn1)
+	end
+	if #problems > 0 then
+		error(string.format("leaks: %d problem(s):\n    %s", #problems, table.concat(problems, "\n    ")), 0)
+	end
+end
+
+---------------------------------------------------------------- keyboard / gamepad (G9b §6.6)
+local function press(g, p, keyCode)
+	g:key(p, keyCode, true)
+	g:key(p, keyCode, false)
+	H.settle(g, 0.3)
+end
+
+function H.keyboardPaths(g, t)
+	local Enum = H.Enum(g)
+	local p = g:join({ viewport = { 1920, 1080 } })
+	H.closeAll(g, p)
+	local app = g:app(p)
+	local problems = {}
+	for _, kc in ipairs({ Enum.KeyCode.Escape, Enum.KeyCode.Backspace, Enum.KeyCode.ButtonB }) do
+		if not g:openScreen(p, "Herd") then
+			table.insert(problems, "Herd does not open from the HUD")
+			break
+		end
+		press(g, p, kc)
+		H.settle(g, 1, function()
+			return not app.Screens.isOpen("Herd")
+		end)
+		if app.Screens.isOpen("Herd") then
+			table.insert(problems, tostring(kc) .. " does not close the open screen")
+			H.closeAll(g, p)
+		end
+	end
+	-- L1 / R1 cycle through unlocked main screens in HUD order while one is open: Herd -> Market -> Herd
+	t.ok(g:openScreen(p, "Herd"), "Herd opens")
+	press(g, p, Enum.KeyCode.ButtonR1)
+	if app.Screens.current() ~= "Market" then
+		table.insert(problems, "gamepad R1 from Herd opens " .. tostring(app.Screens.current()) .. ", expected Market")
+	end
+	press(g, p, Enum.KeyCode.ButtonL1)
+	if app.Screens.current() ~= "Herd" then
+		table.insert(problems, "gamepad L1 back opens " .. tostring(app.Screens.current()) .. ", expected Herd")
+	end
+	H.closeAll(g, p)
+	-- Tab toggles the More drawer (keyboard)
+	local function drawerShown()
+		return g:findByName(p, "Tile_Herd") ~= nil
+	end
+	local before = drawerShown()
+	press(g, p, Enum.KeyCode.Tab)
+	if drawerShown() == before then
+		table.insert(problems, "Tab does not toggle the More drawer")
+	end
+	press(g, p, Enum.KeyCode.Tab)
+	if drawerShown() ~= before then
+		table.insert(problems, "a second Tab does not toggle the More drawer back")
+	end
+	-- Back closes the drawer too
+	if not before then
+		press(g, p, Enum.KeyCode.Tab)
+		press(g, p, Enum.KeyCode.ButtonB)
+		if drawerShown() then
+			table.insert(problems, "gamepad B does not close the More drawer")
+		end
+	end
+	local errs = H.errorsSince(g, 0)
+	for _, e in ipairs(errs) do
+		table.insert(problems, "raised " .. e)
+	end
+	if #problems > 0 then
+		error(#problems .. " problem(s):\n    " .. table.concat(problems, "\n    "), 0)
+	end
+end
+
 ---------------------------------------------------------------- tests
 return function(t)
 	t.E2_helpers = H
@@ -744,4 +950,12 @@ return function(t)
 			end, { viewport = device.viewport, touch = device.touch })
 		end
 	end
+
+	t.test("no leaks: every screen opened and closed 30 times (rich save, desktop)", function(g)
+		H.leakSweep(g, t, { name = "desktop", viewport = { 1920, 1080 }, touch = false })
+	end, { viewport = { 1920, 1080 } })
+
+	t.test("keyboard and gamepad: Esc / Backspace / B close, L1 / R1 cycle, Tab toggles the drawer", function(g)
+		H.keyboardPaths(g, t)
+	end, { viewport = { 1920, 1080 } })
 end

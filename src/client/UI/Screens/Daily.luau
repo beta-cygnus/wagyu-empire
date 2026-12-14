@@ -31,6 +31,7 @@ local GIFT_ERRORS = {
 local Screen = {
 	id = "Daily",
 	title = "Daily Gifts",
+	shortTitle = "Daily", -- rail label (round C: no rail label may truncate)
 	icon = "🎁",
 	order = 140,
 	slices = { "daily", "derived" },
@@ -267,7 +268,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			if status == "claimed" then
 				c.frame.BackgroundColor3 = Theme.Color.greenTint
 				c.stroke.Color = Theme.Color.green
-				c.mark.Text = "✓ Claimed"
+				c.mark.Text = "✅ Claimed"
 				c.mark.TextColor3 = Theme.Color.greenDark
 			elseif status == "today" then
 				c.frame.BackgroundColor3 = Theme.Color.goldTint
@@ -335,7 +336,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		})
 		Kit.list(actions, "horizontal", Theme.Space.md, "end", "center")
 		row.countdown = Kit.Countdown({
-			prefix = "⏱ ",
+			prefix = "⏰ ",
 			format = "duration",
 			doneText = "Almost ready…",
 			style = "bodyStrong",
@@ -389,7 +390,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		row.countdown.instance.Visible = waiting
 		row.countdown.setEndsAt(if waiting then item.readyAt else nil)
 		if item.claimed then
-			row.status.setText("Opened ✓")
+			row.status.setText("✅ Opened")
 			row.status.instance.Visible = true
 		else
 			row.status.instance.Visible = false
@@ -501,7 +502,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			local yen = yenOf(state, reward)
 			local rewardLine = describe(reward)
 			if yen >= 1 then
-				rewardLine ..= `  (≈ {app.Format.yen(yen)} now)`
+				rewardLine ..= `  (about {app.Format.yen(yen)} now)`
 			end
 			table.insert(items, {
 				key = "gift:" .. gift.id,

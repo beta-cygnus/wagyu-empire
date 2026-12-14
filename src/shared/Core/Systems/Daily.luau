@@ -133,12 +133,27 @@ local function ensureSlice(state: State, ctx: Ctx): any
 		login.streak = 0
 	end
 	login.streak = math.clamp(login.streak, 0, defs.STREAK_CAP)
-	if not isInt(login.lastClaimDay) or login.lastClaimDay < -1 then
-		login.lastClaimDay = -1
-	end
 	local today = Util.dayIndex(ctx.now)
-	if login.lastClaimDay > today then
-		login.lastClaimDay = today -- a skewed clock must never lock the calendar
+	-- The claim day is a ledger and FAILS CLOSED (RT4): on a ranch that has claimed before (stat daily.claims),
+	-- an unreadable day (NaN/string/fraction, -1, or a day before the ranch was created, which is where a
+	-- sanitized NaN lands) is read as "claimed today". -1 stays only for a ranch that never claimed.
+	local claims = Stats.get(state, "daily.claims")
+	local claimedBefore = isFinite(claims) and claims > 0
+	local last = login.lastClaimDay
+	local readable = isInt(last) and last >= -1
+	if readable and last >= 0 then
+		local meta = state.meta
+		local created = if type(meta) == "table" then meta.createdAt else nil
+		if isFinite(created) and created > 0 and last < Util.dayIndex(created) - 1 then
+			readable = false
+		end
+	end
+	if not readable or (last == -1 and claimedBefore) then
+		login.lastClaimDay = if claimedBefore then today else -1
+	elseif last > today + 1 then
+		-- Clearly broken future day (fast clock): bound the lock to today. A day only ONE ahead is kept: it is
+		-- a server whose clock is a little behind midnight, and rewriting it would reopen today's claim (RT2).
+		login.lastClaimDay = today
 	end
 	if login.lastClaimDay < 0 then
 		login.streak = 0
@@ -160,12 +175,20 @@ local function ensureSlice(state: State, ctx: Ctx): any
 		pt.lastAt = 0
 	end
 	if type(pt.claimed) ~= "table" then
+		-- unreadable gift ledger: every gift this session has already reached counts as claimed (fail closed)
 		pt.claimed = {}
+		for _, gift: PlaytimeGift in defs.playtime.list do
+			if pt.seconds >= gift.seconds then
+				pt.claimed[gift.id] = true
+			end
+		end
 	end
 	local drop = {}
 	for id, v in pt.claimed do
-		if type(id) ~= "string" or defs.playtime.byId[id] == nil or v ~= true then
+		if type(id) ~= "string" or defs.playtime.byId[id] == nil then
 			table.insert(drop, id)
+		elseif v ~= true then
+			pt.claimed[id] = true -- unreadable flag of a known gift: assume claimed
 		end
 	end
 	for _, id in drop do

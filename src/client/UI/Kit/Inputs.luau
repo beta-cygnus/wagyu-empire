@@ -299,8 +299,13 @@ function Inputs.Toggle(props: any?): any
 	Base.stroke(knob, C.ink, 1, 0.8)
 	knob.Parent = track
 
-	local mark = Base.text("", "micro", { align = "center" })
-	mark.Size = UDim2.fromScale(1, 1)
+	-- drawn check mark (no glyph: the real engine's fonts are not guaranteed to have U+2713)
+	local markSize = math.max(8, math.floor(knobSize * 0.6))
+	local mark = Base.checkmark(C.greenDark, markSize)
+	mark.Name = "Mark"
+	mark.AnchorPoint = Vector2.new(0.5, 0.5)
+	mark.Position = UDim2.fromScale(0.5, 0.5)
+	mark.Visible = false
 	mark.Parent = knob
 
 	local label: TextLabel? = nil
@@ -336,8 +341,7 @@ function Inputs.Toggle(props: any?): any
 		local trackColor = if disabled then C.paperDeep elseif value then C.green else C.paperDeep
 		Tween.color(track, { BackgroundColor3 = trackColor })
 		trackStroke.Color = if value and not disabled then C.greenDark else C.paperEdge
-		mark.Text = if value then "✓" else ""
-		mark.TextColor3 = C.greenDark
+		mark.Visible = value == true
 		knob.BackgroundTransparency = if disabled then 0.3 else 0
 		if label then
 			label.TextColor3 = if disabled then C.inkFaint else C.ink
@@ -718,7 +722,7 @@ function Inputs.Stepper(props: any?): any
 		return true
 	end
 
-	minus = ButtonModule.Button({ icon = "−", variant = "secondary", sizeName = "sm", autoBusy = false, layoutOrder = 1, name = "Minus", parent = root, hint = p.hint and (p.hint .. ".Minus") or nil, onActivated = function()
+	minus = ButtonModule.Button({ icon = Theme.Glyph.minus, variant = "secondary", sizeName = "sm", autoBusy = false, layoutOrder = 1, name = "Minus", parent = root, hint = p.hint and (p.hint .. ".Minus") or nil, onActivated = function()
 		if suppressClick then
 			suppressClick = false
 			return
@@ -835,7 +839,7 @@ function Inputs.Dropdown(props: any?): any
 	current.Name = "Current"
 	current.Size = UDim2.new(1, -24, 1, 0)
 	current.Parent = field
-	local chevron = Base.text("▾", "title", { align = "right", color = C.inkMuted })
+	local chevron = Base.text(Theme.Glyph.chevronDown, "caption", { align = "right", color = C.inkMuted })
 	chevron.Name = "Chevron"
 	chevron.Size = UDim2.new(0, 20, 1, 0)
 	chevron.Position = UDim2.new(1, -20, 0, 0)
@@ -864,7 +868,7 @@ function Inputs.Dropdown(props: any?): any
 			current.Text = (if o.icon then o.icon .. "  " else "") .. tostring(o.text or o.id)
 			current.TextColor3 = if disabled then C.inkFaint else C.ink
 		else
-			current.Text = p.placeholder or "Choose…"
+			current.Text = p.placeholder or ("Choose" .. Theme.Glyph.ellipsis)
 			current.TextColor3 = C.inkFaint
 		end
 		field.BackgroundColor3 = if disabled then C.paperDark else C.paperLight
@@ -991,10 +995,13 @@ function Inputs.Dropdown(props: any?): any
 				d.Parent = row
 			end
 			if isSel then
-				local check = Base.text("✓", "bodyStrong", { align = "right", color = C.goldDark })
-				check.Size = UDim2.new(0, 20, 1, 0)
-				check.Position = UDim2.new(1, -20, 0, 0)
+				local check = Base.checkmark(C.goldDark, 14)
+				check.AnchorPoint = Vector2.new(1, 0.5)
+				check.Position = UDim2.new(1, -2, 0.5, 0)
 				check.ZIndex = Theme.Z.popup + 4
+				for _, leg in check:GetChildren() do
+					(leg :: GuiObject).ZIndex = Theme.Z.popup + 4
+				end
 				check.Parent = row
 				focusTarget = row
 			end

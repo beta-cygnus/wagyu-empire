@@ -132,7 +132,7 @@ local function spawnFloat(pos: Vector3, text: string, colorName: string, opts: {
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Enum.Font.GothamBlack
 	label.TextScaled = true
-	label.Text = text
+	label.Text = WorldCore.safeText(text, 40)
 	label.TextColor3 = WorldCore.color(colorName)
 	label.TextStrokeColor3 = WorldCore.color("sumi")
 	label.TextStrokeTransparency = if isHeart then 1 else 0.35
@@ -396,7 +396,7 @@ function Ambience.showBeacon(hintId: string, opts: { text: string?, color: Color
 		label.Font = Enum.Font.GothamBold
 		label.TextScaled = true
 		label.TextColor3 = WorldCore.color("sumi")
-		label.Text = string.sub(o.text :: string, 1, 24)
+		label.Text = WorldCore.safeText(o.text, 24)
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(0.3, 0)
 		corner.Parent = label
@@ -529,7 +529,7 @@ local function buildFestival(event: any)
 	label.TextColor3 = WorldCore.color("washi")
 	local icon = if type(event) == "table" and type(event.icon) == "string" then event.icon else "🏮"
 	local name = if type(event) == "table" and type(event.name) == "string" then event.name else "Market festival"
-	label.Text = icon .. " " .. name
+	label.Text = WorldCore.safeText(icon .. " " .. name, 32)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0.25, 0)
 	corner.Parent = label

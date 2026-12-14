@@ -663,4 +663,33 @@ function PlotSummary.decode(text: any): Summary?
 	return PlotSummary.normalize(value)
 end
 
+-- One row of the town board "Ranches of the Valley": "<rank>. <name> · <tier> ranch · <n> head[ 🌸<legacy>]".
+-- `tierNames[i]` is the name of reputation tier i (Config.ReputationTiers.list[i].name); tier is clamped into
+-- that list and an empty list falls back to "Tier <n>". The word "ranch" after the tier name keeps the first
+-- tier ("Unknown ranch") from reading as a missing value. Only plain characters and one plain emoji (U+1F338,
+-- no variation selector) so every glyph renders on the real engine. Never throws.
+function PlotSummary.boardRow(rank: any, name: any, tier: any, cows: any, legacy: any, tierNames: { string }?): string
+	-- finite integer in [lo, hi] (NaN / non-numbers -> fallback) so %d never sees NaN or infinity
+	local function int(x: any, lo: number, hi: number, fallback: number): number
+		local v = tonumber(x)
+		if v == nil or v ~= v then
+			return fallback
+		end
+		return math.clamp(math.floor(v), lo, hi)
+	end
+	local r = int(rank, 1, 999, 1)
+	local n = if type(name) == "string" and name ~= "" then name else "Rancher"
+	local names = tierNames or {}
+	local tierName: string
+	if #names > 0 then
+		tierName = names[int(tier, 1, #names, 1)]
+	else
+		tierName = "Tier " .. tostring(int(tier, 1, 99, 1))
+	end
+	local c = int(cows, 0, 1e9, 0)
+	local l = int(legacy, 0, 1e9, 0)
+	local legacyText = if l > 0 then string.format(" 🌸%d", l) else ""
+	return string.format("%d. %s · %s ranch · %d head%s", r, n, tierName, c, legacyText)
+end
+
 return PlotSummary

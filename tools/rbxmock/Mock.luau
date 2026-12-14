@@ -370,9 +370,15 @@ function World:advance(seconds, dt)
 	end
 end
 
-function World:shutdown()
-	for _, p in ipairs(table.clone(self.players)) do
-		Players.remove(self, p)
+-- opts.keepPlayers = true (E4): like a Roblox server shutdown, the BindToClose callbacks start while the
+-- players are still connected (Players:GetPlayers() still lists them, remotes still reach their clients);
+-- the players are removed once the callbacks finished (or 30 s passed). Default: players are removed first.
+function World:shutdown(opts)
+	local keepPlayers = type(opts) == "table" and opts.keepPlayers == true
+	if not keepPlayers then
+		for _, p in ipairs(table.clone(self.players)) do
+			Players.remove(self, p)
+		end
 	end
 	self:flush()
 	local pending = 0
@@ -391,6 +397,12 @@ function World:shutdown()
 	while pending > 0 and t < 30 do
 		self:step(0.1)
 		t = t + 0.1
+	end
+	if keepPlayers then
+		for _, p in ipairs(table.clone(self.players)) do
+			Players.remove(self, p)
+		end
+		self:flush()
 	end
 	return pending == 0
 end

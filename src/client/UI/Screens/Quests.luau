@@ -212,7 +212,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local out = if okDesc and type(text) == "string" and text ~= "" then text else "Reward"
 		local okYen, yen = pcall(Rewards.yenValue, state, scaled, config)
 		if okYen and type(yen) == "number" and yen >= 1 then
-			out ..= `  (≈ {app.Format.yen(yen)} now)`
+			out ..= `  (about {app.Format.yen(yen)} now)`
 		end
 		if mult > 1.0001 then
 			out ..= `  · +{app.Format.percent(mult - 1, 1)} bonus`
@@ -283,7 +283,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 	---------------------------------------------------------------------------------------------- layout
 	local tabs = Kit.Tabs({
 		items = {
-			{ id = "tutorial", text = "Story", icon = "🧭", hint = "Quests.TutorialTab" },
+			{ id = "tutorial", text = "Story", icon = "📖", hint = "Quests.TutorialTab" },
 			{ id = "side", text = "Side quests", icon = "📋" },
 			{ id = "daily", text = "Daily", icon = "📅", hint = "Quests.DailyTab" },
 		},
@@ -376,7 +376,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			})
 			row.showMe = Kit.Button({
 				text = "Show me",
-				icon = "🧭",
+				icon = "📖",
 				variant = "secondary",
 				sizeName = "sm",
 				hint = "Quests.ShowMe",
@@ -389,7 +389,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			})
 			row.guide = Kit.Button({
 				text = "Hide guide",
-				icon = "👁️",
+				icon = "👀",
 				variant = "ghost",
 				sizeName = "sm",
 				hint = "Quests.Guide",
@@ -474,7 +474,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			row.bar.setValue(item.value)
 			row.bar.setText(item.text)
 		else
-			local prefix = if item.status == "done" then "✅ " elseif item.status == "current" then "▶️ " else "▫️ "
+			local prefix = if item.status == "done" then "✅ " elseif item.status == "current" then "👉 " else "⬜ "
 			row.label.setText(prefix .. item.title)
 			row.label.setStyle(
 				if item.status == "current" then "bodyStrong" else "body",
@@ -498,7 +498,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			current.isLast = currentIndex >= #tutorialQuests
 			current.title = if quest then quest.title else entry.questId
 			current.desc = if quest then quest.desc else ""
-			current.icon = if quest then quest.icon else "🧭"
+			current.icon = if quest then quest.icon else "📖"
 			current.progress = num(entry.progress)
 			current.target = num(entry.target)
 			current.ready = entry.ready == true
@@ -794,7 +794,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			end
 		end
 		if item.claimed then
-			setStatus(row, "Claimed ✓", "success")
+			setStatus(row, "✅ Claimed", "success")
 		elseif item.ready then
 			setStatus(row, "Ready!", "success")
 		else

@@ -350,6 +350,9 @@ Prestige.commands = {
 
 -- System hooks -----------------------------------------------------------------------------------------
 
+local COUNT_MAX = 1e6 -- completed resets ceiling for a loaded save (one reset per minute for years)
+local NUM_MAX = 1e18 -- display-only lifetime numbers (history, best) stay JSON-safe
+
 local function num(x: any, default: number): number
 	if Util.isFiniteNumber(x) then
 		return x
@@ -364,8 +367,9 @@ function Prestige.init(state: State, ctx: Ctx)
 	end
 	local s = state.prestige
 	s.earned = math.clamp(math.floor(num(s.earned, 0)), 0, c.POINTS_CAP)
-	s.count = math.max(math.floor(num(s.count, 0)), 0)
-	s.runStartedAt = num(s.runStartedAt, 0)
+	-- A loaded save is untrusted (verifier round C): every lifetime number is clamped to a sane range.
+	s.count = math.clamp(math.floor(num(s.count, 0)), 0, COUNT_MAX)
+	s.runStartedAt = math.max(num(s.runStartedAt, 0), 0)
 	if s.runStartedAt <= 0 and Util.isFiniteNumber(ctx.now) then
 		s.runStartedAt = ctx.now
 	end
@@ -386,6 +390,22 @@ function Prestige.init(state: State, ctx: Ctx)
 			end
 		end
 	end
+	-- Repair the tree order: a perk whose prerequisites are not held (corrupted save) is dropped and its
+	-- LP refunded through the recomputed `spent`. Repeat until stable (drops can cascade down a branch).
+	local changed = true
+	while changed do
+		changed = false
+		for _, id in Util.sortedKeys(perks) do
+			for _, req in c.byId[id].requires do
+				if (perks[req.id] or 0) < req.rank then
+					spent -= Prestige.perkTotalCost(c.byId[id], perks[id])
+					perks[id] = nil
+					changed = true
+					break
+				end
+			end
+		end
+	end
 	s.perks = perks
 	if spent > s.earned then
 		-- A save that spent more than it earned (config change / corruption): refund by clearing the tree.
@@ -400,13 +420,13 @@ function Prestige.init(state: State, ctx: Ctx)
 		for _, h in ipairs(s.history) do
 			if type(h) == "table" then
 				table.insert(history, {
-					n = math.floor(num(h.n, #history + 1)),
-					at = num(h.at, 0),
-					seconds = math.max(num(h.seconds, 0), 0),
-					earnings = math.max(num(h.earnings, 0), 0),
-					points = math.max(num(h.points, 0), 0),
+					n = math.clamp(math.floor(num(h.n, #history + 1)), 0, COUNT_MAX),
+					at = math.max(num(h.at, 0), 0),
+					seconds = math.clamp(num(h.seconds, 0), 0, NUM_MAX),
+					earnings = math.clamp(num(h.earnings, 0), 0, NUM_MAX),
+					points = math.clamp(math.floor(num(h.points, 0)), 0, c.POINTS_CAP),
 					tier = math.clamp(math.floor(num(h.tier, 1)), 1, 6),
-					rep = math.max(num(h.rep, 0), 0),
+					rep = math.clamp(num(h.rep, 0), 0, NUM_MAX),
 				})
 			end
 		end
@@ -417,9 +437,9 @@ function Prestige.init(state: State, ctx: Ctx)
 	s.history = history
 	local best = if type(s.best) == "table" then s.best else {}
 	s.best = {
-		points = math.max(num(best.points, 0), 0),
-		earnings = math.max(num(best.earnings, 0), 0),
-		seconds = math.max(num(best.seconds, 0), 0),
+		points = math.clamp(math.floor(num(best.points, 0)), 0, c.POINTS_CAP),
+		earnings = math.clamp(num(best.earnings, 0), 0, NUM_MAX),
+		seconds = math.clamp(num(best.seconds, 0), 0, NUM_MAX),
 	}
 	grantPerkFlags(state, s :: PrestigeState, ctx)
 	grantLegacyFlags(state, s :: PrestigeState, ctx)

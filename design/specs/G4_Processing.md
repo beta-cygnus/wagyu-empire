@@ -31,19 +31,21 @@ kgMin, kgMax, maxLines, payMult, patience, rep, weight, icon, desc }`:
 ```lua
 inventory = {
   lots  = { ["<cutId>:<q>"] = kg },          -- q 1..5, kg >= 0.001, 3 decimals
-  racks = { [rackId] = { id, cutId, quality, startKg, kg, progress } },   -- progress 0..1; rackId "rk<n>"
+  racks = { [rackId] = { id, cutId, quality, startKg, kg, progress, pedigree? } },   -- progress 0..1; rackId "rk<n>"
+  pedigree = { ["<cutId>:<q>"] = mult },     -- kg-weighted Market.pedigreeMult of the lot (absent = 1; 0.5..200)
 }
 processing = {
   jobs   = { [jobId] = Job },                -- jobId "pj<n>"
   order  = { jobId },                        -- queue order; first `slots` started jobs work
   output = { [lotKey] = kg },                -- finished cuts waiting for cold-storage space
+  outputPedigree = { [lotKey] = mult },      -- pedigree of the waiting output (absent = 1)
   auto   = { enabled = true, minBms = 0 },   -- player policy for auto-queue (survives prestige)
   autoTimer = number, seq = number,
   history = { { jobId, name, label, kg, storedKg, at } },   -- <= 10, oldest first
   till = number,                             -- fractional yen owed from partial-lot sales (0 <= till < 1)
 }
 Job = { id, seq, cow = { id, name, breedId, stars, sex, gen }, label, quality, bms, carcassKg,
-        work, progress, started, yields = { [cutId] = kg }, kg, auto }
+        work, progress, started, yields = { [cutId] = kg }, kg, auto, pedigree? }
 contracts = {
   offers = { [id] = Contract },              -- board; expiresIn counts down (sim seconds)
   active = { [id] = Contract },              -- accepted; remaining counts down. id == offer id "ct<n>"
@@ -52,7 +54,8 @@ contracts = {
   history = { { id, buyerId, ok, yen, rep, reason, at } },  -- <= 20; reason completed|expired|abandoned
 }
 Contract = { id, buyerId, lines = { { cutId, minQuality, kg, delivered } }, yen, rep, deadline,
-             expiresIn?, remaining?, acceptedAt? }      -- yen/rep = base, before rewardMult/streak
+             expiresIn?, remaining?, acceptedAt?, pedigreeKg? }   -- yen/rep = base, before rewardMult/streak;
+                                                         -- pedigreeKg = Σ kg × lot pedigree delivered
 retail = {
   menu = { [cutId] = { q = 0..5, empty = boolean } },   -- q 0 = best quality first (survives prestige)
   till = number,                             -- fractional yen not yet paid (< 1)
@@ -89,7 +92,22 @@ No serverCommands.
   `40 + carcassKg × 0.08`; progress += dt × `processing.speed` (min 0.1). `processing.slots` jobs work in
   parallel (1..8); queue max = slots + 3 (≤ 16). A job finishing mid-step hands its leftover time to the next
   waiting job. Yield per cut = `carcassKg × share × processing.yield` (0.1 kg). Finished cuts go to
-  Inventory at the job's quality; overflow waits in `output` and is flushed every step.
+  Inventory at the job's quality; overflow waits in `output` and is flushed every step. While 2000 kg or more
+  waits in `output`, finished jobs hold their slot instead of completing (output ≤ 2000 kg + one job).
+* **Pedigree** (G3 request, round C). A job stores `Market.pedigreeMult(cow)` (breed priceMult × star premium
+  1/3/10/30/65, clamped 0.5..200); its cuts carry it into `inventory.pedigree` (kg-weighted per lot), racks and
+  `outputPedigree`. Every sale multiplies by it: wholesale (SellCuts/SellAll/SellOutput, quoteLot, the grade
+  reveal `value`), aged racks (quoteRack), retail (pricePerKg) and contracts (payout and partial pay × the
+  kg-weighted pedigree delivered, `Contracts.pedigreeMult`). So butchering a 5-star animal pays ≈ ×1.25 its
+  auction value (GAME_FRAME §9) instead of a 1-star price; no auto-queue exemption for high stars is needed.
+* **Load bounds** (RT4, round C). Init clamps everything a save can carry: lots to 3 decimals and, at the first
+  derive/step after the load (modifiers are not ready during init), trims storage to `capacityKg` (racks over
+  capacity first, then the largest lots first); racks ≤ 12 and startKg ≤ 40 × 3; jobs ≤ 16, carcassKg ≤ 650,
+  each yield ≤ carcassKg × share × 1.5 (+0.1), kg = Σ yields, work recomputed when off by > 0.5; output ≤
+  2000 + 650 × 1.5 kg (largest lots trimmed first); contract lines ≤ buyer maxLines, line kg ≤ kgMax × 4 ×
+  1.6, rep / deadline ≤ the generator's maximum for the buyer, yen ≤ config wholesale of the lines (no index,
+  mods or saturation) × payMult × 1.3 × 20; remaining ≤ deadline, expiresIn ≤ 600, timers ≤ their interval;
+  an id both offered and accepted stays only accepted; active ≤ 8, offers ≤ 4; pedigree values 0.5..200.
 * **Auto-queue** every 2 s when `auto.process > 0`, `auto.enabled`, `sys.processing`, output empty: finished,
   unlocked, non-`keep` cows in id order, and (if `minBms > 0`) `Grading.estimate(...).bmsMax >= minBms`.
 * **Cold storage.** Capacity `inventory.capacityKg` (flat, base 600) counts lots **and** racks.
@@ -131,7 +149,9 @@ No serverCommands.
 
 ```lua
 Inventory.key(cutId, quality): string          Inventory.parseKey(key): (string?, number?)
-Inventory.add(state, cutId, quality, kg, ctx?): number      -- kg stored (capacity-limited; 0 if invalid)
+Inventory.add(state, cutId, quality, kg, ctx?, pedigree?): number  -- kg stored (capacity-limited; 0 if invalid)
+Inventory.pedigree(state, cutId, quality): number   Inventory.clampPedigree(x): number   -- round C
+Inventory.enforceCapacity(state): number   -- kg trimmed; runs once after each load
 Inventory.remove(state, cutId, quality, kg): boolean        -- exact or nothing
 Inventory.amount(state, cutId, quality): number   Inventory.cutTotal(state, cutId): number
 Inventory.lotsKg(state) / racksKg(state) / totalKg(state) / capacityKg(state) / freeKg(state): number
@@ -146,6 +166,7 @@ Processing.canSend(state, cowId): (boolean, errCode?)        -- for UI enable/di
 Processing.quoteLot(state, cutId, quality, ctx): number      Processing.quoteRack(state, rack, ctx): number
 Contracts.slots / rewardMult / refillSeconds (state): number  Contracts.streakMult(state, buyerId): number
 Contracts.payout(state, contract): (yen, rep)   Contracts.bestQuality(state): number (0..5, from run stats)
+Contracts.pedigreeMult(contract): number   -- kg-weighted pedigree delivered so far (1 before any delivery)
 Contracts.deliverableKg(state, contract): number   Contracts.unlockedBuyers(state, ctx): {Buyer}
 Retail.menuSlots / salesRate / priceMult / stageScale (state): number   Retail.variety(n, ctx?): number
 Retail.pricePerKg(state, cutId, quality, ctx): number   Retail.itemRate(state, cutId, stocked, ctx): number

@@ -468,4 +468,44 @@ return function(T: TestKit.T)
 			T.expect(found.stars).toBeGreaterThanOrEqual(1)
 		end)
 	end)
+
+	-- Round C (STUDIO defect class "a value that reads as missing"): the valley board said "Name · Unknown ·
+	-- 0 head" for every new rancher. boardRow names the tier as a reputation ("Unknown ranch") and never throws.
+	T.describe("PlotSummary.boardRow", function()
+		local NAMES = { "Unknown", "Local", "Regional", "National", "International", "Legendary" }
+
+		T.it("labels the first tier as a ranch reputation, not a bare 'Unknown'", function()
+			local row = PlotSummary.boardRow(1, "Hana", 1, 0, 0, NAMES)
+			T.expect(row).toBe("1. Hana · Unknown ranch · 0 head")
+		end)
+
+		T.it("shows legacy with a plain emoji and every tier from the config list", function()
+			T.expect(PlotSummary.boardRow(3, "Kenji", 6, 42, 2, NAMES)).toBe("3. Kenji · Legendary ranch · 42 head 🌸2")
+			T.expect(PlotSummary.boardRow(2, "Aiko", 3, 7, 0, NAMES)).toBe("2. Aiko · Regional ranch · 7 head")
+		end)
+
+		T.it("clamps out-of-range and garbage numbers instead of throwing", function()
+			T.expect(PlotSummary.boardRow(0 / 0, "X", 0 / 0, math.huge, -5, NAMES)).toBe("1. X · Unknown ranch · 1000000000 head")
+			T.expect(PlotSummary.boardRow(1, "X", 99, -3, 0 / 0, NAMES)).toBe("1. X · Legendary ranch · 0 head")
+			T.expect(PlotSummary.boardRow("2", nil, "x", "3", nil, NAMES)).toBe("2. Rancher · Unknown ranch · 3 head")
+		end)
+
+		T.it("falls back to 'Tier n' without a name list", function()
+			T.expect(PlotSummary.boardRow(1, "X", 4, 1, 0, nil)).toBe("1. X · Tier 4 ranch · 1 head")
+			T.expect(PlotSummary.boardRow(1, "X", 2, 1, 0, {})).toBe("1. X · Tier 2 ranch · 1 head")
+		end)
+
+		T.it("uses the real reputation tier names and only renderable characters", function()
+			local Config = require("../../src/shared/Config/Config") :: any
+			local names = {}
+			for i, def in Config.ReputationTiers.list do
+				names[i] = def.name
+			end
+			local row = PlotSummary.boardRow(8, "LongDisplayName12345", 1, 120, 12, names)
+			T.expect(string.find(row, names[1] .. " ranch", 1, true)).never.toBeNil()
+			-- no variation selector (U+FE0F) or zero-width joiner (U+200D) anywhere in a row
+			T.expect(string.find(row, "\u{FE0F}", 1, true)).toBeNil()
+			T.expect(string.find(row, "\u{200D}", 1, true)).toBeNil()
+		end)
+	end)
 end

@@ -167,7 +167,7 @@ function Screen.build(app: any): any
 				Kit.Label({
 					parent = content,
 					layoutOrder = 3,
-					text = `💪 {breed.strength}{if sig then " (" .. sig.icon .. " " .. sig.name .. ")" else ""}\n⚠️ {breed.flaw}{if weak then " (" .. weak.icon .. " " .. weak.name .. ")" else ""}`,
+					text = `💪 {breed.strength}{if sig then " (" .. sig.icon .. " " .. sig.name .. ")" else ""}\n⚠ {breed.flaw}{if weak then " (" .. weak.icon .. " " .. weak.name .. ")" else ""}`,
 					style = "caption",
 					color = Theme.Color.inkSoft,
 					autoSize = "y",
@@ -229,7 +229,7 @@ function Screen.build(app: any): any
 		local pills = Kit.create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24), LayoutOrder = 2 })
 		Kit.list(pills, "horizontal", Theme.Space.xs, "start", "center")
 		local gradePill = Kit.Pill({ parent = pills, layoutOrder = 1, text = "", small = true })
-		local ownedPill = Kit.Pill({ parent = pills, layoutOrder = 2, text = "Raised", icon = "✓", small = true, tone = "success" })
+		local ownedPill = Kit.Pill({ parent = pills, layoutOrder = 2, text = "Raised", icon = "✅", small = true, tone = "success" })
 		pills.Parent = card.content
 		local detail = Kit.Label({ parent = card, layoutOrder = 3, text = "", style = "micro", color = Theme.Color.inkMuted, autoSize = "y", wrap = true })
 		local row: any = { instance = card.instance, card = card, stars = stars, gradePill = gradePill, ownedPill = ownedPill, detail = detail }
@@ -341,7 +341,7 @@ function Screen.build(app: any): any
 		row.reward.setText("Reward: " .. Rewards.describe(m.reward, Config))
 		if claimed then
 			row.claim.setText("Claimed")
-			row.claim.setIcon("✓")
+			row.claim.setIcon("✅")
 			row.claim.setVariant("secondary")
 			row.claim.setDisabled(true, "Already claimed.")
 			row.claim.setHighlight(false)

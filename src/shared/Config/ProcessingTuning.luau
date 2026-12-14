@@ -25,6 +25,10 @@ local PROCESSING = {
 	-- fractional-yen till (floor), and slices below MIN_PARTIAL_SELL_KG are refused unless they empty the lot.
 	MIN_PARTIAL_SELL_KG = 0.1,
 	PRICE_REF_KG = 1000,
+	-- Load-time bound of a queued carcass (heaviest legitimate carcass is ~520 kg). A job's yields are clamped
+	-- to carcassKg × share × MAX_YIELD per cut, and the waiting output to OUTPUT_BLOCK_KG + one maximal job
+	-- (jobs do not finish while OUTPUT_BLOCK_KG or more waits, so play never exceeds that bound).
+	MAX_CARCASS_KG = 650,
 }
 
 -- Cold storage (Systems/Inventory) ---------------------------------------------------------------------
@@ -33,6 +37,11 @@ local INVENTORY = {
 	MAX_CAPACITY_KG = 1e7,
 	KG_EPSILON = 0.001, -- lots below this are deleted
 	KG_DECIMALS = 3, -- lot amounts are stored to the gram
+	-- Pedigree (requested by G3): meat from a carcass keeps Market.pedigreeMult(cow) = breed priceMult × star
+	-- premium, so a 5-star animal's cuts are worth ~×1.25 its auction value (GAME_FRAME §9) instead of a
+	-- 1-star price. Stored per lot as a kg-weighted average (inventory.pedigree), clamped to this range.
+	PEDIGREE_MIN = 0.5,
+	PEDIGREE_MAX = 200, -- highest legitimate product is 2.6 × 65 = 169
 }
 
 -- Dry-aging racks (Systems/Inventory, sold by Processing.SellAged) ------------------------------------
@@ -44,6 +53,7 @@ local AGING: {
 	MAX_RACKS: number,
 	RACK_MIN_KG: number,
 	RACK_MAX_KG: number,
+	MAX_RACK_KG_MULT: number,
 	unlock: Requirement,
 } = {
 	FULL_SECONDS = 1200, -- seconds at aging.speed 1 to reach full maturity (progress 0 → 1)
@@ -53,6 +63,7 @@ local AGING: {
 	MAX_RACKS = 12,
 	RACK_MIN_KG = 1,
 	RACK_MAX_KG = 40, -- per rack, × Mods "aging.rackKg" (mult, base 1)
+	MAX_RACK_KG_MULT = 3, -- load-time bound of aging.rackKg (G5 contributes up to ×1.5)
 	unlock = { run = { ["facility.cold_storage"] = 1 } }, -- the racks live in the Cold Storage building
 }
 
@@ -80,6 +91,11 @@ local CONTRACTS = {
 	AUTO_INTERVAL = 3, -- seconds between auto-deliveries (auto.deliver > 0)
 	UNLOCK_CHECK_SECONDS = 1, -- buyer unlock checks in step
 	HISTORY_MAX = 20,
+	-- Load-time ceiling of a stored offer/contract reward: the config wholesale value of its lines (base price,
+	-- cut and quality multipliers, no market index, mods or saturation) × the buyer's premium × the largest
+	-- contracts.quality boost × this slack. A stored
+	-- reward above the ceiling is lowered to it (RT4: a corrupted 1e12 reward was paid).
+	LOAD_YEN_SLACK = 20, -- covers index × events (≤ ~2.4) × market.sellPrice × market.cutPrice (≤ ~5 late game)
 }
 
 -- Retail shop / steakhouse (Systems/Retail) ---------------------------------------------------------------

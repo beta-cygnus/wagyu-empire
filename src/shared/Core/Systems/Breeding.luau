@@ -98,6 +98,9 @@ export type BreedingState = {
 
 local Breeding: any = { name = "Breeding" }
 
+-- Highest generation number a loaded save may carry (one generation per gestation; far beyond any real ranch).
+local GEN_MAX = 9999
+
 ----------------------------------------------------------------------------------------------------
 -- helpers
 ----------------------------------------------------------------------------------------------------
@@ -519,80 +522,144 @@ function Breeding.init(state: any, ctx: any)
 		b.nextRefreshAt = ctx.now + T.CATALOGUE_REFRESH_SECONDS
 	end
 
-	-- Sanitize persisted entities (old / corrupted saves).
+	-- Sanitize persisted entities (old / corrupted saves). Nothing loaded is trusted beyond what the game itself
+	-- can produce: genes are clamped 0..100, stars / prices are recomputed from the genes, counts and odds are
+	-- clamped to their caps, unknown breeds are dropped, and a record duplicated under a second key (same inner
+	-- id, or a second job on the same dam) is dropped instead of becoming a second straw lot / pregnancy.
+	-- Keys are visited in sorted order so the same save always repairs to the same state.
+	local function cleanName(v: any, fallback: string): string
+		return if type(v) == "string" and #v > 0 and #v <= 40 then v else fallback
+	end
+	local function cleanGen(v: any, fallback: number): number
+		return if isFinite(v) then math.clamp(math.floor(v), 0, GEN_MAX) else fallback
+	end
+	local function cleanSource(v: any): string
+		return if v == "catalogue" or v == "reward" or v == "own" then v else "catalogue"
+	end
+	-- true when a record stored under `key` carries the inner id of another record (a duplicated entry).
+	local function isDuplicate(dict: { [string]: any }, key: string, inner: any, seen: { [string]: boolean }): boolean
+		return type(inner) == "string" and inner ~= key and (dict[inner] ~= nil or seen[inner] == true)
+	end
+
+	local seenLots: { [string]: boolean } = {}
 	for _, id in Util.sortedKeys(b.straws) do
 		local lot = b.straws[id]
-		if type(lot) ~= "table" or type(lot.breedId) ~= "string" or not Genetics.isGenes(lot.genes)
-			or not isFinite(lot.uses) or lot.uses < 1 then
+		if type(lot) ~= "table" or breedOf(ctx, lot.breedId) == nil or not Genetics.isGenes(lot.genes)
+			or not isFinite(lot.uses) or lot.uses < 1 or isDuplicate(b.straws, id, lot.id, seenLots) then
 			b.straws[id] = nil
 		else
+			seenLots[id] = true
 			lot.id = id
 			lot.uses = math.clamp(math.floor(lot.uses), 1, T.STRAW_MAX_USES)
 			lot.genes = Genetics.sanitize(lot.genes)
-			if type(lot.name) ~= "string" then
-				lot.name = "Sire"
-			end
-			if not isFinite(lot.gen) then
-				lot.gen = 0
-			end
-			if not isFinite(lot.stars) then
-				lot.stars = Genetics.stars(lot.genes, T)
-			end
-			if type(lot.source) ~= "string" then
-				lot.source = "catalogue"
-			end
+			lot.stars = Genetics.stars(lot.genes, T)
+			lot.name = cleanName(lot.name, "Sire")
+			lot.gen = cleanGen(lot.gen, 0)
+			lot.source = cleanSource(lot.source)
 			if not isFinite(lot.acquiredAt) then
 				lot.acquiredAt = ctx.now
 			end
 		end
 	end
+
+	-- Catalogue offers: rebuilt field by field; the price shown is the server's own list price for the genes.
+	local offers: { SireOffer } = {}
+	local seenOffers: { [string]: boolean } = {}
+	for _, offer in b.catalogue :: { any } do
+		if #offers >= T.CATALOGUE_SIZE then
+			break
+		end
+		if type(offer) == "table" and type(offer.id) == "string" and #offer.id > 0 and #offer.id <= 64
+			and not seenOffers[offer.id] and breedOf(ctx, offer.breedId) ~= nil and Genetics.isGenes(offer.genes)
+			and isFinite(offer.uses) then
+			seenOffers[offer.id] = true
+			local genes = Genetics.sanitize(offer.genes)
+			local uses = math.clamp(math.floor(offer.uses), T.CATALOGUE_USES.min, T.CATALOGUE_USES.max)
+			table.insert(offers, {
+				id = offer.id,
+				breedId = offer.breedId,
+				name = cleanName(offer.name, "Sire"),
+				genes = genes,
+				stars = Genetics.stars(genes, T),
+				score = Genetics.score(genes, T),
+				uses = uses,
+				price = Breeding.strawPrice(ctx.config, offer.breedId, genes, uses),
+			})
+		end
+	end
+	b.catalogue = offers
+
+	local damsTaken: { [string]: boolean } = {}
+	local seenJobs: { [string]: boolean } = {}
 	for _, id in Util.sortedKeys(b.jobs) do
 		local job = b.jobs[id]
-		local valid = type(job) == "table" and type(job.damId) == "string" and type(job.breedId) == "string"
+		local valid = type(job) == "table" and type(job.damId) == "string" and breedOf(ctx, job.breedId) ~= nil
 			and Genetics.isGenes(job.damGenes) and type(job.sire) == "table" and Genetics.isGenes(job.sire.genes)
-			and isFinite(job.progress) and isFinite(job.seconds) and job.seconds > 0
+			and type(job.sire.breedId) == "string" and isFinite(job.progress)
+			and not damsTaken[job.damId] and not isDuplicate(b.jobs, id, job.id, seenJobs)
+		-- The dam must still be in the herd, free or already carrying this pregnancy (a dam cannot be sold or
+		-- processed while "pregnant", so a missing or otherwise-busy dam means the save is inconsistent).
+		local dam = if valid then Herd.getCow(state, job.damId) else nil
+		if valid and (dam == nil or (dam.lock ~= nil and dam.lock ~= "pregnant")) then
+			valid = false
+		end
 		if not valid then
-			if type(job) == "table" and type(job.damId) == "string" then
+			if type(job) == "table" and type(job.damId) == "string" and not damsTaken[job.damId] then
 				unlockDam(state, job.damId)
 			end
 			b.jobs[id] = nil
 		else
+			seenJobs[id] = true
+			damsTaken[job.damId] = true
+			Herd.setLock(state, job.damId, "pregnant")
 			job.id = id
 			job.progress = math.clamp(job.progress, 0, 1)
-			if not isFinite(job.mutationChance) then
-				job.mutationChance = T.MUTATION_BASE_CHANCE
+			-- Gestation length always comes from config (a shortened stored length must not speed a birth up).
+			job.seconds = Breeding.gestationSeconds(ctx.config, job.breedId)
+			job.mutationChance = Genetics.clampChance(
+				if isFinite(job.mutationChance) then job.mutationChance else T.MUTATION_BASE_CHANCE,
+				T
+			)
+			job.bonus = math.clamp(if isFinite(job.bonus) then job.bonus else 0, 0, T.JOB_BONUS_MAX)
+			job.damGenes = Genetics.sanitize(job.damGenes)
+			job.sire.genes = Genetics.sanitize(job.sire.genes)
+			job.sire.stars = Genetics.stars(job.sire.genes, T)
+			job.damGen = cleanGen(job.damGen, 0)
+			job.sire.gen = cleanGen(job.sire.gen, 0)
+			job.sire.name = cleanName(job.sire.name, "Sire")
+			job.sire.source = cleanSource(job.sire.source)
+			if type(job.sire.lotId) ~= "string" then
+				job.sire.lotId = ""
 			end
-			if not isFinite(job.bonus) then
-				job.bonus = 0
-			end
-			if not isFinite(job.damGen) then
-				job.damGen = 0
-			end
-			if not isFinite(job.sire.gen) then
-				job.sire.gen = 0
-			end
-			if type(job.sire.name) ~= "string" then
-				job.sire.name = "Sire"
-			end
-			if type(job.damName) ~= "string" then
-				job.damName = "Dam"
+			job.damName = cleanName(job.damName, "Dam")
+			if job.waiting ~= nil and job.waiting ~= true then
+				job.waiting = nil
 			end
 		end
 	end
+
+	local seenCalves: { [string]: boolean } = {}
 	for _, id in Util.sortedKeys(b.nursery) do
 		local c = b.nursery[id]
-		if type(c) ~= "table" or type(c.breedId) ~= "string" or not Genetics.isGenes(c.genes) then
+		if type(c) ~= "table" or breedOf(ctx, c.breedId) == nil or not Genetics.isGenes(c.genes)
+			or isDuplicate(b.nursery, id, c.id, seenCalves) then
 			b.nursery[id] = nil
 		else
+			seenCalves[id] = true
 			c.id = id
+			c.genes = Genetics.sanitize(c.genes)
+			c.stars = Genetics.stars(c.genes, T)
 			if c.sex ~= "F" and c.sex ~= "M" then
 				c.sex = "F"
 			end
-			if not isFinite(c.gen) then
-				c.gen = 1
+			c.gen = cleanGen(c.gen, 1)
+			c.sireName = cleanName(c.sireName, "Sire")
+			c.damName = cleanName(c.damName, "Dam")
+			if c.mutation ~= nil and type(c.mutation) ~= "string" then
+				c.mutation = nil
 			end
-			if not isFinite(c.stars) then
-				c.stars = Genetics.stars(c.genes, T)
+			if not isFinite(c.bornAt) then
+				c.bornAt = ctx.now
 			end
 		end
 	end

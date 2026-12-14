@@ -310,5 +310,94 @@ return function(T: TestKit.T)
 			Collection.init(game.state, ctx)
 			T.expect(game.state.collection).toEqual(snapshot)
 		end)
+
+		-- Round C: corrupted claim ledgers fail closed, out-of-range records are clamped (RT4 / verifier (a), (b)).
+		local FIVE = { "mizuho_black", "hillside_brown", "riverbend_polled", "kasumi_red", "kurogane" }
+
+		T.it("a claimed milestone recorded with any value (1, 'true', false, NaN) stays claimed after load", function()
+			for _, bad in { 1, "true", false, 0 / 0, {} } do
+				local game = Helpers.newGame({ seed = 21 })
+				local ctx = makeCtx(game)
+				for _, id in FIVE do
+					sell(game, ctx, id, 2, grade("B3", 3, 4, "B"))
+				end
+				local ok = game:cmd("Collection.ClaimMilestone", { milestoneId = "discover_5" })
+				T.expect(ok).toBe(true)
+				game.state.collection.claimed.discover_5 = bad
+				game.state.collection.claimed.not_a_milestone = 1
+				Collection.init(game.state, ctx)
+				T.expect(game.state.collection.claimed.discover_5).toBe(true)
+				T.expect(game.state.collection.claimed.not_a_milestone).toBeNil()
+				local yen = game.state.wallet.yen
+				local again, code = game:cmd("Collection.ClaimMilestone", { milestoneId = "discover_5" })
+				T.expect(again).toBe(false)
+				T.expect(code).toBe("Invalid")
+				T.expect(game.state.wallet.yen).toBe(yen)
+			end
+		end)
+
+		T.it("an unreadable claim ledger marks every milestone already complete as claimed", function()
+			for _, broken in { "ledger", "slice" } do
+				local game = Helpers.newGame({ seed = 22 })
+				local ctx = makeCtx(game)
+				for _, id in FIVE do
+					sell(game, ctx, id, 2, grade("B3", 3, 4, "B"))
+				end
+				if broken == "ledger" then
+					game.state.collection.claimed = "garbage"
+				else
+					-- whole slice corrupted: the entries are rebuilt from herd and unlocks, the ledger fails closed
+					game.state.collection = 12345
+				end
+				Collection.init(game.state, ctx)
+				local c = game.state.collection
+				T.expect(type(c.claimed)).toBe("table")
+				for _, m in game.sim.config.BreedingTuning.list do
+					if Collection.isReady(game.state, game.sim.config, m) then
+						T.expect(c.claimed[m.id]).toBe(true)
+						local ok = game:cmd("Collection.ClaimMilestone", { milestoneId = m.id })
+						T.expect(ok).toBe(false)
+					end
+				end
+				if broken == "ledger" then
+					T.expect(c.claimed.discover_5).toBe(true)
+					T.expect(c.claimed.own_3).toBe(true)
+				end
+			end
+		end)
+
+		T.it("a brand-new player (no collection slice) starts with an empty ledger", function()
+			local game = Helpers.newGame({ seed = 23 })
+			local ctx = makeCtx(game)
+			game.state.collection = nil
+			Collection.init(game.state, ctx)
+			T.expect(next(game.state.collection.claimed)).toBeNil()
+		end)
+
+		T.it("out-of-range entry records are clamped to what the game can produce", function()
+			local game = Helpers.newGame({ seed = 24 })
+			local ctx = makeCtx(game)
+			local e: any = game.state.collection.breeds.mizuho_black
+			e.bestStars = 99
+			e.bestQuality = 1e9
+			e.bestBms = -5
+			e.bestRank = 1e12
+			e.sold = -3
+			e.bred = 2.5
+			e.bestGenes = { marbling = 1e308, growth = -50, frame = 50, temperament = 50, vitality = 50 }
+			e.bestScore = 1e12
+			e.bestGrade = string.rep("A", 200)
+			Collection.init(game.state, ctx)
+			T.expect(e.bestStars).toBe(5)
+			T.expect(e.bestQuality).toBe(5)
+			T.expect(e.bestBms).toBe(0)
+			T.expect(e.bestRank).toBeLessThanOrEqual(5123)
+			T.expect(e.sold).toBe(0)
+			T.expect(e.bred).toBe(2)
+			T.expect(e.bestGenes.marbling).toBe(100)
+			T.expect(e.bestGenes.growth).toBe(0)
+			T.expect(e.bestScore).toBeLessThanOrEqual(100)
+			T.expect(e.bestGrade).toBeNil()
+		end)
 	end)
 end

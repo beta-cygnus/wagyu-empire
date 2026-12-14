@@ -299,6 +299,91 @@ return function(T: TestKit.T)
 			T.expect(stored(w).schema).toBe(2)
 			T.expect(stored(w).data.future).toBe(true)
 		end)
+
+		T.it("maxDataVersion refuses a save from a newer game build without locking or writing it", function()
+			local w = newWorld()
+			local future = makeState(777)
+			future.v = 2
+			future.newField = { kept = true }
+			w.store:poke(KEY, { schema = 1, session = nil, savedAt = w.now - 100, seq = 9, data = future })
+			local srv: any = { logs = {} }
+			srv.ds = DataService.new({
+				store = w.store,
+				clock = function(): number
+					return w.now
+				end,
+				sleep = function(s: number)
+					w.now += s
+				end,
+				random = function(): number
+					return 0.5
+				end,
+				sessionId = "OLD",
+				log = function(level: string, message: string)
+					table.insert(srv.logs, level .. ": " .. message)
+				end,
+				maxDataVersion = 1,
+			})
+			local writesBefore = #w.store.writes
+			local ok, code = srv.ds:load(UID)
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("SchemaTooNew")
+			T.expect(#w.store.writes).toBe(writesBefore) -- nothing written, not even the lock
+			T.expect(stored(w).session).toBe(nil)
+			T.expect(stored(w).seq).toBe(9)
+			T.expect(stored(w).data.v).toBe(2)
+			T.expect(stored(w).data.newField.kept).toBe(true)
+			T.expect(srv.ds:isLoaded(UID)).toBe(false)
+		end)
+
+		T.it("maxDataVersion admits current and older saves and ignores an unreadable version", function()
+			for _, v in { 1, 0, "garbage", -3 } do
+				local w = newWorld()
+				local st = makeState(500)
+				st.v = v
+				w.store:poke(KEY, { schema = 1, savedAt = w.now - 100, seq = 3, data = st })
+				local srv = DataService.new({
+					store = w.store,
+					clock = function(): number
+						return w.now
+					end,
+					sleep = function(s: number)
+						w.now += s
+					end,
+					sessionId = "CUR",
+					log = function() end,
+					maxDataVersion = 1,
+				})
+				local ok, data = srv:load(UID)
+				T.expect(ok).toBe(true)
+				T.expect(data.wallet.yen).toBe(500)
+				T.expect(holderOf(w)).toBe("CUR")
+			end
+		end)
+
+		T.it("without maxDataVersion (or with a non-finite one) a higher data.v loads as before", function()
+			for _, limit in { nil :: any, 0 / 0, math.huge } do
+				local w = newWorld()
+				local st = makeState(600)
+				st.v = 5
+				w.store:poke(KEY, { schema = 1, savedAt = w.now - 100, seq = 3, data = st })
+				local srv = DataService.new({
+					store = w.store,
+					clock = function(): number
+						return w.now
+					end,
+					sleep = function(s: number)
+						w.now += s
+					end,
+					sessionId = "ANY",
+					log = function() end,
+					maxDataVersion = limit,
+				})
+				local ok, data = srv:load(UID)
+				T.expect(ok).toBe(true)
+				T.expect(data.v).toBe(5)
+			end
+		end)
 	end)
 
 	T.describe("DataService outages", function()

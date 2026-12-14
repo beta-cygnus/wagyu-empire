@@ -31,6 +31,8 @@ CalfOffer = { id, breedId, sex: "F"|"M", genes: Genes, stars: 1..5, price: numbe
 | `price` | number | yen paid (0 for born or free starter) |
 
 `lock`: Herd itself only checks `"processing"` (not fed, not grown, not careable, cannot change feed).
+On load (`Herd.init`) only locks in `Herd.PERSISTENT_LOCKS` (`pregnant`, reconciled by Breeding.init) survive;
+any other lock string is dropped so no animal is stuck unsellable / unreleasable.
 Any non-nil lock blocks `Herd.Release`. `keep` is only stored; Market / Processing must honour it.
 
 ## 2. Commands (`sim:command(state, "Herd.X", args)`; all client-callable)
@@ -61,7 +63,7 @@ below its price (`Herd.rescueActive`, `Herd.offerPrice`). A free rescue calf doe
 | `Herd.CowRemoved` | `{ cowId, name, reason }` | `Herd.removeCow` (incl. Release, reason "released") |
 | `Herd.CowRenamed` | `{ cowId, name }` | RerollName |
 | `Herd.FeedChanged` | `{ feedId, count }` | SetFeed |
-| `Herd.OffersRefreshed` | `{ paid: boolean, count }` | timer refresh, paid reroll, init |
+| `Herd.OffersRefreshed` | `{ paid: boolean, count }` | timer refresh, paid reroll, init of a brand-new slice (or a refresh already due) |
 
 ## 4. Exported functions
 
@@ -94,6 +96,8 @@ Herd.bestFeed(state, cow, config, checkWallet): Feed   Herd.feedUnlocked(state, 
 Herd.offerPrice(state, offer): number  Herd.rescueActive(state, offer): boolean  Herd.parkedYen(state): number
 Herd.rerollCost(state, config): number  Herd.offerSlots(state, config): number
 Herd.calfPrice(state, breed, genes, stars, starter, config): number   Herd.availableBreeds(state, config): {Breed}
+Herd.calfBasePrice(breed, genes, stars, starter, config): number  -- un-rounded, before calf.priceMult
+Herd.PERSISTENT_LOCKS: {[string]: boolean}   -- locks kept through a load
 Herd.careCooldown(state, action, config): number   Herd.careUnlocked(state, action): boolean
 Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): Env   Herd.checkUnlocks(state, ctx)
 ```
@@ -159,7 +163,8 @@ Stats bumped: `cows.bought` (paid purchases only, price > 0), `cows.finished`, `
 
 * Feeds: `pasture`(free) `hay` `calf_starter` `grain` `barley` `soy_corn` `elite` `imperial`
   (fields of GAME_FRAME §12 plus `order`, `stageFit`, `bestFor`; `Feeds.FREE_ID = "pasture"`).
-* CareActions: `brush`(20 s) `massage`(45 s) `music`(60 s) `bedding`(90 s) `checkup`(120 s, gated).
+* CareActions: `brush`(20 s) `massage`(45 s) `music`(60 s) `bedding`(90 s) `checkup`(120 s, gated). Icons are
+  single-codepoint emoji (no variation selectors: `bedding` uses U+1F9F9 since round C).
 * CattleTuning: `list`/`byId`/`byStars` star rows `{ id, stars, cycleSeconds, calfPrice, feedBudget }`, constants, `LIMITS`.
 * CalfOffers: `list`/`byId` rep-tier rows `{ id, tier, quality, tierBias }`, constants.
 * Names: 220+ entries `{ id = lowercase, name }`, `Names.FALLBACK`.
@@ -169,6 +174,14 @@ Stats bumped: `cows.bought` (paid purchases only, price > 0), `cows.finished`, `
 * Calf price per stars 700 / 4.5k / 30k / 210k / 1.8M × breed.priceMult × (0.85 + 0.3 score/100) × calf.priceMult
   (starter: × 0.65, min ¥100).
 * Prestige: `onPrestige` empties the slice; `init` regenerates offers and feed flags.
+* Loading (round C): `init` refreshes the board only for a brand-new slice or when `offersIn <= 0`; a loaded
+  board (even with every regular offer bought) keeps its offers, `offersIn` and `rerolls` and draws no rng, so a
+  rejoin changes nothing. Offers are repaired or dropped: genes must be integers 0..100 (else dropped), stars are
+  recomputed from genes, breed and sex must be valid, a price outside [max(MIN_PRICE, base x calf.priceMult floor),
+  base x `CalfOffers.MAX_PRICE_RATIO` (4)] is recomputed. BuyCalf fails `Invalid` if the calf's stars differ from
+  the offer's. Cows: invalid keys dropped; a record whose inner id names another existing record is a duplicate
+  and dropped; care ready-times are clamped to `now + cooldown x max(1, care.cooldownMult)` (fast-clock
+  servers), unknown action ids dropped; `lastNow` above `now` is clamped to `now`.
 * Weights (G3): finished live weight = 0.95 × (380 + 3.2 × genes.frame) × breed.sizeMult. With today's Breeds:
   1★ tier-1 (frame 12–40) ≈ 400–485 kg; tier 3 ≈ 450–600 kg; tier 5 (frame 65–100) ≈ 560–665 kg.
 * Finishing age (G3 firmness): reference feed + genes.growth 50 + attentive care = 180 / 300 / 480 / 720 / 900 s.

@@ -93,7 +93,7 @@ local list: { Breed } = {
 	-- Tier 2
 	----------------------------------------------------------------------------------------------
 	{
-		id = "kasumi_red", name = "Kasumi Red", tier = 2, icon = "🌫️", priceMult = 1.2, sizeMult = 1.05,
+		id = "kasumi_red", name = "Kasumi Red", tier = 2, icon = "🌁", priceMult = 1.2, sizeMult = 1.05,
 		coat = "red", horns = "short",
 		look = { coat = "#7A3E34", accent = "#E7D7C9", pattern = "brindle", horns = "short" },
 		ranges = {
@@ -108,7 +108,7 @@ local list: { Breed } = {
 		desc = "Red cattle from a valley where the morning mist never quite lifts. Big, broad and proud, they carry more beef than any valley line.",
 	},
 	{
-		id = "tsuru_belted", name = "Tsuru Belted", tier = 2, icon = "🕊️", priceMult = 1.25, sizeMult = 0.97,
+		id = "tsuru_belted", name = "Tsuru Belted", tier = 2, icon = "🦢", priceMult = 1.25, sizeMult = 0.97,
 		coat = "black", horns = "nub",
 		look = { coat = "#1F1B18", accent = "#F5EEDC", pattern = "belt", horns = "nub" },
 		ranges = {
@@ -156,7 +156,7 @@ local list: { Breed } = {
 		desc = "Long-horned red giants from the ridge that glows crimson at sunset. They make enormous carcasses, if you can keep them calm long enough to finish.",
 	},
 	{
-		id = "kurogane", name = "Kurogane", tier = 3, icon = "⚙️", priceMult = 1.6, sizeMult = 1.0,
+		id = "kurogane", name = "Kurogane", tier = 3, icon = "🔩", priceMult = 1.6, sizeMult = 1.0,
 		coat = "black", horns = "long",
 		look = { coat = "#262B3D", accent = "#7C8BB0", pattern = "solid", horns = "long" },
 		ranges = {

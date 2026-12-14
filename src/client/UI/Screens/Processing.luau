@@ -179,8 +179,8 @@ function Screen.build(app: any): any
 		size = UDim2.new(1, 0, 0, 46),
 		items = {
 			{ id = "butchery", text = "Butchery", icon = "🔪", hint = "Processing.TabButchery" },
-			{ id = "storage", text = "Storage", icon = "❄️", hint = "Processing.TabStorage" },
-			{ id = "ageing", text = "Ageing", icon = "🕰️", hint = "Processing.TabAgeing" },
+			{ id = "storage", text = "Storage", icon = "⛄", hint = "Processing.TabStorage" },
+			{ id = "ageing", text = "Ageing", icon = "⌛", hint = "Processing.TabAgeing" },
 			{ id = "auto", text = "Auto", icon = "🤖", hint = "Processing.TabAuto" },
 		},
 		onChanged = function(id: string)
@@ -276,7 +276,7 @@ function Screen.build(app: any): any
 		local chosen = maxKg
 		Kit.Modal({
 			title = "Dry-age " .. cutName(app, cutId),
-			icon = "🕰️",
+			icon = "⌛",
 			hint = "Processing.AgeDialog",
 			build = function(content: Frame, modal: any)
 				Kit.Label({
@@ -309,7 +309,7 @@ function Screen.build(app: any): any
 				{ text = "Cancel", variant = "secondary" },
 				{
 					text = "Start ageing",
-					icon = "🕰️",
+					icon = "⌛",
 					hint = "Processing.AgeStart",
 					onActivated = function()
 						local ok = app.Net.command("Inventory.StartAging", { cutId = cutId, quality = quality, kg = chosen }, {
@@ -323,7 +323,7 @@ function Screen.build(app: any): any
 						})
 						if ok then
 							app.Sound.play("fx.sparkle")
-							app.Toasts.show("🕰️ " .. cutName(app, cutId) .. " is on the ageing rack.", "success")
+							app.Toasts.show("⌛ " .. cutName(app, cutId) .. " is on the ageing rack.", "success")
 						end
 					end,
 				},
@@ -338,7 +338,7 @@ function Screen.build(app: any): any
 	local queuePill = maid:add(Kit.Pill({ text = "", icon = "⏳", tone = "neutral", parent = bLeft, layoutOrder = 2 }))
 	local speedPill = maid:add(Kit.Pill({ text = "", icon = "⚡", tone = "neutral", parent = bLeft, layoutOrder = 3 }))
 	Kit.tooltip(speedPill.instance, "Speed and yield multipliers from facilities, staff and research.")
-	local storagePill = maid:add(Kit.Pill({ text = "", icon = "❄️", tone = "neutral", parent = bRight }))
+	local storagePill = maid:add(Kit.Pill({ text = "", icon = "⛄", tone = "neutral", parent = bRight }))
 
 	local outputPanel = maid:add(Kit.Panel({ parent = bPage, layoutOrder = 2, tone = "warn", elevation = 0, padding = Theme.Space.md, autoSize = "y", size = UDim2.new(1, 0, 0, 0), layout = "vertical", gap = Theme.Space.xs, visible = false }))
 	local outputLabel = maid:add(Kit.Label({ text = "", style = "bodyStrong", autoSize = "y", wrap = true, parent = outputPanel }))
@@ -374,8 +374,8 @@ function Screen.build(app: any): any
 		empty = { icon = "🌾", title = "No finished cattle", body = "Animals appear here when they finish growing on the ranch." },
 	}))
 
-	maid:add(Kit.Label({ text = "🧾 Recent batches", style = "title", parent = bPage, layoutOrder = 7 }))
-	local historyList = maid:add(Kit.ScrollList({ parent = bPage, scroll = false, layoutOrder = 8, empty = { icon = "🧾", title = "No batches yet", compact = true } }))
+	maid:add(Kit.Label({ text = "📒 Recent batches", style = "title", parent = bPage, layoutOrder = 7 }))
+	local historyList = maid:add(Kit.ScrollList({ parent = bPage, scroll = false, layoutOrder = 8, empty = { icon = "📒", title = "No batches yet", compact = true } }))
 
 	local function createJobRow(item: any): any
 		local row: any = {}
@@ -384,7 +384,7 @@ function Screen.build(app: any): any
 		row.instance = card.instance
 		row.pill = Kit.GradePill({ label = "?", quality = 1, small = true, parent = card.trailing })
 		row.bar = Kit.ProgressBar({ value = 0, color = Theme.Color.vermilion, height = 10, parent = card.content, layoutOrder = 1 })
-		row.countdown = Kit.Countdown({ prefix = "⏱ ", idleText = "Waiting for a free slot", doneText = "Finishing…", style = "caption", parent = card.content, layoutOrder = 2 })
+		row.countdown = Kit.Countdown({ prefix = "⏰ ", idleText = "Waiting for a free slot", doneText = "Finishing…", style = "caption", parent = card.content, layoutOrder = 2 })
 		function row.destroy()
 			row.bar.destroy()
 			row.countdown.destroy()
@@ -448,7 +448,7 @@ function Screen.build(app: any): any
 		local cow = item.cow
 		row.cowId = cow.id
 		row.card.setTitle(cow.name or cow.id)
-		row.card.setSubtitle(breedName(app, cow.breedId) .. " · " .. string.rep("★", math.clamp(math.floor(tonumber(cow.stars) or 1), 1, 5)))
+		row.card.setSubtitle(breedName(app, cow.breedId) .. " · " .. tostring(math.clamp(math.floor(tonumber(cow.stars) or 1), 1, 5)) .. "⭐")
 		local quote = item.quote
 		if quote then
 			local q = math.clamp(math.floor(tonumber(quote.quality) or 1), 1, 5)
@@ -499,7 +499,7 @@ function Screen.build(app: any): any
 
 	------------------------------------------------------------------------------------------ storage page
 	local sPage = newPage("storage")
-	local capBar = maid:add(Kit.ProgressBar({ caption = "❄️ Cold storage", value = 0, height = 14, color = Theme.Color.indigo, parent = sPage, layoutOrder = 1, hint = "Processing.Capacity" }))
+	local capBar = maid:add(Kit.ProgressBar({ caption = "⛄ Cold storage", value = 0, height = 14, color = Theme.Color.indigo, parent = sPage, layoutOrder = 1, hint = "Processing.Capacity" }))
 	local _, sLeft, sRight = splitRow(sPage, 52, 2)
 	local valueStat = maid:add(Kit.Stat({ label = "Wholesale value", icon = "💴", value = 0, format = F.yen, layout = "horizontal", parent = sLeft }))
 	local cutsIndexPill = maid:add(Kit.Pill({ text = "", icon = "🥩", tone = "neutral", parent = sLeft }))
@@ -521,7 +521,7 @@ function Screen.build(app: any): any
 		scroll = false,
 		layoutOrder = 4,
 		hint = "Processing.Lots",
-		empty = { icon = "❄️", title = "Cold storage is empty", body = "Cuts from the butchery are stored here until you sell, age or deliver them." },
+		empty = { icon = "⛄", title = "Cold storage is empty", body = "Cuts from the butchery are stored here until you sell, age or deliver them." },
 	}))
 
 	local function createLotRow(item: any): any
@@ -535,7 +535,7 @@ function Screen.build(app: any): any
 		row.note = Kit.Label({ text = "", style = "caption", color = Theme.Color.inkMuted, autoSize = "x", parent = left, layoutOrder = 2 })
 		row.age = Kit.Button({
 			text = "Age",
-			icon = "🕰️",
+			icon = "⌛",
 			sizeName = "sm",
 			variant = "secondary",
 			parent = right,
@@ -594,14 +594,14 @@ function Screen.build(app: any): any
 	------------------------------------------------------------------------------------------ ageing page
 	local aPage = newPage("ageing")
 	local ageLocked = maid:add(Kit.EmptyState({
-		icon = "🕰️",
+		icon = "⌛",
 		title = "Dry-ageing is locked",
 		body = "Build " .. facilityName(app, "cold_storage", "Cold Storage") .. " (level 1) on the Facilities screen to get ageing racks. Aged ribeye, sirloin and short rib sell for far more.",
 		parent = aPage,
 		layoutOrder = 1,
 		action = {
 			text = "Facilities",
-			icon = "🏗️",
+			icon = "🚧",
 			onActivated = function()
 				app.Screens.open("Facilities")
 			end,
@@ -613,7 +613,7 @@ function Screen.build(app: any): any
 		scroll = false,
 		layoutOrder = 3,
 		hint = "Processing.Racks",
-		empty = { icon = "🕰️", title = "No cuts on the racks", body = "Put ribeye, sirloin or short rib on a rack below.", compact = true },
+		empty = { icon = "⌛", title = "No cuts on the racks", body = "Put ribeye, sirloin or short rib on a rack below.", compact = true },
 	}))
 	local ageableHeader = maid:add(Kit.Label({ text = "🥩 Cuts you can age", style = "title", parent = aPage, layoutOrder = 4 }))
 	local ageableList = maid:add(Kit.ScrollList({
@@ -632,7 +632,7 @@ function Screen.build(app: any): any
 		row.pill = Kit.GradePill({ label = "Q1", quality = 1, small = true, parent = card.trailing })
 		row.bar = Kit.ProgressBar({ value = 0, color = Theme.Color.gold, parent = card.content, layoutOrder = 1 })
 		local _, left, right = splitRow(card.content, 44, 2)
-		row.countdown = Kit.Countdown({ prefix = "⏱ ", doneText = "Fully aged ✨", style = "caption", autoSize = "x", parent = left })
+		row.countdown = Kit.Countdown({ prefix = "⏰ ", doneText = "Fully aged ✨", style = "caption", autoSize = "x", parent = left })
 		row.sell = Kit.Button({
 			text = "Sell",
 			icon = "💴",
@@ -681,7 +681,7 @@ function Screen.build(app: any): any
 		row.instance = card.instance
 		row.age = Kit.Button({
 			text = "Age",
-			icon = "🕰️",
+			icon = "⌛",
 			sizeName = "sm",
 			parent = card.trailing,
 			onActivated = function()
@@ -773,7 +773,7 @@ function Screen.build(app: any): any
 		end
 		if dp.autoActive then
 			if a.enabled == false then
-				statusTitle.setText("⏸ Auto-butchery is paused")
+				statusTitle.setText("💤 Auto-butchery is paused")
 				statusBody.setText("Your Butcher is waiting. Switch the toggle on to let them send finished cattle.")
 			else
 				statusTitle.setText("✅ Auto-butchery is on")
@@ -880,7 +880,7 @@ function Screen.build(app: any): any
 		local dm = tbl(tbl(state.derived).market)
 		local idx = tbl(dm.index).cuts or 1
 		local tr = tbl(dm.trend).cuts or 0
-		cutsIndexPill.setText(string.format("Cuts ×%.2f %s", idx, if tr == 1 then "▲" elseif tr == -1 then "▼" else "▬"))
+		cutsIndexPill.setText(string.format("Cuts ×%.2f %s", idx, if tr == 1 then "📈" elseif tr == -1 then "📉" else "➖"))
 
 		local items = lotsOf(state)
 		local owedTotal = 0
@@ -915,7 +915,7 @@ function Screen.build(app: any): any
 		if not unlocked then
 			return
 		end
-		rackHeader.setText("🕰️ Racks " .. tostring(di.racksInUse or 0) .. " / " .. tostring(di.rackCount or 0) .. " · up to " .. F.kg(tonumber(di.rackMaxKg) or 0) .. " each")
+		rackHeader.setText("⌛ Racks " .. tostring(di.racksInUse or 0) .. " / " .. tostring(di.rackCount or 0) .. " · up to " .. F.kg(tonumber(di.rackMaxKg) or 0) .. " each")
 		local racks = {}
 		local dr = tbl(di.racks)
 		local aged = tbl(dp.aged)

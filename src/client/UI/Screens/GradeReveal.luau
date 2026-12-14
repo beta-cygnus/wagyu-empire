@@ -14,6 +14,7 @@
 -- A bare payload table (with .grade) is accepted as "single".
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Core = Shared:WaitForChild("Core")
@@ -39,10 +40,10 @@ local BATCH_WINDOW = 0.3 -- seconds: events closer together than this are one ba
 local MAX_SINGLE = 3 -- a batch of more than this many manual reveals collapses into one summary
 local SUBSCORE_ORDER = { "marbling", "color", "firmness", "fat" }
 local SUBSCORE_FALLBACK: { [string]: { icon: string, name: string } } = {
-	marbling = { icon = "❄️", name = "Marbling" },
+	marbling = { icon = "🌸", name = "Marbling" },
 	color = { icon = "🎨", name = "Colour" },
 	firmness = { icon = "💪", name = "Firmness" },
-	fat = { icon = "🧈", name = "Fat Quality" },
+	fat = { icon = "💧", name = "Fat Quality" },
 }
 
 ------------------------------------------------------------------------------------------------ helpers
@@ -208,6 +209,43 @@ function Screen.build(app: any): any
 	Kit.create("UISizeConstraint", { MaxSize = Vector2.new(700, 520), Parent = panel.instance })
 	panel.surface.Active = true
 
+	-- STUDIO (round C): the overlay layer may use DeviceSafeInsets, which does not reserve Roblox's own top bar
+	-- (menu and chat buttons), so on short screens the card's title sat under them. Centre the card in the area
+	-- below GuiService.TopbarInset unless the layer already avoids the core UI.
+	local function topbarDp(): number
+		local gui = root:FindFirstAncestorOfClass("ScreenGui")
+		if gui then
+			local okI, insets = pcall(function()
+				return (gui :: ScreenGui).ScreenInsets
+			end)
+			if okI and (insets == Enum.ScreenInsets.CoreUISafeInsets or insets == Enum.ScreenInsets.TopbarSafeInsets) then
+				return 0
+			end
+		end
+		local ok, bottomPx = pcall(function()
+			return GuiService.TopbarInset.Max.Y
+		end)
+		if not ok or type(bottomPx) ~= "number" or bottomPx ~= bottomPx or bottomPx <= 0 then
+			return 0
+		end
+		local s = Kit.Responsive.scale()
+		local dp = bottomPx / (if type(s) == "number" and s > 0 then s else 1)
+		-- never give away more than a third of the layer to the top bar (tiny or odd viewports)
+		local rootH = root.AbsoluteSize.Y / (if type(s) == "number" and s > 0 then s else 1)
+		if rootH > 0 then
+			dp = math.min(dp, rootH / 3)
+		end
+		return math.floor(dp + 0.5)
+	end
+	local function fitBelowTopbar()
+		local top = topbarDp()
+		panel.instance.Position = UDim2.new(0.5, 0, 0.5, math.floor(top / 2))
+		panel.instance.Size = UDim2.new(1, -24, 1, -24 - top)
+	end
+	pcall(function()
+		maid:add(GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fitBelowTopbar))
+	end)
+
 	-- Catches every tap while the ceremony animates (sits above the card).
 	local skipCatcher = Kit.create("TextButton", {
 		Name = "SkipCatcher",
@@ -289,7 +327,7 @@ function Screen.build(app: any): any
 	}))
 	local continueBtn = maid:add(Kit.Button({
 		text = "Skip",
-		icon = "▶",
+		icon = "⏩",
 		variant = "primary",
 		sizeName = "md",
 		hint = "GradeReveal.Continue",
@@ -516,7 +554,7 @@ function Screen.build(app: any): any
 		animating = false
 		skipCatcher.Visible = false
 		continueBtn.setText("Continue")
-		continueBtn.setIcon("✔")
+		continueBtn.setIcon("✅")
 		continueBtn.setHighlight(true)
 	end
 
@@ -526,7 +564,7 @@ function Screen.build(app: any): any
 		animating = true
 		skipCatcher.Visible = true
 		continueBtn.setText("Skip")
-		continueBtn.setIcon("▶")
+		continueBtn.setIcon("⏩")
 		continueBtn.setHighlight(false)
 		local list = steps
 		task.spawn(function()
@@ -615,7 +653,7 @@ function Screen.build(app: any): any
 		local breed = type(p.cow) == "table" and breeds and breeds.byId and breeds.byId[p.cow.breedId]
 		local starsN = math.clamp(math.floor(tonumber(type(p.cow) == "table" and p.cow.stars or 1) or 1), 1, 5)
 		nameLabel.setText(cowName(p))
-		subLabel.setText((if breed then breed.name else "Cattle") .. " · " .. string.rep("★", starsN) .. " · " .. (if butchery then "Sent to the butchery" else "Sold at auction") .. (if p.auto then " (auto)" else ""))
+		subLabel.setText((if breed then breed.name else "Cattle") .. " · " .. tostring(starsN) .. "⭐" .. " · " .. (if butchery then "Sent to the butchery" else "Sold at auction") .. (if p.auto then " (auto)" else ""))
 		viewButcheryBtn.instance.Visible = butchery
 
 		-- reset visuals
@@ -663,7 +701,7 @@ function Screen.build(app: any): any
 				end
 				r.score.setText(s .. "/5")
 				if id == limiting and q < 5 then
-					r.tag.setText("◀ sets the grade")
+					r.tag.setText("👈 sets the grade")
 				end
 				if not instant then
 					app.Sound.play("grade.tick", { pitch = 0.9 + 0.08 * i })
@@ -722,7 +760,7 @@ function Screen.build(app: any): any
 				addBadge("✨ First " .. g.label .. "!", "indigo")
 			end
 			if p.bestBms and not butchery then
-				addBadge("❄️ New best BMS", "info")
+				addBadge("🌸 New best BMS", "info")
 			end
 		end)
 
@@ -923,6 +961,7 @@ function Screen.build(app: any): any
 				end)
 			end
 			scroll.CanvasPosition = Vector2.zero
+			fitBelowTopbar()
 			local payload = nil
 			if type(params) == "table" then
 				if params.kind == "batch" and type(params.items) == "table" then

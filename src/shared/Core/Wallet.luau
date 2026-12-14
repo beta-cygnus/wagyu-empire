@@ -28,6 +28,10 @@ local EMA_EPSILON = 1e-3
 local PENDING_EPSILON = 1e-3
 
 Wallet.EMA_EXCLUDED_PREFIXES = { "iap:", "gift:", "quest:", "daily:", "achievement:", "collection." }
+-- Lifetime / run stat bumped by Wallet.earn for every earning that feeds the income pool (any reason NOT in
+-- EMA_EXCLUDED_PREFIXES): yen the player earned by playing, as opposed to purchased, gifted or reward yen (G8).
+-- Saves from before round C lack it; it only counts earnings made since.
+Wallet.ORGANIC_STAT = "yen.organic"
 
 local function finite(x: any): boolean
 	return type(x) == "number" and x == x and x ~= HUGE and x ~= -HUGE
@@ -103,8 +107,8 @@ function Wallet.spend(state: any, amount: number, reason: string, ctx: any): boo
 	return true
 end
 
--- Add round(amount) yen (capped at Balance.YEN_MAX). Bumps "yen.earned", feeds the income pool (unless the
--- reason starts with one of EMA_EXCLUDED_PREFIXES). Returns the yen actually added (0 for invalid / non-positive amounts).
+-- Add round(amount) yen (capped at Balance.YEN_MAX). Bumps "yen.earned", feeds the income pool and bumps
+-- "yen.organic" (unless the reason starts with one of EMA_EXCLUDED_PREFIXES). Returns the yen actually added (0 for invalid / non-positive amounts).
 function Wallet.earn(state: any, amount: number, reason: string, ctx: any): number
 	if not finite(amount) or amount <= 0 then
 		return 0
@@ -123,6 +127,7 @@ function Wallet.earn(state: any, amount: number, reason: string, ctx: any): numb
 	Stats.inc(state, "yen.earned", a)
 	if not excluded(reason) then
 		w.incomePending = num(w.incomePending) + a
+		Stats.inc(state, Wallet.ORGANIC_STAT, a)
 	end
 	return a
 end

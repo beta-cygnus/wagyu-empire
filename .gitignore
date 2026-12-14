@@ -15,3 +15,6 @@ marketing/pipeline/**/.cache/
 marketing/pipeline/**/.work/
 
 build/
+
+# ids of the owner's private Roblox place: kept out of the repository
+*.local.json

@@ -374,15 +374,16 @@ local function updateCowPrompts()
 	local cow = stateCow(best :: string)
 	if cow then
 		local name = if type(cow.name) == "string" then cow.name else ""
-		bp.ObjectText = name
-		dp.ObjectText = name
+		local shown = WorldCore.safeText(name, 24)
+		bp.ObjectText = shown
+		dp.ObjectText = shown
 		if cow.lock ~= nil then
 			bp.ActionText = "Details"
 		elseif cow.stage == "finished" then
 			bp.ActionText = "Sell…"
 		else
 			local actionId = pickCare(cow)
-			bp.ActionText = if actionId then careName(actionId :: string) else "Brush"
+			bp.ActionText = if actionId then WorldCore.safeText(careName(actionId :: string), 20) else "Brush"
 		end
 	end
 	bp.Enabled = gateOpen
@@ -440,7 +441,7 @@ local function reconcileBuildingPrompts()
 				p = prompt
 			end
 			local prompt = p :: ProximityPrompt
-			prompt.ObjectText = br.label
+			prompt.ObjectText = WorldCore.safeText(br.label, 28)
 			prompt.ActionText = if br.tier >= 1 then "Open" else "Build"
 			prompt.Enabled = gateOpen
 		end
@@ -454,8 +455,8 @@ local function addStatic(part: Instance)
 	local p = makePrompt("WorldPrompt", Enum.KeyCode.E, Enum.KeyCode.ButtonX, WorldTuning.PROMPT_DISTANCE_STATIC)
 	local text = part:GetAttribute("PromptText")
 	local object = part:GetAttribute("PromptObject")
-	p.ActionText = if type(text) == "string" and text ~= "" then text else "Open"
-	p.ObjectText = if type(object) == "string" then object else ""
+	p.ActionText = if type(text) == "string" and text ~= "" then WorldCore.safeText(text, 20) else "Open"
+	p.ObjectText = if type(object) == "string" then WorldCore.safeText(object, 28) else ""
 	p.Triggered:Connect(function()
 		openStatic(part, "prompt")
 	end)

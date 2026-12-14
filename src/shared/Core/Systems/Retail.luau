@@ -108,13 +108,16 @@ function Retail.stageScale(state: any): number
 	)
 end
 
--- Shop price per kg of a lot (premium over wholesale).
+-- Shop price per kg of a lot (premium over wholesale, times the lot's pedigree like every other sale).
 function Retail.pricePerKg(state: any, cutId: string, quality: number, ctx: any): number
 	local v = Market.quoteCuts(state, cutId, quality, REF_KG, ctx)
 	if type(v) ~= "number" or not Util.isFiniteNumber(v) or v < 0 then
 		return 0
 	end
-	return v / REF_KG * tuning(ctx).RETAIL.PREMIUM * Retail.priceMult(state)
+	return v / REF_KG
+		* tuning(ctx).RETAIL.PREMIUM
+		* Retail.priceMult(state)
+		* Inventory.pedigree(state, cutId, quality)
 end
 
 -- Qualities to sell from, in order, for a menu item.

@@ -119,6 +119,17 @@ local function vipDayOpen(vipDay: number, today: number): boolean
 	return today > vipDay or vipDay > today + 1
 end
 
+-- The praise ledger day is the same day as `today` (round C, clock robustness): a day one ahead can only
+-- come from a server whose clock ran up to a day fast, and a hop back to a slower clock must not reopen the
+-- praises already given; further ahead it is a skew and the ledger rolls over (never locks for days).
+local function praiseSameDay(day: number, today: number): boolean
+	return day == today or day == today + 1
+end
+
+local function nowDay(ctx: Ctx): number
+	return if isFinite(ctx.now) and ctx.now >= 0 then dayIndex(ctx.now) else 0
+end
+
 local function incomeBuckets(P: any): number
 	local n = P.INCOME_WINDOW_BUCKETS
 	return if isInt(n) and n >= 2 and n <= 60 then n else 6
@@ -127,6 +138,24 @@ end
 local function incomeBucketSeconds(P: any): number
 	local s = P.INCOME_BUCKET_SECONDS
 	return if isFinite(s) and s >= 10 then s else 300
+end
+
+-- ref = window sum / max(INCOME_MIN_MINUTES, covered minutes). Shared by step and init so a loaded
+-- reference is always the one its window implies (never a stored number).
+local function windowRef(inc: any, P: any): number
+	local buckets = incomeBuckets(P)
+	local bucketSeconds = incomeBucketSeconds(P)
+	local sum = 0
+	for i = 1, buckets do
+		sum += inc.win[i]
+	end
+	local covered = math.min(inc.tracked, (buckets - 1) * bucketSeconds + inc.fill)
+	local minutes = math.max(nonNeg(P.INCOME_MIN_MINUTES, 20), covered / 60)
+	local ref = sum / minutes
+	if not isFinite(ref) or ref < 0 then
+		return 0
+	end
+	return ref
 end
 
 local function sliceOf(state: State): MonetizationState?
@@ -258,7 +287,7 @@ end
 
 function Monetization.praisesGivenToday(state: State, now: number): number
 	local m = sliceOf(state)
-	if not m or type(m.praise) ~= "table" or m.praise.day ~= dayIndex(now) then
+	if not m or type(m.praise) ~= "table" or not praiseSameDay(m.praise.day, dayIndex(now)) then
 		return 0
 	end
 	return m.praise.givenCount
@@ -270,7 +299,7 @@ function Monetization.canPraise(state: State, userId: number, now: number, confi
 	if not m or type(m.praise) ~= "table" then
 		return false
 	end
-	if m.praise.day ~= dayIndex(now) then
+	if not praiseSameDay(m.praise.day, dayIndex(now)) then
 		return true
 	end
 	if m.praise.given[userKey(userId)] then
@@ -283,7 +312,7 @@ end
 
 local function rollPraiseDay(m: MonetizationState, now: number)
 	local today = dayIndex(now)
-	if m.praise.day ~= today then
+	if not praiseSameDay(m.praise.day, today) then
 		m.praise.day = today
 		m.praise.given = {}
 		m.praise.givenCount = 0
@@ -386,7 +415,14 @@ function Monetization.init(state: State, ctx: Ctx)
 		if type(id) ~= "string" or type(rec) ~= "table" then
 			m.products[id] = nil
 		else
-			rec.count = nonNegInt(rec.count, 0)
+			-- An unreadable counter of a limited product fails closed (sold out), never re-opens the offer.
+			local def = P.byId[id]
+			local limit = if def and isInt(def.limit) then def.limit else nil
+			if not isFinite(rec.count) or rec.count < 0 then
+				rec.count = if limit then limit else 0
+			else
+				rec.count = math.floor(rec.count)
+			end
 			rec.last = nonNegInt(rec.last, 0)
 		end
 	end
@@ -416,6 +452,17 @@ function Monetization.init(state: State, ctx: Ctx)
 			end
 		end
 	end
+	if winOk then
+		-- The window only ever holds organic earnings, so it can never exceed the lifetime organic total;
+		-- a window that does is corrupt (verifier round C: loads must not trust out-of-range values).
+		local sum = 0
+		for i = 1, buckets do
+			sum += inc.win[i]
+		end
+		if sum > organic then
+			winOk = false
+		end
+	end
 	if not winOk then
 		-- v1 saves (reference fed by yen.earned) and corrupt windows restart from an empty window.
 		inc.win = table.create(buckets, 0)
@@ -430,12 +477,25 @@ function Monetization.init(state: State, ctx: Ctx)
 	inc.pos = if isInt(inc.pos) and inc.pos >= 1 and inc.pos <= buckets then inc.pos else 1
 	inc.fill = math.min(nonNeg(inc.fill, 0), incomeBucketSeconds(P))
 	inc.tracked = math.min(nonNeg(inc.tracked, 0), buckets * incomeBucketSeconds(P))
-	inc.ref = nonNeg(inc.ref, 0)
-	inc.best = math.max(nonNeg(inc.best, 0), inc.ref)
-	inc.last = nonNeg(inc.last, organic)
+	inc.ref = windowRef(inc, P)
+	-- best is display only; it can never exceed everything ever earned organically.
+	inc.best = math.min(math.max(nonNeg(inc.best, 0), inc.ref), organic)
+	inc.last = math.min(nonNeg(inc.last, organic), organic)
 
-	m.vipDay = nonNegInt(m.vipDay, 0)
-	m.vipBase = nonNeg(m.vipBase, organic)
+	-- Claim ledgers fail closed (verifier round C): a missing vipDay is a player who never claimed, but a
+	-- present and unreadable one counts as claimed today. A far-future day stays (vipDayOpen treats it
+	-- as a skew and lets the gift be claimed).
+	local today = nowDay(ctx)
+	if m.vipDay == nil then
+		m.vipDay = 0
+	elseif isFinite(m.vipDay) and m.vipDay >= 0 then
+		m.vipDay = math.floor(m.vipDay)
+	else
+		m.vipDay = today
+	end
+	-- The gift is capped by organic sales since vipBase: unreadable -> now (fail closed), above the
+	-- lifetime total -> the lifetime total.
+	m.vipBase = math.min(nonNeg(m.vipBase, organic), organic)
 
 	if type(m.policy) ~= "table" then
 		m.policy = {}
@@ -447,17 +507,45 @@ function Monetization.init(state: State, ctx: Ctx)
 	if type(m.praise) ~= "table" then
 		m.praise = {}
 	end
-	m.praise.day = nonNegInt(m.praise.day, 0)
-	if type(m.praise.given) ~= "table" then
-		m.praise.given = {}
+	local pr = m.praise
+	local maxGiven = P.SOCIAL.maxPraisesGivenPerDay
+	local maxBoosted = P.SOCIAL.maxPraisesBoostedPerDay
+	-- Fail closed: an unreadable ledger (day, given list or counters) is a full day already used up, so
+	-- a corrupted save never re-opens praises (and their boosts) given today. It rolls over tomorrow.
+	local corrupt = false
+	if pr.day == nil then
+		pr.day = 0
+	elseif isFinite(pr.day) and pr.day >= 0 then
+		pr.day = math.floor(pr.day)
+	else
+		corrupt = true
 	end
-	for k, v in m.praise.given do
+	if type(pr.given) ~= "table" then
+		corrupt = corrupt or pr.given ~= nil
+		pr.given = {}
+	end
+	local listed = 0
+	for k, v in pr.given do
 		if type(k) ~= "string" or v ~= true then
-			m.praise.given[k] = nil
+			pr.given[k] = nil
+		else
+			listed += 1
 		end
 	end
-	m.praise.givenCount = math.clamp(nonNegInt(m.praise.givenCount, 0), 0, P.SOCIAL.maxPraisesGivenPerDay)
-	m.praise.receivedCount = math.clamp(nonNegInt(m.praise.receivedCount, 0), 0, P.SOCIAL.maxPraisesBoostedPerDay)
+	if pr.givenCount ~= nil and not (isFinite(pr.givenCount) and pr.givenCount >= 0) then
+		corrupt = true
+	end
+	if pr.receivedCount ~= nil and not (isFinite(pr.receivedCount) and pr.receivedCount >= 0) then
+		corrupt = true
+	end
+	if corrupt then
+		pr.day = today
+		pr.givenCount = maxGiven
+		pr.receivedCount = maxBoosted
+	else
+		pr.givenCount = math.clamp(math.max(nonNegInt(pr.givenCount, 0), listed), 0, maxGiven)
+		pr.receivedCount = math.clamp(nonNegInt(pr.receivedCount, 0), 0, maxBoosted)
+	end
 
 	if Stats.get(state, "cows.sold") >= 1 and not Unlocks.has(state, P.STORE_UNLOCK) then
 		Unlocks.grant(state, P.STORE_UNLOCK, ctx)
@@ -510,16 +598,7 @@ function Monetization.step(state: State, dt: number, ctx: Ctx)
 			inc.pos = inc.pos % buckets + 1
 			win[inc.pos] = 0
 		end
-		local sum = 0
-		for i = 1, buckets do
-			sum += win[i]
-		end
-		local covered = math.min(inc.tracked, (buckets - 1) * bucketSeconds + inc.fill)
-		local minutes = math.max(nonNeg(P.INCOME_MIN_MINUTES, 20), covered / 60)
-		local ref = sum / minutes
-		if not isFinite(ref) or ref < 0 then
-			ref = 0
-		end
+		local ref = windowRef(inc, P)
 		inc.ref = ref
 		if ref > inc.best then
 			inc.best = ref
@@ -776,7 +855,7 @@ local function praiseGiven(state: State, args: any, ctx: Ctx): (boolean, any)
 	end
 	local key = userKey(args.userId)
 	local today = dayIndex(ctx.now)
-	local fresh = m.praise.day ~= today
+	local fresh = not praiseSameDay(m.praise.day, today)
 	if not fresh and m.praise.given[key] then
 		return false, "Cooldown"
 	end

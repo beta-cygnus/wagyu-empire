@@ -14,12 +14,16 @@ local Theme = require(script.Parent.Parent.Theme)
 local Responsive = {}
 
 export type Insets = { top: number, bottom: number, left: number, right: number }
+-- Roblox's own top bar (logo / menu / chat buttons on the left, more on the right), in dp. A HUD row in the
+-- top strip must start at left and end before right, or sit below height (Round C: GuiService.TopbarInset).
+export type Topbar = { left: number, right: number, height: number, width: number }
 export type Info = {
 	breakpoint: string, -- "phone" | "tablet" | "desktop"
 	viewport: Vector2, -- safe area in dp
 	scale: number, -- dp → pixel factor
 	compact: boolean, -- phone-height layout (viewport.Y < 480 dp)
 	insets: Insets, -- safe-area insets in dp
+	topbar: Topbar, -- Roblox top-bar free area in dp (Responsive.topbar)
 }
 
 local function cameraViewport(): Vector2
@@ -39,6 +43,24 @@ local function pixelInsets(): Insets
 		return { top = topLeft.Y, left = topLeft.X, bottom = bottomRight.Y, right = bottomRight.X }
 	end
 	return { top = 0, bottom = 0, left = 0, right = 0 }
+end
+
+-- Roblox top-bar free area in pixels from GuiService.TopbarInset (Min.X = where Roblox's left buttons end,
+-- Max.X = where its right buttons start, Max.Y = bar height). Without it: the GetGuiInset top as height and
+-- a conservative 120 px reserved for the left buttons.
+local function pixelTopbar(): Topbar
+	local vpX = cameraViewport().X
+	local ok, rect = pcall(function()
+		return (GuiService :: any).TopbarInset
+	end)
+	if ok and typeof(rect) == "Rect" and rect.Max.Y > 0 then
+		local left = math.max(0, rect.Min.X)
+		local right = math.max(0, vpX - rect.Max.X)
+		return { left = left, right = right, height = rect.Max.Y, width = math.max(0, vpX - left - right) }
+	end
+	local h = pixelInsets().top
+	local left = if h > 0 then 120 else 0
+	return { left = left, right = 0, height = h, width = math.max(0, vpX - left) }
 end
 
 -- The current global UI scale (App's Device.scale, else the WE_UiScale mirror, else derived from viewport).
@@ -63,6 +85,13 @@ function Responsive.insets(): Insets
 	local px = pixelInsets()
 	local s = Responsive.scale()
 	return { top = px.top / s, bottom = px.bottom / s, left = px.left / s, right = px.right / s }
+end
+
+-- Roblox's top-bar free area in dp (see Topbar). Place a top HUD row at x = left, width = width, or below height.
+function Responsive.topbar(): Topbar
+	local px = pixelTopbar()
+	local s = Responsive.scale()
+	return { left = px.left / s, right = px.right / s, height = px.height / s, width = px.width / s }
 end
 
 function Responsive.info(): Info
@@ -90,6 +119,7 @@ function Responsive.info(): Info
 		scale = s,
 		compact = viewport.Y < bp.phoneMaxHeight,
 		insets = insets,
+		topbar = Responsive.topbar(),
 	}
 end
 
@@ -116,7 +146,7 @@ function Responsive.observe(fn: (info: Info) -> ()): () -> ()
 	local lastKey = ""
 	local function fire()
 		local info = Responsive.info()
-		local key = string.format("%s|%d|%d|%.3f", info.breakpoint, math.floor(info.viewport.X), math.floor(info.viewport.Y), info.scale)
+		local key = string.format("%s|%d|%d|%.3f|%d|%d|%d", info.breakpoint, math.floor(info.viewport.X), math.floor(info.viewport.Y), info.scale, math.floor(info.topbar.left), math.floor(info.topbar.right), math.floor(info.topbar.height))
 		if key == lastKey then
 			return
 		end
@@ -142,6 +172,12 @@ function Responsive.observe(fn: (info: Info) -> ()): () -> ()
 		hookCamera()
 		fire()
 	end))
+	local okTop, topConn = pcall(function()
+		return GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fire)
+	end)
+	if okTop and typeof(topConn) == "RBXScriptConnection" then
+		table.insert(conns, topConn)
+	end
 	local player = Players.LocalPlayer
 	if player then
 		table.insert(conns, player:GetAttributeChangedSignal("WE_UiScale"):Connect(fire))

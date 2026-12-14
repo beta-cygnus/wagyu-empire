@@ -155,8 +155,10 @@ return function(T: TestKit.T)
 			T.expect(a.unlocked.cattle_buyer).toBe(3)
 			T.expect(a.unlocked.going_once).toBeNil()
 			T.expect(a.claimed.cattle_buyer).toBe(3)
-			T.expect(a.claimed.finishing_school).toBeNil()
-			T.expect(a.claimedTiers).toBe(3)
+			-- a claim above the unlocked ledger is trusted (fail closed): unlocked is raised, the claim kept
+			T.expect(a.claimed.finishing_school).toBe(1)
+			T.expect(a.unlocked.finishing_school).toBe(1)
+			T.expect(a.claimedTiers).toBe(4)
 			local before = Util.deepCopy(a)
 			game.sim:prepare(game.state, game.now)
 			T.expect(game.state.achievements).toEqual(before)
@@ -171,6 +173,47 @@ return function(T: TestKit.T)
 			game:advance(1)
 			T.expect(game.state.derived.achievements.claimable >= 2).toBe(true)
 			T.expect(game.state.derived.achievements.list.finishing_school.tier).toBe(2)
+		end)
+	end)
+
+	T.describe("Achievement ledgers fail closed (round C)", function()
+		local function claimedGame(): any
+			local game = newGame()
+			Stats.inc(game.state, "cows.finished", 100)
+			game:advance(1)
+			T.expect((game:cmd("Achievements.Claim", { id = "finishing_school" }))).toBe(true)
+			T.expect(game.state.achievements.unlocked.finishing_school).toBe(2)
+			return game
+		end
+
+		T.it("an unreadable claimed count is read as every unlocked tier claimed", function()
+			for _, bad in { 0 / 0, "1", -1, 0.5, 0 } :: { any } do
+				local game = claimedGame()
+				game.state.achievements.claimed.finishing_school = bad
+				game.sim:prepare(game.state, game.now)
+				T.expect(game.state.achievements.claimed.finishing_school).toBe(2)
+				local ok = game:cmd("Achievements.Claim", { id = "finishing_school" })
+				T.expect(ok).toBe(false)
+			end
+		end)
+
+		T.it("an unreadable claimed table becomes a copy of unlocked", function()
+			local game = claimedGame()
+			game.state.achievements.claimed = "garbage"
+			game.sim:prepare(game.state, game.now)
+			T.expect(game.state.achievements.claimed).toEqual(game.state.achievements.unlocked)
+			T.expect(game.state.achievements.claimedTiers >= 2).toBe(true)
+		end)
+
+		T.it("a lost unlocked table is rebuilt silently and claims stay closed", function()
+			local game = claimedGame()
+			local unlockedStat = Stats.get(game.state, "achievements.unlocked")
+			game.state.achievements.unlocked = nil
+			game.sim:prepare(game.state, game.now)
+			game:advance(1)
+			T.expect(game.state.achievements.unlocked.finishing_school).toBe(2)
+			T.expect(game.state.achievements.claimed.finishing_school).toBe(1)
+			T.expect(Stats.get(game.state, "achievements.unlocked")).toBe(unlockedStat)
 		end)
 	end)
 end

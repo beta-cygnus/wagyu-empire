@@ -260,7 +260,9 @@ function Staff.init(state: State, ctx: Ctx)
 		if role == nil or type(r) ~= "table" then
 			slice.roles[id] = nil
 		else
-			local count = if isFinite(r.count) then math.clamp(math.floor(r.count), 0, role.maxCount) else 0
+			-- an honest save never holds more than the Bunkhouse cap (the Bunkhouse never loses levels), so a
+			-- loaded count above it is corrupt: clamp to the cap (itself <= role.maxCount).
+			local count = if isFinite(r.count) then math.clamp(math.floor(r.count), 0, Staff.cap(state, id, cfg)) else 0
 			local level = if isFinite(r.level) then math.clamp(math.floor(r.level), 1, cfg.MAX_LEVEL) else 1
 			if count == 0 and level == 1 then
 				slice.roles[id] = nil
@@ -272,7 +274,8 @@ function Staff.init(state: State, ctx: Ctx)
 	if type(slice.idle) ~= "boolean" then
 		slice.idle = false
 	end
-	if not isFinite(slice.owed) or slice.owed < 0 or slice.owed > 1e12 then
+	-- owed is always < 1 between steps; anything else is corrupt (a huge value would idle the crew on load)
+	if not isFinite(slice.owed) or slice.owed < 0 or slice.owed >= 1 then
 		slice.owed = 0
 	end
 	if not isFinite(slice.eff) then

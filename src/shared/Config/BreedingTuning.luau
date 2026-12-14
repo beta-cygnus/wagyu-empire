@@ -54,8 +54,9 @@ BreedingTuning.QUALITY_SHIFT = 0.6
 BreedingTuning.DEFAULT_RANGE = { min = 10, max = 40 }
 
 -- Genetics.combine: child = mid-parent + uniform noise in [-half, +half] + lift, rounded, clamped 0..100.
--- geneBonus (Mods "breeding.geneBonus", flat) is measured in gene points: the "genes" boost gives +3, the
--- prestige perk +1 per rank, research +2, the genetics lab +1 at levels 4 and 7, collection +0.2 per breed.
+-- geneBonus (Mods "breeding.geneBonus", flat) is measured in gene points: the "genes" boost gives +0.5, the
+-- prestige perk h_genes +0.25 per rank (max 0.75), the genetics lab +0.25 at levels 4 and 7, collection +0.2 per
+-- owned breed (15 breeds => +3). All sources together stay under 5.
 --   half = max(NOISE_MIN_HALF_WIDTH, NOISE_HALF_WIDTH * NOISE_BONUS_SCALE / (NOISE_BONUS_SCALE + geneBonus))
 --   lift = min(MAX_LIFT, geneBonus * LIFT_PER_BONUS)
 -- e.g. bonus 3 => half 6.7, lift +3;  bonus 6 => half 5, lift +6;  bonus >= 10 => lift capped at +10.
@@ -64,6 +65,9 @@ BreedingTuning.NOISE_MIN_HALF_WIDTH = 3
 BreedingTuning.NOISE_BONUS_SCALE = 6
 BreedingTuning.LIFT_PER_BONUS = 1
 BreedingTuning.MAX_LIFT = 10
+-- A pregnancy loaded from a save never carries a larger geneBonus snapshot than this (every real source together
+-- stays under 5; the margin leaves room for new sources without letting a corrupted save buy the +10 lift cap).
+BreedingTuning.JOB_BONUS_MAX = 6
 
 -- Rare upward mutation: at most one trait per birth, + MUTATION_MIN..MUTATION_MAX points (clamped at 100).
 -- Chance = Mods.get(state, "breeding.mutationChance", MUTATION_BASE_CHANCE), clamped to 0..MUTATION_MAX_CHANCE.
@@ -188,12 +192,12 @@ local list: { Milestone } = {
 		reward = { yenMinutes = 5, rep = 30 },
 	},
 	{
-		id = "tier_2", name = "Mist and Cream", icon = "🌫️", kind = "tier", tier = 2, count = 3,
+		id = "tier_2", name = "Mist and Cream", icon = "🌁", kind = "tier", tier = 2, count = 3,
 		desc = "Raise every tier 2 bloodline.",
 		reward = { yenMinutes = 15, rep = 300, boost = { id = "genes", seconds = 900 } },
 	},
 	{
-		id = "tier_3", name = "Ridge and Iron", icon = "⛰️", kind = "tier", tier = 3, count = 3,
+		id = "tier_3", name = "Ridge and Iron", icon = "🗻", kind = "tier", tier = 3, count = 3,
 		desc = "Raise every tier 3 bloodline.",
 		reward = { yenMinutes = 25, rep = 3000, straw = { breedId = "kurogane", quality = 0.9 } },
 	},
@@ -209,16 +213,16 @@ local list: { Milestone } = {
 	},
 	{
 		id = "stars4_3", name = "Four-Star Herd", icon = "⭐", kind = "stars", min = 4, count = 3,
-		desc = "Own a 4★ or better animal in 3 different bloodlines.",
+		desc = "Own a 4-star or better animal in 3 different bloodlines.",
 		reward = { yenMinutes = 20, rep = 1500 },
 	},
 	{
 		id = "stars5_3", name = "Constellation", icon = "🌟", kind = "stars", min = 5, count = 3,
-		desc = "Own a 5★ animal in 3 different bloodlines.",
+		desc = "Own a 5-star animal in 3 different bloodlines.",
 		reward = { yenMinutes = 60, rep = 25000, boost = { id = "genes", seconds = 3600 } },
 	},
 	{
-		id = "grade4_5", name = "Quality Across the Board", icon = "🎖️", kind = "grade", min = 4, count = 5,
+		id = "grade4_5", name = "Quality Across the Board", icon = "🏅", kind = "grade", min = 4, count = 5,
 		desc = "Earn a quality 4 grade or better in 5 different bloodlines.",
 		reward = { yenMinutes = 30, rep = 5000 },
 	},

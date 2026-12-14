@@ -29,9 +29,9 @@ local Screen: any = {
 
 -- Chart ranges: label, number of points, seconds between points.
 local RANGES = {
-	{ id = "30m", text = "30m", points = 60, step = 30, first = "−30m" },
-	{ id = "2h", text = "2h", points = 120, step = 60, first = "−2h" },
-	{ id = "12h", text = "12h", points = 144, step = 300, first = "−12h" },
+	{ id = "30m", text = "30m", points = 60, step = 30, first = "-30m" },
+	{ id = "2h", text = "2h", points = 120, step = 60, first = "-2h" },
+	{ id = "12h", text = "12h", points = 144, step = 300, first = "-12h" },
 }
 local RANGE_BY_ID: { [string]: any } = {}
 for _, r in RANGES do
@@ -71,7 +71,7 @@ end
 
 local function stars(n: number?): string
 	local k = math.clamp(math.floor(tonumber(n) or 1), 1, 5)
-	return string.rep("★", k)
+	return tostring(k) .. "⭐"
 end
 
 local function qualityName(app: any, q: number): string
@@ -112,11 +112,11 @@ end
 
 local function trendGlyph(t: number?): string
 	if t == 1 then
-		return "▲"
+		return "📈"
 	elseif t == -1 then
-		return "▼"
+		return "📉"
 	end
-	return "▬"
+	return "➖"
 end
 
 -- A row with a left-aligned list and a right-aligned list that never overlap.
@@ -484,7 +484,7 @@ function Screen.build(app: any): any
 	local statBase = maid:add(Kit.Stat({ label = "Trend", icon = "🌊", value = "×1.00", parent = statsRow, layoutOrder = 2 }))
 	local statEvent = maid:add(Kit.Stat({ label = "Events", icon = "🏮", value = "×1.00", parent = statsRow, layoutOrder = 3 }))
 
-	local chart = maid:add(Kit.LineChart({ height = 150, baseline = 1, xFirst = "−2h", xLast = "now", color = Theme.Color.vermilion, parent = prices, layoutOrder = 3, hint = "Market.Chart" }))
+	local chart = maid:add(Kit.LineChart({ height = 150, baseline = 1, xFirst = "-2h", xLast = "now", color = Theme.Color.vermilion, parent = prices, layoutOrder = 3, hint = "Market.Chart" }))
 
 	local satBar = maid:add(Kit.ProgressBar({ caption = "Your market appetite", value = 1, text = "×1.00", color = Theme.Color.green, parent = prices, layoutOrder = 4 }))
 	maid:add(Kit.Label({
@@ -505,7 +505,7 @@ function Screen.build(app: any): any
 		empty = { icon = "📅", title = "No events in the next 6 hours", compact = true },
 	}))
 
-	maid:add(sectionTitle(prices, "🧾 Recent sales", 8))
+	maid:add(sectionTitle(prices, "📒 Recent sales", 8))
 	local historyList = maid:add(Kit.ScrollList({
 		parent = prices,
 		scroll = false,
@@ -674,7 +674,7 @@ function Screen.build(app: any): any
 		if as.active then
 			local n = math.max(1, math.floor(tonumber(as.strength) or 1))
 			if pol.enabled == false then
-				statusTitle.setText("⏸ Auto-sell is paused")
+				statusTitle.setText("💤 Auto-sell is paused")
 				statusBody.setText("Your Sales Agents are waiting. Switch the toggle on to let them sell up to " .. n .. " finished " .. (if n == 1 then "animal" else "animals") .. " every 2 seconds.")
 			else
 				statusTitle.setText("✅ Auto-sell is on")

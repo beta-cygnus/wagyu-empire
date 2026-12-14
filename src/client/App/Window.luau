@@ -6,6 +6,7 @@
 
 local TweenService = game:GetService("TweenService")
 
+local AppLogic = require(script.Parent.AppLogic)
 local UiBits = require(script.Parent.UiBits)
 
 local Window = {}
@@ -153,10 +154,10 @@ function Window.new(app: any, id: string, chrome: boolean, onClose: () -> ()): W
 
 	local function setTitle(title: string, icon: string)
 		if titleLabel then
-			titleLabel.Text = title
+			titleLabel.Text = AppLogic.safeText(title)
 		end
 		if iconLabel then
-			iconLabel.Text = icon
+			iconLabel.Text = AppLogic.safeText(icon)
 		end
 	end
 

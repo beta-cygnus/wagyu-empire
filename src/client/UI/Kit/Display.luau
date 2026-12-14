@@ -187,7 +187,7 @@ function Display.Stat(props: any?): any
 			return
 		end
 		local good = if p.invertDelta then tone == "down" else tone == "up"
-		local arrow = if tone == "up" then "▲ " elseif tone == "down" then "▼ " else ""
+		local arrow = if tone == "up" then Theme.Glyph.up .. " " elseif tone == "down" then Theme.Glyph.down .. " " else ""
 		delta.Text = arrow .. (text or deltaFmt(d :: number)) .. (p.deltaSuffix or "")
 		delta.TextColor3 = if tone == "flat" then C.inkMuted elseif good then C.positive else C.negative
 		delta.Visible = true
@@ -423,7 +423,7 @@ function Display.StarRating(props: any?): any
 
 	local labels: {TextLabel} = {}
 	for i = 1, max do
-		local star = Base.text("★", nil, { align = "center", autoShrink = false })
+		local star = Base.text(Theme.Glyph.star, nil, { align = "center", autoShrink = false })
 		star.Name = "Star" .. i
 		star.Font = Theme.Font.heavy
 		star.TextSize = size
@@ -742,7 +742,7 @@ function Display.EmptyState(props: any?): any
 	Base.padding(root, if compact then Theme.Space.md else Theme.Space.xl)
 	Base.list(root, "vertical", if compact then Theme.Space.xs else Theme.Space.sm, "center", "center")
 
-	local icon = Base.text(p.icon or "🌾", nil, { align = "center", autoShrink = false })
+	local icon = Base.text(p.icon or Theme.Glyph.placeholderIcon, nil, { align = "center", autoShrink = false })
 	icon.Name = "Icon"
 	icon.TextSize = if compact then 32 else 48
 	icon.Size = UDim2.fromOffset(if compact then 44 else 64, if compact then 40 else 60)

@@ -262,7 +262,7 @@ return function(T: TestKit.T)
 			local ctx = testCtx(game)
 			Staff.init(game.state, ctx)
 			local s = game.state.staff
-			T.expect(s.roles.ranch_hand.count).toBe(StaffRoles.byId.ranch_hand.maxCount)
+			T.expect(s.roles.ranch_hand.count).toBe(Staff.cap(game.state, "ranch_hand", StaffRoles))
 			T.expect(s.roles.ranch_hand.level).toBe(StaffRoles.MAX_LEVEL)
 			T.expect(s.roles.ghost).toBeNil()
 			T.expect(s.roles.vet).toBeNil()
@@ -272,6 +272,30 @@ return function(T: TestKit.T)
 			local copy = table.clone(s.roles)
 			Staff.init(game.state, ctx)
 			T.expect(game.state.staff.roles).toEqual(copy)
+		end)
+
+		T.it("init clamps loaded counts to the Bunkhouse cap and drops a corrupt wage debt", function()
+			local game = staffGame(10000000, 3)
+			local cap = Staff.cap(game.state, "vet", StaffRoles)
+			T.expect(cap >= 1 and cap < StaffRoles.byId.vet.maxCount).toBe(true)
+			game.state.staff.roles = { vet = { count = 1e6, level = 2 }, butcher = { count = -4, level = 3 } }
+			game.state.staff.owed = 5e6
+			local ctx = testCtx(game)
+			Staff.init(game.state, ctx)
+			local s = game.state.staff
+			T.expect(s.roles.vet.count).toBe(cap)
+			T.expect(s.roles.butcher.count).toBe(0)
+			T.expect(s.roles.butcher.level).toBe(3)
+			T.expect(s.owed).toBe(0)
+			-- the crew keeps working: a debt read from the save must not idle it on the first step
+			local before = Wallet.balance(game.state)
+			game:advance(1)
+			T.expect(Staff.isIdle(game.state)).toBe(false)
+			T.expect(before - Wallet.balance(game.state) < 1e6).toBe(true)
+			-- without a Bunkhouse nobody can be on the books
+			game.state.facilities.levels.bunkhouse = nil
+			Staff.init(game.state, ctx)
+			T.expect(Staff.total(game.state)).toBe(0)
 		end)
 
 		T.it("resets on prestige", function()

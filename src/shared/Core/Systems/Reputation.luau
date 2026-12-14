@@ -278,14 +278,22 @@ function Reputation.init(state: State, ctx: Ctx)
 	if type(s.sources) ~= "table" then
 		s.sources = {}
 	end
-	-- sanitize sources: finite positive numbers with valid keys, capped count (sorted for determinism)
+	-- sanitize sources: finite positive numbers with valid keys, capped count (sorted for determinism).
+	-- A loaded save is untrusted (verifier round C): each source is display-only but clamped to POINTS_CAP.
 	local clean: { [string]: number } = {}
 	local n = 0
 	for _, k in Util.sortedKeys(s.sources) do
 		local v = s.sources[k]
-		if type(k) == "string" and Util.isFiniteNumber(v) and v > 0 and string.find(k, "/", 1, true) == nil then
+		if
+			type(k) == "string"
+			and #k > 0
+			and #k <= 24
+			and Util.isFiniteNumber(v)
+			and v > 0
+			and string.find(k, "[^%w_%-]") == nil
+		then
 			if n < cfg.SOURCE_KEYS_MAX then
-				clean[k] = v
+				clean[k] = Util.round(math.min(v, cfg.POINTS_CAP), 2)
 				n += 1
 			end
 		end

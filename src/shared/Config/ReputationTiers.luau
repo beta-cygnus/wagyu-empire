@@ -32,7 +32,7 @@ local list: { TierDef } = {
 	{
 		id = "local",
 		name = "Local",
-		icon = "🏘️",
+		icon = "🏠",
 		points = 100,
 		desc = "The village butcher asks for your cattle by name.",
 		mods = {
@@ -46,7 +46,7 @@ local list: { TierDef } = {
 	{
 		id = "regional",
 		name = "Regional",
-		icon = "⛰️",
+		icon = "🗻",
 		points = 1000,
 		desc = "Restaurants across Mizuho Province know your brand.",
 		mods = {
@@ -77,7 +77,7 @@ local list: { TierDef } = {
 	{
 		id = "international",
 		name = "International",
-		icon = "✈️",
+		icon = "🌏",
 		points = 100000,
 		desc = "Chefs fly in from abroad to taste your A5.",
 		mods = {

@@ -3,6 +3,7 @@
 -- gamepad-selection helpers. Every component module builds on these.
 
 local Env = require(script.Parent.Env)
+local KitMath = require(script.Parent.KitMath)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Base = {}
@@ -249,7 +250,7 @@ function Base.text(text: string?, styleName: string?, opts: any?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.BorderSizePixel = 0
-	l.Text = text or ""
+	l.Text = Base.safeText(text or "")
 	l.Font = s.font
 	l.TextSize = s.size
 	l.TextColor3 = o.color or s.color
@@ -282,7 +283,52 @@ function Base.text(text: string?, styleName: string?, opts: any?): TextLabel
 		l.TextWrapped = o.wrap == true
 		l.TextTruncate = Enum.TextTruncate.AtEnd
 	end
+	Base.guardGlyphs(l)
 	return l
+end
+
+-- Round C (real engine): text with a glyph the engine font lacks draws a box. safeText strips the risky
+-- code points (KitMath.safeGlyphs: variation selectors, joiners, modifiers, private use, Unicode 12+ emoji).
+function Base.safeText(text: string): string
+	return KitMath.safeGlyphs(text)
+end
+
+-- Keeps a text object's Text glyph-safe for its whole life, also when screen code later writes .Text
+-- directly. Pure-ASCII text costs one string.find per change.
+function Base.guardGlyphs(gui: Instance): Instance
+	local function clean()
+		local t = (gui :: any).Text
+		if type(t) == "string" and string.find(t, "[\128-\255]") then
+			local safe = KitMath.safeGlyphs(t)
+			if safe ~= t then
+				(gui :: any).Text = safe
+			end
+		end
+	end
+	clean()
+	gui:GetPropertyChangedSignal("Text"):Connect(clean)
+	return gui
+end
+
+-- A check mark drawn from two rounded bars (no glyph): a size x size transparent Frame named "Check".
+function Base.checkmark(color: Color3, size: number, thickness: number?): Frame
+	local box = Base.frame()
+	box.Name = "Check"
+	box.Size = UDim2.fromOffset(size, size)
+	local t = thickness or math.max(2, math.floor(size / 6 + 0.5))
+	for i, seg in KitMath.checkmark(size) do
+		local bar = Instance.new("Frame")
+		bar.Name = "Leg" .. i
+		bar.BorderSizePixel = 0
+		bar.BackgroundColor3 = color
+		bar.AnchorPoint = Vector2.new(0.5, 0.5)
+		bar.Position = UDim2.fromOffset(seg.cx, seg.cy)
+		bar.Size = UDim2.fromOffset(seg.length + t * 0.5, t)
+		bar.Rotation = seg.angle
+		Base.corner(bar, Theme.Radius.pill)
+		bar.Parent = box
+	end
+	return box
 end
 
 ------------------------------------------------------------------------------------- Selection

@@ -55,7 +55,7 @@ local list: { BoostDef } = {
 	{
 		id = "care",
 		name = "Helping Hands",
-		icon = "🖐️",
+		icon = "💗",
 		desc = "Care actions are 50% stronger and recharge twice as fast.",
 		color = "#E07A5F",
 		mods = {

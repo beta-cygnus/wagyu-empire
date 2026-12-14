@@ -47,7 +47,7 @@ local SYS_TEXT: { [string]: string } = {
 local Screen = {
 	id = "Facilities",
 	title = "Facilities",
-	icon = "🏗️",
+	icon = "🏭",
 	order = 50,
 	unlock = "sys.facilities",
 	slices = { "facilities", "wallet", "runStats", "stats", "unlocks", "reputation" },
@@ -222,10 +222,10 @@ local function changeLines(app: App, cfg: any, f: any, lv: number): { string }
 		local label = escape(modLabel(cfg, m.key))
 		local afterText = escape(valueText(cfg, m.key, m.kind, m.value))
 		if b == nil then
-			table.insert(lines, `{label}: <font color="{muted}">none</font> → <font color="{green}"><b>{afterText}</b></font>`)
+			table.insert(lines, `{label}: <font color="{muted}">none</font> » <font color="{green}"><b>{afterText}</b></font>`)
 		elseif b ~= m.value then
 			local beforeText = escape(valueText(cfg, m.key, m.kind, b))
-			table.insert(lines, `{label}: {beforeText} → <font color="{green}"><b>{afterText}</b></font>`)
+			table.insert(lines, `{label}: {beforeText} » <font color="{green}"><b>{afterText}</b></font>`)
 		else
 			table.insert(lines, `<font color="{muted}">{label}: {afterText} (unchanged)</font>`)
 		end
@@ -233,7 +233,7 @@ local function changeLines(app: App, cfg: any, f: any, lv: number): { string }
 	if cur then
 		for _, m in cur.mods do
 			if not seen[m.key .. "|" .. m.kind] then
-				table.insert(lines, `{escape(modLabel(cfg, m.key))}: {escape(valueText(cfg, m.key, m.kind, m.value))} → none`)
+				table.insert(lines, `{escape(modLabel(cfg, m.key))}: {escape(valueText(cfg, m.key, m.kind, m.value))} » none`)
 			end
 		end
 	end
@@ -243,7 +243,7 @@ local function changeLines(app: App, cfg: any, f: any, lv: number): { string }
 			for _, role in roles.list do
 				local a, b = staffCapAt(role, lv), staffCapAt(role, lv + 1)
 				if a ~= b then
-					table.insert(lines, `{escape(role.name)} staff cap: {a} → <font color="{green}"><b>{b}</b></font>`)
+					table.insert(lines, `{escape(role.name)} staff cap: {a} » <font color="{green}"><b>{b}</b></font>`)
 				end
 			end
 		end
@@ -326,7 +326,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		layoutOrder = 2,
 		gap = Theme.Space.sm,
 		hint = "Facilities.List",
-		empty = { icon = "🏗️", title = "No buildings yet", body = "Buildings appear here once the ranch can expand." },
+		empty = { icon = "🏭", title = "No buildings yet", body = "Buildings appear here once the ranch can expand." },
 	})
 	maid:add(list)
 
@@ -431,7 +431,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		row.buy = Kit.Button({
 			text = "Upgrade",
 			subText = "",
-			icon = "⬆️",
+			icon = "🔼",
 			parent = actions,
 			layoutOrder = 1,
 			onActivated = function()
@@ -595,10 +595,10 @@ function Screen.build(app: App): AppTypes.ScreenController
 			elseif afford then
 				local secs = nxt.cost / income * 60
 				local verdict = if secs <= 480 then "a quick win" elseif secs <= 1800 then "a solid step" else "a long-term investment"
-				hint = `Costs ≈ {app.Format.duration(secs)} of your income — {verdict}.`
+				hint = `Costs about {app.Format.duration(secs)} of your income — {verdict}.`
 			else
 				local secs = (nxt.cost - yen) / income * 60
-				hint = `Affordable in ≈ {app.Format.duration(secs)} at {app.Format.yen(income)}/min.`
+				hint = `Affordable in about {app.Format.duration(secs)} at {app.Format.yen(income)}/min.`
 			end
 			setText(row, "payback", function(t)
 				row.payback.Text = t

@@ -36,7 +36,7 @@ export type BranchDef = { id: string, name: string, icon: string, desc: string }
 
 local branches: { BranchDef } = {
 	{ id = "husbandry", name = "Husbandry", icon = "🐄", desc = "Healthier, faster-growing, better-marbled cattle." },
-	{ id = "commerce", name = "Commerce", icon = "🏷️", desc = "Better prices, a lasting name and more Legacy." },
+	{ id = "commerce", name = "Commerce", icon = "💴", desc = "Better prices, a lasting name and more Legacy." },
 	{ id = "estate", name = "Estate", icon = "🏡", desc = "Start every generation richer, bigger and more automated." },
 	{ id = "crown", name = "Crown", icon = "👑", desc = "The founder's crowning achievement." },
 }
@@ -61,11 +61,11 @@ local list: { PerkDef } = {
 		desc = "Cattle marble 8% faster per rank.", maxRank = 5, baseCost = 2, costStep = 1,
 		mods = { { key = "cattle.marblingRate", kind = "pct", perRank = 0.08 } }, flags = {},
 		requires = { { id = "h_feed", rank = 1 } } }),
-	perk({ id = "h_calves", name = "Breeder's Eye", icon = "👁️", branch = "husbandry", row = 2, col = 3,
+	perk({ id = "h_calves", name = "Breeder's Eye", icon = "🔍", branch = "husbandry", row = 2, col = 3,
 		desc = "Calves cost 5% less per rank.", maxRank = 4, baseCost = 1, costStep = 1,
 		mods = { { key = "calf.priceMult", kind = "pct", perRank = -0.05 } }, flags = {},
 		requires = { { id = "h_growth", rank = 1 } } }),
-	perk({ id = "h_care", name = "Old Brush", icon = "🪮", branch = "husbandry", row = 3, col = 1,
+	perk({ id = "h_care", name = "Old Brush", icon = "🧹", branch = "husbandry", row = 3, col = 1,
 		desc = "Care actions are 10% stronger per rank.", maxRank = 3, baseCost = 2, costStep = 1,
 		mods = { { key = "care.power", kind = "pct", perRank = 0.10 } }, flags = {},
 		requires = { { id = "h_welfare", rank = 1 } } }),
@@ -84,7 +84,7 @@ local list: { PerkDef } = {
 		requires = { { id = "h_marbling", rank = 3 }, { id = "h_care", rank = 1 } } }),
 
 	-- Commerce ----------------------------------------------------------------------------------
-	perk({ id = "c_sell", name = "Family Name", icon = "🏷️", branch = "commerce", row = 1, col = 1,
+	perk({ id = "c_sell", name = "Family Name", icon = "💴", branch = "commerce", row = 1, col = 1,
 		desc = "Everything sells for 5% more per rank.", maxRank = 5, baseCost = 1, costStep = 1,
 		mods = { { key = "market.sellPrice", kind = "pct", perRank = 0.05 } }, flags = {}, requires = {} }),
 	perk({ id = "c_rep", name = "Word of Mouth", icon = "📣", branch = "commerce", row = 1, col = 2,
@@ -127,7 +127,7 @@ local list: { PerkDef } = {
 		desc = "+1 pen slot per rank.", maxRank = 3, baseCost = 2, costStep = 2,
 		mods = { { key = "herd.capacity", kind = "flat", perRank = 1 } }, flags = {},
 		requires = { { id = "e_startyen", rank = 1 } } }),
-	perk({ id = "e_offeff", name = "Trusted Foreman", icon = "🧑‍🌾", branch = "estate", row = 2, col = 2,
+	perk({ id = "e_offeff", name = "Trusted Foreman", icon = "🤠", branch = "estate", row = 2, col = 2,
 		desc = "Offline progress +5 efficiency points per rank.", maxRank = 4, baseCost = 2, costStep = 1,
 		mods = { { key = "offline.efficiency", kind = "flat", perRank = 0.05 } }, flags = {},
 		requires = { { id = "e_offline", rank = 1 } } }),
@@ -157,7 +157,7 @@ local list: { PerkDef } = {
 		desc = "Staff wages 8% lower per rank.", maxRank = 3, baseCost = 2, costStep = 1,
 		mods = { { key = "staff.wageMult", kind = "pct", perRank = -0.08 } }, flags = {},
 		requires = { { id = "e_research", rank = 1 } } }),
-	perk({ id = "e_bunkhouse", name = "Bunkhouse Kin", icon = "🛏️", branch = "estate", row = 5, col = 1,
+	perk({ id = "e_bunkhouse", name = "Bunkhouse Kin", icon = "🛌", branch = "estate", row = 5, col = 1,
 		desc = "Every new generation starts with the Bunkhouse already built.", maxRank = 1, baseCost = 5, costStep = 0,
 		mods = {}, flags = { "perm.start.bunkhouse" }, requires = { { id = "e_office", rank = 1 } } }),
 	perk({ id = "e_lab", name = "Family Herd Records", icon = "🧬", branch = "estate", row = 6, col = 1,
@@ -173,9 +173,10 @@ local list: { PerkDef } = {
 			{ key = "market.sellPrice", kind = "pct", perRank = 0.10 },
 			{ key = "legacy.gain", kind = "pct", perRank = 0.15 },
 		},
-		-- Legacy veteran mark. Deliberately NOT "perm.founder": that flag is Products.FOUNDER_UNLOCK, the paid
-		-- starter-pack tag, and must never be earnable (RT3 / RT_Gates).
-		flags = { "perm.empire_founder" },
+		-- No flag: "perm.founder" is Products.FOUNDER_UNLOCK, the paid starter-pack tag, and must never be earnable
+		-- (RT3 / RT_Gates); the former "perm.empire_founder" mark was read by nothing (verifier round C), so it is
+		-- gone. Every perk flag must be checked somewhere: only "perm.start.<facilityId>" (Facilities) is shipped.
+		flags = {},
 		requires = { { id = "h_grading", rank = 2 }, { id = "c_legacy", rank = 2 }, { id = "e_lab", rank = 1 } } }),
 }
 

@@ -58,10 +58,10 @@ export type Tracked = { id: string, title: string, progress: number, target: num
 
 local FALLBACK_TIERS = {
 	{ id = "unknown", name = "Unknown", icon = "🌾", points = 0 },
-	{ id = "local", name = "Local", icon = "🏘️", points = 100 },
-	{ id = "regional", name = "Regional", icon = "⛰️", points = 1000 },
+	{ id = "local", name = "Local", icon = "🏠", points = 100 },
+	{ id = "regional", name = "Regional", icon = "🗻", points = 1000 },
 	{ id = "national", name = "National", icon = "🗾", points = 10000 },
-	{ id = "international", name = "International", icon = "✈️", points = 100000 },
+	{ id = "international", name = "International", icon = "🌏", points = 100000 },
 	{ id = "legendary", name = "Legendary", icon = "👑", points = 1000000 },
 }
 

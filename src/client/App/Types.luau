@@ -56,6 +56,7 @@ export type ScreenController = {
 export type ScreenModule = {
 	id: string,
 	title: string,
+	shortTitle: string?, -- rail label when the title is long (else AppLogic.railLabel picks one)
 	icon: string,
 	order: number,
 	unlock: (string | Requirement)?,
@@ -162,6 +163,7 @@ export type HudButtonSpec = {
 	id: string,
 	icon: string,
 	title: string,
+	shortTitle: string?,
 	order: number,
 	onActivated: () -> (),
 	unlock: (string | Requirement)?,
@@ -194,6 +196,7 @@ export type FormatApi = {
 	duration: (seconds: number) -> string,
 	percent: (x: number, decimals: number?) -> string,
 	kg: (n: number) -> string,
+	safeText: (text: string) -> string,
 	signed: (n: number) -> string,
 }
 export type DeviceApi = {

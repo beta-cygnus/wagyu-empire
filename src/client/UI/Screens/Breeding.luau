@@ -626,13 +626,24 @@ function Screen.build(app: any): any
 			sizeName = "sm",
 			hold = 1.0,
 			holdText = "Keep holding…",
-			tooltip = "Ends the pregnancy. The straw use is refunded and the dam is free again.",
+			tooltip = "Ends the pregnancy. The straw use is refunded, the dam is free again, and this pregnancy will not count towards breeding goals.",
 			onActivated = function()
-				local ok = app.Net.command("Breeding.Cancel", { jobId = id }, {
-					errors = { NotFound = "That pregnancy has already ended." },
+				local ok, result = app.Net.command("Breeding.Cancel", { jobId = id }, {
+					errors = {
+						NotFound = "That pregnancy has already ended.",
+						Full = "Your straw bank is full - discard a lot first, then cancel.",
+					},
 				})
 				if ok then
-					app.Toasts.show("Pregnancy cancelled. The straw use was refunded.", "info")
+					-- G2: when the straw's lot is gone and the bank is full, a bought / reward use is paid
+					-- out at 50 % instead (result.refundYen; the same payout also fires Breeding.StrawRefunded,
+					-- which this screen deliberately does not toast a second time).
+					local refundYen = if type(result) == "table" then tonumber(result.refundYen) else nil
+					if refundYen and refundYen > 0 then
+						app.Toasts.show(`Pregnancy cancelled. Your straw bank was full, so the straw use was refunded as {Format.yen(refundYen)}.`, "info")
+					else
+						app.Toasts.show("Pregnancy cancelled. The straw use was refunded.", "info")
+					end
 				end
 			end,
 		})
@@ -881,7 +892,7 @@ function Screen.build(app: any): any
 		for _, t in traitList(Theme) do
 			local r = p.ranges[t.id]
 			if r then
-				table.insert(lines, `{t.icon} <b>{t.name}</b>  dam {damGenes[t.id]} · sire {math.floor(tonumber(lot.genes[t.id]) or 0)}  →  <b>{r.min}–{r.max}</b>`)
+				table.insert(lines, `{t.icon} <b>{t.name}</b>  dam {damGenes[t.id]} · sire {math.floor(tonumber(lot.genes[t.id]) or 0)}  »  <b>{r.min}–{r.max}</b>`)
 			end
 		end
 		pvTable.setText(table.concat(lines, "\n"))

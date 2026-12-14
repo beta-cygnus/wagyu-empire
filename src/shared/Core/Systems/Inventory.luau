@@ -4,6 +4,7 @@
 -- Slice `state.inventory`:
 --   lots  { ["<cutId>:<quality>"] = kg }      quality 1..5, kg > KG_EPSILON, stored to the gram
 --   racks { [rackId] = Rack }                 dry-aging racks in use (count <= aging.racks)
+--   pedigree { ["<cutId>:<quality>"] = mult }  kg-weighted Market.pedigreeMult of the lot (absent = 1)
 --
 -- Wholesale selling needs Market (L5), so the sell commands live in Processing (L6):
 -- `Processing.SellCuts`, `Processing.SellAll`, `Processing.SellAged`. This module owns the data and the
@@ -26,12 +27,18 @@ export type Rack = {
 	startKg: number, -- kg placed on the rack
 	kg: number, -- current kg (startKg × (1 − WEIGHT_LOSS × progress))
 	progress: number, -- 0..1 maturity
+	pedigree: number?, -- pedigree of the meat (absent = 1)
 }
 
 export type InventoryState = {
 	lots: { [string]: number },
 	racks: { [string]: Rack },
+	pedigree: { [string]: number },
 }
+
+-- States loaded by init whose lots must still be trimmed to capacity. Modifiers (inventory.capacityKg) are
+-- only computed after every init hook, so the trim runs at the first derive/step after the load.
+local pendingCapacityCheck: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local Inventory: any = {
 	name = "Inventory",
@@ -69,6 +76,9 @@ local function slice(state: any): InventoryState
 	end
 	if type(inv.racks) ~= "table" then
 		inv.racks = {}
+	end
+	if type(inv.pedigree) ~= "table" then
+		inv.pedigree = {}
 	end
 	return inv :: InventoryState
 end
@@ -161,10 +171,35 @@ function Inventory.freeKg(state: any): number
 	return math.max(0, Inventory.capacityKg(state) - Inventory.totalKg(state))
 end
 
+-- Pedigree ------------------------------------------------------------------------------------------------------
+
+-- Clamps a pedigree multiplier into the legitimate range (non-numbers count as 1).
+function Inventory.clampPedigree(x: any): number
+	local t = TuningConfig.INVENTORY
+	if not Util.isFiniteNumber(x) then
+		return 1
+	end
+	return math.clamp(x, t.PEDIGREE_MIN, t.PEDIGREE_MAX)
+end
+
+-- Pedigree multiplier of a lot (1 when the lot carries none).
+function Inventory.pedigree(state: any, cutId: string, quality: number): number
+	local inv = state.inventory
+	if type(inv) ~= "table" or type(inv.pedigree) ~= "table" then
+		return 1
+	end
+	local v = inv.pedigree[Inventory.key(cutId, quality)]
+	if v == nil then
+		return 1
+	end
+	return Inventory.clampPedigree(v)
+end
+
 -- Mutations ----------------------------------------------------------------------------------------------------
 
 -- Stores up to `kg` (limited by free capacity). Returns the kg actually stored (0 on invalid input).
-function Inventory.add(state: any, cutId: string, quality: number, kg: number, ctx: any): number
+-- `pedigree` (optional, default 1): Market.pedigreeMult of the source carcass; merged kg-weighted into the lot.
+function Inventory.add(state: any, cutId: string, quality: number, kg: number, ctx: any, pedigree: number?): number
 	if type(cutId) ~= "string" or cuts(ctx).byId[cutId] == nil then
 		return 0
 	end
@@ -182,7 +217,15 @@ function Inventory.add(state: any, cutId: string, quality: number, kg: number, c
 		return 0
 	end
 	local key = Inventory.key(cutId, quality)
-	inv.lots[key] = roundTo((inv.lots[key] or 0) + stored, t.KG_DECIMALS)
+	local before = inv.lots[key] or 0
+	local p = Inventory.clampPedigree(if pedigree == nil then 1 else pedigree)
+	local merged = (before * Inventory.pedigree(state, cutId, quality) + stored * p) / (before + stored)
+	inv.lots[key] = roundTo(before + stored, t.KG_DECIMALS)
+	if math.abs(merged - 1) < 1e-9 then
+		inv.pedigree[key] = nil
+	else
+		inv.pedigree[key] = Inventory.clampPedigree(merged)
+	end
 	return stored
 end
 
@@ -204,6 +247,7 @@ function Inventory.remove(state: any, cutId: string, quality: number, kg: number
 	local left = have - kg
 	if left < t.KG_EPSILON then
 		inv.lots[key] = nil
+		inv.pedigree[key] = nil
 	else
 		inv.lots[key] = left
 	end
@@ -349,10 +393,21 @@ function Inventory.init(state: any, ctx: any)
 			and validQuality(q)
 			and Util.isFiniteNumber(kg)
 			and kg >= t.INVENTORY.KG_EPSILON
-		if not ok then
+		if ok then
+			-- values are kept exactly (a reload must not change the future); only the absolute cap applies here
+			inv.lots[key] = math.min(kg, t.INVENTORY.MAX_CAPACITY_KG)
+		else
 			inv.lots[key] = nil
 		end
 	end
+	for key, mult in inv.pedigree do
+		if inv.lots[key] == nil or not Util.isFiniteNumber(mult) or math.abs(mult - 1) < 1e-9 then
+			inv.pedigree[key] = nil
+		else
+			inv.pedigree[key] = Inventory.clampPedigree(mult)
+		end
+	end
+	local maxRackKg = t.AGING.RACK_MAX_KG * (t.AGING.MAX_RACK_KG_MULT or 3)
 	for rackId, rack in inv.racks do
 		local ok = type(rack) == "table"
 			and type(rack.cutId) == "string"
@@ -366,16 +421,84 @@ function Inventory.init(state: any, ctx: any)
 		if ok then
 			rack.id = rackId
 			rack.progress = math.clamp(rack.progress, 0, 1)
+			rack.startKg = math.min(rack.startKg, maxRackKg)
 			rack.kg = math.min(rack.kg, rack.startKg)
+			if rack.pedigree ~= nil then
+				rack.pedigree = Inventory.clampPedigree(rack.pedigree)
+			end
 		else
 			inv.racks[rackId] = nil
 		end
+	end
+	-- never more racks than the hard cap (the last ids in sorted order are dropped)
+	local rackIds = Util.sortedKeys(inv.racks)
+	for i = t.AGING.MAX_RACKS + 1, #rackIds do
+		inv.racks[rackIds[i]] = nil
+	end
+	pendingCapacityCheck[state] = true
+end
+
+-- Trims stored meat so cold storage holds no more than its capacity (RT4: a corrupted save kept 1e9 kg).
+-- Racks over the capacity are dropped (last ids in sorted order first); then the largest lots are cut down first, so a single
+-- absurd lot is trimmed and ordinary lots stay. Capacity never shrinks during a run, so in play this never
+-- removes anything; it runs once after each load (modifiers are ready by then). Returns the kg removed.
+function Inventory.enforceCapacity(state: any): number
+	local inv = slice(state)
+	local capacity = Inventory.capacityKg(state)
+	local excess = Inventory.totalKg(state) - capacity
+	if excess <= TuningConfig.INVENTORY.KG_EPSILON then
+		return 0
+	end
+	local removed = 0
+	local rackIds = Util.sortedKeys(inv.racks)
+	for i = #rackIds, 1, -1 do
+		if Inventory.racksKg(state) <= capacity then
+			break
+		end
+		local rack = inv.racks[rackIds[i]]
+		removed += rack.kg
+		excess -= rack.kg
+		inv.racks[rackIds[i]] = nil
+	end
+	if excess > TuningConfig.INVENTORY.KG_EPSILON then
+		local keys = Util.sortedKeys(inv.lots)
+		table.sort(keys, function(a, b)
+			if inv.lots[a] ~= inv.lots[b] then
+				return inv.lots[a] > inv.lots[b]
+			end
+			return a < b
+		end)
+		for _, key in keys do
+			if excess <= TuningConfig.INVENTORY.KG_EPSILON then
+				break
+			end
+			local have = inv.lots[key]
+			local cut = math.min(have, math.ceil(excess * 1000) / 1000)
+			local left = roundTo(have - cut, TuningConfig.INVENTORY.KG_DECIMALS)
+			if left < TuningConfig.INVENTORY.KG_EPSILON then
+				inv.lots[key] = nil
+				inv.pedigree[key] = nil
+			else
+				inv.lots[key] = left
+			end
+			removed += have - left
+			excess -= have - left
+		end
+	end
+	return removed
+end
+
+local function checkPendingCapacity(state: any)
+	if pendingCapacityCheck[state] then
+		pendingCapacityCheck[state] = nil
+		Inventory.enforceCapacity(state)
 	end
 end
 
 -- Step: dry-aging progress (analytic, stable for any dt) ------------------------------------------------------------
 
 function Inventory.step(state: any, dt: number, ctx: any)
+	checkPendingCapacity(state)
 	local inv = state.inventory
 	if type(inv) ~= "table" or type(inv.racks) ~= "table" or next(inv.racks) == nil then
 		return
@@ -439,7 +562,8 @@ commands.StartAging = function(state: any, args: any, ctx: any): (boolean, any, 
 		return false, "Full", "Every aging rack is in use."
 	end
 	kg = math.min(kg, have)
-	-- validated; mutate
+	-- validated; mutate (the rack keeps the lot's pedigree)
+	local pedigree = Inventory.pedigree(state, cutId, quality)
 	Inventory.remove(state, cutId, quality, kg)
 	local rackId = Ids.next(state, "rk")
 	slice(state).racks[rackId] = {
@@ -449,6 +573,7 @@ commands.StartAging = function(state: any, args: any, ctx: any): (boolean, any, 
 		startKg = kg,
 		kg = kg,
 		progress = 0,
+		pedigree = if math.abs(pedigree - 1) < 1e-9 then nil else pedigree,
 	}
 	ctx.emit("Inventory.AgingStarted", { rackId = rackId, cutId = cutId, quality = quality, kg = kg })
 	return true, { rackId = rackId }
@@ -459,6 +584,7 @@ Inventory.commands = commands
 -- Derived (display only) ------------------------------------------------------------------------------------------------
 
 function Inventory.derive(state: any, ctx: any)
+	checkPendingCapacity(state)
 	if type(state.derived) ~= "table" then
 		return
 	end
@@ -503,6 +629,7 @@ function Inventory.onPrestige(state: any, ctx: any)
 	local inv = slice(state)
 	inv.lots = {}
 	inv.racks = {}
+	inv.pedigree = {}
 end
 
 return Inventory

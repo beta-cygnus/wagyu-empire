@@ -60,7 +60,7 @@ local function newLabel(parent: Instance, name: string, text: string, color: str
 	l.BackgroundTransparency = 1
 	l.Font = font
 	l.TextScaled = true
-	l.Text = text
+	l.Text = WorldCore.safeText(text)
 	l.TextColor3 = WorldCore.color(color)
 	l.Parent = parent
 	return l
@@ -203,7 +203,7 @@ local function refreshPlate(p: Plate, cow: any, state: any)
 	local config = WorldCore.config()
 	local stars = if type(cow.stars) == "number" then math.clamp(math.floor(cow.stars), 1, 5) else 1
 	p.stars.Text = string.rep("★", stars)
-	p.name.Text = if type(cow.name) == "string" then cow.name else "?"
+	p.name.Text = WorldCore.safeText(if type(cow.name) == "string" then cow.name else "?", 20)
 	local mood = WorldMath.moodOf(cow.stress, cow.health, WorldTuning.MOOD_STRESSED, WorldTuning.MOOD_SICK)
 	local icon = if mood == "sick" then "🤒" elseif mood == "stressed" then "😣" else "😊"
 	if cow.lock == "breeding" then
@@ -213,7 +213,7 @@ local function refreshPlate(p: Plate, cow: any, state: any)
 	elseif cow.unfed then
 		icon = "🌾"
 	end
-	p.icons.Text = icon
+	p.icons.Text = WorldCore.safeText(icon)
 	local stage = if type(cow.stage) == "string" then cow.stage else "calf"
 	p.chip.Text = WorldTuning.STAGE_TEXT[stage] or stage
 	p.chip.BackgroundColor3 = WorldCore.color(WorldTuning.STAGE_COLOR[stage] or "green")

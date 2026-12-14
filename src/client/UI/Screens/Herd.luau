@@ -352,7 +352,7 @@ function Screen.build(app: any): any
 			local confirmed = Kit.confirm({
 				title = `Sell {cow.name} early?`,
 				body = `{cow.name} is not finished yet and will grade lower now. It finishes in {eta}. Sell anyway?`,
-				icon = "⚠️",
+				icon = "⚠",
 				confirmText = "Sell now",
 				danger = true,
 			})

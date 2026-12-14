@@ -7,6 +7,7 @@
 -- init(app): if the event never arrived (missed during boot), pulls `Server.GetOfflineSummary` once.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GuiService = game:GetService("GuiService")
 
 local Kit = require(script.Parent.Parent.Kit.Kit)
 local Theme = require(script.Parent.Parent.Theme)
@@ -29,14 +30,14 @@ local STAT_ROWS: { { key: string, icon: string, label: string, unit: string? } }
 	{ key = "cows.sold", icon = "🔨", label = "animals sold at auction" },
 	{ key = "cows.processed", icon = "🔪", label = "animals sent to the butchery" },
 	{ key = "cows.born", icon = "🐣", label = "calves born" },
-	{ key = "contracts.completed", icon = "🍽️", label = "restaurant contracts filled" },
+	{ key = "contracts.completed", icon = "🍴", label = "restaurant contracts filled" },
 	{ key = "research.completed", icon = "🔬", label = "research projects finished" },
-	{ key = "sales.auction.yen", icon = "🎟️", label = "earned at auction", unit = "yen" },
+	{ key = "sales.auction.yen", icon = "🎫", label = "earned at auction", unit = "yen" },
 	{ key = "sales.cuts.kg", icon = "📦", label = "of cuts sold", unit = "kg" },
 	{ key = "sales.retail.yen", icon = "🏪", label = "taken at the shop counter", unit = "yen" },
 	{ key = "rep.points", icon = "🏮", label = "reputation earned" },
-	{ key = "care.actions", icon = "🪮", label = "care actions by your staff" },
-	{ key = "yen.spent", icon = "🧾", label = "spent on feed, wages and running costs", unit = "yen" },
+	{ key = "care.actions", icon = "🐮", label = "care actions by your staff" },
+	{ key = "yen.spent", icon = "💸", label = "spent on feed, wages and running costs", unit = "yen" },
 }
 local MAX_STAT_ROWS = 8
 
@@ -124,6 +125,55 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(500, 600)
 	limit.Parent = holder
+
+	-- STUDIO (round C): the overlay layer may use DeviceSafeInsets, which does not reserve Roblox's own top bar
+	-- (logo, menu, chat buttons), so on short screens the card's top sat under them. Centre the card in the area
+	-- below GuiService.TopbarInset (screen px; the full-bleed scrim layer's origin is the screen's top-left)
+	-- unless the layer already avoids the core UI.
+	local function topbarDp(): number
+		local gui = root:FindFirstAncestorOfClass("ScreenGui")
+		if gui then
+			local okI, insets = pcall(function()
+				return (gui :: ScreenGui).ScreenInsets
+			end)
+			if okI and (insets == Enum.ScreenInsets.CoreUISafeInsets or insets == Enum.ScreenInsets.TopbarSafeInsets) then
+				return 0
+			end
+		end
+		local ok, dp = pcall(function(): number
+			local bottomPx = GuiService.TopbarInset.Max.Y
+			if type(bottomPx) ~= "number" or bottomPx ~= bottomPx or bottomPx <= 0 then
+				return 0
+			end
+			local originY = 0
+			local scrim = (app.Layers :: any).scrim
+			if typeof(scrim) == "Instance" and scrim:IsA("GuiObject") then
+				originY = root.AbsolutePosition.Y - (scrim :: GuiObject).AbsolutePosition.Y
+			end
+			local s = Kit.Responsive.scale()
+			return (bottomPx - originY) / (if type(s) == "number" and s > 0 then s else 1)
+		end)
+		if not ok or type(dp) ~= "number" or dp ~= dp or dp <= 0 then
+			return 0
+		end
+		local s = Kit.Responsive.scale()
+		local rootH = root.AbsoluteSize.Y / (if type(s) == "number" and s > 0 then s else 1)
+		if rootH > 0 then
+			dp = math.min(dp, rootH / 3) -- never give away more than a third of the layer to the bar
+		end
+		return math.floor(dp + 0.5)
+	end
+	local function fitBelowTopbar()
+		local top = topbarDp()
+		holder.Position = UDim2.new(0.5, 0, 0.5, math.floor(top / 2))
+		holder.Size = UDim2.new(1, -24, 1, -24 - top)
+	end
+	pcall(function()
+		maid:add(GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fitBelowTopbar))
+	end)
+	maid:add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitBelowTopbar))
+	maid:add(root:GetPropertyChangedSignal("AbsolutePosition"):Connect(fitBelowTopbar))
+	fitBelowTopbar()
 
 	local panel = Kit.Panel({ tone = "paper", elevation = 3, padding = Theme.Space.lg, size = UDim2.fromScale(1, 1), hint = "OfflineSummary.Panel", parent = holder })
 	maid:add(panel)
@@ -325,6 +375,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 
 	local function onOpen(params: any)
 		shownThisSession = true
+		fitBelowTopbar()
 		local p = if type(params) == "table" then params else {}
 		summary.away = math.max(0, num(p.awaySeconds))
 		summary.simulated = math.max(0, num(p.simulatedSeconds))

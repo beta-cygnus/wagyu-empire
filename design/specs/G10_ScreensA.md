@@ -52,7 +52,7 @@ Sale results are not toasted (G11 GradeReveal owns `Market.CowSold`). No "screen
 | Herd | `Herd.Care {cowId, actionId}` (first ready unlocked action by `order`), `Herd.CareAll {}`, `Herd.SetFeed {feedId="auto", all=true}`, `Market.SellCow {cowId}` (confirm when not finished), `Market.SellAllFinished {}` (confirm with estimated total) |
 | CowDetail | `Herd.Care`, `Herd.SetFeed {feedId, cowId}` / `{feedId="auto", cowId}`, `Herd.SetKeep {cowId, keep}`, `Herd.RerollName {cowId}`, `Herd.Release {cowId}` (hold 1.2 s), `Market.SellCow {cowId}`, `Processing.Send {cowId}` (hold-confirm), `Breeding.RegisterSire {cowId}` (bulls); heifers → `Screens.open("Breeding", {damId})` |
 | CalfShop | `Herd.BuyCalf {offerId}`, `Herd.RerollOffers {}` |
-| Breeding | `Breeding.Start {damId, lotId}`, `Breeding.Cancel {jobId}` (hold), `Breeding.ClaimCalf {nurseryId}`, `Breeding.ReleaseCalf {nurseryId}` (hold), `Breeding.BuyStraw {offerId}`, `Breeding.RerollCatalogue {}`, `Breeding.RegisterSire {cowId}` (confirm), `Breeding.DiscardStraw {lotId}` (hold) |
+| Breeding | `Breeding.Start {damId, lotId}`, `Breeding.Cancel {jobId}` (hold; maps `Full` to "discard a lot first", toasts `result.refundYen` when the full bank paid the use out in yen), `Breeding.ClaimCalf {nurseryId}`, `Breeding.ReleaseCalf {nurseryId}` (hold), `Breeding.BuyStraw {offerId}`, `Breeding.RerollCatalogue {}`, `Breeding.RegisterSire {cowId}` (confirm), `Breeding.DiscardStraw {lotId}` (hold) |
 | Collection | `Collection.ClaimMilestone {milestoneId}` |
 
 `Breeding.Preview` is not called: the preview is computed locally with the exact functions the server
@@ -130,6 +130,8 @@ Optional world hooks (G13b `WorldApi`, resolved lazily with `pcall` from `Client
 breeding.start breeding.mutation collection.new quest.claim`.
 
 ## 9. Known limits
+
+* Visible text (Round C, real engine): no variation selectors (U+FE0F) or joiners; emoji are Unicode 11 or older (🧈 replaced by 🥓, ✓ by ✅, → by »). Still unverified on the real engine: ★ ☆ ♀ ♂ ≈ ≥ (also used by Kit Display) — confirm in the Studio client/tour screenshots.
 
 * 3-D cow previews (`WorldApi.mountCowPreview`) are not used; cards use breed emoji + gene charts.
 * Herd quotes growers with `Market.quoteCow` on the client each update (≤ 5×/s, only growers; finishers use

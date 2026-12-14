@@ -506,7 +506,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		local confirmed = Kit.confirm({
 			title = `Cancel {techName(app, id)}?`,
-			icon = "🗑️",
+			icon = "❌",
 			body = body,
 			confirmText = "Cancel research",
 			cancelText = "Keep it",
@@ -601,7 +601,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 				local q = queueById[id]
 				local text: string
 				if kind == "done" then
-					text = "✓ Researched"
+					text = "✅ Researched"
 				elseif kind == "queued" and q then
 					if q.active then
 						text = `⏳ {app.Format.percent(q.pct or 0, 0)} · {app.Format.duration(q.eta or 0)}`
@@ -676,8 +676,26 @@ function Screen.build(app: App): AppTypes.ScreenController
 		for _, e in t.effects or {} do
 			table.insert(effects, `<font color="{green}"><b>{e}</b></font>`)
 		end
-		for _, flag in tech.unlocks or {} do
-			table.insert(effects, `🔓 New unlock ({flag})`)
+		-- Unlock flags as readable lines (G5 round C): derived `unlockEffects` first, else the config's
+		-- `unlockText[flag]` / `unlockTextFor(flag)`; the raw flag id is never shown.
+		local unlockLines: { string } = {}
+		if type(t.unlockEffects) == "table" and #t.unlockEffects > 0 then
+			for _, line in t.unlockEffects do
+				if type(line) == "string" and line ~= "" then
+					table.insert(unlockLines, line)
+				end
+			end
+		else
+			for _, flag in tech.unlocks or {} do
+				local text = (type(tech.unlockText) == "table" and tech.unlockText[flag])
+					or (type(cfg.unlockTextFor) == "function" and cfg.unlockTextFor(flag))
+					or "A new feature"
+				table.insert(unlockLines, text)
+			end
+		end
+		for _, line in unlockLines do
+			local safe = string.gsub(string.gsub(string.gsub(line, "&", "&amp;"), "<", "&lt;"), ">", "&gt;")
+			table.insert(effects, `🔓 {safe}`)
 		end
 		detailEffects.Text = if #effects > 0 then "Gives: " .. table.concat(effects, " · ") else ""
 		local speedText = if (d.speed or 1) ~= 1 then ` (research speed ×{trim(d.speed or 1)})` else ""

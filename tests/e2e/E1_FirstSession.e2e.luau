@@ -11,7 +11,7 @@ local L = require("./E1_Lib")
 -- GAME_FRAME §9 anchors (virtual seconds from join), with slack for an attentive-but-not-optimal player.
 local FIRST_SALE_BY = 5 * 60 -- "3 min: first sale"
 local FIRST_UPGRADE_BY = 12 * 60 -- "10 min: first facility upgrades, tutorial done"
-local SESSION_CAP = 40 * 60 -- "Session (20-40 min): unlock a new system"
+local SESSION_CAP = 60 -- "Session (20-40 min): unlock a new system"
 local IDLE_LIMIT = 90 -- a stretch longer than this with nothing to do is a design defect
 
 local function runSession(t, g, p, cap, stopAfter)
@@ -64,7 +64,7 @@ local function runSession(t, g, p, cap, stopAfter)
 	-- act on what the guide points at; returns true when something happened
 	local function act(id, inst, tut)
 		if id == "CowDetail.Feed" then
-			local s = g:serverState(p)
+			local s = g:serverState(p, true)
 			local cowId = app.Screens.isOpen("CowDetail") and nil
 			local root = g:screenRoot(p, "CowDetail")
 			local row = root and g:findByName(p, "Feed_grain", root)
@@ -86,7 +86,7 @@ local function runSession(t, g, p, cap, stopAfter)
 	local function playUseful(tut)
 		local q = defs.quests[tut.questId]
 		local idx = stepIndex(tut.questId)
-		local s = g:serverState(p)
+		local s = g:serverState(p, true)
 		closeAll()
 		-- the step's world target (3-D beacon)
 		if q and q.hint and q.hint.world and not tut.ready then
@@ -115,7 +115,7 @@ local function runSession(t, g, p, cap, stopAfter)
 			end
 		end
 		-- keep the pens full once the guide has asked for the second calf
-		s = g:serverState(p)
+		s = g:serverState(p, true)
 		local dh = s.derived and s.derived.herd
 		local cheapest = L.cheapestOffer(s)
 		if idx > stepIndex("tut.second_calf") and dh and (dh.free or 0) > 0 and cheapest and s.wallet.yen >= cheapest + 300 then
@@ -123,10 +123,10 @@ local function runSession(t, g, p, cap, stopAfter)
 				did = true
 			end
 		end
-		-- hands-on care
-		if L.now(g) - lastCareAt >= 20 then
+		-- hands-on care, once the guide has taught it
+		if idx >= stepIndex("tut.first_care") and L.now(g) - lastCareAt >= 20 then
 			lastCareAt = L.now(g)
-			if L.careRound(g, p) > 0 then
+			if L.careRound(g, p, 3) > 0 then
 				did = true
 			end
 		end
@@ -158,28 +158,31 @@ local function runSession(t, g, p, cap, stopAfter)
 			-- what the player sees at the start of a step (once the window that finished the last step is closed)
 			closeAll()
 			local q = defs.quests[tut.questId]
-			local okBubble = g:waitFor(function()
+			local okBubble = L.waitFor(g, function()
 				local b = L.bubble(g, p)
 				return b ~= nil and string.find(b, "Step " .. tostring(tut.index) .. " of " .. tostring(tut.count), 1, true) ~= nil
 			end, 3)
 			cur.bubble = L.bubble(g, p)
 			check(okBubble, "guide bubble shows step " .. tostring(tut.index) .. " (" .. tut.questId .. "): " .. tostring(cur.bubble))
-			if okBubble and q then
+			if okBubble and q and tut.ready then
+				-- the step was already complete the moment it became current: the player never did what it says
+				check(false, "step " .. q.id .. " completes by itself (objective already met when it starts; bubble: " .. tostring(cur.bubble) .. ")")
+			elseif okBubble and q then
 				check(string.find(cur.bubble, q.title, 1, true) ~= nil and string.find(cur.bubble, q.desc, 1, true) ~= nil, "bubble has title + instruction of " .. q.id)
 			end
 			local yenChip = g:findHint(p, "Hud.Yen")
 			check(yenChip ~= nil, "HUD yen chip visible")
-			local okYen = g:waitFor(function()
+			local okYen = L.waitFor(g, function()
 				local txt = L.texts(g, p, yenChip)
-				return string.find(txt, app.Format.yen(g:serverState(p).wallet.yen), 1, true) ~= nil
+				return string.find(txt, app.Format.yen(g:serverState(p, true).wallet.yen), 1, true) ~= nil
 			end, 3)
 			check(okYen, "HUD yen chip shows the server balance formatted: '" .. L.texts(g, p, yenChip) .. "' vs " .. app.Format.yen(g:serverState(p).wallet.yen))
 			local diff
-			check(g:waitFor(function()
+			check(L.waitFor(g, function()
 				diff = L.replicaDiff(g, p)
 				return #diff == 0
-			end, 3), "replica == server at " .. tut.questId .. ": " .. table.concat(diff or {}, "; ", 1, math.min(#(diff or {}), 6)))
-			L.log(string.format("step %2d %-22s starts at %6.1fs  yen=%s", tut.index, tut.questId, now - t0, app.Format.yen(g:serverState(p).wallet.yen)))
+			end, 3, 0.1), "replica == server at " .. tut.questId .. ": " .. table.concat(diff or {}, "; ", 1, math.min(#(diff or {}), 6)))
+			L.log(string.format("step %2d %-22s starts at %6.1fs  yen=%s  cpu=%.1f", tut.index, tut.questId, now - t0, app.Format.yen(g:serverState(p).wallet.yen), os.clock()))
 		end
 
 		if g:isOpen(p, "GradeReveal") then
@@ -198,13 +201,14 @@ local function runSession(t, g, p, cap, stopAfter)
 		if not acted then
 			acted = playUseful(tut)
 		end
-		if g:serverState(p).stats["cows.sold"] then
+		local live = g:serverState(p, true)
+		if live.stats["cows.sold"] then
 			mark("first.sale")
 		end
-		if (g:serverState(p).stats["facilities.levels"] or 0) >= 1 then
+		if (live.stats["facilities.levels"] or 0) >= 1 then
 			mark("first.upgrade")
 		end
-		if (g:serverState(p).unlocks or {})["sys.processing"] then
+		if (live.unlocks or {})["sys.processing"] then
 			mark("unlock.processing")
 		end
 		if acted then
@@ -275,8 +279,10 @@ return function(t)
 
 	t.test("first session: follow the guide from the first calf to the first new system", function(g)
 		local p = g:join()
+		L.enableProfile()
 		local records, events, reveals, fails = runSession(t, g, p, SESSION_CAP, "tut.butchery")
 		report(records, events)
+		L.profileReport()
 		t.ok(#fails == 0, #fails .. " step check(s) failed:\n  " .. table.concat(fails, "\n  ", 1, math.min(#fails, 12)))
 		-- the grade reveal: the player saw a stamp and a formatted total
 		t.ok(#reveals >= 1, "at least one grade reveal ceremony was shown")

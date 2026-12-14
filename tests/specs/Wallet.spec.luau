@@ -85,6 +85,24 @@ return function(T: TestKit.T)
 			expect(Wallet.earn(s, 5, "x", CTX)).toBe(5)
 			expect(s.wallet.yen).toBe(5)
 		end)
+
+		T.it("bumps yen.organic for played income only, never for purchased, gifted or reward yen (G8)", function()
+			local s = walletState(0)
+			expect(Wallet.ORGANIC_STAT).toBe("yen.organic")
+			Wallet.earn(s, 100, "auction", CTX)
+			Wallet.earn(s, 50.4, "retail", CTX)
+			for _, reason in { "iap:pack_s", "gift:vip_daily", "quest:q1", "daily:login:day7", "achievement:a:1", "collection.c1" } do
+				Wallet.earn(s, 1000, reason, CTX)
+			end
+			Wallet.refund(s, 500, "research_cancel", CTX)
+			expect(Stats.get(s, "yen.organic")).toBe(150)
+			expect(Stats.getRun(s, "yen.organic")).toBe(150)
+			expect(Stats.get(s, "yen.earned")).toBe(6150)
+			-- a capped earn counts only what was actually added
+			local full = walletState(Balance.YEN_MAX - 10)
+			Wallet.earn(full, 100, "auction", CTX)
+			expect(Stats.get(full, "yen.organic")).toBe(10)
+		end)
 	end)
 
 	T.describe("Wallet income average", function()

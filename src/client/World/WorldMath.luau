@@ -211,6 +211,30 @@ function WorldMath.waitText(seconds: number?): string
 	return string.format("⏳ %dm %02ds", s // 60, s % 60)
 end
 
+-- World label text clipped to at most maxChars characters (code points) without ever splitting a multi-byte
+-- UTF-8 sequence (a cut byte draws a missing-glyph box on the real engine, STUDIO round C). A clipped text ends
+-- in "…" (counted in maxChars, trailing spaces before it dropped). Invalid UTF-8 keeps only its ASCII bytes.
+-- Non-strings are tostring'd; a non-finite or missing maxChars means no limit.
+function WorldMath.clipText(text: any, maxChars: number?): string
+	local s = if type(text) == "string" then text else tostring(text)
+	local n = utf8.len(s)
+	if n == nil then
+		s = (string.gsub(s, "[\128-\255]", ""))
+		n = #s
+	end
+	local count = n :: number
+	if not finite(maxChars) then
+		return s
+	end
+	local cap = math.max(1, math.floor(maxChars :: number))
+	if count <= cap then
+		return s
+	end
+	local cut = utf8.offset(s, cap) or (#s + 1)
+	local head = string.match(string.sub(s, 1, cut - 1), "^(.-)%s*$") or ""
+	return head .. "…"
+end
+
 -- Ordered ids of the local cows to render: drop non-tables and lock == "processing", sort by idLess, cap.
 function WorldMath.localCowIds(cows: any, cap: number): { string }
 	local ids: { string } = {}

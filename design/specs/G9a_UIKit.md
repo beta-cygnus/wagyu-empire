@@ -38,7 +38,7 @@ local Theme = require(script.Parent.Parent.Theme)
 * Every interactive control is ≥ 44 dp, `Selectable`, uses the shared gold focus ring, plays `ui.*` sounds
   through `app.Sound`, and honours reduced motion (movement / scale skipped; colour and opacity still change).
 * Sounds used: `ui.click` (buttons, cards, options), `ui.hover`, `ui.error` (disabled tap), `ui.toggle`,
-  `ui.tab`, `ui.slider`, `ui.open` / `ui.close` (dialogs, dropdowns), `ui.back` (dialog ✕), `grade.stamp`,
+  `ui.tab`, `ui.slider`, `ui.open` / `ui.close` (dialogs, dropdowns), `ui.back` (dialog ×), `grade.stamp`,
   `grade.tick` (stars).
 
 ## 2. Theme (`UI/Theme.luau`)
@@ -47,7 +47,7 @@ local Theme = require(script.Parent.Parent.Theme)
 |---|---|
 | `Theme.Color` | GF §11: `paper #F5EEDC` `ink #1F1B18` `vermilion #C8372D` `gold #D4A537` `indigo #2B4162` `green #6A994E`; shades `paperLight paperDark paperDeep paperEdge`, `inkSoft inkMuted inkFaint`, `<accent>Dark/Light/Tint` for vermilion, gold, indigo, green; semantic `success warn warnTint danger info positive negative`; `white black scrim shadow focus` |
 | `Theme.Grade[q]` / `Theme.GradeTint[q]` / `Theme.GradeName[q]` | quality 1..5: grey, green, blue, purple, gold; tints; "Standard" … "Legendary" |
-| `Theme.Traits` | array in `Genetics.TRAITS` order: `{ id, name, short, icon, color }` — marbling ❄️, growth 📈, frame 🐂, temperament 🍃, vitality 💗 |
+| `Theme.Traits` | array in `Genetics.TRAITS` order: `{ id, name, short, icon, color }` — marbling 🍖, growth 📈, frame 🐂, temperament 🍃, vitality 💗 |
 | `Theme.Tones[name]` | `{ bg, fg, stroke, hover, press, muted }` for `paper paperLight paperDark ink indigo vermilion gold green neutral success warn danger info reward dangerOutline clear` |
 | `Theme.ButtonVariants` | `primary→vermilion secondary→paperLight danger→dangerOutline ghost→clear gold→gold indigo→indigo success→green` |
 | `Theme.Space` | `none 0 xxs 2 xs 4 sm 8 md 12 lg 16 xl 24 xxl 32 xxxl 48` |
@@ -60,6 +60,7 @@ local Theme = require(script.Parent.Parent.Theme)
 | `Theme.Breakpoints` | `phoneMaxWidth 700`, `phoneMaxHeight 480`, `tabletMaxWidth 1100` (dp) |
 | `Theme.Motion` | seconds: `instant .06 fast .12 base .18 slow .30 slower .50 tick .60 stamp .42 hold 1.0 tooltipDelay .35 longPress .45`; `pressScale .95`, `hoverLift 2`; easings `easing Quint`, `easingSoft Sine`, `easingBounce Back` |
 | `Theme.Z` | `base 1 raised 5 popup 50 tooltip 80 modal 100` |
+| `Theme.Glyph` | text symbols that render on the real engine: `star ★` `up ▲` `down ▼` `chevronDown ▼` `close ×` `times ×` `minus −` `ellipsis …` `dash —` `yen ¥` `dot •` `placeholderIcon 🌾`. Use these, never ✓ / ✕ / ▾ or emoji with U+FE0F; draw check marks with `Kit.checkmark` |
 
 Functions: `Theme.gradeColor(q) -> Color3`, `Theme.gradeTint(q) -> Color3`, `Theme.tone(name?) -> Tone`
 (unknown → paper), `Theme.text(style?) -> TextStyle` (unknown → body), `Theme.contrastText(bg) -> Color3`
@@ -85,6 +86,9 @@ Functions: `Theme.gradeColor(q) -> Color3`, `Theme.gradeTint(q) -> Color3`, `The
 | `Kit.frame(commonProps?) -> Frame` | transparent full-size Frame |
 | `Kit.text(text?, style?, opts?) -> TextLabel` | styled label; opts `{ color, align, valign, autoSize "x"\|"y"\|"xy", wrap, rich, minSize, autoShrink }` (same rules as `Kit.Label`) |
 | `Kit.spawn(fn, ...)` | run in a new thread, errors warned |
+| `Kit.safeText(text) -> string` | text with every glyph the real engine may draw as a box removed (`Kit.Math.safeGlyphs`). Every label made by `Kit.text` / Kit components is guarded automatically, also when you later write `.Text` on it |
+| `Kit.guardGlyphs(textObject) -> textObject` | keeps any TextLabel / TextButton you create yourself glyph-safe for its whole life |
+| `Kit.checkmark(color, size, thickness?) -> Frame` | a size×size Frame named `Check` with two rounded bars (no glyph); Toggle and Dropdown use it |
 | `Kit.isDialogOpen() -> boolean` | any Kit Modal open |
 | `Kit.Tween`, `Kit.Math`, `Kit.Responsive`, `Kit.Theme`, `Kit.version` | sub-APIs (§8, §9, §10) |
 
@@ -177,7 +181,7 @@ Kit.Button({ text = "Sell herd", variant = "danger", hold = 1.2, holdText = "Kee
 ```
 
 **`Kit.IconButton(props)`** — square icon-only Button; `icon` required, `variant` default `"secondary"`,
-`label` becomes the tooltip. `Kit.IconButton({ icon = "✕", variant = "ghost", label = "Close", onActivated = f })`.
+`label` becomes the tooltip. `Kit.IconButton({ icon = Kit.Theme.Glyph.close, variant = "ghost", label = "Close", onActivated = f })`.
 
 ## 6. Display
 
@@ -310,7 +314,7 @@ list.setItems(cows, function(cow) return cow.id end,
 props: `title`, `icon`, `body`, `build ((content: Frame, modal) -> ())`, `buttons ({ { text, variant?, icon?,
 onActivated? ((modal) -> ()), closes? (true), result? (default = text), hold?, holdText?, hint?, disabled?,
 disabledReason? } })` (default one "OK"; last button defaults to primary, others secondary; buttons share the
-row width), `width (420, clamped to the screen)`, `closable (true: ✕ / scrim tap / Back close with nil)`,
+row width), `width (420, clamped to the screen)`, `closable (true: × / scrim tap / Back close with nil)`,
 `onClosed ((result) -> ())`, `focus` (button index for gamepad, default last), `hint` (on the dialog panel).
 A non-closable modal swallows Back and shakes on scrim tap. Lives in the popup layer above every screen,
 below toasts. Body scrolls when taller than the screen.
@@ -377,15 +381,18 @@ Never tween a screen controller's `root` itself (G9b owns it); animate children.
 
 ## 12. Responsive (`Kit.Responsive`)
 
-`Info = { breakpoint: "phone"|"tablet"|"desktop", viewport: Vector2 (safe area, dp), scale: number, compact: boolean, insets: { top, bottom, left, right } (dp) }`
+`Info = { breakpoint: "phone"|"tablet"|"desktop", viewport: Vector2 (safe area, dp), scale: number, compact: boolean, insets: { top, bottom, left, right } (dp), topbar: Topbar }`
+
+`Topbar = { left, right, height, width }` (dp): the free part of Roblox's own top bar from `GuiService.TopbarInset` (Roblox's left buttons end at `left`, its right buttons start `right` from the right edge, bar `height`). Anything in the top strip must start at `topbar.left` or sit below `topbar.height`; without TopbarInset: height = GetGuiInset top, left = 120 px.
 
 | Signature | Behaviour |
 |---|---|
 | `Responsive.info() -> Info` | from `app.Device` when bound, else camera viewport + `GuiService:GetGuiInset()` |
 | `Responsive.breakpoint() -> string` | phone if width < 700 or height < 480 dp; tablet if width < 1100; else desktop |
 | `Responsive.scale() -> number` / `Responsive.insets() -> Insets` | current dp→px scale / safe-area insets |
+| `Responsive.topbar() -> Topbar` | current top-bar free area in dp (also in `Info.topbar`; `observe` fires when it changes) |
 | `Responsive.pick({ phone?, tablet?, desktop? }, breakpoint?) -> value?` | per-breakpoint value with fallback |
-| `Responsive.observe(fn: (Info) -> ()) -> disconnect` | now + on viewport / scale / Device change (deduplicated) |
+| `Responsive.observe(fn: (Info) -> ()) -> disconnect` | now + on viewport / scale / Device / TopbarInset change (deduplicated) |
 | `Kit.ResponsiveRoot(props)` → `{ instance, content, info(), onChange(fn) -> disconnect, destroy }` | full-size Frame with attributes `Breakpoint` / `Compact`; `standalone = true` (outside the App only) adds a viewport UIScale + safe-area padding; `padding` (dp) |
 
 ```lua
@@ -401,7 +408,12 @@ breakpoint(w, h, ...) autoScale(vx, vy, user?) niceRange(lo, hi, ticks?) -> (min
 extent(values) -> (min?, max?) plot(values, w, h, yMin, yMax) -> {{x, y}} segment(x1, y1, x2, y2) -> {cx, cy, length, angle}
 radarPoint(i, n, frac, radius, cx, cy) polygon(n, r, cx, cy) segments(value, count) -> (full, partial)
 stars(n, max?) deltaTone(d) -> "up"|"down"|"flat" reconcile(oldKeySet, newKeys) -> {order, add, keep, remove, duplicates}
-number(n) compact(n) yen(n) signed(n) percent(x, d?) duration(s) clock(s)`.
+number(n) compact(n) yen(n) signed(n) percent(x, d?) duration(s) clock(s)
+glyphIssue(cp) -> reason? glyphIssues(s) -> {"U+XXXX reason"} glyphSafe(s) -> boolean safeGlyphs(s) -> string checkmark(size) -> {Segment, Segment}`.
+Glyph rules (Round C, real engine: an emoji newer than the engine font drew a box): risky = variation selectors,
+zero-width joiner / invisible format characters, keycap, skin-tone modifiers, tag and private-use code points,
+U+FFFD, emoji added in Unicode 12+ (e.g. all of U+1FA70..1FAFF), invalid UTF-8. `safeGlyphs` drops them (a ZWJ
+sequence keeps its first emoji). Screen and content teams can assert `Kit.Math.glyphSafe(title)` in specs.
 Formatting fallbacks mirror `Core/Lib/Format` (`¥1.25M`, `2m 05s`, `1h 05m`, `2d 03h`, `+1.5K`, `−20`); prefer
 `app.Format` / `Kit.Format` for anything the player reads.
 
@@ -420,3 +432,4 @@ The Kit sets `HintId` only where you pass `hint` (CommonProps, Card, Button, Tab
 4. Use `hint` props with `"<ScreenId>.<Element>"` for tutorial targets.
 5. `Kit.confirm` yields: only inside `onActivated`. Modals / dropdowns close themselves on Back.
 6. Keep Kit controllers you create and call `destroy()` in your controller's `destroy` (a `Kit.Maid` helps).
+7. Top strip: place top HUD rows inside `Kit.Responsive.topbar()` (x ≥ `left`) or below `height`; visible symbols from `Theme.Glyph` only.

@@ -3,6 +3,7 @@
 -- ticker and quest tracker; owns HUD visibility (reference-counted reasons), custom rail buttons
 -- (Hud.addButton) and the HUD geometry the ScreenManager lays windows out against.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -10,6 +11,7 @@ local Core = Shared:WaitForChild("Core")
 local Unlocks = require(Core:WaitForChild("Unlocks"))
 local Requirements = require(Core:WaitForChild("Requirements"))
 
+local AppLogic = require(script.Parent.AppLogic)
 local HudData = require(script.Parent.HudData)
 local HudQuestTracker = require(script.Parent.HudQuestTracker)
 local HudRail = require(script.Parent.HudRail)
@@ -42,6 +44,7 @@ export type Controller = {
 	setOpenId: (id: string?) -> (),
 	setMainOpen: (open: boolean) -> (),
 	topBarHeight: () -> number,
+	topBand: () -> AppLogic.Band?,
 	railWidth: () -> number,
 	layoutChanged: any, -- SafeSignal ()
 	resolveHint: (id: string) -> GuiObject?,
@@ -75,7 +78,8 @@ function Hud.new(app: any, layers: Layers.LayerSet): Controller
 	local screenButtons: { HudRail.ButtonData } = {}
 	local customs: { [string]: Custom } = {}
 	local layoutChanged = SafeSignal.new("Hud.layoutChanged")
-	local trackerInTopRow = false
+	local hudBottom = 50
+	local currentBand: AppLogic.Band? = nil
 	local booted = false
 
 	local root = UiBits.new("Frame", {
@@ -105,16 +109,34 @@ function Hud.new(app: any, layers: Layers.LayerSet): Controller
 		end
 	end
 
+	-- The free part of Roblox's own top bar in HUD dp (GuiService.TopbarInset is in screen pixels; the full-bleed
+	-- scrim layer's origin is the screen's top-left). nil when the engine reports no band.
+	local function measureBand(): AppLogic.Band?
+		local ok, band = pcall(function()
+			local inset = GuiService.TopbarInset
+			local origin = layers.guis.hud.AbsolutePosition - layers.guis.scrim.AbsolutePosition
+			return AppLogic.topbarBand(inset.Min.X, inset.Min.Y, inset.Max.X, inset.Max.Y, origin.X, origin.Y, app.Device.scale())
+		end)
+		return if ok then band else nil
+	end
+
 	local function relayout()
 		local compact = app.Device.isCompact()
 		local vp = app.Device.viewport()
-		local topH = topBar.height()
-		trackerInTopRow = (not compact) and vp.X >= 1000
 		local trackerWidth = if compact then 210 else 230
-		topBar.layout(compact, MARGIN, if trackerInTopRow then trackerWidth + MARGIN * 2 else MARGIN)
-		local topBottom = (if compact then 4 else 6) + topH
-		tracker.layout(compact, trackerInTopRow, if trackerInTopRow then 6 else topBottom + 6, MARGIN)
-		local railTop = topBottom + MARGIN
+		currentBand = measureBand()
+		local g = AppLogic.hudTop({
+			vpX = vp.X,
+			compact = compact,
+			rowH = topBar.height(),
+			trackerW = trackerWidth,
+			margin = MARGIN,
+			band = currentBand,
+		})
+		topBar.layout(compact, g.rowLeft, g.rowRight, g.rowTop)
+		tracker.layout(compact, g.trackerInRow, g.trackerTop, g.trackerRight)
+		hudBottom = g.bottom
+		local railTop = g.bottom + MARGIN
 		rail.layout(compact, railTop, vp.Y - railTop - MARGIN, MARGIN)
 		ticker.layout(compact, MARGIN)
 		layoutChanged:fire()
@@ -134,6 +156,7 @@ function Hud.new(app: any, layers: Layers.LayerSet): Controller
 					id = id,
 					icon = spec.icon,
 					title = spec.title,
+					shortTitle = spec.shortTitle,
 					order = spec.order,
 					badge = if c.hasOverride then c.badgeOverride else c.badge,
 					isNew = c.isNew,
@@ -192,6 +215,7 @@ function Hud.new(app: any, layers: Layers.LayerSet): Controller
 				id = spec.id,
 				icon = if type(spec.icon) == "string" then spec.icon else "•",
 				title = if type(spec.title) == "string" then spec.title else spec.id,
+				shortTitle = if type(spec.shortTitle) == "string" then spec.shortTitle else nil,
 				order = if type(spec.order) == "number" then spec.order else 1000,
 				onActivated = spec.onActivated,
 				unlock = spec.unlock,
@@ -289,6 +313,12 @@ function Hud.new(app: any, layers: Layers.LayerSet): Controller
 	end)
 
 	app.Device.changed:connect(relayout)
+	pcall(function()
+		GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(relayout)
+	end)
+	pcall(function()
+		layers.guis.hud:GetPropertyChangedSignal("AbsolutePosition"):Connect(relayout)
+	end)
 
 	local stateDirty = true
 	local lastCustomEval = 0
@@ -346,7 +376,10 @@ function Hud.new(app: any, layers: Layers.LayerSet): Controller
 			applyVisibility()
 		end,
 		topBarHeight = function(): number
-			return topBar.height() + (if app.Device.isCompact() then 4 else 6)
+			return hudBottom
+		end,
+		topBand = function(): AppLogic.Band?
+			return currentBand
 		end,
 		railWidth = function(): number
 			return rail.width()

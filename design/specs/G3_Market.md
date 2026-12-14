@@ -62,7 +62,10 @@ state.market = {
   autoTimer = number,
 }
 ```
-`init` repairs any missing / invalid field (clamps minQuality, drops unknown channels, trims history).
+`init` repairs any missing / invalid field and treats loaded values as untrusted: clamps minQuality, drops unknown
+channels and unreadable `sat` entries, clamps `sat.load` to `SATURATION.MAX_LOAD` (500,000) and a future `sat.t` to
+ctx.now (penalty decays from now), keeps only table entries of `history` (trimmed to HISTORY_CAP), clamps `autoTimer`
+to [0, AUTO_INTERVAL] (a corrupted timer cannot buy a burst of auto-sale checks).
 `onPrestige` clears `sat`, `history`, `autoTimer`; **policy survives** (player preference).
 
 ## 3. Commands

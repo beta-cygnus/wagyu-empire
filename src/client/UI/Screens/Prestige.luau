@@ -247,7 +247,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local resetsPanel = Kit.Panel({ tone = "paperLight", elevation = 1, layout = "vertical", gap = 2, padding = Theme.Space.sm,
 		autoSize = "y", parent = split, layoutOrder = 1 })
 	resetsPanel.instance.Size = UDim2.new(0.5, -4, 0, 0)
-	local resetsTitle = Kit.text("↺ Starts over", "title", { color = C.vermilion })
+	local resetsTitle = Kit.text("🔄 Starts over", "title", { color = C.vermilion })
 	resetsTitle.LayoutOrder = 0
 	resetsTitle.Parent = resetsPanel.content
 	local resetsBody = Kit.text("", "caption", { autoSize = "y" })
@@ -256,7 +256,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local staysPanel = Kit.Panel({ tone = "paperLight", elevation = 1, layout = "vertical", gap = 2, padding = Theme.Space.sm,
 		autoSize = "y", parent = split, layoutOrder = 2 })
 	staysPanel.instance.Size = UDim2.new(0.5, -4, 0, 0)
-	local staysTitle = Kit.text("✓ You keep", "title", { color = C.green })
+	local staysTitle = Kit.text("✅ You keep", "title", { color = C.green })
 	staysTitle.LayoutOrder = 0
 	staysTitle.Parent = staysPanel.content
 	local staysBody = Kit.text("", "caption", { autoSize = "y" })
@@ -387,10 +387,10 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		local reps = if type(state.reputation) == "table" then state.reputation.points or 0 else 0
 		resetsBody.Text = table.concat({
-			`• Yen: {app.Format.yen(Wallet.balance(state))} → {app.Format.yen(pv.startYen)}`,
+			`• Yen: {app.Format.yen(Wallet.balance(state))} » {app.Format.yen(pv.startYen)}`,
 			`• Herd ({herdCount} animals), pens and every building ({facilityLevels} levels)`,
 			"• Staff, research, stock, contracts and shop",
-			`• Reputation: {app.Format.number(math.floor(reps))} → {app.Format.number(pv.keepRep)} points`,
+			`• Reputation: {app.Format.number(math.floor(reps))} » {app.Format.number(pv.keepRep)} points`,
 			`• Active boosts: {pv.boostsLost}`,
 			"• This run's quests and run statistics",
 		}, "\n")
@@ -419,7 +419,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local base = math.max(pv.earnings, pv.minEarnings)
 		local p2 = Prestige.pointsFor(base * 2, gain, app.Config)
 		local p10 = Prestige.pointsFor(base * 10, gain, app.Config)
-		table.insert(lines, `If you keep going: double the earnings → <b>{p2} LP</b>; ten times → <b>{p10} LP</b>. Each point needs more yen than the last.`)
+		table.insert(lines, `If you keep going: double the earnings » <b>{p2} LP</b>; ten times » <b>{p10} LP</b>. Each point needs more yen than the last.`)
 		local pr = state.prestige
 		if type(pr) == "table" and pv.runSeconds > 60 and pv.points > 0 then
 			local rate = pv.points / (pv.runSeconds / 3600)
@@ -455,14 +455,14 @@ function Screen.build(app: App): AppTypes.ScreenController
 			missingSet[m] = true
 		end
 		local tierOk = not missingSet["run:rep.tier>=4"] and not missingSet["unlock:sys.prestige"]
-		table.insert(checks, `<font color="{if tierOk then green else red}">{if tierOk then "✓" else "✗"}</font> National reputation (tier 4) this run`)
+		table.insert(checks, `<font color="{if tierOk then green else red}">{if tierOk then "✅" else "❌"}</font> National reputation (tier 4) this run`)
 		local earnOk = pv.earnings >= pv.minEarnings
-		table.insert(checks, `<font color="{if earnOk then green else red}">{if earnOk then "✓" else "✗"}</font> Earn {app.Format.yen(pv.minEarnings)} this run ({app.Format.yen(pv.earnings)} so far)`)
+		table.insert(checks, `<font color="{if earnOk then green else red}">{if earnOk then "✅" else "❌"}</font> Earn {app.Format.yen(pv.minEarnings)} this run ({app.Format.yen(pv.earnings)} so far)`)
 		local lpOk = pv.points >= 1
-		table.insert(checks, `<font color="{if lpOk then green else red}">{if lpOk then "✓" else "✗"}</font> Worth at least 1 Legacy Point`)
+		table.insert(checks, `<font color="{if lpOk then green else red}">{if lpOk then "✅" else "❌"}</font> Worth at least 1 Legacy Point`)
 		for _, m in pv.missing do
 			if m ~= "run:rep.tier>=4" and m ~= "unlock:sys.prestige" and not string.match(m, "^run:yen%.earned") and m ~= "legacy>=1" then
-				table.insert(checks, `<font color="{red}">✗</font> {needText(app, state, m)}`)
+				table.insert(checks, `<font color="{red}">❌</font> {needText(app, state, m)}`)
 			end
 		end
 		reqBody.Text = table.concat(checks, "\n")
@@ -807,13 +807,13 @@ function Screen.build(app: App): AppTypes.ScreenController
 				local nowText = if rank > 0 then modValueText(app, m.key, m.kind, nowV) else "none"
 				if rank < def.maxRank then
 					local nextV = Prestige.perkModValue(m, rank + 1)
-					table.insert(fx, `{label}: {nowText} → <font color="{green}"><b>{modValueText(app, m.key, m.kind, nextV)}</b></font>`)
+					table.insert(fx, `{label}: {nowText} » <font color="{green}"><b>{modValueText(app, m.key, m.kind, nextV)}</b></font>`)
 				else
 					table.insert(fx, `{label}: <b>{nowText}</b>`)
 				end
 			end
 			if #(def.flags or {}) > 0 then
-				table.insert(fx, if rank > 0 then "✓ Head start active in every new generation" else "Gives a head start in every new generation")
+				table.insert(fx, if rank > 0 then "✅ Head start active in every new generation" else "Gives a head start in every new generation")
 			end
 			detailFx.Text = table.concat(fx, "\n")
 			local reqs: { string } = {}

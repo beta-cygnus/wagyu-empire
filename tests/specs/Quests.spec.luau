@@ -428,4 +428,136 @@ return function(T: TestKit.T)
 			T.expect(scaled.rep).toBe(5)
 		end)
 	end)
+
+	T.describe("Quest ledgers fail closed (round C)", function()
+		local function tutorialGame(): any
+			local game = newGame()
+			Stats.inc(game.state, "cows.bought", 1)
+			Stats.inc(game.state, "care.actions", 3)
+			game:advance(1)
+			T.expect((game:cmd("Quests.Claim", { questId = "tut.first_calf" }))).toBe(true)
+			T.expect((game:cmd("Quests.Claim", { questId = "tut.first_care" }))).toBe(true)
+			T.expect(game.state.quests.lines.tutorial.idx).toBe(3)
+			return game
+		end
+
+		T.it("a deleted or unreadable tutorial record is rebuilt from the lifetime claim count", function()
+			local mutators: { (any) -> () } = {
+				function(q)
+					q.lines.tutorial = nil
+				end,
+				function(q)
+					q.lines.tutorial = "garbage"
+				end,
+				function(q)
+					q.lines.tutorial.idx = 0 / 0
+				end,
+				function(q)
+					q.lines.tutorial.idx = "7"
+				end,
+				function(q)
+					q.lines.tutorial.idx = 2.5
+				end,
+				function(q)
+					q.lines.tutorial.idx = 1
+				end,
+				function(q)
+					q.lines = nil
+					q.started = nil
+				end,
+			}
+			for _, mutate in mutators do
+				local game = tutorialGame()
+				local yen = game.state.wallet.yen
+				mutate(game.state.quests)
+				game.sim:prepare(game.state, game.now)
+				game:advance(1)
+				T.expect(game.state.quests.lines.tutorial.idx).toBe(3)
+				local ok, code = game:cmd("Quests.Claim", { questId = "tut.first_calf" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Invalid")
+				T.expect(game.state.wallet.yen <= yen).toBe(true)
+			end
+		end)
+
+		T.it("a lost side-line record skips quests that are already met without paying", function()
+			local game = Helpers.newGame({ seed = 11, now = START, unlockAll = true })
+			game:advance(1)
+			T.expect(game.state.quests.lines.ranch ~= nil).toBe(true)
+			local first = QuestDefs.byId.ranch.quests[1]
+			Stats.inc(game.state, first.objective.stats[1], first.objective.target)
+			game:advance(1)
+			T.expect((game:cmd("Quests.Claim", { questId = first.id }))).toBe(true)
+			for _, bad in { "delete", "x" } do
+				if bad == "delete" then
+					game.state.quests.lines.ranch = nil
+				else
+					game.state.quests.lines.ranch.idx = bad
+				end
+				game.sim:prepare(game.state, game.now)
+				game:advance(1)
+				T.expect(game.state.quests.lines.ranch.idx >= 2).toBe(true)
+				local ok = game:cmd("Quests.Claim", { questId = first.id })
+				T.expect(ok).toBe(false)
+			end
+		end)
+
+		T.it("unreadable daily claim flags, targets and bonus fail closed", function()
+			local game = newGame()
+			game:advance(1)
+			completeSlot(game, "1")
+			game:advance(1)
+			T.expect((game:cmd("Quests.Claim", { questId = "daily.1" }))).toBe(true)
+			local q = game.state.quests.daily
+			local targets = {}
+			for key, slot in q.slots do
+				targets[key] = slot.target
+				slot.claimed = "yes"
+				slot.target = 0
+			end
+			q.bonusClaimed = 1
+			game.sim:prepare(game.state, game.now)
+			q = game.state.quests.daily
+			for key, slot in q.slots do
+				T.expect(slot.claimed).toBe(true)
+				T.expect(slot.target).toBe(targets[key])
+			end
+			T.expect(q.bonusClaimed).toBe(true)
+			for key in q.slots do
+				T.expect((game:cmd("Quests.Claim", { questId = "daily." .. key }))).toBe(false)
+			end
+			T.expect((game:cmd("Quests.Claim", { questId = "daily.bonus" }))).toBe(false)
+		end)
+
+		T.it("an unreadable draw day on a ranch with daily history keeps today's slots", function()
+			local game = newGame()
+			game:advance(1)
+			completeSlot(game, "1")
+			game:advance(1)
+			T.expect((game:cmd("Quests.Claim", { questId = "daily.1" }))).toBe(true)
+			local slots = Util.deepCopy(game.state.quests.daily.slots)
+			game.state.quests.daily.day = "x"
+			game.sim:prepare(game.state, game.now)
+			T.expect(game.state.quests.daily.day).toBe(Util.dayIndex(game.now))
+			T.expect(game.state.quests.daily.slots).toEqual(slots)
+		end)
+
+		T.it("a clock that reads an earlier day never redraws today's claimed dailies", function()
+			local game = newGame()
+			game:advance(1)
+			completeSlot(game, "1")
+			game:advance(1)
+			T.expect((game:cmd("Quests.Claim", { questId = "daily.1" }))).toBe(true)
+			local before = Util.deepCopy(game.state.quests.daily)
+			game.sim:step(game.state, 1, START - 4000) -- previous UTC day on a slow server
+			game.sim:step(game.state, 1, game.now + 2)
+			T.expect(game.state.quests.daily.day).toBe(before.day)
+			T.expect(game.state.quests.daily.slots["1"].claimed).toBe(true)
+			T.expect(game.state.quests.daily.slots["1"].id).toBe(before.slots["1"].id)
+			T.expect((game:cmd("Quests.Claim", { questId = "daily.1" }))).toBe(false)
+			-- the next real day still redraws
+			game.sim:step(game.state, 1, START + DAY)
+			T.expect(game.state.quests.daily.day).toBe(Util.dayIndex(START + DAY))
+		end)
+	end)
 end

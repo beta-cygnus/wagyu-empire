@@ -519,7 +519,8 @@ Any ModuleScript directly under `src/client/UI/Screens/`. Frame fields:
 | Field | Rule |
 |---|---|
 | `id` | unique; should equal the ModuleScript name (missing `id` → the script name is used). Used in `Screens.open(id)` and HintIds. |
-| `title` | window header and HUD label; keep ≤ 14 characters |
+| `title` | window header and More-drawer tile label; keep ≤ 14 characters. The 56-dp rail button shows `AppLogic.railLabel(title, shortTitle)` (round C): `shortTitle`, else a built-in short form (Achievements→Awards, Leaderboard→Ranks, Calf Market→Calves, Daily Gifts→Daily, Neighbours→Social), else the title; over 10 characters → first word, else cut. The label scales down to 7 dp before it would truncate. |
+| `shortTitle` ⊕ | optional rail label (≤ 10 characters) for a long `title` (also accepted by `Hud.addButton`) |
 | `icon` | one emoji |
 | `order` | `<= 0` → no HUD button. `> 0` → HUD button, sorted ascending (ties by `id`). **Use the values of §6.4.** |
 | `unlock` | a flag name (`"sys.breeding"`) checked with `Unlocks.has`, or a `Requirement` checked with `Requirements.met`. Absent → always unlocked. |
@@ -726,7 +727,7 @@ return Screen
 | Element | HintId | Shows | Data | Tap |
 |---|---|---|---|---|
 | Yen chip | `Hud.Yen` | balance (ticks to the new value in 0.6 s), `+¥…/min`, floating deltas | `state.wallet.yen`, `Wallet.incomePerMin(state)` | opens `Store` when that screen exists and is unlocked |
-| Reputation chip | `Hud.Reputation` | tier icon + name, progress bar to the next tier | `Reputation.tier`, `Reputation.points`, `Config.ReputationTiers` | bubble "2,340 / 10,000 to National" |
+| Reputation chip | `Hud.Reputation` | caption `Reputation` above the tier icon + name, progress bar to the next tier (round C: the bare tier name "Unknown" read like a missing value) | `Reputation.tier`, `Reputation.points`, `Config.ReputationTiers` | bubble "2,340 / 10,000 to National" |
 | Legacy chip | `Hud.Legacy` | Legacy points; visible once `sys.prestige` is unlocked, or `prestige.count > 0`, or points > 0 | G6a accessor (§11) | opens `Prestige` |
 | Boost chips | `Hud.Boosts` (row), `Hud.Boost.<boostId>` (chip) | icon + `Format.duration(remaining)`, at most 3 chips then `+N` | `Config.BoostDefs.list`, `Boosts.remaining(state, id)` | bubble: name, desc, time left |
 | Side rail | `Hud.<ScreenId>` per button, `Hud.More` | icon, title, badge, `NEW` tag, highlight on the open screen | screen registry + `Hud.addButton` | `Screens.toggle(id)` / `onActivated` |
@@ -737,7 +738,7 @@ Screen regions (inside the safe area; keep world-attached 2D UI out of them):
 
 | Region | Anchor | Regular | Compact |
 |---|---|---|---|
-| Top bar | top, full width | 44 dp high | 36 dp high |
+| Top bar | top; inside the free part of Roblox's own top bar (`GuiService.TopbarInset`) when it fits, else just under it, never under Roblox's buttons (round C, `AppLogic.hudTop`) | 44 dp high | 36 dp high |
 | Side rail | left edge, under the top bar | 68 dp (1 column) or 130 dp (2 columns) wide | 54 or 104 dp wide |
 | Quest tracker | top-right | 230 × 56 dp, in the top-bar row when the viewport is ≥ 1000 dp wide, else under it | 210 × 48 dp, under the top bar |
 | Ticker | bottom-centre | 440 × 26 dp | 340 × 22 dp |
@@ -900,6 +901,7 @@ everything the player reads**; use `Lib/Format` directly only where no `app` is 
 | `compact(n)` | `Format.compact(n)` → `1.25M` | grouped whole number → `1,250,000` |
 | `signed(n)` | `Format.signed(n)` | sign + grouped whole number |
 | `number(n)`, `duration(s)`, `percent(x, d?)`, `kg(n)` | pass-through to `Lib/Format` | pass-through |
+| `safeText(s)` (round C) | `AppLogic.safeText`: drops U+FE0E/FE0F, tag characters, Emoji 14+ pictographs and every ZWJ-joined component after the first, so the real engine draws no missing-glyph box. Toasts, window titles, rail labels, ticker, quest tracker and HUD chips apply it; use it for any config icon / title you print. | same |
 
 Full-format strings are longer (up to 16 characters for ¥100 B): give yen labels room or `TextScaled`.
 
@@ -1098,7 +1100,8 @@ Every signature, field and behaviour of §2–§12 is implemented as written. De
 | Slices `{}` | `slices = {}` → no slice-driven `update`; `update(state, nil)` only on open / retarget / full resync (Leaderboard). |
 | Low detail | also disables the Lighting PostEffects `WorldBloom`, `WorldGrade`, `WorldSunRays` locally (G13a names); fps watchdog ignores the first 20 s after join. |
 | Sounds | `music = true` keys only play through `setMusic`; effects are one-shot `Sound` instances in SoundService (group `WE_Sfx`), destroyed on end. |
-| Toast stack | under the HUD top bar; text 15 pt, kind icon (ℹ️ ✅ 🎁 ⚠️ ⛔) and kind-coloured outline; persistent toasts (save status, shutdown) are internal only. |
+| Toast stack | under the HUD top bar; text 15 pt (through `safeText`), kind icon (💬 ✅ 🎁 ❗ ⛔: plain emoji only since round C) and kind-coloured outline; persistent toasts (save status, shutdown) are internal only. |
+| Real-engine layout (round C) | `Hud.relayout` reads `GuiService.TopbarInset` (screen px), converts it to HUD dp against the full-bleed `WE_Scrim` origin (`AppLogic.topbarBand`) and lays out the top row and quest tracker with `AppLogic.hudTop`; it re-runs when `TopbarInset` or `WE_Hud.AbsolutePosition` changes. `topBarHeight()` is the bottom of the whole top strip, so the rail, main windows and toasts start below Roblox's buttons; centred overlay windows that would overlap the occupied corners of that bar move down and shrink to fit (`AppLogic.avoidBand`). |
 
 Tests: `tests/specs/AppLogic.spec.luau` (pure shell logic), `tests/specs/SettingsDefs.spec.luau` (content, kernel
 normalise round-trip, `Settings.Set` with the shipped defs).

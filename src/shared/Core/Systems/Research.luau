@@ -153,9 +153,15 @@ local function missingPrereqs(state: State, tech: any): { string }
 end
 
 -- Refund for cancelling one queue entry.
+-- Never more than the tech's price, whatever `paid` holds (defence in depth behind init's clamp).
 local function refundFor(cfg: any, item: QueueItem): number
 	local share = if item.progress > 0 then (cfg.CANCEL_REFUND_STARTED or 0.5) else (cfg.CANCEL_REFUND_UNSTARTED or 1)
-	return math.max(0, math.floor(item.paid * share + 0.5))
+	local tech = cfg.byId[item.id]
+	local paid = if isFinite(item.paid) then item.paid else 0
+	if tech then
+		paid = math.min(paid, tech.cost)
+	end
+	return math.max(0, math.floor(paid * share + 0.5))
 end
 
 -- Credit a refund without counting it as income (it must not feed yen.earned, the income EMA or Legacy).
@@ -235,7 +241,9 @@ function Research.init(state: State, ctx: Ctx)
 				if tech and not slice.done[item.id] and not seen[item.id] then
 					seen[item.id] = true
 					local progress = if isFinite(item.progress) then math.clamp(item.progress, 0, tech.duration) else 0
-					local paid = if isFinite(item.paid) then math.max(0, math.floor(item.paid)) else 0
+					-- `paid` can never exceed the tech's price (the only amount Start ever charges): a loaded
+					-- value above it is corrupt or forged and must not become a refund (RT4).
+					local paid = if isFinite(item.paid) then math.clamp(math.floor(item.paid), 0, tech.cost) else 0
 					table.insert(clean, { id = item.id, progress = progress, paid = paid })
 				end
 			end

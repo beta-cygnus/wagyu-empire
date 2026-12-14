@@ -78,9 +78,29 @@ Theme.GradeTint = {
 }
 Theme.GradeName = { [1] = "Standard", [2] = "Good", [3] = "Fine", [4] = "Superb", [5] = "Legendary" }
 
--- Gene trait presentation (GAME_FRAME §4 Genetics.TRAITS order).
+-- Glyphs the Kit draws as text. Round C (real engine): each is either Latin-1, a WGL4 shape (present in the
+-- engine's fallback fonts) or a long-established emoji with no variation selector, so none renders as a
+-- missing-glyph box. Screens should use these instead of typing their own symbols; check marks are drawn
+-- with frames (Kit.checkmark), never with a glyph. KitMath.glyphSafe(s) tells whether a string is safe.
+Theme.Glyph = {
+	star = "★",
+	up = "▲",
+	down = "▼",
+	chevronDown = "▼",
+	close = "×",
+	times = "×",
+	minus = "−",
+	ellipsis = "…",
+	dash = "—",
+	yen = "¥",
+	dot = "•",
+	placeholderIcon = "🌾",
+}
+
+-- Gene trait presentation (GAME_FRAME §4 Genetics.TRAITS order). Icons are Unicode 6 emoji without
+-- variation selectors (the earlier marbling snowflake carried U+FE0F, a real-engine rendering risk).
 Theme.Traits = {
-	{ id = "marbling", name = "Marbling", short = "MRB", icon = "❄️", color = hex("#C8372D") },
+	{ id = "marbling", name = "Marbling", short = "MRB", icon = "🍖", color = hex("#C8372D") },
 	{ id = "growth", name = "Growth", short = "GRW", icon = "📈", color = hex("#6A994E") },
 	{ id = "frame", name = "Frame", short = "FRM", icon = "🐂", color = hex("#8C5A2B") },
 	{ id = "temperament", name = "Temperament", short = "TMP", icon = "🍃", color = hex("#2B4162") },

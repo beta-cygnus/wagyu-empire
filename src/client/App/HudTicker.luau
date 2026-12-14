@@ -6,6 +6,7 @@
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local AppLogic = require(script.Parent.AppLogic)
 local HudData = require(script.Parent.HudData)
 local UiBits = require(script.Parent.UiBits)
 
@@ -54,7 +55,8 @@ function HudTicker.new(app: any, parent: Frame): Ticker
 	local rotation = 0
 	local nextAt = 0
 
-	local function show(text: string)
+	local function show(raw: string)
+		local text = AppLogic.safeText(raw)
 		if label.Text == text then
 			return
 		end

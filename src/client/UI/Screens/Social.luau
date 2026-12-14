@@ -28,6 +28,7 @@ local PRAISE_ERRORS = {
 local Screen = {
 	id = "Social",
 	title = "Neighbours",
+	shortTitle = "Social", -- rail label (round C: no rail label may truncate)
 	icon = "🤝",
 	order = 170,
 	slices = { "monetization" },
@@ -190,7 +191,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		})
 		Kit.list(actions, "horizontal", Theme.Space.sm, "end", "center")
 		row.look = Kit.IconButton({
-			icon = "👁️",
+			icon = "👀",
 			label = "Look at this ranch",
 			layoutOrder = 1,
 			parent = actions,
@@ -314,7 +315,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			local tierName = if type(p.tierName) == "string" then p.tierName else ""
 			local parts: { string } = {
 				`🏮 Tier {math.floor(num(p.tier))}{if tierName ~= "" then " · " .. tierName else ""}`,
-				if num(p.bestBms) > 0 then `❄️ Best BMS {math.floor(num(p.bestBms))}` else "❄️ No grades yet",
+				if num(p.bestBms) > 0 then `⭐ Best BMS {math.floor(num(p.bestBms))}` else "⭐ No grades yet",
 				`🐄 {app.Format.number(math.floor(num(p.herd)))} cattle`,
 			}
 			if num(p.legacy) > 0 then

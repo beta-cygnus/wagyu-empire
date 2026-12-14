@@ -46,6 +46,7 @@ queue up to 35 s, then `Busy`); all calls yield (run them in their own thread).
 | `keyPrefix` | string | `"u_"` |
 | `bindToClose` | boolean | true on a real store (never for mock / injected) |
 | `tuning` | `{[name]: number}` | see §3 |
+| `maxDataVersion` | number | nil (no check) — highest game-state `data.v` this build understands (G8: `Migrations.CURRENT`); a stored `data.v` above it → load refused `SchemaTooNew` before the lock is taken, nothing written. Missing / non-number `v` is never refused (kernel's call); a non-finite option is ignored |
 
 Nothing touches `game` / `task` at require time. With `store` injected nothing touches Roblox at all.
 Store resolution: injected → `forceMock` → real store; in **Studio** a failing `GetDataStore` or a failing
@@ -59,7 +60,7 @@ mock is never used — the service is marked unavailable and every load returns 
 | `SessionLocked` | load | another live server holds the player after waiting `lockWait` (24 s) → kick "still open elsewhere" |
 | `StoreUnavailable` | load, save, release | DataStore errors after all retries |
 | `Corrupt` | load | main value unreadable and no usable backup; nothing overwritten |
-| `SchemaTooNew` | load | written by a newer envelope schema; nothing overwritten |
+| `SchemaTooNew` | load | written by a newer envelope schema, or (with `maxDataVersion`) by a newer game build; nothing overwritten, lock not taken |
 | `AlreadyLoaded` | load | this instance already holds the user |
 | `Busy` | any | previous operation on the user did not finish in 35 s |
 | `BadUserId` | load | not a non-zero integer (negative Studio ids are accepted) |
@@ -103,7 +104,7 @@ Key `u_<userId>` in store `WagyuEmpire_Players_v1`:
 | `mutexWait` | 35 s | per-user queue |
 | `closeWait` | 27 s | BindToClose hook waits for in-flight ops / held sessions; it never releases by itself |
 
-* **load**: UpdateAsync transform: future schema → cancel `SchemaTooNew`; corrupt → cancel, preserve raw,
+* **load**: UpdateAsync transform: future schema or `data.v > maxDataVersion` → cancel `SchemaTooNew`; corrupt → cancel, preserve raw,
   restore newest backup, retry once; lock free / own / stale → claim (stale takeover logged); held → cancel,
   backoff, retry until `lockWait`.
 * **save / release**: UpdateAsync transform writes only if `session.id == sessionId`; otherwise cancels →

@@ -117,8 +117,8 @@ local passes: { PassDef } = {
 		desc = "Your hands keep the ranch running while you are away.",
 		icon = "🌙",
 		perks = {
-			"Offline progress cap: 2h → 12h",
-			"Offline efficiency: 50% → 75%",
+			"Offline progress cap: 2h to 12h",
+			"Offline efficiency: 50% to 75%",
 		},
 		mods = {
 			{ key = "offline.capSeconds", kind = "flat", value = 36000 },
@@ -263,7 +263,7 @@ local list: { ProductDef } = {
 		category = "skip",
 		name = "Two-Hour Leap",
 		desc = "Your ranch lives through 2 hours in a moment, at full efficiency.",
-		icon = "⏭",
+		icon = "⌛", -- U+231B has emoji presentation by default; U+23ED (next-track) drew a missing-glyph box risk
 		lines = { "2 hours of ranch time, instantly" },
 		effects = { timeSkip = 7200 },
 		hideWhenRestricted = false,

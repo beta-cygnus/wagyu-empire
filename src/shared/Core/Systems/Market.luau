@@ -842,23 +842,49 @@ function Market.init(state: State, ctx: Ctx)
 	if type(m.sat) ~= "table" then
 		m.sat = {}
 	end
+	-- Loaded values are untrusted (verifier round C): drop unreadable entries, clamp the load to
+	-- SATURATION.MAX_LOAD and a time stamp from the future (corruption, or a server hop onto a slower clock)
+	-- to now, so the penalty always decays from here instead of freezing until that clock is reached.
 	local tuning = tuningOf(ctxConfig(ctx))
+	local now = finite(if type(ctx) == "table" then ctx.now else nil, 0)
+	local maxLoad = math.max(1, finite(tuning.SATURATION.MAX_LOAD, 500000))
 	for _, key in sortedKeysOf(m.sat) do
 		local e = m.sat[key]
 		if not tuning.byId[key] or type(e) ~= "table" or finite(e.load, -1) < 0 or finite(e.t, -1) < 0 then
 			m.sat[key] = nil
+		else
+			if e.load > maxLoad then
+				e.load = maxLoad
+			end
+			if now > 0 and e.t > now then
+				e.t = now
+			end
+		end
+	end
+	for key in m.sat do
+		if type(key) ~= "string" then
+			m.sat[key] = nil
 		end
 	end
 
-	if type(m.history) ~= "table" then
-		m.history = {}
+	-- History is display-only: keep the readable entries, in order, as a proper array.
+	local history = {}
+	if type(m.history) == "table" then
+		for _, entry in ipairs(m.history) do
+			if type(entry) == "table" then
+				table.insert(history, entry)
+			end
+		end
 	end
 	local cap = math.max(1, math.floor(finite(tuning.HISTORY_CAP, 20)))
-	while #m.history > cap do
-		table.remove(m.history)
+	while #history > cap do
+		table.remove(history)
 	end
+	m.history = history
 
-	m.autoTimer = math.max(0, finite(m.autoTimer, 0))
+	-- A stored timer never holds more than one interval (a corrupted 1e12 would otherwise grant that many checks).
+	local interval = math.max(0.1, finite(tuning.AUTO_INTERVAL, 2))
+	m.autoTimer = clamp(finite(m.autoTimer, 0), 0, interval)
 end
 
 function Market.step(state: State, dt: number, ctx: Ctx)

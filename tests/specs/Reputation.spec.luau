@@ -281,6 +281,27 @@ return function(T: TestKit.T)
 			T.expect(game.state.reputation.sources).toEqual({})
 		end)
 
+		T.it("init clamps a hostile save: points, tier and sources", function()
+			-- Verifier round C (a): loading must clamp, drop or repair what it loads.
+			local game = Helpers.newGame({ seed = 1 })
+			local ctx = makeCtx(game)
+			local cfg = game.sim.config.ReputationTiers
+			local r = game.state.reputation
+			r.points = 1e300
+			r.tier = -4
+			r.sources = { sale = 1e300, ["bad key!"] = 5, [""] = 1, other = 0 / 0, contract = 12.5 }
+			Reputation.init(game.state, ctx)
+			T.expect(r.points).toBe(cfg.POINTS_CAP)
+			T.expect(r.tier).toBe(Reputation.tierFor(cfg.POINTS_CAP, game.sim.config))
+			T.expect(r.sources).toEqual({ sale = cfg.POINTS_CAP, contract = 12.5 })
+			r.points = 0 / 0
+			r.tier = 6
+			Reputation.init(game.state, ctx)
+			T.expect(r.points).toBe(0)
+			-- a corrupted tier never outranks the points behind it
+			T.expect(r.tier).toBe(1)
+		end)
+
 		T.it("is deterministic", function()
 			local a = Helpers.newGame({ seed = 3, now = 500 })
 			local b = Helpers.newGame({ seed = 3, now = 500 })

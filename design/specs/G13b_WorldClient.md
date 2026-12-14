@@ -9,8 +9,8 @@ each client. Other teams use **only `WorldApi`** (section 2); every other World 
 | Module | order | Role |
 |---|---|---|
 | WorldTuning | 1 | every number, palette, sound keys, hint ids, building → screen map (pure) |
-| WorldMath | 2 | pure decisions (tiers, scale, LOD, care choice, routing, governor) — unit tested |
-| WorldCore | 3 | app handle, quality, colour cache, part factory, hint carriers, sound throttle |
+| WorldMath | 2 | pure decisions (tiers, scale, LOD, care choice, routing, governor, text clip) — unit tested |
+| WorldCore | 3 | app handle, quality, colour cache, part factory, hint carriers, sound throttle, `safeText` |
 | PlotData | 10 | plot geometry from `Config.WorldLayout`, owners/summary from `workspace.World.Plots.Plot<i>` attributes |
 | CowModels | 11 | blocky cow from code: breed coat/accent/pattern/horns, size, 5★ gold shimmer, finished sparkle, pooling |
 | BuildingKit | 12 | 11 facility recipes × 5 cumulative tiers (gold crest at tier 5) + empty-lot sign |
@@ -184,6 +184,13 @@ level.up, coin.tick, fx.confetti, ui.error, world.festival, world.birds.
 Full (≤ 36 studs, 24 in performance): stars, name, mood/lock icon (😊 😣 🤒 💞 🍼 🌾), stage chip, progress bar
 with percent (`state.derived.herd.cows[id].progress`, else `Cattle.finishProgress`), 🧽 dot when a care action is
 ready. Compact (≤ 90 / 55 studs): stars + bar. Hidden beyond. Whole plate is a button (≥ 56×176 px full).
+
+Real-engine text safety (STUDIO round C): every world text (nameplate name ≤ 20 chars, icons, floats ≤ 40, beacon
+text ≤ 24, festival banner ≤ 32, building signs ≤ 28, ProximityPrompt ObjectText ≤ 24/28 and ActionText ≤ 20) goes
+through `WorldCore.safeText(text, maxChars?)`: `WorldMath.clipText` (clips by code point, never half a character,
+ends in "…") then `app.Format.safeText` (drops variation selectors, joined emoji, Emoji 14+). All world labels are
+`TextScaled` (they shrink, never cut with "..."); the world draws nothing in the screen's top strip (BillboardGui /
+SurfaceGui / ProximityPrompt only, no ScreenGui).
 
 ## 8. Performance (as built; not yet measured on a device)
 

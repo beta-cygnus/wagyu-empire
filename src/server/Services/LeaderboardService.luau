@@ -458,6 +458,10 @@ function LeaderboardService.init()
 	end
 	initialized = true
 
+	-- One line for all boards (Studio round C): an unpublished place fails every OrderedDataStore with the
+	-- same "publish this place" error, so name the failed stores once and say the boards are local.
+	local failed: { string } = {}
+	local firstErr: string? = nil
 	for _, board in BOARDS do
 		local ok, store = pcall(function()
 			return DataStoreService:GetOrderedDataStore(board.storeName)
@@ -465,7 +469,22 @@ function LeaderboardService.init()
 		if ok and store then
 			stores[board.storeName] = store
 		else
-			warn(`[LeaderboardService] OrderedDataStore {board.storeName} unavailable: {tostring(store)}`)
+			table.insert(failed, board.storeName)
+			if firstErr == nil then
+				firstErr = tostring(store)
+			end
+		end
+	end
+	if #failed > 0 then
+		local studio = false
+		pcall(function()
+			studio = game:GetService("RunService"):IsStudio()
+		end)
+		local scope = if #failed == #BOARDS then "all leaderboards" else table.concat(failed, ", ")
+		if studio then
+			warn(`[LeaderboardService] OrderedDataStores unavailable in Studio ({firstErr}); {scope} show only the players on this server and nothing is written.`)
+		else
+			warn(`[LeaderboardService] OrderedDataStores unavailable ({firstErr}); {scope} show only the players on this server.`)
 		end
 	end
 

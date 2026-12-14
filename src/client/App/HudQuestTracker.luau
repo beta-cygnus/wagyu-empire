@@ -3,6 +3,7 @@
 -- tutorial step first, else the current / claimable quest (G6b Quests.tracked). Gold "Claim!" state when the
 -- objective is met. Tap opens Quests with { questId }.
 
+local AppLogic = require(script.Parent.AppLogic)
 local HudData = require(script.Parent.HudData)
 local UiBits = require(script.Parent.UiBits)
 
@@ -94,7 +95,7 @@ function HudQuestTracker.new(app: any, parent: Frame): Tracker
 		end
 		frame.Visible = true
 		tag.Text = if q.isTutorial then "🎓" else "📜"
-		title.Text = q.title
+		title.Text = AppLogic.safeText(q.title)
 		local progress = math.clamp(q.progress / math.max(1, q.target), 0, 1)
 		fill.Size = UDim2.fromScale(progress, 1)
 		if q.claimable then

@@ -100,9 +100,36 @@ return function(T: TestKit.T)
 			expect(Migrations.migrate(42)).toBeNil()
 			expect(Migrations.migrate({})).toBeNil()
 			expect(Migrations.migrate({ v = "1" })).toBeNil()
-			expect(Migrations.migrate({ v = -1, meta = {} })).toBeNil()
-			expect(Migrations.migrate({ v = 1.5, meta = {} })).toBeNil()
-			expect(Migrations.migrate({ v = 0 / 0, meta = {} })).toBeNil()
+			expect(Migrations.migrate({ v = -1 })).toBeNil()
+			expect(Migrations.migrate({ v = 0 / 0, herd = {} })).toBeNil()
+		end)
+
+		T.it("reads a corrupted version field on a ranch (meta table present) as a version, never as garbage (RT4)", function()
+			for _, bad in { "1" :: any, -1, 1.5, 0 / 0, true, math.huge, "9", "x", {} } do
+				local data: any = { v = bad, meta = { nextId = 3 }, wallet = { yen = 5 } }
+				local out = Migrations.migrate(data)
+				expect(out == data).toBe(true)
+				expect((out :: any).v).toBe(Migrations.CURRENT)
+				expect((out :: any).wallet.yen).toBe(5)
+				expect(Migrations.isTooNew(data)).toBe(false)
+			end
+			local zero: any = { v = "0", meta = {} }
+			expect((Migrations.migrate(zero) :: any).v).toBe(Migrations.CURRENT)
+		end)
+
+		T.it("isTooNew is true only for an integral version above CURRENT", function()
+			expect(Migrations.isTooNew({ v = Migrations.CURRENT + 1, meta = {} })).toBe(true)
+			expect(Migrations.isTooNew({ v = 99 })).toBe(true)
+			expect(Migrations.isTooNew({ v = Migrations.CURRENT, meta = {} })).toBe(false)
+			expect(Migrations.isTooNew({ v = 2.5, meta = {} })).toBe(false)
+			expect(Migrations.isTooNew({ v = "5", meta = {} })).toBe(false)
+			expect(Migrations.isTooNew({ v = math.huge, meta = {} })).toBe(false)
+			expect(Migrations.isTooNew({ v = Migrations.CURRENT + Migrations.MAX_FUTURE_GAP, meta = {} })).toBe(true)
+			expect(Migrations.isTooNew({ v = Migrations.CURRENT + Migrations.MAX_FUTURE_GAP + 1, meta = {} })).toBe(false)
+			local absurd: any = { v = 1e301, meta = {} }
+			expect((Migrations.migrate(absurd) :: any).v).toBe(Migrations.CURRENT)
+			expect(Migrations.isTooNew("x")).toBe(false)
+			expect(Migrations.isTooNew(nil)).toBe(false)
 		end)
 
 		T.it("upgrades an unversioned save with a meta table", function()

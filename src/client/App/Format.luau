@@ -50,6 +50,11 @@ function Format.new(isFull: () -> boolean): any
 		return LibFormat.kg(n)
 	end
 
+	-- Text safe to show on the real engine (no missing-glyph boxes): AppLogic.safeText (§8.4).
+	function api.safeText(text: string): string
+		return AppLogic.safeText(text)
+	end
+
 	return api
 end
 

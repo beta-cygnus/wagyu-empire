@@ -403,7 +403,7 @@ return function(T: TestKit.T)
 				local c = game.state.contracts
 				T.expect(c.offers).toEqual(once)
 				T.expect(c.offers.ok1).never.toBeNil()
-				T.expect(c.offers.ok1.lines[1].delivered).toBe(5)
+				T.expect(c.offers.ok1.lines[1].delivered).toBe(0) -- nothing is delivered to an offer that is not accepted
 				T.expect(c.offers.ok1.expiresIn).toBe(Tuning.CONTRACTS.OFFER_LIFETIME)
 				T.expect(c.offers.bad1).toBeNil()
 				T.expect(c.active.bad2).toBeNil()
@@ -431,6 +431,54 @@ return function(T: TestKit.T)
 				T.expect(d.active.ctJ.payout).toBe((Contracts.payout(game.state, game.state.contracts.active.ctJ)))
 				T.expect(d.active.ctJ.deliverableKg).toBeCloseTo(3, 0.05)
 				T.expect(d.buyers.golden_crane).never.toBeNil()
+			end)
+		end)
+
+		T.describe("pedigree and load bounds (round C)", function()
+			T.it("bounds a corrupted stored reward, line size and deadline on load (RT4)", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local c = inject(game, "ctX", { { cutId = "chuck", minQuality = 1, kg = 1, delivered = 0 } }, 1e12)
+				c.rep = 1e9
+				c.deadline = 1e9
+				c.remaining = 1e9
+				inject(game, "ctY", { { cutId = "chuck", minQuality = 1, kg = 1e9, delivered = 0 } }, 500)
+				Contracts.init(game.state, quietCtx(game))
+				local x = game.state.contracts.active.ctX
+				T.expect(x.yen).toBeLessThan(1e5)
+				T.expect(x.yen).toBeGreaterThan(0)
+				T.expect(x.rep).toBeLessThan(1000)
+				T.expect(x.deadline).toBeLessThanOrEqual(Buyers.byId.kumo_izakaya.patience * 2)
+				T.expect(x.remaining).toBe(x.deadline)
+				local y = game.state.contracts.active.ctY
+				T.expect(y.lines[1].kg).toBeLessThan(10000)
+				T.expect(y.yen).toBe(500) -- a plausible reward is kept as it is
+			end)
+
+			T.it("an id both on the board and accepted stays only accepted", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local c = inject(game, "ctD", { { cutId = "round", minQuality = 1, kg = 5, delivered = 0 } }, 800)
+				game.state.contracts.offers.ctD = table.clone(c)
+				Contracts.init(game.state, quietCtx(game))
+				T.expect(game.state.contracts.offers.ctD).toBeNil()
+				T.expect(game.state.contracts.active.ctD).never.toBeNil()
+			end)
+
+			T.it("pedigree meat pays its premium in a contract", function()
+				local plain = Helpers.newGame({ unlockAll = true })
+				local premium = Helpers.newGame({ unlockAll = true })
+				for _, g in { plain, premium } do
+					inject(g, "ctP", { { cutId = "round", minQuality = 1, kg = 10, delivered = 0 } }, 1000)
+				end
+				Inventory.add(plain.state, "round", 2, 10, nil)
+				Inventory.add(premium.state, "round", 2, 10, nil, 3)
+				local y0, y1 = plain.state.wallet.yen, premium.state.wallet.yen
+				local okA, a = plain:cmd("Contracts.Deliver", { contractId = "ctP" })
+				local okB, b = premium:cmd("Contracts.Deliver", { contractId = "ctP" })
+				T.expect(okA and okB).toBe(true)
+				T.expect(a.completed and b.completed).toBe(true)
+				T.expect(b.yen).toBe(math.floor(a.yen * 3 + 0.5))
+				T.expect(premium.state.wallet.yen - y1).toBe(b.yen)
+				T.expect(plain.state.wallet.yen - y0).toBe(a.yen)
 			end)
 		end)
 	end)

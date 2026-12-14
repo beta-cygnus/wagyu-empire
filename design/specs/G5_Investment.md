@@ -106,6 +106,9 @@ nothing accrues; staff resume once the balance ≥ `ceil(wagePerMin * RESUME_MIN
 **Contribution** (not idle): per role `perStaff.value * count * STRENGTH_BY_LEVEL[level] * eff`
 (`staff.efficiency` entries are not scaled by eff). `eff = clamp(Mods.get("staff.efficiency",1), 0.25, 3)`,
 refreshed in step (invalidates when it changes). `onPrestige`: slice reset.
+**Load repair** (`init`, round C): unknown roles dropped; `count` clamped to `0..Staff.cap` (the Bunkhouse cap,
+never more than `maxCount`; no Bunkhouse = nobody on the books); `level` to `1..MAX_LEVEL`; `owed` outside `[0, 1)`
+or non-finite reset to 0 (a forged wage debt cannot idle the crew).
 
 | roleId | name | hire ¥ | wage ¥/min | max | capBase/capEvery | requirement | per staff (×strength) |
 |---|---|---|---|---|---|---|---|
@@ -155,6 +158,8 @@ blocked entries wait. Step jumps completion-to-completion inside dt (exact for a
 `done[id] = true`, grant `tech.<id>` (+ entry `unlocks`), `Stats.inc research.completed`, `Mods.invalidate`,
 event `Research.Completed { techId, name, branch, tier }`. **Cancel refund**: 100% of `paid` if `progress == 0`,
 else 50%; queued techs depending (transitively) on a cancelled one are cancelled too, each by the same rule.
+`paid` is clamped to `0..tech.cost` in `init` (a loaded 1e12 cannot become a refund) and `refundFor` caps it at
+`tech.cost` again; finished, unknown and duplicate queue entries are dropped on load (round C, RT4).
 Refunds credit the wallet without counting as income via kernel `Wallet.refund(state, amount, "research.refund", ctx)`. Events `Research.Queued { techId, name,
 position, cost }`, `Research.Cancelled { techId, name, cancelled, refund }`. `onPrestige`: slice reset.
 

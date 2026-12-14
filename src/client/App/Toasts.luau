@@ -32,10 +32,11 @@ export type Controller = {
 }
 
 local KIND_STYLE: { [string]: { icon: string, color: string } } = {
-	info = { icon = "ℹ️", color = "indigo" },
+	-- plain emoji only: variation selectors (U+FE0F) can draw a missing-glyph box on the real engine
+	info = { icon = "💬", color = "indigo" },
 	success = { icon = "✅", color = "green" },
 	reward = { icon = "🎁", color = "gold" },
-	warn = { icon = "⚠️", color = "vermilion" },
+	warn = { icon = "❗", color = "vermilion" },
 	error = { icon = "⛔", color = "vermilion" },
 }
 

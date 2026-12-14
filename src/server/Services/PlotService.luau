@@ -143,9 +143,9 @@ local function boardRows(): { string }
 	end)
 	local rows: { string } = {}
 	for i, e in list do
-		local tierName = PlotService.TIER_NAMES[math.clamp(e.tier, 1, 6)]
-		local legacy = if e.legacy > 0 then string.format("  🌸%d", e.legacy) else ""
-		table.insert(rows, string.format("%d. %s  ·  %s  ·  %d head%s", i, e.name, tierName, e.cows, legacy))
+		-- "<tier> ranch" so the first tier reads as a reputation ("Unknown ranch"), not as a missing value
+		-- (same defect class as STUDIO's "Unknown" HUD pill). See PlotSummary.boardRow.
+		table.insert(rows, PlotSummary.boardRow(i, e.name, e.tier, e.cows, e.legacy, PlotService.TIER_NAMES))
 	end
 	if #rows == 0 then
 		rows[1] = "The valley awaits its ranchers"
@@ -225,6 +225,16 @@ function PlotService.init()
 	initialized = true
 	WorldBuilder.build()
 	config = loadConfig()
+	-- Tier names follow Config.ReputationTiers (single source of truth); the built-in list is the fallback.
+	local tiers = config.ReputationTiers
+	if type(tiers) == "table" and type(tiers.list) == "table" and #tiers.list > 0 then
+		local names: { string } = {}
+		for i, def in tiers.list do
+			names[i] = if type(def) == "table" and type(def.name) == "string" then def.name
+				else (PlotService.TIER_NAMES[i] or ("Tier " .. i))
+		end
+		PlotService.TIER_NAMES = names
+	end
 	for i = 1, WorldLayout.PLOT_COUNT do
 		local model = WorldBuilder.getPlotModel(i)
 		if model then

@@ -364,4 +364,171 @@ function KitMath.clock(seconds: number): string
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
+------------------------------------------------------------------------------------- Glyph safety
+-- Round C (real engine): a missing-glyph box was drawn for an emoji newer than the engine's emoji font
+-- (U+1FAAE, Unicode 15). Plain, long-established emoji render; variation selectors, joiners, modifiers,
+-- tags, private-use code points and recent emoji may not. glyphIssue names the risk of one code point;
+-- glyphIssues / glyphSafe check a string; safeGlyphs removes the risky parts so the rest still renders
+-- (a ZWJ sequence keeps its first emoji; "1" .. U+FE0F .. U+20E3 keeps "1"; invalid UTF-8 bytes are dropped).
+
+-- Emoji ranges added in Unicode 12 or later (the engine font proved to lack at least Unicode 15).
+local RECENT_EMOJI: {{number}} = {
+	{ 0x1FA70, 0x1FAFF }, -- Symbols and Pictographs Extended-A (all Unicode 12+)
+	{ 0x1F7E0, 0x1F7FF }, -- coloured circles / squares (Unicode 12+)
+	{ 0x1F6D5, 0x1F6DF },
+	{ 0x1F6FA, 0x1F6FF },
+	{ 0x1F90C, 0x1F90F },
+	{ 0x1F971, 0x1F972 },
+	{ 0x1F976, 0x1F978 },
+	{ 0x1F97B, 0x1F97B },
+	{ 0x1F9A3, 0x1F9AF },
+	{ 0x1F9BA, 0x1F9BF },
+	{ 0x1F9C3, 0x1F9CF },
+	{ 0x1F8B0, 0x1F8BF },
+}
+
+function KitMath.glyphIssue(cp: number): string?
+	if cp >= 0xFE00 and cp <= 0xFE0F then
+		return "variation selector"
+	elseif cp == 0x200D then
+		return "zero-width joiner"
+	elseif cp == 0x200B or cp == 0x200C or cp == 0x2060 or cp == 0xFEFF then
+		return "invisible format character"
+	elseif cp == 0x20E3 then
+		return "combining keycap"
+	elseif cp >= 0x1F3FB and cp <= 0x1F3FF then
+		return "skin-tone modifier"
+	elseif cp >= 0xE0000 and cp <= 0xE007F then
+		return "tag character"
+	elseif cp >= 0xE0100 and cp <= 0xE01EF then
+		return "variation selector"
+	elseif (cp >= 0xE000 and cp <= 0xF8FF) or cp >= 0xF0000 then
+		return "private-use code point"
+	elseif cp == 0xFFFD then
+		return "replacement character"
+	end
+	for _, r in RECENT_EMOJI do
+		if cp >= r[1] and cp <= r[2] then
+			return "emoji newer than the engine font (Unicode 12+)"
+		end
+	end
+	return nil
+end
+
+-- Cheap pre-check: every risky code point is a 4-byte sequence, lies in U+E000..U+FFFF (lead byte EE / EF),
+-- is one of U+200B..U+200D / U+2060 / U+20E3 (E2 80 8B..8D, E2 81 A0, E2 83 A3), or is an invalid byte.
+-- Text such as "¥1,200", "×1.25", "★★★" or "−20" returns false without decoding (tickers call this per frame).
+local function maybeRisky(s: string): boolean
+	if not string.find(s, "[\128-\255]") then
+		return false
+	end
+	if string.find(s, "[\238-\255]") or string.find(s, "\226\128[\139-\141]") or string.find(s, "\226\129\160")
+		or string.find(s, "\226\131\163") then
+		return true
+	end
+	-- invalid UTF-8 (a stray continuation or a truncated sequence) also needs the full decode
+	return utf8.len(s) == nil
+end
+
+-- Decodes s into { {cp = number?, raw = string} } (cp nil for an invalid byte).
+local function decode(s: string): {{ cp: number?, raw: string }}
+	local out = {}
+	local i, n = 1, #s
+	while i <= n do
+		local b = string.byte(s, i)
+		local len, cp = 0, 0
+		if b < 0x80 then
+			len, cp = 1, b
+		elseif b >= 0xC2 and b <= 0xDF then
+			len, cp = 2, b - 0xC0
+		elseif b >= 0xE0 and b <= 0xEF then
+			len, cp = 3, b - 0xE0
+		elseif b >= 0xF0 and b <= 0xF4 then
+			len, cp = 4, b - 0xF0
+		end
+		local valid = len > 0 and i + len - 1 <= n
+		if valid then
+			for k = 1, len - 1 do
+				local c = string.byte(s, i + k)
+				if c < 0x80 or c > 0xBF then
+					valid = false
+					break
+				end
+				cp = cp * 64 + (c - 0x80)
+			end
+		end
+		if valid and ((len == 3 and (cp < 0x800 or (cp >= 0xD800 and cp <= 0xDFFF))) or (len == 4 and (cp < 0x10000 or cp > 0x10FFFF))) then
+			valid = false
+		end
+		if valid then
+			table.insert(out, { cp = cp, raw = string.sub(s, i, i + len - 1) })
+			i += len
+		else
+			table.insert(out, { cp = nil, raw = string.sub(s, i, i) })
+			i += 1
+		end
+	end
+	return out
+end
+
+-- Every risky code point in s as "U+XXXX <reason>" (invalid bytes as "byte 0xXX invalid UTF-8").
+function KitMath.glyphIssues(s: string): {string}
+	local issues = {}
+	if type(s) ~= "string" or not maybeRisky(s) then
+		return issues
+	end
+	for _, g in decode(s) do
+		if g.cp == nil then
+			table.insert(issues, string.format("byte 0x%02X invalid UTF-8", string.byte(g.raw)))
+		else
+			local why = KitMath.glyphIssue(g.cp :: number)
+			if why then
+				table.insert(issues, string.format("U+%04X %s", g.cp :: number, why))
+			end
+		end
+	end
+	return issues
+end
+
+function KitMath.glyphSafe(s: string): boolean
+	return #KitMath.glyphIssues(s) == 0
+end
+
+function KitMath.safeGlyphs(s: string): string
+	if type(s) ~= "string" or not maybeRisky(s) then
+		return s
+	end
+	local parts = {}
+	local skipNext = false
+	for _, g in decode(s) do
+		local cp = g.cp
+		if cp == nil then
+			continue
+		end
+		local why = KitMath.glyphIssue(cp)
+		if skipNext then
+			-- the component after a joiner (and its own selectors / modifiers) is dropped with the joiner
+			if why == nil or cp == 0x200D then
+				skipNext = cp == 0x200D
+			end
+			continue
+		end
+		if cp == 0x200D then
+			skipNext = true
+		elseif why == nil then
+			table.insert(parts, g.raw)
+		end
+	end
+	return table.concat(parts)
+end
+
+-- A check mark drawn with two bars inside a size x size box (no glyph needed): short leg, then long leg.
+function KitMath.checkmark(size: number): { Segment }
+	local s = math.max(1, KitMath.num(size, 12))
+	return {
+		KitMath.segment(0.18 * s, 0.52 * s, 0.42 * s, 0.76 * s),
+		KitMath.segment(0.42 * s, 0.76 * s, 0.84 * s, 0.26 * s),
+	}
+end
+
 return KitMath

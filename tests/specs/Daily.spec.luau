@@ -197,4 +197,67 @@ return function(T: TestKit.T)
 			T.expect(code).toBe("NotFound")
 		end)
 	end)
+
+	T.describe("Daily ledgers fail closed (round C)", function()
+		T.it("a server a few seconds behind midnight does not reopen today's login claim", function()
+			local dayStart = (20001) * DAY
+			local game = Helpers.newGame({ seed = 4, now = dayStart + 5 })
+			T.expect((game.sim:command(game.state, "Daily.Claim", {}, dayStart + 5, nil))).toBe(true)
+			local streak = game.state.daily.login.streak
+			game.sim:prepare(game.state, dayStart - 5) -- slow server: still yesterday there
+			T.expect(game.state.daily.login.lastClaimDay).toBe(20001)
+			T.expect(Daily.canClaim(game.state, dayStart - 5)).toBe(false)
+			game.sim:prepare(game.state, dayStart + 20)
+			local ok, code = game.sim:command(game.state, "Daily.Claim", {}, dayStart + 20, nil)
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Cooldown")
+			T.expect(game.state.daily.login.streak).toBe(streak)
+		end)
+
+		T.it("bounds a clearly broken future claim day to today", function()
+			local game = newGame()
+			T.expect((game:cmd("Daily.Claim", {}))).toBe(true)
+			game.state.daily.login.lastClaimDay = 20000 + 50
+			game.sim:prepare(game.state, START)
+			T.expect(game.state.daily.login.lastClaimDay).toBe(20000)
+			local ok = game.sim:command(game.state, "Daily.Claim", {}, START + DAY, nil)
+			T.expect(ok).toBe(true)
+		end)
+
+		T.it("reads an unreadable claim day on a ranch that has claimed as claimed today", function()
+			for _, bad in { 0 / 0, "x", -1, 2.5, 0, -7 } :: { any } do
+				local game = newGame()
+				T.expect((game:cmd("Daily.Claim", {}))).toBe(true)
+				local yen = game.state.wallet.yen
+				game.state.daily.login.lastClaimDay = bad
+				game.sim:prepare(game.state, START + 60)
+				T.expect(game.state.daily.login.lastClaimDay).toBe(20000)
+				local ok, code = game.sim:command(game.state, "Daily.Claim", {}, START + 60, nil)
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Cooldown")
+				T.expect(game.state.wallet.yen).toBe(yen)
+			end
+		end)
+
+		T.it("keeps -1 for a ranch that never claimed", function()
+			local game = newGame()
+			game.state.daily.login.lastClaimDay = "x"
+			game.sim:prepare(game.state, START)
+			T.expect(game.state.daily.login.lastClaimDay).toBe(-1)
+			T.expect((game:cmd("Daily.Claim", {}))).toBe(true)
+		end)
+
+		T.it("an unreadable playtime ledger counts reached gifts as claimed", function()
+			local game = newGame()
+			local first = DailyRewards.playtime.list[1]
+			game:advance(first.seconds + 30, 5)
+			game.state.daily.playtime.claimed = "garbage"
+			game.sim:prepare(game.state, game.now)
+			local ok, code = game:cmd("Daily.ClaimPlaytime", { giftId = first.id })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Invalid")
+			local last = DailyRewards.playtime.list[#DailyRewards.playtime.list]
+			T.expect(game.state.daily.playtime.claimed[last.id]).toBeNil()
+		end)
+	end)
 end

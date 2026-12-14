@@ -330,6 +330,25 @@ return function(T: TestKit.T)
 			T.expect(game.state.research).toEqual(copy)
 		end)
 
+		T.it("init clamps a loaded 'paid' to the tech's price so Cancel never refunds more than it cost", function()
+			local game = labGame(0)
+			game.state.research.queue = {
+				{ id = T1, progress = 0, paid = 1e12 },
+				{ id = T2, progress = 5, paid = 1e12 },
+			}
+			Research.init(game.state, testCtx(game))
+			local q = game.state.research.queue
+			T.expect(q[1].paid).toBe(ResearchTree.byId[T1].cost)
+			T.expect(q[2].paid).toBe(ResearchTree.byId[T2].cost)
+			local before = Wallet.balance(game.state)
+			local ok, res = game:cmd("Research.Cancel", { techId = T1 })
+			T.expect(ok).toBe(true)
+			-- cancelling T1 also cancels T2 (depends on it): full T1 price + half of T2's (it had progress)
+			local expected = ResearchTree.byId[T1].cost + math.floor(ResearchTree.byId[T2].cost * 0.5 + 0.5)
+			T.expect(res.refund).toBe(expected)
+			T.expect(Wallet.balance(game.state) - before).toBe(expected)
+		end)
+
 		T.it("resets on prestige", function()
 			local game = labGame()
 			game:cmd("Research.Start", { techId = T1 })

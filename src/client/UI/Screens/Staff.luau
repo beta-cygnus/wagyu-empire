@@ -45,7 +45,7 @@ local SYS_TEXT: { [string]: string } = {
 local Screen = {
 	id = "Staff",
 	title = "Staff",
-	icon = "🧑‍🌾",
+	icon = "👷",
 	order = 80,
 	unlock = "sys.staff",
 	slices = { "staff", "derived", "wallet", "facilities", "runStats", "unlocks" },
@@ -176,8 +176,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local wageStat = Kit.Stat({ label = "Wage bill", icon = "💸", value = 0, format = app.Format.yen, deltaSuffix = "/min",
 		parent = statsRow, layoutOrder = 1, size = UDim2.new(0.25, -9, 0, 0) })
 	local incomeStat = Kit.Stat({ label = "Income", icon = "💴", value = 0, format = app.Format.yen, parent = statsRow, layoutOrder = 2, size = UDim2.new(0.25, -9, 0, 0) })
-	local crewStat = Kit.Stat({ label = "Crew", icon = "🧑‍🌾", value = 0, format = app.Format.number, parent = statsRow, layoutOrder = 3, size = UDim2.new(0.25, -9, 0, 0) })
-	local effStat = Kit.Stat({ label = "Efficiency", icon = "⚙️", value = "×1", parent = statsRow, layoutOrder = 4, size = UDim2.new(0.25, -9, 0, 0) })
+	local crewStat = Kit.Stat({ label = "Crew", icon = "👷", value = 0, format = app.Format.number, parent = statsRow, layoutOrder = 3, size = UDim2.new(0.25, -9, 0, 0) })
+	local effStat = Kit.Stat({ label = "Efficiency", icon = "🔧", value = "×1", parent = statsRow, layoutOrder = 4, size = UDim2.new(0.25, -9, 0, 0) })
 
 	local shareBar = Kit.ProgressBar({ value = 0, height = 8, caption = "Wages as a share of income", text = "", parent = payroll,
 		layoutOrder = 3 })
@@ -358,7 +358,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			local s2 = levelValue(roleCfg.STRENGTH_BY_LEVEL, d.level + 1)
 			local w1 = levelValue(roleCfg.WAGE_BY_LEVEL, d.level)
 			local w2 = levelValue(roleCfg.WAGE_BY_LEVEL, d.level + 1)
-			trainNote = `Training to level {d.level + 1}: effect ×{trim(s1)} → ×{trim(s2)}, wage ×{trim(w1)} → ×{trim(w2)}.`
+			trainNote = `Training to level {d.level + 1}: effect ×{trim(s1)} » ×{trim(s2)}, wage ×{trim(w1)} » ×{trim(w2)}.`
 		else
 			trainNote = "Fully trained."
 		end
@@ -439,7 +439,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		elseif income <= 0 then
 			note = "No income right now — wages are paid from your balance. Sell cattle to keep the crew paid."
 		elseif share > 1 then
-			note = "⚠️ Wages are higher than your income. Your balance is shrinking; when it runs out the crew goes idle (no debt)."
+			note = "❗ Wages are higher than your income. Your balance is shrinking; when it runs out the crew goes idle (no debt)."
 		elseif share > 0.5 then
 			note = "Wages take more than half of your income. Consider training fewer roles or growing sales first."
 		else
@@ -449,7 +449,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 
 		idleBanner.instance.Visible = ds.idle == true
 		if ds.idle then
-			idleText.Text = `⚠️ Your crew is idle: wages could not be paid, so automation has stopped. `
+			idleText.Text = `❗ Your crew is idle: wages could not be paid, so automation has stopped. `
 				.. `They return to work as soon as you hold {app.Format.yen(ds.resumeAt or 0)}.`
 		end
 		local effects = ds.effects or {}

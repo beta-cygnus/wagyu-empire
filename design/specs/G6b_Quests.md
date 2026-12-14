@@ -25,7 +25,8 @@ state.quests = {                       -- system "Quests"
   lines = { [lineId] = { idx: int,     -- 1..#quests+1; current quest index (#quests+1 = line finished)
                          base: number, -- LIFE stat sum when the current quest became current ("gain")
                          done: boolean } },  -- current objective met (latched)
-  daily = { day: int,                  -- dayIndex of the draw (-1 never)
+  started = { [lineId] = true },       -- lines ever activated (run lines cleared on prestige); additive, round C
+  daily = { day: int,                  -- dayIndex of the draw (-1 never); only a LATER day redraws (monotonic)
             stage: int,                -- 1..9 stage used for the draw
             slots = { ["1".."3"] = { id: string, target: int, base: number, done: boolean, claimed: boolean } },
             bonusClaimed: boolean, rerolls: int },
@@ -36,10 +37,28 @@ state.daily = {
   playtime = { seconds: number (session online s, cap 86400), lastAt: number (0 never), claimed = { [giftId] = true } },
 }
 ```
-`init` creates/repairs every field (drops unknown ids, clamps ints, re-sums `claimedTiers`, clamps a future
-`lastClaimDay` to today); idempotent. `onPrestige`: Quests deletes `lines[id]` of every line with
-`scope == "run"` (they re-activate from quest 1 with a fresh base); tutorial, `legacy` line, daily, achievements
-and the daily slice are lifetime.
+`init` creates/repairs every field (drops unknown ids, clamps ints, re-sums `claimedTiers`); idempotent.
+Claim ledgers FAIL CLOSED (round C, RT2/RT4): on a ranch with history, an unreadable record is repaired to
+"already claimed", never reopened:
+* tutorial: `idx = max(idx, Stats.get("quests.tutorial") + 1)`; a missing/unreadable record or idx is rebuilt
+  from that lifetime count. Side lines in `started` (or, if `started` is lost, any unlocked line when
+  `quests.side > 0`) whose record/idx is lost skip every quest already met (gain counted from 0) without paying.
+  An unreadable `base` restarts progress (current life sum), never completes it.
+* daily slots: unreadable `claimed` / `bonusClaimed` -> true (also bonus when a slot is dropped); `target` never
+  below the config target of `daily.stage`; unreadable `base` -> current life sum; unreadable `rerolls` -> max;
+  unreadable `day` -> today when `daily.completed`/`daily.bonus` > 0 (slots kept), else -1; `day > today + 1` ->
+  today. `stage` unreadable -> current stage.
+* achievements: unreadable claimed count (NaN/0, string, fraction, negative) -> unlocked count; unreadable
+  `claimed` table -> copy of `unlocked`; claimed > unlocked raises `unlocked`; a lost `unlocked` entry/table is
+  rebuilt silently from live values (no stat bump, no toast). Only a fresh slice with no `achievements.claimed`
+  history starts empty.
+* login: unreadable `lastClaimDay` (non-int, < -1, a day before `meta.createdAt`'s day - 1, or -1 while
+  `daily.claims > 0`) -> today (claimed today, streak kept); -1 only when the ranch never claimed. A future day
+  is clamped to today only when `> today + 1` (a slow server one day behind keeps it, so no second claim).
+* playtime: unreadable `claimed` table -> every gift already reached this session counts as claimed.
+`onPrestige`: Quests deletes `lines[id]` (and `started[id]`) of every line with `scope == "run"` (they
+re-activate from quest 1 with a fresh base); tutorial, `legacy` line, daily, achievements and the daily slice
+are lifetime.
 
 ## 2. Commands
 
@@ -151,6 +170,11 @@ feat_sales_office feat_genetics_lab feat_research feat_farm_shop feat_ranch_hous
 week bonus +25 %/completed week (max 4). **Playtime gifts** (`DailyRewards.playtime`): `play5` 300 s, `play15`
 900 s, `play30` 1800 s, `play60` 3600 s of ONLINE session time; a 1800 s gap without online steps starts a new
 session (gifts re-claimable, unclaimed ones lost).
+
+**Icons (round C, STUDIO).** Every `icon` in QuestDefs / AchievementDefs / DailyRewards is ONE plain emoji
+codepoint from Unicode 6-8 (no variation selector U+FE0F, no zero-width joiner, nothing newer): the tutorial
+line icon is now `🚩` (was `🧭`, Unicode 11), `TIER_ICONS = { "🏅", "🏆", "👑" }`, `FEAT_ICON = "🎯"`. Ids,
+titles and text are unchanged; the only other non-ASCII character in visible text is `¥`.
 
 ## 8. HintIds the screens must set (`hint = { screen, hintId, world? }` on every quest)
 

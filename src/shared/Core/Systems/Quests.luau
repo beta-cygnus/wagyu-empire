@@ -54,6 +54,7 @@ export type DailyState = {
 }
 export type QuestsState = {
 	lines: { [string]: LineProgress },
+	started: { [string]: boolean }, -- lines ever activated (run lines cleared on prestige); repairs lost records
 	daily: DailyState,
 }
 export type TrackedQuest = {
@@ -266,8 +267,10 @@ local function drawDaily(state: State, ctx: Ctx, defs: any, q: any, day: number,
 end
 
 local function refreshDaily(state: State, ctx: Ctx, defs: any, q: any, emit: boolean)
+	-- Monotonic (RT2): only a LATER UTC day redraws. A clock that reads an earlier day (server hop, wobble
+	-- across midnight) keeps the current draw untouched, so claimed slots never reopen on the same day.
 	local d = today(ctx.now)
-	if q.daily.day ~= d then
+	if d > q.daily.day then
 		drawDaily(state, ctx, defs, q, d, emit)
 	end
 end
@@ -276,6 +279,9 @@ local function activateLines(state: State, defs: any, q: any)
 	for _, line: QuestLine in defs.list do
 		if q.lines[line.id] == nil and #line.quests > 0 and Requirements.met(state, line.requirement) then
 			q.lines[line.id] = { idx = 1, base = baseFor(state, line.quests[1].objective), done = false }
+			if type(q.started) == "table" then
+				q.started[line.id] = true
+			end
 		end
 	end
 end
@@ -308,57 +314,127 @@ end
 
 ---------------------------------------------------------------------------------------------- slice repair
 
-local function ensureSlice(state: State, defs: any): any
-	local q = state.quests
-	if type(q) ~= "table" then
-		q = {}
-		state.quests = q
+-- Claim ledgers FAIL CLOSED (RT4): a record that cannot be read on a ranch with quest history is repaired to
+-- "already claimed" (never reopened), because every quest objective that is met would otherwise pay again.
+local function lifeStat(state: State, key: string): number
+	local v = Stats.get(state, key)
+	return if isFinite(v) and v > 0 then v else 0
+end
+
+-- First quest of `line` whose objective is NOT met right now ("gain" objectives counted from zero). Used to
+-- rebuild a lost side-line record: quests already satisfied are skipped without paying.
+local function repairedIdx(state: State, line: QuestLine): number
+	local idx = 1
+	while idx <= #line.quests do
+		local obj = line.quests[idx].objective
+		if objectiveValue(state, obj, 0) < obj.target then
+			break
+		end
+		idx += 1
 	end
+	return idx
+end
+
+local function newProgress(state: State, line: QuestLine, idx: number): LineProgress
+	local quest = line.quests[idx]
+	return { idx = idx, base = if quest then baseFor(state, quest.objective) else 0, done = false }
+end
+
+local function ensureLines(state: State, defs: any, q: any, fresh: boolean)
 	if type(q.lines) ~= "table" then
 		q.lines = {}
 	end
-	for _, id in sortedKeys(q.lines) do
-		local prog = q.lines[id]
-		local line: QuestLine? = defs.byId[id]
-		if line == nil or type(prog) ~= "table" then
-			q.lines[id] = nil
-			continue
-		end
-		local count = #line.quests
-		if not isInt(prog.idx) then
-			prog.idx = 1
-		end
-		prog.idx = math.clamp(prog.idx, 1, count + 1)
-		if not isFinite(prog.base) or prog.base < 0 then
-			prog.base = 0
-		end
-		if type(prog.done) ~= "boolean" then
-			prog.done = false
-		end
-		if prog.idx > count then
-			prog.done = false
-			prog.base = 0
-		end
-	end
 	local badKeys = {}
-	for k in q.lines do
-		if type(k) ~= "string" then
-			table.insert(badKeys, k) -- non-string keys left by a corrupted save
+	for k, prog in q.lines do
+		if type(k) ~= "string" or defs.byId[k] == nil then
+			table.insert(badKeys, k) -- unknown line (removed content) or a non-string key left by a corrupted save
+		elseif type(prog) ~= "table" then
+			q.lines[k] = false -- unreadable record: repaired below
 		end
 	end
 	for _, k in badKeys do
 		q.lines[k] = nil
 	end
 
+	-- `started`: lines that were ever activated (minus run lines reset by prestige). It tells a lost record
+	-- (repair, fail closed) apart from a line that simply has not unlocked yet (activate from quest 1).
+	local sideHistory = lifeStat(state, "quests.side") > 0
+	if type(q.started) ~= "table" then
+		q.started = {}
+		if not fresh or sideHistory then
+			for _, line: QuestLine in defs.list do
+				local known = q.lines[line.id] ~= nil
+				if known or (sideHistory and line.kind ~= "tutorial" and Requirements.met(state, line.requirement)) then
+					q.started[line.id] = true
+				end
+			end
+		end
+	end
+	for k, v in q.started do
+		if type(k) ~= "string" or defs.byId[k] == nil or v ~= true then
+			q.started[k] = nil
+		end
+	end
+
+	local tutorialFloor = lifeStat(state, "quests.tutorial") + 1 -- lifetime claim count: the tutorial's ledger
+	for _, line: QuestLine in defs.list do
+		local count = #line.quests
+		local prog = q.lines[line.id]
+		local floor = if line.kind == "tutorial" then math.min(math.floor(tutorialFloor), count + 1) else 1
+		if type(prog) ~= "table" then
+			if prog ~= nil or q.started[line.id] == true or floor > 1 then
+				-- lost or unreadable record of a line that was running: rebuild without reopening claimed quests
+				local idx = if line.kind == "tutorial" then floor else repairedIdx(state, line)
+				q.lines[line.id] = newProgress(state, line, idx)
+				q.started[line.id] = true
+			else
+				q.lines[line.id] = nil
+			end
+			continue
+		end
+		q.started[line.id] = true
+		if not isInt(prog.idx) or prog.idx < 1 then
+			local idx = if line.kind == "tutorial" then floor else repairedIdx(state, line)
+			local repaired = newProgress(state, line, idx)
+			prog.idx, prog.base, prog.done = repaired.idx, repaired.base, repaired.done
+			continue
+		end
+		prog.idx = math.min(prog.idx, count + 1)
+		if prog.idx < floor then
+			local repaired = newProgress(state, line, floor)
+			prog.idx, prog.base, prog.done = repaired.idx, repaired.base, repaired.done
+			continue
+		end
+		local quest = line.quests[prog.idx]
+		if not isFinite(prog.base) or prog.base < 0 then
+			prog.base = if quest then baseFor(state, quest.objective) else 0 -- progress restarts, never completes
+		end
+		if type(prog.done) ~= "boolean" then
+			prog.done = false
+		end
+		if quest == nil then
+			prog.done = false
+			prog.base = 0
+		end
+	end
+end
+
+local function ensureDaily(state: State, ctx: Ctx, defs: any, q: any)
+	local d = today(ctx.now)
+	local dailyHistory = lifeStat(state, "daily.completed") > 0 or lifeStat(state, "daily.bonus") > 0
+	local maxRerolls = if isInt(defs.DAILY_REROLLS) then math.max(0, defs.DAILY_REROLLS) else 1
 	if type(q.daily) ~= "table" then
 		q.daily = {}
 	end
 	local daily = q.daily
-	if not isInt(daily.day) then
-		daily.day = -1
+	if not isInt(daily.day) or daily.day < -1 then
+		-- unreadable draw day: a ranch that has played dailies keeps today's slots as they are (fail closed)
+		daily.day = if dailyHistory then d else -1
+	elseif daily.day > d + 1 then
+		daily.day = d -- a clearly broken future day: bound the lock to today (slots and claims kept)
 	end
 	if not isInt(daily.stage) then
-		daily.stage = 1
+		daily.stage = Quests.stage(state, ctx.config)
 	end
 	daily.stage = math.clamp(daily.stage, 1, defs.MAX_STAGE or 9)
 	if type(daily.slots) ~= "table" then
@@ -370,23 +446,22 @@ local function ensureSlice(state: State, defs: any): any
 	end
 	local dropKeys = {}
 	for k, slot in daily.slots do
-		local ok = type(k) == "string"
-			and allowed[k] == true
-			and type(slot) == "table"
-			and type(slot.id) == "string"
-			and defs.daily.byId[slot.id] ~= nil
-		if ok then
-			if not isInt(slot.target) or slot.target < 1 then
-				slot.target = 1
+		local def: DailyQuestDef? = if type(slot) == "table" and type(slot.id) == "string"
+			then defs.daily.byId[slot.id]
+			else nil
+		if type(k) == "string" and allowed[k] == true and def ~= nil then
+			local minTarget = dailyTarget(def, daily.stage)
+			if not isInt(slot.target) or slot.target < minTarget then
+				slot.target = minTarget -- never easier than the draw made it
 			end
 			if not isFinite(slot.base) or slot.base < 0 then
-				slot.base = 0
+				slot.base = statSum(state, def.stats, true) -- progress restarts, never completes
 			end
 			if type(slot.done) ~= "boolean" then
 				slot.done = false
 			end
 			if type(slot.claimed) ~= "boolean" then
-				slot.claimed = false
+				slot.claimed = true -- unreadable claim flag: assume claimed
 			end
 		else
 			table.insert(dropKeys, k)
@@ -395,14 +470,24 @@ local function ensureSlice(state: State, defs: any): any
 	for _, k in dropKeys do
 		daily.slots[k] = nil
 	end
-	if type(daily.bonusClaimed) ~= "boolean" then
-		daily.bonusClaimed = false
+	if type(daily.bonusClaimed) ~= "boolean" or #dropKeys > 0 then
+		daily.bonusClaimed = true -- unreadable (or slots lost): assume claimed; a new day's draw resets it
 	end
-	local maxRerolls = if isInt(defs.DAILY_REROLLS) then defs.DAILY_REROLLS else 1
 	if not isInt(daily.rerolls) then
-		daily.rerolls = 0
+		daily.rerolls = maxRerolls
 	end
-	daily.rerolls = math.clamp(daily.rerolls, 0, math.max(0, maxRerolls))
+	daily.rerolls = math.clamp(daily.rerolls, 0, maxRerolls)
+end
+
+local function ensureSlice(state: State, ctx: Ctx, defs: any): any
+	local q = state.quests
+	local fresh = type(q) ~= "table"
+	if fresh then
+		q = {}
+		state.quests = q
+	end
+	ensureLines(state, defs, q, fresh)
+	ensureDaily(state, ctx, defs, q)
 	return q
 end
 
@@ -824,7 +909,7 @@ end
 
 function Quests.init(state: State, ctx: Ctx)
 	local defs = ctx.config.QuestDefs
-	local q = ensureSlice(state, defs)
+	local q = ensureSlice(state, ctx, defs)
 	activateLines(state, defs, q)
 	refreshDaily(state, ctx, defs, q, false)
 end
@@ -855,6 +940,9 @@ function Quests.onPrestige(state: State, ctx: Ctx)
 	for _, line: QuestLine in ctx.config.QuestDefs.list do
 		if line.scope == "run" then
 			q.lines[line.id] = nil
+			if type(q.started) == "table" then
+				q.started[line.id] = nil
+			end
 		end
 	end
 end

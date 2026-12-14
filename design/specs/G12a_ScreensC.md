@@ -9,12 +9,12 @@ contract (`design/specs/G9b_App.md` §6) and uses only the G9a Kit (`require(scr
 
 | id | title | icon | order | unlock | slices | badge | `init` | `tick` |
 |---|---|---|---|---|---|---|---|---|
-| `Facilities` | Facilities | 🏗️ | 50 | `sys.facilities` | facilities wallet runStats stats unlocks reputation | count of never-built buildings that can be built now | – | – |
-| `Staff` | Staff | 🧑‍🌾 | 80 | `sys.staff` | staff derived wallet facilities runStats unlocks | `true` while the crew is idle (unpaid) | – | – |
+| `Facilities` | Facilities | 🏭 | 50 | `sys.facilities` | facilities wallet runStats stats unlocks reputation | count of never-built buildings that can be built now | – | – |
+| `Staff` | Staff | 👷 | 80 | `sys.staff` | staff derived wallet facilities runStats unlocks | `true` while the crew is idle (unpaid) | – | – |
 | `Research` | Research | 🔬 | 100 | `sys.research` | research derived wallet runStats unlocks facilities | `true` when the queue is empty and a tech can start | `Research.Completed` toast | – |
 | `Prestige` | Legacy | 🏯 | 130 | `sys.prestige` | prestige derived runStats stats unlocks reputation boosts wallet | `true` when a reset is possible or a perk is buyable | – | – |
-| `Store` | Store | 🛍️ | 180 | `perm.store` | monetization derived unlocks | `true` when the VIP daily gift is ready | grant toasts (§6) | – |
-| `Leaderboard` | Leaderboard | 🏆 | 160 | – | `{}` (renders from its own fetches) | – | – | 30 s auto refresh |
+| `Store` | Store | 🛒 | 180 | `perm.store` | monetization derived unlocks | `true` when the VIP daily gift is ready | grant toasts (§6) | – |
+| `Leaderboard` | Leaderboard (rail: `shortTitle = "Ranks"`) | 🏆 | 160 | – | `{}` (renders from its own fetches) | – | – | 30 s auto refresh |
 
 All are `layer = "main"` with G9b chrome (defaults). Each `lockedText` names what unlocks the screen.
 
@@ -79,10 +79,10 @@ Bunkhouse", "The queue is full (5/5)", …).
 
 * **Facilities** — `Config.Facilities.list` (config order) + `state.facilities.levels`. Card: current level name,
   "Name · Level n / max", segmented level bar, status pill (MAX / 🔒 Locked / New! / Ready / Lv n), next level name,
-  **every modifier before → after** (formatted with `Config.Facilities.MOD_LABELS` units; unchanged values greyed;
-  level-0 rows show "none → value"), unlock flags of the next level (`UNLOCK_TEXT`), Bunkhouse staff-cap changes per
+  **every modifier before » after** (formatted with `Config.Facilities.MOD_LABELS` units; unchanged values greyed;
+  level-0 rows show "none » value"), unlock flags of the next level (`UNLOCK_TEXT`), Bunkhouse staff-cap changes per
   role (from `StaffRoles.capBase/capEvery/maxCount`), requirement sentence with progress, price, payback hint
-  ("Costs ≈ 3m 10s of your income — a quick win" ≤ 8 min / solid ≤ 30 min / long-term; or "Affordable in ≈ … at
+  ("Costs about 3m 10s of your income — a quick win" ≤ 8 min / solid ≤ 30 min / long-term; or "Affordable in about … at
   ¥…/min"), Upgrade (sub = price) and Max ×n (sub = total). Summary strip: built x/11, total levels, income/min,
   "n ready" pill. Sounds `build.done` (0→1) / `level.up`; success toast; `Fx.pop` on the card.
 * **Staff** — `state.derived.staff` (+ `Config.StaffRoles` for training multipliers). Payroll panel: wage bill,
@@ -90,13 +90,13 @@ Bunkhouse", "The queue is full (5/5)", …).
   vermilion above), advice line (no income / wages > income / > 50 % / healthy + wages paid this run), idle banner
   with `resumeAt` yen, all active staff effects. Role card: count/cap pill, training stars, "Each one gives: …"
   (`perStaffEffects`), wage each and team total, cap note naming the Bunkhouse level that raises the cap,
-  training preview (effect ×1.2 → ×1.4, wage ×1.5 → ×2.2), requirement, Hire / Train / Dismiss.
+  training preview (effect ×1.2 » ×1.4, wage ×1.5 » ×2.2), requirement, Hire / Train / Dismiss.
 * **Research** — tree from `Config.ResearchTree` (`branches` by `order` = columns, `tier` = rows, lanes if a cell
   holds several techs), connectors for every `prereqs` entry: straight within a branch, elbow routes through the
   column / row gaps across branches; connector colour green (prereq done) / gold (queued) / faint. Node: name,
-  status line (✓ Researched / ⏳ pct · ETA / In queue #n · waiting / cost · duration at current speed / 🔒 Locked),
+  status line (✅ Researched / ⏳ pct · ETA / In queue #n · waiting / cost · duration at current speed / 🔒 Locked),
   progress strip, selection ring. Side panel: slots active/total, queue n/max, speed, researched count + bar,
-  researched bonuses; detail card (desc, effects, cost, duration at speed, prerequisites ✅/⏳/❌, requirement
+  researched bonuses; detail card (desc, effects, unlock lines from `unlockEffects` / `unlockText` (never the raw flag), cost, duration at speed, prerequisites ✅/⏳/❌, requirement
   reasons, Queue button); queue rows (#pos, progress, ETA / waiting reason, ⏫ First, Cancel). Data:
   `state.derived.research` (`techs`, `queue`, `slots`, `speed`, `queueMax`, `queueFull`, `activeEffects`).
 * **Prestige** — Legacy tab from `Prestige.preview(state, app.Config)`: plain explanation; "Starts over" vs "You
@@ -105,15 +105,16 @@ Bunkhouse", "The queue is full (5/5)", …).
   earnings (`Prestige.pointsFor`), LP/hour versus the last run, gain multiplier, progress bar to the next point;
   checklist (tier 4, `MIN_EARNINGS`, ≥ 1 LP, any other `missing`); reset button. Heirlooms tab: perk tree from
   `Config.PrestigePerks` (`branch` columns, `row`/`col`), `requires` connectors, rank pips, next cost, detail with
-  every mod now → next rank (`perkModValue`), flags note, requirements, Buy. History tab: records (`best`) and
+  every mod now » next rank (`perkModValue`), flags note, requirements, Buy. History tab: records (`best`) and
   `history` newest first. Success: `prestige.reset` sound, gold confetti, reward toast, switch to Heirlooms.
 * **Store** — `Config.Products` (`passes`, `categories` by `order`, `list` by `order`) + `Server.GetStore`. Pass
-  card: perks bullets; Owned ✓ / Buy (R$ live price) / "Checking availability…" (id > 0, no store info yet) / "Not
+  card: perks bullets; Owned / Buy (R$ live price) / "Checking availability…" (id > 0, no store info yet) / "Not
   available yet". Product card: `lines` + skip and boost lines; yen products show the exact yen (`info.yen` or
-  `yenMinutes × derived.monetization.yenPerMin`) and "= N minutes of your income"; Purchased ✓ (sold out) /
+  `yenMinutes × derived.monetization.yenPerMin`) and "= N minutes of your income"; Purchased (sold out) /
   One-time / Buy / Not available yet. **Hidden**: products with `info.hidden`, or `hideWhenRestricted` while
   `monetization.policy.paidRandomRestricted` (default restricted) — not rendered at all. Header: honest sizing
-  note, running time-skip progress (`pendingSkip / skipTotal`), VIP gift button with its yen. Footer: nothing is
+  note, running time-skip progress (`pendingSkip / skipTotal`), VIP gift button with its yen (`derived.monetization.vipGiftYen`, exactly what the claim pays; fallback
+  `VIP_DAILY_YEN_MINUTES × yenPerMin` when absent). Footer: nothing is
   random, everything can be earned by playing.
 * **Leaderboard** — tabs are exactly `result.boards` of the latest reply (no hardcoded list; no tabs and a
   "Loading the rankings…" state until the first reply, whose `board` becomes the selected tab), rows
@@ -146,6 +147,9 @@ Refresh.
 
 ## 9. Not done / limits
 
-* No pure modules, so no `tests/specs` (all logic is UI glue over pure G5 / G6a / G8 functions).
+* No pure modules. `tests/specs/ScreensCGlyphs.spec.luau` (round C) checks every non-comment line of the six files
+  against a real-engine glyph allowlist (ASCII, Latin-1, – — … •, Theme.Glyph ★ ▲ ▼ −, single-codepoint emoji
+  from Unicode ≤ 10 with emoji presentation: no U+FE0F, no U+200D, no ✓ ✗ → ≈ ↺) plus the rail short title,
+  unlock-text and VIP-gift wiring.
 * The payback hint compares the price with current income; it does not estimate the upgrade's own yen return
   (modifiers have no direct yen value).

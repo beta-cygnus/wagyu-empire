@@ -344,6 +344,20 @@ function WorldCore.toast(text: string, kind: string?)
 	end
 end
 
+-- Text for any world label (billboards, signs, floats): clipped by code point (WorldMath.clipText, never a
+-- half character) and passed through app.Format.safeText so glyphs the real engine cannot draw (variation
+-- selectors, joined emoji, Emoji 14+) are dropped (STUDIO round C). Never throws.
+function WorldCore.safeText(text: any, maxChars: number?): string
+	local s = WorldMath.clipText(text, maxChars)
+	if app ~= nil and type(app.Format) == "table" and type(app.Format.safeText) == "function" then
+		local ok, r = pcall(app.Format.safeText, s)
+		if ok and type(r) == "string" then
+			return r
+		end
+	end
+	return s
+end
+
 function WorldCore.formatYen(n: number): string
 	if app ~= nil and app.Format ~= nil then
 		local ok, s = pcall(app.Format.yen, n)

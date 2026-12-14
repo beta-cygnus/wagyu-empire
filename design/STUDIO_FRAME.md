@@ -92,3 +92,47 @@ Files (owners in brackets):
 HUD top-left pill hidden under Roblox's own top-bar buttons; reputation pill reads "Unknown" with no label;
 a missing-glyph box before the tutorial step title; nav labels cut ("Achievem…", "Leaderboa…");
 Roblox's own menu was open over the game in the first seconds of the first run (cause unknown, re-check).
+
+## 5. Real saves: the owner's private place (measured 2026-12-13, 21:31 to 21:43)
+
+The owner approved a PRIVATE publish and "Enable Studio Access to API Services" (both done once, by hand, with the
+owner's screen: File > Publish As > Create new experience; File > Experience Settings > Security). Team Create and
+Data Sharing (use of the experience's data for AI training) were switched OFF in the publish dialog.
+
+19. The experience is "Wagyu Empire (private test)", private ("Only available to you and your collaborators").
+    Its place id and universe id are in `tools/studio/published.local.json` (git-ignored; read them from there,
+    never write them into another file, a report or a request). The published content is the build of 21:02.
+    The account also owns one unrelated experience: NEVER select an existing experience in any publish dialog.
+20. A driver (plugin level, edit mode) can call `game:SetPlaceId(id)` and `game:SetUniverseId(id)` on a LOCAL place
+    file; both succeed, and the play session started afterwards by `ExecutePlayModeAsync` has those ids and REAL
+    DataStores. Without these two calls a local file has PlaceId 0 and the game falls back to its in-memory mock.
+21. Proof (tools/studio/probes/datastore-probe.luau, run twice by run-datastore-probe.ps1): a counter in a probe
+    store went nil -> 1 in the first session and 1 -> 2 in the second. The game's own profile key (store
+    `WagyuEmpire_Players_v1`, key `u_<userId>`) held `{ schema=1, seq=1, savedAt=0, session{...} }` (115 bytes, lock
+    only) 14 s into the first session, and `{ data (25 keys), schema=1, seq=3, savedAt=<time>, session{...} }`
+    (4,266 bytes) in the second: the save on shutdown landed and the next session loaded it and took the lock.
+    No `[DataService]` or `[LeaderboardService]` warning appeared in either session (with the mock there are five).
+22. A driver can also create a `Script`, set its `Source` and parent it into the edit DataModel before starting the
+    play test: the script runs in the play session. A server script that calls
+    `StudioTestService:EndTest(x)` ends the session and `ExecutePlayModeAsync` returns in the driver. With
+    `-quitAfterExecution` such a run takes about 45 s in total (10 s settle + 20 s session + start and stop).
+23. Output of the play session appeared on channel `[FLog::CreatorOutput]` in these runs (in the 21:07 run it was
+    `[FLog::Output]`): match script output on both. Every Studio log starts with about 28 lines
+    `[FLog::Error] Redundant Flag ID: ...`: engine noise, not errors of ours.
+24. During the publish, Studio logged 104 errors `[DFLog::VersionHistory] Commit Failure: Publish Assets - Http
+    status error (429)` (rate limit on a version-history endpoint, one per script roughly). The publish itself
+    succeeded (`publishAsNewUniverse: created universe ... place ...`, dialog "is ready to test"). Unverified: whether
+    the place's script version history is incomplete because of it. Irrelevant for play tests of local files.
+25. The command bar cannot be typed into from the background either (same refusal as clicks). Real mouse input
+    needs the owner's screen: ask for it only for a named step, and give it back immediately after.
+26. The real DataStores of the private place now contain the owner's own profile (a new-player state from the two
+    probe sessions) under the owner's user key, the same key the owner's review session will use. Any test that
+    writes real saves must leave that key exactly as it found it (back up before, restore after) or use its own
+    store names. Updating the PUBLISHED content to a newer build needs a real-click publish again (about a minute);
+    it is NOT needed for Studio play tests or for the owner's review in Studio, which run the local build with
+    fact 20.
+
+Memory is the scarce resource on this machine (31 GB, shared with other programs): at 21:23 twenty-two of our
+headless test runs held 15 GB and 2 GB were free. Since 21:29 `tools/luau-node/bigstack.mjs` gates every run:
+at most 8 at a time, none while less than 3 GB is free (they wait and say so), and a 1.5 GB cap per run.
+Studio takes about 3 GB per process: one at a time, always through the lock.

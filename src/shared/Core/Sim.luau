@@ -73,6 +73,8 @@ local OFFLINE_SUMMARY = "Offline.Summary"
 Sim.EVENT_PRESTIGE_RESET = PRESTIGE_RESET
 Sim.EVENT_PRESTIGE_DONE = PRESTIGE_DONE
 Sim.EVENT_OFFLINE_SUMMARY = OFFLINE_SUMMARY
+-- Error text thrown by sim:prepare for a save written by a newer build (the save is left untouched).
+Sim.ERR_SCHEMA_TOO_NEW = "SchemaTooNew"
 
 local HUGE = math.huge
 local SEED_MOD = 2147483646
@@ -437,10 +439,6 @@ local function ensureKernel(self: any, state: any, now: number)
 	if not Rng.isValidState(meta.rng.s) then
 		meta.rng.s = Rng.seedState(meta.seed + meta.nextId)
 	end
-	local w = state.wallet
-	w.yen = if finite(w.yen) and w.yen > 0 then math.min(math.round(w.yen), self._b.YEN_MAX) else 0
-	w.incomeEma = if finite(w.incomeEma) and w.incomeEma > 0 then w.incomeEma else 0
-	w.incomePending = if finite(w.incomePending) and w.incomePending > 0 then w.incomePending else 0
 	for _, key in { "stats", "runStats" } do
 		local t = state[key]
 		for k, v in t do
@@ -449,6 +447,20 @@ local function ensureKernel(self: any, state: any, now: number)
 			end
 		end
 	end
+	local w = state.wallet
+	w.yen = if finite(w.yen) and w.yen > 0 then math.min(math.round(w.yen), self._b.YEN_MAX) else 0
+	-- The income average can never exceed what lifetime earnings could have produced (RT4): every yen reaches it
+	-- through the pool and adds at most ln2 / INCOME_EMA_HALFLIFE * 60 per yen (0.35 at 120 s), and the pool never
+	-- holds more than was earned. Clamp both against lifetime "yen.earned" (and YEN_MAX) so a forged or corrupted
+	-- average cannot turn "minutes of income" rewards into wealth.
+	local earned = Stats.get(state, "yen.earned")
+	if not finite(earned) or earned < 0 then
+		earned = 0
+	end
+	earned = math.min(earned, self._b.YEN_MAX)
+	local emaCap = earned * math.log(2) / self._b.INCOME_EMA_HALFLIFE * 60
+	w.incomeEma = if finite(w.incomeEma) and w.incomeEma > 0 then math.min(w.incomeEma, emaCap) else 0
+	w.incomePending = if finite(w.incomePending) and w.incomePending > 0 then math.min(w.incomePending, earned) else 0
 	for flag, v in state.unlocks do
 		if type(flag) ~= "string" or v ~= true then
 			state.unlocks[flag] = nil
@@ -483,11 +495,18 @@ function Sim.createState(self: any, now: number, seed: number?): State
 end
 
 -- After load: migrate -> sanitize -> repair kernel slices -> init all -> modifiers -> derive. Counts a login.
--- Mutates and returns the same table. Unusable data is replaced in place by a fresh state.
+-- Mutates and returns the same table. Unusable data (not a ranch: no `meta` table) is replaced in place by a
+-- fresh state; a ranch with a corrupted version field is repaired, never replaced (see Migrations).
+-- A save written by a newer build (integral v > Migrations.CURRENT) is refused BEFORE anything is changed:
+-- prepare throws the message Sim.ERR_SCHEMA_TOO_NEW ("SchemaTooNew", raised with level 0 so it is the exact
+-- error text) and the caller must abandon the session without saving.
 function Sim.prepare(self: any, state: any, now: number): State
 	local t = if finite(now) then now else 0
 	if type(state) ~= "table" then
 		return Sim.createState(self, t, nil)
+	end
+	if Migrations.isTooNew(state) then
+		error(Sim.ERR_SCHEMA_TOO_NEW, 0)
 	end
 	local migrated = Migrations.migrate(state)
 	if migrated == nil then

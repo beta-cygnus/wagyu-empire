@@ -678,6 +678,54 @@ return function(T: TestKit.T)
 			T.expect(game.state.market).toEqual(snapshot)
 		end)
 
+		T.it("init clamps hostile loaded values (future stamps, huge loads, timers, junk history)", function()
+			local game = Helpers.newGame({ now = T0 })
+			local ctx = plainCtx(game)
+			local maxLoad = MarketTuning.SATURATION.MAX_LOAD
+			game.state.market = {
+				policy = { enabled = true, minQuality = 1, holdForEvent = false },
+				sat = {
+					auction = { load = 1e12, t = T0 + 1e9 }, -- far future stamp, absurd load
+					cuts = { load = 0 / 0, t = T0 },
+					[42] = { load = 5, t = T0 },
+				},
+				history = { "junk", { cowId = "ok", name = "Ok", breedId = "b", stars = 1, label = "B3", bms = 3, total = 1, at = 1, auto = false }, 7 },
+				autoTimer = 1e12,
+			}
+			Market.init(game.state, ctx)
+			local m = game.state.market
+			T.expect(m.sat.auction.load).toBe(maxLoad)
+			T.expect(m.sat.auction.t).toBe(T0)
+			T.expect(m.sat.cuts).toBeNil()
+			T.expect(m.sat[42]).toBeNil()
+			T.expect(#m.history).toBe(1)
+			T.expect(m.history[1].cowId).toBe("ok")
+			T.expect(m.autoTimer <= MarketTuning.AUTO_INTERVAL).toBe(true)
+			-- the clamped penalty decays from now instead of staying frozen until the bogus future stamp
+			local later = Market.load(game.state, "auction", T0 + MarketTuning.SATURATION.HALF_LIFE, game.sim.config)
+			T.expect(math.abs(later - maxLoad / 2) < 1).toBe(true)
+		end)
+
+		T.it("a corrupted auto-sell timer sells at most one interval's budget after load", function()
+			local sim = autoSellSim()
+			local now = T0 + 1800
+			local state: any = sim:createState(now, 12)
+			for i = 1, 2 do -- a fresh ranch has room for two
+				addCow(state, sim.config, now, { id = `t{i}` })
+			end
+			state.market.autoTimer = 1e12
+			sim:prepare(state, now)
+			T.expect(state.market.autoTimer <= MarketTuning.AUTO_INTERVAL).toBe(true)
+			sim:step(state, 0.5, now + 0.5)
+			local left = 0
+			for i = 1, 2 do
+				if Herd.getCow(state, `t{i}`) ~= nil then
+					left += 1
+				end
+			end
+			T.expect(left).toBe(1) -- one check of budget 1; an unclamped timer sold both
+		end)
+
 		T.it("caps the sale history", function()
 			local game = Helpers.newGame()
 			local m = game.state.market

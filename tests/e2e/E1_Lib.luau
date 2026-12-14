@@ -12,13 +12,32 @@ function L.log(...)
 	end
 end
 
+-- Like g:waitFor, but evaluates pred only every `every` seconds (default 0.2) while the world steps at 1/30 s:
+-- the predicates here (GUI scans, state copies) are far more expensive than a world step.
+function L.waitFor(g, pred, timeout, every)
+	every = every or 0.2
+	local t = 0
+	while true do
+		local ok, v = pcall(pred)
+		if ok and v then
+			return true, t
+		end
+		if t >= (timeout or 10) then
+			return false, t
+		end
+		g.world:advance(every, 1 / 30)
+		t += every
+	end
+end
+
 function L.now(g)
 	return g.world:now()
 end
 
 -- the active tutorial LineEntry of the client and of the server
 function L.tut(g, p)
-	local c = g:clientState(p)
+	local app = g:app(p)
+	local c = app and app.State.get()
 	return c and c.derived and c.derived.quests and c.derived.quests.tutorial
 end
 function L.serverTut(g, p)
@@ -108,10 +127,8 @@ function L.pointed(g, p)
 		local id = rec.attrs.HintId
 		return id ~= nil and string.sub(id, 1, 9) ~= "Tutorial."
 	end)) do
-		local r = g:inClient(p, function()
-			return app.Hints.rect(d)
-		end)
-		if r then
+		local okR, r = pcall(app.Hints.rect, d) -- pure property reads: no realm switch needed
+		if okR and r then
 			local rx, ry = (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2
 			local rw, rh = math.max(r.Width + 14, 52), math.max(r.Height + 14, 52)
 			local dist = math.abs(rx - cx) + math.abs(ry - cy) + math.abs(rw - w) + math.abs(rh - h)
@@ -129,7 +146,7 @@ end
 -- Waits until the guide's ring settles on something (or timeout); returns hintId, inst.
 function L.waitPointed(g, p, timeout)
 	local id, inst
-	g:waitFor(function()
+	L.waitFor(g, function()
 		id, inst = L.pointed(g, p)
 		return id ~= nil
 	end, timeout or 3)
@@ -180,7 +197,8 @@ end
 L.deepEq = deepEq
 
 function L.replicaDiff(g, p)
-	local s, c = g:serverState(p), g:clientState(p)
+	local app = g:app(p)
+	local s, c = g:serverState(p, true), app and app.State.get() -- live tables, read only
 	local out = {}
 	for _, k in ipairs(SLICES) do
 		deepEq(c and c[k], s and s[k], k, out)
@@ -192,10 +210,10 @@ end
 -- we compare right after a patch lands by stepping until equal (max 3 s).
 function L.expectReplica(t, g, p, what)
 	local diff
-	local ok = g:waitFor(function()
+	local ok = L.waitFor(g, function()
 		diff = L.replicaDiff(g, p)
 		return #diff == 0
-	end, 3)
+	end, 3, 0.1)
 	t.ok(ok, "client replica == server state (" .. tostring(what) .. "): " .. table.concat(diff or {}, "; ", 1, math.min(#(diff or {}), 6)))
 end
 
@@ -281,31 +299,38 @@ function L.cowHitbox(g, cowId)
 end
 
 -- Care for every growing own cow in the world (walk up, BrushPrompt). Returns the number of care actions done.
-function L.careRound(g, p)
-	local s = g:serverState(p)
+function L.careRound(g, p, perCow)
+	local s = g:serverState(p, true)
 	local before = (s.stats and s.stats["care.actions"]) or 0
 	for _, cow in ipairs(L.cows(s)) do
 		if cow.lock == nil and cow.stage ~= "finished" then
 			local hb = L.cowHitbox(g, cow.id)
 			if hb then
 				local prompt = L.walkTo(g, p, hb, "BrushPrompt")
-				if prompt then
+				for _ = 1, (perCow or 1) do
+					if prompt == nil then
+						break
+					end
+					local n0 = g:serverState(p, true).stats["care.actions"] or 0
 					g.world.input.trigger(prompt, p)
 					g:advance(0.5)
+					if (g:serverState(p, true).stats["care.actions"] or 0) <= n0 then
+						break -- every care action is recovering
+					end
 				end
 			end
 		end
 	end
 	g:advance(0.6)
-	local after = g:serverState(p).stats["care.actions"] or 0
+	local after = g:serverState(p, true).stats["care.actions"] or 0
 	return after - before
 end
 
 -- GradeReveal ceremony: waits for it, lets it play, records what the player sees, closes it with Continue.
 function L.watchReveal(g, p, timeout)
-	if not g:waitFor(function()
+	if not L.waitFor(g, function()
 		return g:isOpen(p, "GradeReveal")
-	end, timeout or 6) then
+	end, timeout or 6, 0.1) then
 		return nil
 	end
 	g:advance(6) -- let the sub-scores tick in and the stamp slam down
@@ -327,13 +352,13 @@ end
 
 -- Buys the first (starter / cheapest) calf through the Calf Market, like a player. Returns true on success.
 function L.buyCalf(g, p)
-	local n = L.countKeys(g:serverState(p).herd.cows)
+	local n = L.countKeys(g:serverState(p, true).herd.cows)
 	if not g:openScreen(p, "CalfShop") then
 		return false
 	end
 	local ok = g:click(p, "CalfShop.Buy")
-	local got = ok and g:waitFor(function()
-		return L.countKeys(g:serverState(p).herd.cows) > n
+	local got = ok and L.waitFor(g, function()
+		return L.countKeys(g:serverState(p, true).herd.cows) > n
 	end, 3)
 	g:closeScreen(p, "CalfShop")
 	return got == true
@@ -341,7 +366,7 @@ end
 
 -- Sells the first finished cow at auction through the Market screen and watches the reveal.
 function L.sellOne(g, p)
-	local n = (g:serverState(p).stats["cows.sold"] or 0)
+	local n = (g:serverState(p, true).stats["cows.sold"] or 0)
 	if not g:openScreen(p, "Market") then
 		return nil
 	end
@@ -352,8 +377,8 @@ function L.sellOne(g, p)
 		return nil
 	end
 	local seen = L.watchReveal(g, p, 6)
-	g:waitFor(function()
-		return (g:serverState(p).stats["cows.sold"] or 0) > n
+	L.waitFor(g, function()
+		return (g:serverState(p, true).stats["cows.sold"] or 0) > n
 	end, 3)
 	g:closeScreen(p, "Market")
 	return seen
@@ -377,6 +402,29 @@ function L.cheapestOffer(state)
 		end
 	end
 	return best
+end
+
+-- optional CPU profile of the helpers (L.PROFILE = true before use; L.profileReport() prints it)
+L.prof = {}
+function L.enableProfile(extra)
+	local names = { "pointed", "bubble", "texts", "replicaDiff", "careRound", "walkTo", "worldCarrier", "beacon", "cowHitbox", "watchReveal", "buyCalf", "sellOne", "waitFor", "wait" }
+	for _, n in ipairs(names) do
+		local f = L[n]
+		L[n] = function(...)
+			local c = os.clock()
+			local r = table.pack(f(...))
+			local e = L.prof[n] or { n = 0, s = 0 }
+			e.n += 1
+			e.s += os.clock() - c
+			L.prof[n] = e
+			return table.unpack(r, 1, r.n)
+		end
+	end
+end
+function L.profileReport()
+	for n, e in pairs(L.prof) do
+		print(string.format("    [E1 prof] %-14s calls %5d  cpu %7.2fs", n, e.n, e.s))
+	end
 end
 
 return L

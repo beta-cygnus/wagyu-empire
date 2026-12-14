@@ -66,6 +66,42 @@ return function(T: TestKit.T)
 			end
 		end)
 
+		T.it("visible G6a texts carry no variation selector, joiner or rare glyph (Studio round C)", function()
+			-- On the real engine VS16 (U+FE0F), ZWJ (U+200D) and Unicode 13+ emoji (U+1FA70..) can draw a box.
+			local config = Helpers.newGame().sim.config
+			local function check(where: string, text: any)
+				if type(text) ~= "string" then
+					return
+				end
+				for _, cp in utf8.codes(text) do
+					if cp == 0xFE0F or cp == 0x200D or (cp >= 0x1FA70 and cp <= 0x1FAFF) then
+						T.fail(`{where}: U+{string.format("%04X", cp)} in "{text}"`)
+					end
+				end
+			end
+			for _, list in { config.ReputationTiers.list, config.BoostDefs.list, config.PrestigePerks.list, config.PrestigePerks.branches } do
+				for _, def in list do
+					check(tostring(def.id), def.icon)
+					check(tostring(def.id), def.name)
+					check(tostring(def.id), def.desc)
+				end
+			end
+		end)
+
+		T.it("every perk flag is one somebody checks: perm.start.<facility> of a shipped facility", function()
+			-- Verifier round C (g): a flag that is granted but never read is a dead promise in the perk text.
+			local config = Helpers.newGame().sim.config
+			local facilities = config.Facilities.byId
+			for _, def in config.PrestigePerks.list do
+				for _, flag in def.flags do
+					local fid = string.match(flag, "^perm%.start%.([%w_]+)$")
+					T.expect(fid).never.toBeNil()
+					T.expect(facilities[fid :: string]).never.toBeNil()
+				end
+			end
+			T.expect(#config.PrestigePerks.byId.x_founder.flags).toBe(0)
+		end)
+
 		T.it("Legacy curve: ~10 at ¥1B, ~30 at ¥100B, concave, safe on bad input", function()
 			local config = Helpers.newGame().sim.config
 			T.expect(Prestige.pointsFor(1e9, 1, config)).toBe(10)
@@ -281,6 +317,40 @@ return function(T: TestKit.T)
 			game.state.prestige = nil
 			Prestige.init(game.state, ctx)
 			T.expect(Prestige.points(game.state)).toBe(0)
+		end)
+
+		T.it("init clamps a hostile save: counts, history, best and out-of-order perks", function()
+			-- Verifier round C (a): loading must clamp, drop or repair what it loads.
+			local game = Helpers.newGame({ seed = 1 })
+			local ctx = makeCtx(game)
+			local cfg = game.sim.config.PrestigePerks
+			local s = game.state.prestige
+			s.earned = 100
+			s.count = 1e300
+			s.runStartedAt = -5
+			s.perks = { x_founder = 1, c_sell = 1, h_growth = 0 / 0 }
+			s.history = { { n = 1e300, at = -1, seconds = 1 / 0, earnings = 1e300, points = 1e300, tier = 99, rep = -3 } }
+			s.best = { points = 1e300, earnings = 1e300, seconds = -1 }
+			Prestige.init(game.state, ctx)
+			-- x_founder's prerequisites are not held: dropped and refunded; c_sell (a root perk) kept
+			T.expect(s.perks.x_founder).toBeNil()
+			T.expect(s.perks.h_growth).toBeNil()
+			T.expect(s.perks.c_sell).toBe(1)
+			T.expect(s.spent).toBe(Prestige.perkTotalCost(cfg.byId.c_sell, 1))
+			T.expect(s.points).toBe(100 - s.spent)
+			T.expect(s.count).toBeLessThanOrEqual(1e6)
+			T.expect(s.runStartedAt).toBeGreaterThanOrEqual(0)
+			local h = s.history[1]
+			T.expect(h.n).toBeLessThanOrEqual(1e6)
+			T.expect(h.at).toBe(0)
+			T.expect(h.seconds).toBe(0)
+			T.expect(h.earnings).toBeLessThanOrEqual(1e18)
+			T.expect(h.points).toBeLessThanOrEqual(cfg.POINTS_CAP)
+			T.expect(h.tier).toBe(6)
+			T.expect(h.rep).toBe(0)
+			T.expect(s.best.points).toBeLessThanOrEqual(cfg.POINTS_CAP)
+			T.expect(s.best.earnings).toBeLessThanOrEqual(1e18)
+			T.expect(s.best.seconds).toBe(0)
 		end)
 
 		T.it("onPrestige keeps every lifetime field", function()
