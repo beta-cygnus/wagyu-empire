@@ -20,6 +20,23 @@ The owner's master prompt attachment **never arrived**. The game is built from a
 * Compute priority must be earned: milestone + passing checks + measured bottleneck + what it unlocks.
   Not requested yet — no milestone exists.
 
+## Owner instruction, 2026-12-13 about 20:50 (verbatim)
+
+"you can now use computer use and roblox studio to perform fullstack testing and verification of everything before
+launching a test instance for me to review and direct feature additions"
+
+So Studio + computer use are now ALLOWED. Still in force: never touch the other agent's files, processes or windows
+(`codex`, `codex-computer-use-swift`, a `RobloxPlayerBeta` session since 17:23; it also opened Studio at 20:20 and
+20:43 — check for a running `RobloxStudioBeta` before every launch and only ever act on the window of OUR place).
+Downloads are still NOT approved (no Rojo/Lune): the place file comes from `node tools/build-rbxlx.mjs --out
+build/WagyuEmpire.rbxlx`. Studio: `%LOCALAPPDATA%\Roblox\Versions\version-1c723b482cbb4ba4\RobloxStudioBeta.exe`
+(0.750), logs in `%LOCALAPPDATA%\Roblox\logs\*_Studio_*_last.log` (script output appears there; prefer reading logs
+over screenshots). Publishing the place to Roblox is NOT yet approved: a local Studio play test is; ask before
+any upload. Never type credentials; if Studio shows a login page, ask the owner to sign in.
+Plan: build place → open in Studio → Play → read log for errors → route defects (design/requests/STUDIO.md) →
+in-Studio self-test harness (same harness on mock and in Studio) → multi-client local server test → leave a test
+instance running for the owner.
+
 ## The usage limit (the measured bottleneck so far)
 
 * Run 1 (14:35–15:16): 51 agents, all on Fable at max effort → "You've hit your Fable limit" → **0 agents

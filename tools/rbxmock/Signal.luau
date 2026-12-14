@@ -16,11 +16,26 @@ ConnMT.__tostring = function()
 	return "Connection"
 end
 
+-- E2: per-realm count of connected connections, kept on the scheduler (sched.connCount[realm]) so tests can
+-- compare the number of live connections before and after (leak checks). Signal.liveCount(sched, realm).
+local function countConn(sched, realm, delta)
+	if type(sched) ~= "table" or realm == nil then
+		return
+	end
+	local cc = rawget(sched, "connCount")
+	if cc == nil then
+		cc = {}
+		rawset(sched, "connCount", cc)
+	end
+	cc[realm] = (cc[realm] or 0) + delta
+end
+
 function ConnMT.Disconnect(self)
 	if not rawget(self, "Connected") then
 		return
 	end
 	rawset(self, "Connected", false)
+	countConn(rawget(rawget(self, "_sig"), "_sched"), rawget(self, "_realm"), -1)
 	local sig = rawget(self, "_sig")
 	local list = sig._conns
 	for i = #list, 1, -1 do
@@ -56,6 +71,7 @@ local function connect(self, fn, once)
 	}, ConnMT)
 	conn._gen = self._sched.gen and (self._sched.gen[conn._realm] or 0) or 0
 	table.insert(self._conns, conn)
+	countConn(self._sched, conn._realm, 1)
 	if self._onConnect then
 		self._onConnect(self, conn)
 	end
@@ -161,9 +177,29 @@ function Signal.disconnectAll(self)
 	local conns = self._conns
 	self._conns = {}
 	for _, c in ipairs(conns) do
+		if rawget(c, "Connected") then
+			countConn(self._sched, rawget(c, "_realm"), -1)
+		end
 		rawset(c, "Connected", false)
 	end
 	self._waiters = {}
+end
+
+-- Number of connections made in `realm` (all realms when nil) that are still connected, across every signal
+-- of the scheduler `sched` (E2 leak checks).
+function Signal.liveCount(sched, realm: string?): number
+	local cc = type(sched) == "table" and rawget(sched, "connCount") or nil
+	if cc == nil then
+		return 0
+	end
+	if realm ~= nil then
+		return cc[realm] or 0
+	end
+	local n = 0
+	for _, v in pairs(cc) do
+		n += v
+	end
+	return n
 end
 
 -- Engine hook: called with (signal, connection) whenever a connection is made.

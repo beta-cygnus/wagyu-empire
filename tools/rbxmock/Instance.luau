@@ -144,9 +144,64 @@ local function descendants(rec, out)
 	return out
 end
 
-local function findChild(rec, name)
+-- Client-local instances (E4): an instance created (Instance.new / Clone) by a thread of a client realm
+-- records rec.localRealm. As in Roblox, where nothing a client creates replicates, it is visible only to
+-- that realm: lookups made from another realm's thread (server or another client) skip it and its subtree.
+-- Code outside any realm (the test thread) still sees everything.
+local function viewerOf(rec)
+	local lib = rec.lib
+	local w = lib and lib.world
+	local s = w and w.scheduler
+	if s == nil or not s:isManaged() then
+		return nil
+	end
+	return s:currentRealm()
+end
+Instance.viewerOf = viewerOf
+
+local function hiddenFrom(crec, viewer)
+	local lr = crec.localRealm
+	return viewer ~= nil and lr ~= nil and lr ~= viewer
+end
+Instance.hiddenFrom = hiddenFrom
+
+local function visibleDescendants(rec, out, viewer)
+	if out == nil then
+		out = {}
+		viewer = viewerOf(rec)
+		if viewer == nil then
+			return descendants(rec, out)
+		end
+	end
 	for _, c in ipairs(rec.children) do
-		if REC[c].name == name then
+		local cr = REC[c]
+		if not hiddenFrom(cr, viewer) then
+			table.insert(out, c)
+			visibleDescendants(cr, out, viewer)
+		end
+	end
+	return out
+end
+
+local function visibleChildren(rec)
+	local viewer = viewerOf(rec)
+	if viewer == nil then
+		return rec.children
+	end
+	local out = {}
+	for _, c in ipairs(rec.children) do
+		if not hiddenFrom(REC[c], viewer) then
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
+local function findChild(rec, name)
+	local viewer = viewerOf(rec)
+	for _, c in ipairs(rec.children) do
+		local cr = REC[c]
+		if cr.name == name and not hiddenFrom(cr, viewer) then
 			return c
 		end
 	end
@@ -443,6 +498,15 @@ function Instance.lib(world)
 			tags = {}, signals = nil, destroyed = false, locked = false, archivable = true, lib = lib, internal = {},
 		}
 		REC[p] = rec
+		do -- client-local instance (see viewerOf)
+			local s = world and world.scheduler
+			if s and s:isManaged() then
+				local realm = s:currentRealm()
+				if type(realm) == "string" and string.sub(realm, 1, 7) == "client:" then
+					rec.localRealm = realm
+				end
+			end
+		end
 		-- init hooks, root class first
 		local chain = {}
 		local c = className
@@ -499,7 +563,7 @@ function Instance.lib(world)
 		return fullName(REC[inst])
 	end
 	lib.descendants = function(inst)
-		return descendants(REC[inst])
+		return visibleDescendants(REC[inst])
 	end
 	lib.findChild = function(inst, name)
 		return findChild(REC[inst], name)
@@ -765,7 +829,7 @@ function M.FindFirstChild(self, name, recursive)
 	if c or not recursive then
 		return c
 	end
-	for _, d in ipairs(descendants(rec)) do
+	for _, d in ipairs(visibleDescendants(rec)) do
 		if REC[d].name == name then
 			return d
 		end
@@ -774,7 +838,7 @@ function M.FindFirstChild(self, name, recursive)
 end
 
 function M.FindFirstChildOfClass(self, className)
-	for _, c in ipairs(REC[self].children) do
+	for _, c in ipairs(visibleChildren(REC[self])) do
 		if REC[c].class == className then
 			return c
 		end
@@ -784,7 +848,7 @@ end
 
 function M.FindFirstChildWhichIsA(self, className, recursive)
 	local rec = REC[self]
-	local list = recursive and descendants(rec) or rec.children
+	local list = recursive and visibleDescendants(rec) or visibleChildren(rec)
 	for _, c in ipairs(list) do
 		local cr = REC[c]
 		if rec.lib.isA(cr.class, className) then
@@ -795,7 +859,7 @@ function M.FindFirstChildWhichIsA(self, className, recursive)
 end
 
 function M.FindFirstDescendant(self, name)
-	for _, d in ipairs(descendants(REC[self])) do
+	for _, d in ipairs(visibleDescendants(REC[self])) do
 		if REC[d].name == name then
 			return d
 		end
@@ -838,11 +902,11 @@ function M.FindFirstAncestorWhichIsA(self, className)
 end
 
 function M.GetChildren(self)
-	return table.clone(REC[self].children)
+	return table.clone(visibleChildren(REC[self]))
 end
 
 function M.GetDescendants(self)
-	return descendants(REC[self])
+	return visibleDescendants(REC[self])
 end
 
 function M.GetFullName(self)
@@ -896,7 +960,7 @@ function M.WaitForChild(self, name, timeout)
 		sched:resume(co, v)
 	end
 	conn = getSignal(rec, "ChildAdded"):Connect(function(child)
-		if REC[child].name == name then
+		if REC[child].name == name and not hiddenFrom(REC[child], viewerOf(rec)) then
 			finish(child)
 		end
 	end)

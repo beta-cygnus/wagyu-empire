@@ -27,7 +27,7 @@ function P.decide(v, mem)
 	mem.waiting = ""
 	Bot.learn(v, mem)
 	Bot.claimRewards(plan)
-	Bot.sell(plan, { hold = true, butchery = true })
+	Bot.sell(plan, { hold = true, butchery = true, compare = true })
 	Bot.buyCalves(plan, { calfMinutes = s.calfMinutes, mode = "best" })
 	Bot.feed(plan)
 	Bot.care(plan, 1)

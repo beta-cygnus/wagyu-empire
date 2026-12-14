@@ -27,4 +27,16 @@ return function(t)
 		g:advance(2)
 		g:expectNoErrors()
 	end)
+
+	t.test("a phone player buys a calf through the CalfShop screen", function(g)
+		local p = g:join()
+		t.ok(g:openScreen(p, "CalfShop"), "CalfShop opens from the HUD")
+		local yen = g:serverState(p).wallet.yen
+		g:tap(p, "CalfShop.Buy")
+		g:expectWait(function()
+			return next(g:clientState(p).herd.cows) ~= nil
+		end, 5, "the new cow reaches the client")
+		t.ok(g:serverState(p).wallet.yen < yen, "the server charged the price")
+		g:expectNoErrors({ unknown = true })
+	end, { viewport = { 844, 390 }, touch = true })
 end

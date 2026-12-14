@@ -195,6 +195,21 @@ return function(t)
 		t.eq(#w.report.errors, 0)
 	end)
 
+	t.test("world.requireHooks see each module load once per realm, with its file", function()
+		local w = t.world({ files = {
+			["src/shared/Thing.luau"] = "return { n = 1 }",
+			["src/server/Main.server.luau"] = "require(game:GetService('ReplicatedStorage').Shared.Thing)",
+		} })
+		local seen = {}
+		w.requireHooks = { function(_inst, realm, value, file)
+			table.insert(seen, realm .. ":" .. tostring(file) .. ":" .. tostring(value.n))
+		end }
+		w:startServer()
+		w:require(w.game.ReplicatedStorage.Shared.Thing, "server")
+		w:require(w.game.ReplicatedStorage.Shared.Thing, "client:1")
+		t.eq(seen, { "server:src/shared/Thing.luau:1", "client:1:src/shared/Thing.luau:1" })
+	end)
+
 	t.test("respawn resets PlayerGui guis with ResetOnSpawn = true and keeps the others", function()
 		local w = bare()
 		local starter = w.lib.new("ScreenGui")

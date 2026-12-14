@@ -32,7 +32,7 @@ function P.decide(v, mem)
 	local b = v.derived.breeding
 	local slots = if b and b.unlocked then b.slots or 1 else 1
 	Bot.breeding(plan, { dams = slots + 1, strawShare = 0.35, lots = slots + 1, registerSires = true, collection = true })
-	Bot.sell(plan, { hold = false, butchery = true })
+	Bot.sell(plan, { hold = false, butchery = true, compare = true })
 	Bot.buyCalves(plan, { calfMinutes = 8, mode = "collection", femaleFirst = true })
 	Bot.feed(plan)
 	Bot.care(plan, 1)

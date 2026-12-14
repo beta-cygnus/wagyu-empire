@@ -43,7 +43,7 @@ function mix32(x) {
 function hkey(k) {
   switch (typeof k) {
     case 'string': {
-      let h = 2166136261 ^ SHUFFLE;
+      let h = 2166136261 ^ mix32(SHUFFLE ^ 0x9e3779b9); // verifier: mix the seed (a raw xor only permuted low bits)
       for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); }
       return mix32(h);
     }

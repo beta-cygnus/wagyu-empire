@@ -1,0 +1,303 @@
+--!nonstrict
+-- E1 first-session lane: a brand-new player joins and follows the tutorial guide exactly as it points, through
+-- the real interface (HUD buttons, screen buttons, world beacons + proximity prompts), on the virtual clock.
+--   node tools/luau-node/run.mjs --co tests/e2e/run.luau E1_FirstSession
+-- At every step: the guide bubble shows "Step n of N" with a title and an instruction, the ring sits on a
+-- visible element with a HintId (or a 3-D beacon marks the world target), the HUD yen chip shows the formatted
+-- server balance, and the client replica equals the server state. Virtual seconds per step are printed and
+-- compared with the GAME_FRAME §9 session anchors.
+local L = require("./E1_Lib")
+
+-- GAME_FRAME §9 anchors (virtual seconds from join), with slack for an attentive-but-not-optimal player.
+local FIRST_SALE_BY = 5 * 60 -- "3 min: first sale"
+local FIRST_UPGRADE_BY = 12 * 60 -- "10 min: first facility upgrades, tutorial done"
+local SESSION_CAP = 40 * 60 -- "Session (20-40 min): unlock a new system"
+local IDLE_LIMIT = 90 -- a stretch longer than this with nothing to do is a design defect
+
+local function runSession(t, g, p, cap, stopAfter)
+	local fails = {}
+	local function check(cond, msg)
+		if not cond then
+			table.insert(fails, msg)
+			L.log("CHECK FAILED: " .. msg)
+		end
+		return cond
+	end
+	local app = g:app(p)
+	local defs = app.Config.QuestDefs
+	local t0 = L.now(g)
+	local records = {}
+	local cur = nil
+	local clicks = {}
+	local lastCareAt = -1e9
+	local events = {} -- { [name] = seconds since join }
+	local reveals = {}
+
+	local function mark(name)
+		if events[name] == nil then
+			events[name] = L.now(g) - t0
+		end
+	end
+
+	local function closeAll()
+		for _ = 1, 4 do
+			local top = app.Screens.top()
+			if top == nil or top == "Tutorial" then
+				top = app.Screens.current()
+			end
+			if top == nil or top == "Tutorial" then
+				return
+			end
+			if top == "GradeReveal" then
+				table.insert(reveals, L.watchReveal(g, p, 1))
+			else
+				g:closeScreen(p, top)
+			end
+		end
+	end
+
+	local function stepIndex(qid)
+		local q = defs.quests[qid]
+		return q and q.index or 0
+	end
+
+	-- act on what the guide points at; returns true when something happened
+	local function act(id, inst, tut)
+		if id == "CowDetail.Feed" then
+			local s = g:serverState(p)
+			local cowId = app.Screens.isOpen("CowDetail") and nil
+			local root = g:screenRoot(p, "CowDetail")
+			local row = root and g:findByName(p, "Feed_grain", root)
+			local button = row and g:buttonOf(row)
+			for _, c in ipairs(L.cows(s)) do
+				if c.feedId == "grain" then
+					cowId = c.id
+				end
+			end
+			if cowId ~= nil or button == nil then
+				return false -- already on a richer feed: the rest is waiting for the yen to be spent
+			end
+			return g:click(p, button)
+		end
+		return g:click(p, inst)
+	end
+
+	-- what an attentive player does while the guide has nothing to click
+	local function playUseful(tut)
+		local q = defs.quests[tut.questId]
+		local idx = stepIndex(tut.questId)
+		local s = g:serverState(p)
+		closeAll()
+		-- the step's world target (3-D beacon)
+		if q and q.hint and q.hint.world and not tut.ready then
+			local carrier = L.worldCarrier(g, q.hint.world)
+			local beacon, label = L.beacon(g, carrier)
+			if beacon and cur.beacon == nil then
+				cur.beacon = q.hint.world .. " '" .. tostring(label) .. "'"
+			end
+			if carrier and beacon and q.hint.world == "World.Cow" and q.hint.hintId ~= "CowDetail.Care" and not app.Screens.isOpen("CowDetail") and (clicks["detail"] or 0) < 2 then
+				clicks["detail"] = (clicks["detail"] or 0) + 1
+				local prompt = L.walkTo(g, p, carrier, "DetailPrompt")
+				if prompt then
+					g.world.input.trigger(prompt, p)
+					g:advance(0.8)
+					return app.Screens.isOpen("CowDetail")
+				end
+			end
+		end
+		local did = false
+		-- sell finished cattle once the guide has taught selling
+		if idx >= stepIndex("tut.first_sale") and L.finishedCow(s) then
+			local seen = L.sellOne(g, p)
+			if seen then
+				table.insert(reveals, seen)
+				did = true
+			end
+		end
+		-- keep the pens full once the guide has asked for the second calf
+		s = g:serverState(p)
+		local dh = s.derived and s.derived.herd
+		local cheapest = L.cheapestOffer(s)
+		if idx > stepIndex("tut.second_calf") and dh and (dh.free or 0) > 0 and cheapest and s.wallet.yen >= cheapest + 300 then
+			if L.buyCalf(g, p) then
+				did = true
+			end
+		end
+		-- hands-on care
+		if L.now(g) - lastCareAt >= 20 then
+			lastCareAt = L.now(g)
+			if L.careRound(g, p) > 0 then
+				did = true
+			end
+		end
+		return did
+	end
+
+	local function finishRecord(now)
+		if cur then
+			cur.secs = now - cur.t0
+			cur.at = now - t0
+		end
+	end
+
+	while L.now(g) - t0 < cap do
+		local tut = L.tut(g, p)
+		if tut == nil or tut.questId == nil then
+			mark("tutorial.done")
+			break
+		end
+		local now = L.now(g)
+		if cur == nil or cur.id ~= tut.questId then
+			finishRecord(now)
+			if stopAfter and cur and cur.id == stopAfter then
+				break
+			end
+			cur = { id = tut.questId, index = tut.index, t0 = now, pointed = {}, beacon = nil, idle = 0, maxIdle = 0, idleRun = 0 }
+			table.insert(records, cur)
+			clicks = {}
+			-- what the player sees at the start of a step (once the window that finished the last step is closed)
+			closeAll()
+			local q = defs.quests[tut.questId]
+			local okBubble = g:waitFor(function()
+				local b = L.bubble(g, p)
+				return b ~= nil and string.find(b, "Step " .. tostring(tut.index) .. " of " .. tostring(tut.count), 1, true) ~= nil
+			end, 3)
+			cur.bubble = L.bubble(g, p)
+			check(okBubble, "guide bubble shows step " .. tostring(tut.index) .. " (" .. tut.questId .. "): " .. tostring(cur.bubble))
+			if okBubble and q then
+				check(string.find(cur.bubble, q.title, 1, true) ~= nil and string.find(cur.bubble, q.desc, 1, true) ~= nil, "bubble has title + instruction of " .. q.id)
+			end
+			local yenChip = g:findHint(p, "Hud.Yen")
+			check(yenChip ~= nil, "HUD yen chip visible")
+			local okYen = g:waitFor(function()
+				local txt = L.texts(g, p, yenChip)
+				return string.find(txt, app.Format.yen(g:serverState(p).wallet.yen), 1, true) ~= nil
+			end, 3)
+			check(okYen, "HUD yen chip shows the server balance formatted: '" .. L.texts(g, p, yenChip) .. "' vs " .. app.Format.yen(g:serverState(p).wallet.yen))
+			local diff
+			check(g:waitFor(function()
+				diff = L.replicaDiff(g, p)
+				return #diff == 0
+			end, 3), "replica == server at " .. tut.questId .. ": " .. table.concat(diff or {}, "; ", 1, math.min(#(diff or {}), 6)))
+			L.log(string.format("step %2d %-22s starts at %6.1fs  yen=%s", tut.index, tut.questId, now - t0, app.Format.yen(g:serverState(p).wallet.yen)))
+		end
+
+		if g:isOpen(p, "GradeReveal") then
+			table.insert(reveals, L.watchReveal(g, p, 1))
+		end
+		local id, inst = L.pointed(g, p)
+		local acted = false
+		if id and (clicks[id] or 0) < 3 then
+			clicks[id] = (clicks[id] or 0) + 1
+			if cur.pointed[#cur.pointed] ~= id then
+				table.insert(cur.pointed, id)
+			end
+			acted = act(id, inst, tut)
+			g:advance(0.6)
+		end
+		if not acted then
+			acted = playUseful(tut)
+		end
+		if g:serverState(p).stats["cows.sold"] then
+			mark("first.sale")
+		end
+		if (g:serverState(p).stats["facilities.levels"] or 0) >= 1 then
+			mark("first.upgrade")
+		end
+		if (g:serverState(p).unlocks or {})["sys.processing"] then
+			mark("unlock.processing")
+		end
+		if acted then
+			cur.idleRun = 0
+		else
+			L.wait(g, 2)
+			cur.idle += 2
+			cur.idleRun += 2
+			cur.maxIdle = math.max(cur.maxIdle, cur.idleRun)
+		end
+	end
+	finishRecord(L.now(g))
+	return records, events, reveals, fails
+end
+
+local function report(records, events)
+	print("    [E1] step timings (virtual seconds):")
+	for _, r in ipairs(records) do
+		print(string.format("    [E1]   %2d %-24s %6.1fs (ends at %6.1fs) idle %4ds, longest idle %3ds  points: %s%s", r.index, r.id, r.secs or -1, r.at or -1, r.idle, r.maxIdle,
+			table.concat(r.pointed, " > "), r.beacon and ("  beacon " .. r.beacon) or ""))
+	end
+	local names = {}
+	for k in pairs(events) do
+		table.insert(names, k)
+	end
+	table.sort(names)
+	for _, k in ipairs(names) do
+		print(string.format("    [E1]   milestone %-18s at %6.1fs", k, events[k]))
+	end
+end
+
+return function(t)
+	t.test("first session: join, loading screen, HUD and the guide on step 1", function(g)
+		local p = g:join({ wait = false })
+		-- the loading screen is up before the client is ready
+		local lib = g.world.lib
+		local sawLoading = g:waitFor(function()
+			local pg = g:gui(p)
+			local loading = pg and lib.findChild(pg, "WE_Loading")
+			return loading ~= nil and loading.Enabled ~= false
+		end, 5)
+		t.ok(sawLoading, "loading screen WE_Loading shown while the client boots")
+		g:waitReady(p)
+		local app = g:app(p)
+		-- HUD: yen chip formatted, reputation, quest tracker with the first step
+		local yen = g:serverState(p).wallet.yen
+		t.eq(yen, 3000, "a new ranch starts with ¥3,000 (GAME_FRAME §9)")
+		g:expectWait(function()
+			return string.find(L.texts(g, p, g:findHint(p, "Hud.Yen")), app.Format.yen(yen), 1, true) ~= nil
+		end, 3, "HUD yen chip shows ¥3,000")
+		t.ok(g:findHint(p, "Hud.Reputation"), "HUD reputation chip")
+		local tracker = g:findHint(p, "Hud.QuestTracker")
+		t.ok(tracker, "HUD quest tracker visible")
+		local trackerText = tracker and L.texts(g, p, tracker) or ""
+		t.ok(string.find(trackerText, "A Calf of Your Own", 1, true) ~= nil, "quest tracker names step 1: " .. trackerText)
+		-- the guide: step 1 bubble and ring on the Calf Market HUD button
+		local tut = L.tut(g, p)
+		t.eq(tut.questId, "tut.first_calf")
+		local id = L.waitPointed(g, p, 3)
+		t.eq(id, "Hud.CalfShop", "guide points at the Calf Market button")
+		local bubble = L.bubble(g, p) or ""
+		t.ok(string.find(bubble, "Step 1 of", 1, true) and string.find(bubble, "Calf Market", 1, true), "bubble: " .. bubble)
+		-- no purchase prompt in the tutorial (GAME_FRAME §10)
+		t.eq(#(g.world.market.prompts or {}), 0, "no purchase prompt during the tutorial")
+		L.expectReplica(t, g, p, "join")
+		g:expectNoErrors()
+	end)
+
+	t.test("first session: follow the guide from the first calf to the first new system", function(g)
+		local p = g:join()
+		local records, events, reveals, fails = runSession(t, g, p, SESSION_CAP, "tut.butchery")
+		report(records, events)
+		t.ok(#fails == 0, #fails .. " step check(s) failed:\n  " .. table.concat(fails, "\n  ", 1, math.min(#fails, 12)))
+		-- the grade reveal: the player saw a stamp and a formatted total
+		t.ok(#reveals >= 1, "at least one grade reveal ceremony was shown")
+		local first = reveals[1]
+		if first then
+			L.log("first reveal: stamp='" .. tostring(first.stamp) .. "' total='" .. tostring(first.total) .. "'")
+			t.ok(first.stamp ~= nil and string.find(first.stamp, "[ABC][1-5]") ~= nil, "reveal stamp shows a grade label: " .. tostring(first.stamp))
+			t.ok(first.total ~= nil and L.isYenText(first.total), "reveal total is formatted yen: " .. tostring(first.total))
+			t.ok(first.closed, "reveal closes with Continue")
+		end
+		-- milestones against GAME_FRAME §9
+		t.ok(events["first.sale"] ~= nil and events["first.sale"] <= FIRST_SALE_BY, "first sale by " .. FIRST_SALE_BY .. "s (at " .. tostring(events["first.sale"]) .. ")")
+		t.ok(events["first.upgrade"] ~= nil and events["first.upgrade"] <= FIRST_UPGRADE_BY, "first facility upgrade by " .. FIRST_UPGRADE_BY .. "s (at " .. tostring(events["first.upgrade"]) .. ")")
+		t.ok(events["unlock.processing"] ~= nil, "a new system (Butchery -> sys.processing) unlocked within " .. SESSION_CAP .. "s (at " .. tostring(events["unlock.processing"]) .. ")")
+		-- no step needs waiting with nothing to do
+		for _, r in ipairs(records) do
+			t.ok(r.maxIdle <= IDLE_LIMIT, string.format("step %s: longest stretch with nothing to do %ds <= %ds", r.id, r.maxIdle, IDLE_LIMIT))
+			t.ok(#r.pointed > 0 or r.beacon ~= nil or r.index == nil, "step " .. r.id .. ": the guide pointed at something (ring or beacon)")
+		end
+		t.eq(#(g.world.market.prompts or {}), 0, "no purchase prompt during the tutorial (GAME_FRAME §10)")
+		L.expectReplica(t, g, p, "end of session")
+		g:expectNoErrors()
+	end)
+end

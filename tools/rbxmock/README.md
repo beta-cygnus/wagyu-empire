@@ -7,8 +7,17 @@ Lune built-ins (`@lune/fs`, `@lune/luau`, `@lune/process`). The binding contract
 
 ```
 node tools/luau-node/run.mjs --co tools/rbxmock/tests/run.luau [filter]      # specs -> RESULT passed= failed= files=
-node tools/luau-node/run.mjs --co tools/rbxmock/tests/smoke-boot.luau [-- --require-all --no-classes --output --echo]
+node tools/luau-node/run.mjs --co tools/rbxmock/tests/smoke-boot.luau [--json out.json --require-all --no-classes --echo]
+node tools/luau-node/run.mjs --co tests/e2e/run.luau [filter]                   # end-to-end tests (E2E.md)
+node tools/rbxmock/tools/survey.mjs && node tools/luau-node/run.mjs --co tools/rbxmock/tools/check-surface.luau
 ```
+
+`Mock.new(opts)` builds by default: the class database (validation per `strict`, default `"warn"`), the
+platform services (`Services/InstallPlatform.luau`) and the interaction / visual services
+(`Services/InstallVisual.luau`). Leave pieces out with `classes = false`, `platform = false`, `visual = false`,
+or `loadServices = false` (both service sets). `Kit.world` (the core's own unit tests) defaults to
+`classes = false, loadServices = false`; pass `classes = true`, `platform = true`, `visual = true` to opt in.
+`world:click / type / key / trigger` run the interaction services' implementations (`world.input.*`).
 
 Always run from the project root, and always pass `--co`, because the scheduler is built on coroutines.
 
@@ -19,14 +28,16 @@ Always run from the project root, and always pass `--co`, because the scheduler 
 | World, realms, lifecycle | `Mock.luau` | `Mock.new(opts)`, `startServer addPlayer startClient removePlayer step advance flush shutdown inRealm require click type key trigger` |
 | Scheduler | `Scheduler.luau` | Coroutines on a virtual clock. `task.spawn/defer/delay/wait/cancel`. Due timers run FIFO by due time, then by creation order. Thread errors go to `report.errors` (message, traceback, realm) and never crash the world. |
 | Instances | `Instance.luau`, `Signal.luau` | Proxy objects. Lookup order is property, then child, then method, then event. Includes hierarchy signals, `Changed` / `GetPropertyChangedSignal`, attributes, tags, `Clone` (copies attributes, tags and children but not connections), `Destroy` (locks Parent, disconnects, unparents descendants), `WaitForChild` with timeout and the infinite-yield warning, and the extension hooks `registerMethods/Getters/Setters/Init`. |
-| Class database | `Classes*.luau`, `Enums.luau` | Opt-in validation: `Mock.new({ classes = Classes.build(D, D.Enum), enums = Classes.enums })`. Without it the mock is permissive: any class or property is accepted, and unset properties read as nil. |
+| Class database | `Classes*.luau`, `Enums.luau` | On by default (built once per process: `Mock.defaultClasses()`). With `classes = false` the mock is permissive: any class or property is accepted, and unset properties read as nil. |
 | Datatypes | `DataTypes.luau` | Vector3/2, CFrame, Color3, UDim/UDim2, Rect, NumberRange/Sequence, ColorSequence, TweenInfo, BrickColor, Font, Random, DateTime, Ray, Region3, Raycast/OverlapParams, PhysicalProperties and Enum. `typeof` works through `__type`. |
 | Scripts | `Loader.luau`, `Env.luau` | Maps Rojo `default.project.json` (`X.server.luau` becomes Script, `X.client.luau` becomes LocalScript, other `.luau` files become ModuleScript, `init.luau` folders become modules, plus `$properties`). Each script gets its own env (`script`, per-realm `_G` / `shared`, virtual `os`/`tick`/`time`, deterministic `math.random`). `require` takes an instance or a relative string. Modules are cached once per realm. Cycles and modules that do not return exactly one value raise Roblox-style errors. Deprecated `wait/spawn/delay` work and log a warning. |
 | Players | `Players.luau` | `Player` objects, an R15-like character (HumanoidRootPart, Head, Humanoid with HipHeight 2), PlayerGui / PlayerScripts / Backpack, `LocalPlayer` per realm, `Kick`, `LoadCharacter`. |
 | RunService | `RunService.luau` | `IsServer/IsClient/IsStudio`. Each `step` fires PreSimulation, Stepped and Heartbeat in every realm, plus PreRender, RenderStepped and `BindToRenderStep` on clients. |
 | Remotes | `Remotes.luau`, `Marshal.luau` | RemoteEvent, UnreliableRemoteEvent, RemoteFunction, BindableEvent and BindableFunction, each with realm checks. Arguments are deep-copied under Roblox rules: functions and threads become nil, metatables are dropped, mixed tables keep only the array part, non-string keys are stringified, cycles raise an error, and an instance outside the DataModel arrives as nil. Every lossy conversion is logged to `report.marshal`. Events fired before a listener exists are queued. Optional `latency`. |
-| Services | `Services/*.luau` | Each file is `function(world, lib, D, Enum)` and is loaded by `Mock.new` unless `loadServices = false`. Covers DataStore (limits, budgets, failure injection via `world.datastore`), Marketplace (`world.market`), Http/Json, MemoryStore, Messaging (cross-world through `storage`), Policy, Text, Badge, Teleport, Localization, Analytics, Social, Group, TextChat, Platform lookups, Workspace/Parts, GuiService, UserInputService and ContextActionService. |
+| Services | `Services/*.luau` | Each file is `function(world, lib, D, Enum)`, installed by `InstallPlatform` / `InstallVisual` from `Mock.new`. Covers DataStore (limits, budgets, failure injection via `world.datastore`), Marketplace (`world.market`), Http/Json, MemoryStore, Messaging (cross-world through `storage`), Policy, Text, Badge, Teleport, Localization, Analytics, Social, Group, TextChat, Platform lookups, Workspace/Parts, GuiService, UserInputService and ContextActionService. |
 | Test kit | `Kit.luau`, `tests/run.luau` | `t.test ok eq near throws world`. `t.world({ files = {...} })` writes a temporary Rojo project under `tests/.tmp`, which is removed after the run. |
+| End-to-end kit | `E2EKit.luau`, `E2E.md` | Real project, fresh world per test, join + wait for the HUD, finders by HintId / name / text, HUD and direct screen opening, `waitFor`, `serverState` / `clientState`, DataStore contents and failures, purchases, `expectNoErrors`. |
+| Hooks | `Instance.luau`, `Loader.luau` | `lib.propHooks` (`fn(inst, key, old, new)` after every changed write, Name and Parent included), `lib.parentHooks`, `world.requireHooks` (`fn(moduleScript, realm, value, file)` after a module loads in a realm). |
 
 `SURFACE.md` / `surface.json` list the Roblox API surface that the game code actually uses.
 
@@ -64,14 +75,23 @@ end
 * **Two servers.** Pass the same `storage` table to two `Mock.new` calls to share DataStore and Messaging
   state between them.
 
-## Smoke boot
+## Boot check
 
-`tests/smoke-boot.luau` maps the real `default.project.json`, lists every mapped script and module, runs
-`startServer` (if `src/server/Main.server.luau` exists), adds two players, starts their clients (if
-`src/client/Main.client.luau` exists), advances 20 virtual seconds, removes one player, and shuts down. It then prints
-`COUNTS ...`, the first 40 distinct report entries (identical entries are folded with `xN`), up to 10
-warnings, and a final `SMOKE ...` line. It never throws. A stage failure prints a `STAGE FAIL` line. With
-`--require-all` it also loads every module in its realm.
+`tests/smoke-boot.luau` is the project's standard boot check on the real `default.project.json`. Phases:
+`boot` (server start), `join` (players 101 desktop and 102 phone, each with a client, until both HUDs show),
+`play` (30 virtual seconds), `leave` (102 leaves), `rejoin` (102 again, new client, until its HUD shows),
+`shutdown` (BindToClose with saves; both `u_101` and `u_102` must be in the DataStore). Per phase it prints
+errors with realm, `src/file:line` and game frames, warnings, unknown members, unimplemented methods hit (with
+counts) and marshalling losses (identical entries folded with `xN`), then one line
+`RESULT errors=<n> unknown=<n> unimplemented=<n> marshal=<n> warnings=<n>`. Exit code 0 always.
+`--json <file>` writes the whole report; `--require-all` also loads every module in its realm.
+
+## Surface check
+
+`tools/survey.mjs` writes `surface.json` / `SURFACE.md` (the Roblox API the game uses);
+`tools/check-surface.luau` checks every service, class, member, enum item and datatype member there against
+the mock and prints `MISSING` / `STUB` / `NOCLASS` lines and `RESULT missing= stubs= noclass= untyped= checked=`
+(`untyped` = fields read on values of unknown type, almost always plain game tables).
 
 ## Known gaps
 
@@ -88,7 +108,8 @@ warnings, and a final `SMOKE ...` line. It never throws. A stage failure prints 
   game frames. A suspended thread's traceback is empty.
 * `require` by `@alias` strings is not supported, and those calls error.
 * Parallel Luau (`task.desynchronize`, Actors) does nothing.
-* Services that other lanes were still writing at integration time (TweenService, CollectionService,
-  Debris, SoundService, ProximityPromptService, Lighting, Gui, Humanoid, StarterGui) may be partial or
-  missing. Calls to class-database methods that have no implementation return nil and are counted in
-  `report.unimplemented`.
+* Calls to class-database methods that have no implementation return nil and are counted in
+  `report.unimplemented` (none of those is reached by the game's surface today).
+* A client that leaves is gone for good: its threads, connections, render bindings and queued remote events
+  are dropped, and a rejoin with the same user id starts a clean client (`Scheduler:killRealm`).
+* Unknown enums are reported to the most recently created world (the enum table is process-wide).

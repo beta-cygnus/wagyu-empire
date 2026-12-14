@@ -187,6 +187,8 @@ function builtinSinks(ci) {
   else if (fname === 'registerCommand') add('commands', 'supply', 0);
   else if (fname === 'emit' && !method) add('events', 'supply', 0);
   else if (fname === 'notify' && objName === 'GameService') add('events', 'supply', 1);
+  // verifier: GameService.broadcast(kind) fires the Global remote; the client dispatches it as "Global." .. kind
+  else if (fname === 'broadcast' && objName === 'GameService') add('events', 'supply', 0, { keyPrefix: 'Global.' });
   else if (fname === 'onEvent' && !method && args.length === 2 && args[0].type !== 'Function') add('events', 'demand', 0);
   else if (objName === 'Mods' && fname === 'get') add('mods', 'demand', 1);
   else if (objName === 'Stats' && (fname === 'inc' || fname === 'max')) add('stats', 'supply', 1);
@@ -599,6 +601,8 @@ class Analyzer {
     const sig = `${contract}|${side}|${fc.rel}|${line}|${vid(v) || members(v).map((m) => vid(m) || m.k).join(',')}`;
     if (this.seenItems.has(sig)) return;
     this.seenItems.add(sig);
+    // verifier: onEvent("*", fn) is a catch-all subscription, not a demand for an event called "*"
+    if (contract === 'events' && side === 'demand') v = union(members(v).filter((x) => !(x.k === 'str' && x.v === '*')));
     const ms = members(v);
     const hasUnknown = ms.some((x) => !['str', 'prefix', 'nil', 'num', 'bool'].includes(x.k));
     for (const x of ms) {
@@ -631,6 +635,8 @@ class Analyzer {
     const one = f.get('unlock');
     if (one) for (const m of members(one)) if (m.k === 'str' || m.k === 'prefix') this.record('unlocks', fc.isClient ? 'demand' : 'supply', m, fc, L('unlock'), 'unlock =', { noDynamic: true });
     for (const key of ['grant', 'grants', 'grantFlags']) for (const s of strs(f.get(key))) this.record('unlocks', 'supply', s, fc, L(key), key + ' =', { noDynamic: true });
+    // verifier: perk / product defs grant their flags = { ... } when bought (PrestigePerks: flags = { "perm.start.butchery" })
+    if (f.get('mods') || f.get('cost') || f.get('price')) for (const s of strs(f.get('flags'))) this.record('unlocks', 'supply', s, fc, L('flags'), 'flags =', { noDynamic: true });
     for (const s of strs(f.get('stats'))) this.record('stats', 'demand', s, fc, L('stats'), 'stats = {…}', { noDynamic: true });
     const st = f.get('stat'); if (st) for (const m of members(st)) if (m.k === 'str' || m.k === 'prefix') this.record('stats', 'demand', m, fc, L('stat'), 'stat =', { noDynamic: true });
     const kind = strOf(f.get('kind'));
@@ -639,14 +645,14 @@ class Analyzer {
     if (f.get('HintId')) this.record('hints', 'supply', f.get('HintId'), fc, L('HintId'), 'HintId =', { noDynamic: true });
     if (fc.isClient) {
       // Kit component props: { hint = "Herd.BuyButton" } and { hintPrefix = "CowDetail.Trait" } (-> "CowDetail.Trait.*")
-      for (const m of members(f.get('hint') || NIL)) if (m.k === 'str' && /^[A-Za-z]\w*\.[\w.]+$/.test(m.v)) this.record('hints', 'supply', m, fc, L('hint'), 'hint =', { noDynamic: true });
+      for (const m of members(f.get('hint') || NIL)) if ((m.k === 'str' && /^[A-Za-z]\w*\.[\w.]+$/.test(m.v)) || (m.k === 'prefix' && /^[A-Za-z]\w*\./.test(m.v))) this.record('hints', 'supply', m, fc, L('hint'), 'hint =', { noDynamic: true }); // verifier: "Facilities." .. f.id is a prefix set
       for (const m of members(f.get('hintPrefix') || NIL)) if (m.k === 'str') this.record('hints', 'supply', P(m.v + '.'), fc, L('hintPrefix'), 'hintPrefix =', { noDynamic: true });
     }
     const scr = f.get('screen');
     if (scr && f.get('hintId')) for (const m of members(scr)) if (m.k === 'str' && m.v !== 'Hud' && m.v !== 'World') this.record('screens', 'demand', m, fc, L('screen'), 'hint.screen', { noDynamic: true });
     for (const key of ['OpenScreen', 'openScreen', 'screenId']) { const v = f.get(key); if (v) for (const m of members(v)) if (m.k === 'str') this.record('screens', 'demand', m, fc, L(key), key + ' =', { noDynamic: true }); }
     for (const [k, v] of f) if (/FLAGS$/.test(k) && v.k === 'tbl') for (const s of strs(v)) this.record('unlocks', 'demand', s, fc, L(k), k, { noDynamic: true, weak: true });
-    if (!/(^|\/)shared\//.test(fc.rel) && f.size >= 2 && [...f.keys()].every((k) => EVENT_RE.test(k))) for (const k of f.keys()) this.record('events', 'demand', S(k), fc, L(k), 'event-keyed table', { noDynamic: true, weak: true });
+    if (!/(^|\/)shared\//.test(fc.rel) && f.size >= 2 && [...f.keys()].every((k) => EVENT_RE.test(k)) && ![...f.values()].every((v) => v.k === 'tbl' && v.fields.size === 0 && v.arr.length > 0)) for (const k of f.keys()) this.record('events', 'demand', S(k), fc, L(k), 'event-keyed table', { noDynamic: true, weak: true });
     if (deep) {
       for (const v of f.values()) for (const m of members(v)) if (m.k === 'tbl') this.scanTbl(m, fc, line, true, visited);
       for (const v of t.arr) for (const m of members(v)) if (m.k === 'tbl') this.scanTbl(m, fc, line, true, visited);
@@ -698,11 +704,46 @@ class Analyzer {
               if (this.wrapperFns.get(fn).has(tag)) continue;
               this.wrapperFns.get(fn).add(tag);
               if (!this.wrappers.has(fn.name)) this.wrappers.set(fn.name, []);
-              this.wrappers.get(fn.name).push({ file: f.rel, paramIdx: pi, contract: sk.contract, side: sk.side, fn });
+              this.wrappers.get(fn.name).push({ file: f.rel, paramIdx: pi, contract: sk.contract, side: sk.side, fn, keyPrefix: sk.keyPrefix });
             }
           });
+          // verifier: a client helper that puts a parameter into a Kit prop table ({ hint = hint }) forwards a HintId
+          if (f.isClient) {
+            const visitTables = (n) => {
+              if (!n || n.type === 'Function') return;
+              if (n.type === 'Table') {
+                for (const it of n.items) {
+                  if (it.kind !== 'named' || (it.key !== 'hint' && it.key !== 'HintId')) continue;
+                  const v = strip(it.value);
+                  const pi = v && v.type === 'Name' ? params.indexOf(v.name) : -1;
+                  if (pi < 0) continue;
+                  const tag = `hints:supply:${pi}`;
+                  if (!this.wrapperFns.has(fn)) this.wrapperFns.set(fn, new Set());
+                  if (this.wrapperFns.get(fn).has(tag)) continue;
+                  this.wrapperFns.get(fn).add(tag);
+                  if (!this.wrappers.has(fn.name)) this.wrappers.set(fn.name, []);
+                  this.wrappers.get(fn.name).push({ file: f.rel, paramIdx: pi, contract: 'hints', side: 'supply', fn });
+                }
+              }
+              forEachChild(n, visitTables);
+            };
+            for (const st of fn.body) visitTables(st);
+          }
         });
       }
+    }
+    // verifier: a template wrapper that is never called by name (passed as a callback, e.g. a list's updateCell)
+    // has no call sites to represent its keys: drop it so its inner sink records the key with unknown parameters.
+    const called = new Set();
+    for (const f of this.files.values()) {
+      if (!f.ast) continue;
+      const go = (n) => { if (n.type === 'Call' || n.type === 'MethodCall') { const ci = calleeInfo(n); if (ci) called.add(ci.fname); } forEachChild(n, go); };
+      go(f.ast);
+    }
+    for (const [name, list] of [...this.wrappers]) {
+      if (called.has(name)) continue;
+      for (const w of list) { const tags = this.wrapperFns.get(w.fn); if (tags) tags.delete(w.template ? `${w.contract}:${w.side}:T` : `${w.contract}:${w.side}:${w.paramIdx}`); }
+      this.wrappers.delete(name);
     }
   }
   // Built-in rules plus thin wrappers. A same-file wrapper called bare (local function emit(ctx, name) …) replaces
@@ -728,10 +769,11 @@ class Analyzer {
         continue;
       }
       const arg = ci.method ? w.paramIdx - 1 : w.paramIdx;
+      const keyPrefix = w.keyPrefix;
       const tag = `${w.contract}:${w.side}:${arg}`;
       if (arg < 0 || arg >= ci.args.length || seen.has(tag)) continue;
       seen.add(tag);
-      out.push({ contract: w.contract, side: w.side, arg, wrapper: w, guess: w.file !== fc.rel });
+      out.push({ contract: w.contract, side: w.side, arg, wrapper: w, guess: w.file !== fc.rel, keyPrefix });
     }
     return out;
   }
@@ -889,7 +931,8 @@ class Analyzer {
       if (sa.type === 'Name' && info.wrapperOf && info.params.includes(sa.name) && info.wrapperOf.has(`${sk.contract}:${sk.side}:${info.params.indexOf(sa.name)}`)) continue;
       const via = (sk.wrapper ? sk.wrapper.fn.name + '()' : (ci.objName ? ci.objName + (ci.method ? ':' : '.') : '') + ci.fname) + ' ' + exprText(a);
       // the kernel modules implementing a contract API forward their parameters: no dynamic noise from them
-      this.record(sk.contract, sk.side, this.ev(a, sc, fc, 0), fc, e.line, via, { guess: sk.guess, noDynamic: KERNEL_FILES.has(fc.base) || paramDerived(sa) });
+      const av = this.ev(a, sc, fc, 0);
+      this.record(sk.contract, sk.side, sk.keyPrefix ? concat(S(sk.keyPrefix), av) : av, fc, e.line, via, { guess: sk.guess, noDynamic: KERNEL_FILES.has(fc.base) || paramDerived(sa) });
     }
   }
   checkCompare(e, sc, fc) {
@@ -1032,8 +1075,14 @@ class Analyzer {
           if (matched) continue;
           if (c === 'hints' && mine === 'supply' && g.every((x) => x.weak)) continue; // synthesized Hud.<id> / <id>.Close
           if (c === 'screens' && mine === 'supply') { const sc = this.screens.find((s) => s.id === it.key); if (!sc || sc.order === null || sc.order > 0) continue; }
-          const [kind, problem, msg] = GAP[c][mine];
-          let conf = it.mode === 'prefix' || g.every((x) => x.guess) ? 'medium' : 'high';
+          let [kind, problem, msg] = GAP[c][mine];
+          // verifier: a spec calling a command of a namespace no system has ("Nope.Nothing", "Counter") is a
+          // deliberate unknown-command test, not a broken contract: keep it as a note
+          if (c === 'commands' && mine === 'demand' && allTest && it.mode === 'exact') {
+            const ns = it.key.includes('.') ? it.key.slice(0, it.key.indexOf('.') + 1) : null;
+            if (ns === null || !otherStaticAll.some((i) => i.key.startsWith(ns))) { problem = false; msg += ' (test-only name in an unknown namespace: likely a deliberate negative test)'; }
+          }
+          let conf =it.mode === 'prefix' || g.every((x) => x.guess) ? 'medium' : 'high';
           if (g.every((x) => x.weak)) conf = lower(conf);
           if (otherDyn.length) conf = lower(conf);
           if (!otherStatic.length && !otherDyn.length) conf = 'low';

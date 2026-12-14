@@ -4,8 +4,27 @@
 -- Skills append client commands to a Plan; the plan tracks a local yen budget so one tick never plans
 -- more spending than the wallet holds.
 local Requirements = require("../../../src/shared/Core/Requirements")
+local Market = require("../../../src/shared/Core/Systems/Market")
 
 local Bot = {}
+
+-- Wholesale value of this animal's cuts, computed client-side from the replicated auction quote
+-- (carcass kg = total / pricePerKg) and the shared pure Market.quoteCuts. The game shows no butchery quote.
+function Bot.cutsValue(v: any, cowId: string): (number?, number?)
+	local m = v.derived.market
+	local q = m and m.quotes and m.quotes[cowId]
+	if q == nil or not q.pricePerKg or q.pricePerKg <= 0 then
+		return nil, nil
+	end
+	local carcass = q.total / q.pricePerKg
+	local yieldMult = (v.derived.processing and v.derived.processing.yieldMult) or 1
+	local ctx = { now = v.now, config = v.config }
+	local total = 0
+	for _, cut in v.config.Cuts.list do
+		total += Market.quoteCuts(v.state, cut.id, q.quality or 1, carcass * cut.share * yieldMult, ctx)
+	end
+	return total, q.total
+end
 
 -- plan --------------------------------------------------------------------------------------------
 
@@ -385,9 +404,16 @@ function Bot.sell(P: any, opts: any)
 	local anyAuction = false
 	for _, id in sortedKeys(cows) do
 		local cow = cows[id]
-		if cow.stage == "finished" and cow.lock == nil and cow.keep ~= true then
+		if cow.stage == "finished" and cow.lock == nil and cow.keep ~= true and not P.gone[id] then
 			mem.finishedAt[id] = mem.finishedAt[id] or v.t
-			if sendRoom > 0 then
+			local toButchery = sendRoom > 0
+			if toButchery and opts.compare then
+				local cutsV, auctionV = Bot.cutsValue(v, id)
+				if cutsV and auctionV and cutsV * 1.1 < auctionV then
+					toButchery = false
+				end
+			end
+			if toButchery then
 				sendRoom -= 1
 				P.gone[id] = true
 				P:add("Processing.Send", { cowId = id })
@@ -731,6 +757,7 @@ function Bot.breeding(P: any, opts: any)
 			local c = cows[id]
 			if c.sex == "M" and c.stage == "finished" and c.lock == nil and c.keep ~= true then
 				if c.stars >= 4 or (bestLot and c.stars > (bestLot.stars or 0)) then
+					P.gone[id] = true
 					P:add("Breeding.RegisterSire", { cowId = id })
 					break
 				end

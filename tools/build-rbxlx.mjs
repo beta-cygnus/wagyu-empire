@@ -90,6 +90,9 @@ function pathNode(p, name) {
 function applyProps(node, props, where) {
   for (const [k, v] of Object.entries(props || {})) {
     if (typeof v === "boolean" || typeof v === "number" || typeof v === "string") node.props[k] = v;
+    // Rojo-style explicit enum: { "Enum": <item value> } -> <token>. Needed for properties scripts cannot set
+    // (Lighting.Technology: without it Studio opens the place with a "Lighting Technology Migration" dialog).
+    else if (v && typeof v === "object" && !Array.isArray(v) && Number.isInteger(v.Enum) && v.Enum >= 0 && Object.keys(v).length === 1) node.props[k] = { enumValue: v.Enum };
     else warn(`${where}: $properties.${k} has unsupported value type (${Array.isArray(v) ? "array" : typeof v}), skipped`);
   }
 }
@@ -155,6 +158,7 @@ function propXml(k, v, ind) {
   const key = escText(k);
   if (typeof v === "boolean") return `${ind}<bool name="${key}">${v}</bool>\n`;
   if (typeof v === "string") return `${ind}<string name="${key}">${escText(v)}</string>\n`;
+  if (v && typeof v === "object") return `${ind}<token name="${key}">${v.enumValue}</token>\n`;
   if (Number.isInteger(v)) return `${ind}<int name="${key}">${v}</int>\n`;
   return `${ind}<double name="${key}">${v}</double>\n`;
 }
@@ -302,7 +306,7 @@ function verify(xmlText, roots) {
     for (const [k, v] of Object.entries(plan.props)) {
       const p = props.children.find((c) => c.attrs.name === k);
       if (!p) errors.push(`${where}: property ${k} missing`);
-      else if (typeof v === "boolean" ? p.text !== String(v) : typeof v === "string" ? p.text !== v : Number(p.text) !== v) errors.push(`${where}: property ${k} value mismatch`);
+      else if (v && typeof v === "object" ? p.tag !== "token" || Number(p.text) !== v.enumValue : typeof v === "boolean" ? p.text !== String(v) : typeof v === "string" ? p.text !== v : Number(p.text) !== v) errors.push(`${where}: property ${k} value mismatch`);
     }
     const kids = el.children.filter((c) => c.tag === "Item");
     if (kids.length !== plan.children.length) errors.push(`${where}: ${kids.length} child items, expected ${plan.children.length}`);

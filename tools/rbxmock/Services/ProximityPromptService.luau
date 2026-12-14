@@ -96,6 +96,11 @@ return function(world, Instance, D, Enum)
 			return "prompt was destroyed"
 		end
 		local name = lib.fullName(prompt)
+		-- a prompt a client created exists only on that client (Instance.luau localRealm)
+		local localRealm = lib.rec(prompt).localRealm
+		if localRealm ~= nil and localRealm ~= world:realmOf(player) then
+			return name .. " was created by " .. localRealm .. " and does not exist for " .. player.Name
+		end
 		if U.P(prompt, "Enabled", true) == false then
 			return name .. " is not Enabled"
 		end
