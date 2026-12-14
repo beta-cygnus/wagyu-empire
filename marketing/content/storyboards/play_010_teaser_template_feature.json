@@ -11,7 +11,7 @@
   "title": "Coming soon: the dry-aging room",
   "format": "story",
   "pillar": "update_drop",
-  "hook": "Coming soon: the dry-aging room",
+  "hook": "Aged 20 min: +60% per kg",
   "music": "calm_koto",
   "voice": {
     "name": "zira",
@@ -28,7 +28,7 @@
       "#wagyu",
       "#comingsoon"
     ],
-    "cta": "Wagyu Empire. In development.",
+    "cta": "Wagyu Empire. Coming to Roblox.",
     "aiDisclosure": true
   },
   "shots": [
@@ -65,22 +65,13 @@
             1.4,
             0.3
           ]
-        },
-        {
-          "id": "sign",
-          "type": "signboard",
-          "label": "Dry-aging room",
-          "at": [
-            0,
-            -2.5
-          ]
         }
       ],
-      "narration": "Coming soon: the dry-aging room.",
+      "narration": "Coming soon: dry-aged wagyu.",
       "overlay": [
         {
           "kind": "bigText",
-          "text": "Coming soon: the dry-aging room",
+          "text": "Aged 20 min: +60% per kg",
           "at": "top",
           "start": 0,
           "dur": 2.4
@@ -133,12 +124,12 @@
           "heading": 180
         }
       ],
-      "narration": "Your best animals go to the butchery.",
+      "narration": "A graded cow goes to the butchery.",
       "overlay": [
         {
           "kind": "gradeStamp",
           "text": "A4",
-          "at": "center",
+          "at": "top",
           "start": 0.4
         },
         {
@@ -237,7 +228,7 @@
           ]
         }
       ],
-      "narration": "Then you let them age.",
+      "narration": "Hang the cuts on aging racks for twenty minutes.",
       "overlay": [
         {
           "kind": "progress",
@@ -264,11 +255,11 @@
       ]
     },
     {
-      "dur": 2.8,
+      "dur": 3.2,
       "scene": "town",
       "time": "day",
       "camera": {
-        "move": "push_in",
+        "move": "pull_out",
         "target": "chef",
         "intensity": 0.5
       },
@@ -292,14 +283,18 @@
           ]
         }
       ],
-      "narration": "Aged cuts sell for more.",
+      "narration": "Aged cuts sell for up to sixty percent more.",
       "overlay": [
         {
-          "kind": "bigText",
-          "text": "Aged cuts sell higher",
+          "kind": "counter",
+          "prefix": "+",
+          "from": 0,
+          "to": 60,
+          "suffix": "% per kg",
+          "label": "fully aged",
           "at": "top",
           "start": 0.2,
-          "dur": 2.4
+          "dur": 1.6
         },
         {
           "kind": "badge",
@@ -348,7 +343,7 @@
         {
           "kind": "cta",
           "text": "Wagyu Empire",
-          "sub": "In development",
+          "sub": "Coming to Roblox",
           "at": "top",
           "start": 0.2
         },
@@ -361,5 +356,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_reviewR2": "R2 2026-12-13: payoff from ProcessingTuning.AGING (FULL_SECONDS 1200 at aging.speed 1, MAX_BONUS 0.6 x aging.bonus 1 = +60% per kg; WEIGHT_LOSS 0.1 so a lot nets ~+44%). Signboard removed from shot 0 (its label collided with the hook text)."
 }

@@ -790,10 +790,20 @@ return function(T: TestKit.T)
 			local before = yen(g)
 			T.expect(before).toBeGreaterThan(list)
 			mustCmd(g, "Research.Start", { techId = "hus_gentle_handling" })
-			mustCmd(g, "Herd.BuyCalf", { offerId = starterId })
+			-- RTM round D: the dodge is closed when the purchase is either refused for lack of funds (the yen
+			-- parked in research counts, so the starter is not free) or charged its list price. A refusal is the
+			-- fix, not a setup failure; any other refusal code would make this test vacuous and fails it.
+			local okBuy, code = g:cmd("Herd.BuyCalf", { offerId = starterId })
+			if not okBuy then
+				T.expect(code).toBe("InsufficientFunds")
+			end
 			mustCmd(g, "Research.Cancel", { techId = "hus_gentle_handling" })
-			if yen(g) > before - list then
+			if okBuy and yen(g) > before - list then
 				T.fail(string.format("wallet %d -> %d while gaining a calf listed at %d: park yen in research, take the 'broke' starter for free, cancel for a 100%% refund", before, yen(g), list))
+			end
+			if not okBuy then
+				T.expect(yen(g)).toBe(before) -- refused purchase, full refund: nothing gained, nothing lost
+				T.expect(Herd.count(g.state)).toBe(0)
 			end
 		end)
 

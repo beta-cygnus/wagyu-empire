@@ -3,7 +3,9 @@
 Files: `src/client/UI/Screens/{Quests,Achievements,Daily,OfflineSummary,Settings,Tutorial,Social}.luau`.
 Client only: no state slice, no simulation command, no modifier, no stat, no unlock flag, no game event.
 Every module follows TECH_FRAME §6.3 + G9b §6 (`build` never yields; `update` reconciles keyed `Kit.ScrollList` /
-`Kit.Grid` rows; Kit from `script.Parent.Parent.Kit.Kit`). Pure modules: none (no headless specs).
+`Kit.Grid` rows; Kit from `script.Parent.Parent.Kit.Kit`). Pure modules: none; two pure blocks inside screen files
+(`-- BEGIN PURE <Name>` … `-- END PURE <Name>`: Tutorial `CalloutLayout`, Achievements `FilterLayout`) are cut out and
+loaded headlessly by `tests/specs/ScreensDSeams.spec.luau` (round D).
 Shared code required: `Core/Lib/Rewards` (`describe`, `scaled`, `yenValue`), `Core/Requirements.missing`,
 `Core/Mods.get`, `Core/Unlocks.has`, `Core/Systems/Facilities.{level,maxLevel}`; optional `World/WorldApi`
 (loaded lazily in `pcall`; absent → features hide).
@@ -72,7 +74,10 @@ line, a Gold / Feat achievement tier and the Day 7 gift.
   card per side line: claimable first, then active, finished, locked (reason from `Requirements.missing`, `sys.*`
   flags in words). Daily: reset countdown to `derived.quests.daily.resetsAt`, re-rolls left, three slot cards
   (Claim / Re-roll, disabled with the reason when no re-roll is left), all-clear bonus card (`QuestDefs.DAILY_BONUS`).
-* **Achievements** — Filter tabs `All` `Ready` `In progress` `Complete` + category dropdown; summary bar
+* **Achievements** — Filter tabs `All` `Ready` `In progress` `Complete` + category dropdown (round D,
+  `FilterLayout.plan(width)`: when a tab would be < 76 dp beside the dropdown the header stacks — full-width tabs
+  `All` `Ready` `Open` `Done`, the dropdown on its own full-width row, a 124-dp "Claim all"; re-planned on every
+  width change); summary bar
   `unlockedTiers / totalTiers`, claimed tiers and the `+x%` reward bonus (`bonusPct`), "Claim all (n)". Grid cells:
   icon, name, medals (`TIER_ICONS` / `FEAT_ICON`, fallback 🏅, lit per reached tier, ⚪ otherwise), "Next: Silver", goal text (`desc` with `{n}`
   = next target in its unit), progress bar, next reward, gold-highlighted "Claim <tier>" while claimable.
@@ -115,7 +120,14 @@ Source of truth: `state.derived.quests.tutorial` (LineEntry) + `QuestDefs.quests
 Display modes: **ring** (gold pulsing ring + vermilion glow + bobbing arrow (frame `Arrow` drawn from three rounded bars, no glyph) placed right / below / above the
 target, instruction bubble beside it, flipped or hidden if it would cover the target, never above the bottom of Roblox's top bar (`GuiService.TopbarInset`, round C); green when ready; rect
 re-measured every frame with `app.Hints.rect`, smoothed unless `app.Fx.reducedMotion()`), **dock** (bubble only,
-bottom-centre, for 10 s after a step change / resume / ready), **hidden**. Steps aside (hidden) while: paused, the
+bottom-centre and clear of the rail, for 10 s after a step change / resume / ready), **hidden**.
+Placement (round D, pure `CalloutLayout.place`): a target inside `Hud.anchor("rail")` gets a snug ring (no glow), the
+arrow just right of the rail pointing left (bobbing outward only) and the bubble beside the arrow (≥ 180 dp wide), else
+below the rail, else in a ≥ 120 dp column beside the rail above / below the arrow. Other targets: arrow side
+preferred right (left-edge targets) / below (upper half) / above, switched to a side whose arrow covers no HUD region;
+bubble kept right of the rail. No bubble position may cover the target, the arrow, the rail or the visible
+`yen` `reputation` `legacy` `boosts` `ticker` `quest` anchors (anchors containing the target excepted); candidates
+slide vertically past blockers, and when nothing is free the bubble hides (ring + arrow stay). Steps aside (hidden) while: paused, the
 first 0.6 s after a step change, a HUD target while any main screen or modal overlay is open, a Kit dialog is
 open (unless the target is inside the popup layer), the target is hidden or off-screen. World beacons
 (`WorldApi.showBeacon(world, { text = title ≤ 24 chars })`) only while nothing blocks. Re-resolves every 0.2 s and
@@ -157,3 +169,6 @@ app.player:SetAttribute("WE_TutorialPaused", nil)           -- resume the guide 
 * Step icons from `QuestDefs` pass through `Kit.safeText` before the tutorial title (`titleWithIcon`); an icon
   that is stripped completely leaves the bare title.
 * Rail labels never truncate: `shortTitle` Awards / Daily / Social (Quests and Settings fit as they are).
+* Round D: the tutorial callout never covers another interactive element (rail neighbours, HUD chips, ticker,
+  tracker) and the Achievements header stacks on phones; both pinned by `tests/specs/ScreensDSeams.spec.luau`.
+  No HintId, screen id, command or derived field changed.

@@ -410,6 +410,61 @@ function L.cheapestOffer(state)
 	return best
 end
 
+-- A returning player's save (set up through the DataStore, like a late-game save): `stepsDone` tutorial steps
+-- claimed, `yen` in the bank, Facilities open, pens level 2, an empty herd. Returns the joined player.
+function L.scenarioJoin(t, g, yen, stepsDone, extra)
+	local p0 = g:join()
+	local uid = p0.UserId
+	g:leave(p0)
+	L.waitFor(g, function()
+		local r = g:saved(uid)
+		return r ~= nil and r.data ~= nil and r.session == nil
+	end, 15, 0.5)
+	g:advance(1)
+	local rec = g:saved(uid)
+	t.ok(rec and rec.data, "the first visit was saved")
+	local d = rec.data
+	d.wallet.yen = yen
+	local life = { ["cows.bought"] = 3, ["care.actions"] = 12, ["feed.yen"] = 300, ["cows.finished"] = 1, ["cows.sold"] = 1,
+		["facilities.levels"] = 3, ["facilities.built"] = 1, ["facility.pens"] = 2, ["yen.earned"] = 6000 }
+	for k, v in pairs(extra or {}) do
+		life[k] = v
+	end
+	d.stats = d.stats or {}
+	d.runStats = d.runStats or {}
+	for k, v in pairs(life) do
+		d.stats[k] = v
+		d.runStats[k] = v
+	end
+	d.stats["quests.tutorial"] = stepsDone
+	d.unlocks["sys.facilities"] = true
+	d.facilities.levels = d.facilities.levels or {}
+	d.facilities.levels.pens = 2
+	d.quests.lines = d.quests.lines or {}
+	d.quests.lines.tutorial = nil
+	g.world.datastore:set(t.E2E.STORE, t.E2E.KEY_PREFIX .. tostring(uid), rec)
+	return g:join({ userId = uid })
+end
+
+-- The player scrolls the list that holds `inst` until it is in view (like a finger drag). Returns true if a
+-- ScrollingFrame ancestor was scrolled.
+function L.scrollIntoView(g, p, inst)
+	local a = inst.Parent
+	while a and not a:IsA("ScrollingFrame") do
+		a = a.Parent
+	end
+	if a == nil then
+		return false
+	end
+	local V2 = g.world.envBase.Vector2
+	local offset = inst.AbsolutePosition.Y - a.AbsolutePosition.Y + a.CanvasPosition.Y
+	g:inClient(p, function()
+		a.CanvasPosition = V2.new(a.CanvasPosition.X, math.max(0, offset - 8))
+	end)
+	g.world:advance(0.3, 0.1)
+	return true
+end
+
 -- optional CPU profile of the helpers (L.PROFILE = true before use; L.profileReport() prints it)
 L.prof = {}
 function L.enableProfile(extra)

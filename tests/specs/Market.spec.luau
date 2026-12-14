@@ -693,6 +693,33 @@ return function(T: TestKit.T)
 			T.expect(Herd.getCow(game.state, "oh1")).toBeNil()
 		end)
 
+		T.it("a time skip (clock frozen) does not sell without staff, but staff still sell during it", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			addCow(game.state, game.sim.config, game.now, { id = "ff1" })
+			game:advance(2, 1)
+			game:fastForward(600)
+			T.expect(Herd.getCow(game.state, "ff1")).never.toBeNil()
+
+			local sim = autoSellSim()
+			local now = T0 + 1800
+			local state = sim:createState(now, 12)
+			addCow(state, sim.config, now, { id = "ff2" })
+			sim:step(state, 1, now + 1)
+			sim:fastForward(state, 30, now + 1)
+			T.expect(Herd.getCow(state, "ff2")).toBeNil()
+		end)
+
+		T.it("init drops an unreadable step clock and clamps a future one", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			local ctx = plainCtx(game)
+			game.state.market.clock = 0 / 0
+			Market.init(game.state, ctx)
+			T.expect(game.state.market.clock).toBeNil()
+			game.state.market.clock = game.now + 1e9
+			Market.init(game.state, ctx)
+			T.expect(game.state.market.clock).toBe(game.now)
+		end)
+
 		T.it("hold-for-event waits for a festival that starts soon", function()
 			local config = Helpers.newGame().sim.config
 			-- 5 minutes before the hour: festival starts within HOLD_WINDOW

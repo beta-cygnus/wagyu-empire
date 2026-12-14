@@ -11,7 +11,8 @@ Failed commands never mutate. Error codes are the shared `Errors` strings.
 
 Cuts (12, `share` sums to 1, Σ share×priceMult ≈ 1.01): `tenderloin` `ribeye` `sirloin` `zabuton` `short_rib`
 `tongue` `flank` `brisket` `chuck` `round` `shank` `trim`. Agingable: `ribeye` `sirloin` `short_rib`.
-Cut entry: `{ id, name, share, priceMult, demand, agingable, order, icon, desc }`; module also exports
+Cut entry: `{ id, name, share, priceMult, demand, agingable, order, icon, desc }` (icons, cuts and buyers: one
+code point, Unicode <= 10, emoji presentation, unique per list; spec-checked since round D); module also exports
 `TOTAL_SHARE`, `WEIGHTED_PRICE`.
 
 Buyers (14) — entry `{ id, name, kind, tier, unlock: Requirement?, prefers: {cutId}, minQuality, maxQuality,
@@ -164,6 +165,7 @@ Processing.slots / speed / yieldMult / queueMax / queued / outputKg (state): num
 Processing.workFor(carcassKg, ctx?): number   Processing.yieldsFor(state, carcassKg, ctx?): ({[cutId]=kg}, totalKg)
 Processing.canSend(state, cowId): (boolean, errCode?)        -- for UI enable/disable
 Processing.quoteLot(state, cutId, quality, ctx): number      Processing.quoteRack(state, rack, ctx): number
+Processing.quoteCow(state, cow, ctx, perKg?): Quote?   -- round D (BH): butchery quote of a live animal, no rng
 Contracts.slots / rewardMult / refillSeconds (state): number  Contracts.streakMult(state, buyerId): number
 Contracts.payout(state, contract): (yen, rep)   Contracts.bestQuality(state): number (0..5, from run stats)
 Contracts.pedigreeMult(contract): number   -- kg-weighted pedigree delivered so far (1 before any delivery)
@@ -216,7 +218,12 @@ derived.inventory  = { capacityKg, totalKg, lotsKg, racksKg, freeKg, fill (0..1)
                        agingUnlocked, rackCount, racksInUse, rackMaxKg, racks = {[rackId]={valueMult, secondsLeft}} }
 derived.processing = { unlocked, slots, speed, yieldMult, queueMax, queued, working,
                        jobs = {[jobId]={secondsLeft, fraction, working}}, outputKg, blocked, autoActive,
-                       wholesale = {[lotKey]=yen for the whole lot}, wholesaleTotal, aged = {[rackId]=yen} }
+                       wholesale = {[lotKey]=yen for the whole lot}, wholesaleTotal, aged = {[rackId]=yen},
+                       quotes = {[cowId]={value, kg, carcassKg, label, labelMin, labelMax, quality, pedigree,
+                                          seconds, canSend, reason?}} }
+                       -- quotes (round D): finisher/finished cows, id order, <= QUOTES_CAP 40, empty until
+                       -- sys.processing; value = Grading.estimate grade, current yield, wholesale x pedigree
+                       -- (Send's reveal value differs only by the reveal roll). Compare derived.market.quotes.
 derived.contracts  = { unlocked, slots, activeCount, boardSize, refillIn, rewardMult, autoActive, bestQuality,
                        offers = {[id]={payout, rep, canFill, streakMult}},
                        active = {[id]={payout, rep, progress, deliverableKg, secondsLeft}},

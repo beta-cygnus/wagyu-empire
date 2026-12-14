@@ -5,8 +5,10 @@
 --   cycleSeconds : reference growth time calf -> finished on the reference ration (growth 1.0), genes.growth 50,
 --                  no modifiers and neutral welfare. Attentive play (stress ~18, health ~92) runs at ~0.92 of
 --                  that speed, which lands on GAME_FRAME §9: 1★ 3 min, 2★ 5, 3★ 8, 4★ 12, 5★ 15.
---   calfPrice    : market price of a calf of this rarity with breed priceMult 1 and genes score 50
---                  (≈ 25-35 % of the reference sale value 3k / 15k / 100k / 700k / 6M).
+--   calfPrice    : market price of a calf of this rarity with breed priceMult 1 and genes score 50.
+--                  Round D (balance lane BH): tuned so auction value / calf price RISES with rarity
+--                  (≈ 2.6 / 3.1 / 3.3 / 3.4 / 3.5 for a well-raised animal, tools/balance/probe_value.luau),
+--                  i.e. the calf is ≈ 28-38 % of the sale value and better calves are the better investment.
 --   feedBudget   : the most expensive feed (base costPerKgMin) the auto-feeder will buy for this rarity.
 
 export type StarRow = {
@@ -22,11 +24,11 @@ export type LimitInfo = { title: string, hint: string, icon: string }
 local CattleTuning = {}
 
 CattleTuning.list = {
-	{ id = "star1", stars = 1, cycleSeconds = 165, calfPrice = 700, feedBudget = 1.0 },
-	{ id = "star2", stars = 2, cycleSeconds = 275, calfPrice = 4500, feedBudget = 3 },
-	{ id = "star3", stars = 3, cycleSeconds = 440, calfPrice = 30000, feedBudget = 10 },
-	{ id = "star4", stars = 4, cycleSeconds = 660, calfPrice = 210000, feedBudget = 40 },
-	{ id = "star5", stars = 5, cycleSeconds = 825, calfPrice = 1800000, feedBudget = 220 },
+	{ id = "star1", stars = 1, cycleSeconds = 165, calfPrice = 1000, feedBudget = 1.0 },
+	{ id = "star2", stars = 2, cycleSeconds = 275, calfPrice = 6500, feedBudget = 5 },
+	{ id = "star3", stars = 3, cycleSeconds = 440, calfPrice = 23000, feedBudget = 10 },
+	{ id = "star4", stars = 4, cycleSeconds = 660, calfPrice = 115000, feedBudget = 70 },
+	{ id = "star5", stars = 5, cycleSeconds = 825, calfPrice = 380000, feedBudget = 320 },
 } :: { StarRow }
 
 CattleTuning.byId = {} :: { [string]: StarRow }
@@ -100,6 +102,28 @@ CattleTuning.AUTO_FEED_RESERVE_MINUTES = 3 -- only pick a feed if the wallet cov
 CattleTuning.AUTO_FEED_INTERVAL = 5 -- seconds between auto-feed passes
 CattleTuning.POOR_FIT = 0.8 -- stageFit below this is reported as "feed_stage"
 
+-- Maintenance ration (round D) -----------------------------------------------------------------------
+-- A finished animal whose feed plan is NOT pinned by the player waits on this cheap ration instead of its
+-- stage feed: it is charged MAINTENANCE_FEED's price, keeps its condition (fat, weight and marbling do not
+-- change; stress, health and calm still do) and shows the limit code "maintenance". Pinning a feed
+-- (Herd.SetFeed with a cowId) holds it on that feed at full price to keep building marbling.
+CattleTuning.MAINTENANCE_FEED = "hay"
+
+-- Calf-offer projection (round D: derived.herd.offers) ----------------------------------------------
+-- Herd.projectOffer raises a copy of the calf on reference care (comfort held at REFERENCE_COMFORT before
+-- every PROJECTION_STEP seconds, the best unlocked stage feed within its budget, today's modifiers) until it
+-- finishes or PROJECTION_MAX_SECONDS pass. Results are cached per offer for PROJECTION_REFRESH seconds.
+CattleTuning.REFERENCE_COMFORT = 85 -- what ideal manual care keeps comfort at
+CattleTuning.PROJECTION_STEP = 10
+CattleTuning.PROJECTION_MAX_SECONDS = 3600
+CattleTuning.PROJECTION_REFRESH = 15
+
+-- Starter rescue (round D) ---------------------------------------------------------------------------
+-- The starter offer is free while the player owns at most RESCUE_MAX_ANIMALS animals (pens + Breeding's
+-- nursery), none of them sellable (finished and not locked), and wallet + refundable research yen is below
+-- the starter's price. With one slow pasture-fed animal and no yen the player still gets a second calf.
+CattleTuning.RESCUE_MAX_ANIMALS = 1
+
 -- Care automation ----------------------------------------------------------------------------------
 CattleTuning.AUTO_CARE_GRACE = 8 -- automated care waits this long after an action is ready (room for the player)
 CattleTuning.MIN_COOLDOWN_MULT = 0.2
@@ -132,13 +156,14 @@ CattleTuning.CAP_NEAR = 0.95 -- marbling >= 95 % of the genetic cap => "genes"
 CattleTuning.LIMITS = {
 	locked = { icon = "🔒", title = "Busy", hint = "This animal is away or reserved right now." },
 	hungry = { icon = "🍂", title = "On pasture", hint = "Out of money for its feed plan, so it is grazing. Earn some yen to resume." },
-	health = { icon = "🩺", title = "Poor health", hint = "Lower its stress and give it fresh bedding or a check-up." },
+	health = { icon = "💊", title = "Poor health", hint = "Lower its stress and give it fresh bedding or a check-up." },
 	stress = { icon = "😣", title = "Stressed", hint = "Brush, massage or play music. Stress slows growth and marbling." },
 	feed_stage = { icon = "🥣", title = "Wrong feed for its age", hint = "This feed suits a different stage. Switch the feed plan." },
 	comfort = { icon = "🤲", title = "Wants attention", hint = "A little care keeps stress away." },
 	feed_quality = { icon = "🌾", title = "Plain feed", hint = "A richer finishing ration would build more marbling." },
 	genes = { icon = "🧬", title = "At its genetic limit", hint = "Marbling is near what its genes allow. Better bloodlines go further." },
-	ready = { icon = "✅", title = "Ready", hint = "Finished! Send it to auction or keep it a little longer for a touch more marbling." },
+	ready = { icon = "✅", title = "Ready", hint = "Finished! Send it to auction, or keep it on its feed a little longer for a touch more marbling." },
+	maintenance = { icon = "💤", title = "Ready, resting on hay", hint = "Finished and waiting on a cheap maintenance ration that keeps its condition. Sell it, or pick a finishing feed to keep building marbling." },
 	none = { icon = "👍", title = "Doing well", hint = "Nothing is holding this animal back." },
 } :: { [string]: LimitInfo }
 

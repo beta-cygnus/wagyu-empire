@@ -44,6 +44,36 @@ if mode == "min" then
 	end
 	print("byKind:")
 	for k, v in run.rewards.byKind do print("  " .. k .. " " .. y(v)) end
+elseif mode == "off" then
+	print("| elapsed | played | yen | earned | organic | herd | stars | facLv | staff | best | waiting |")
+	for _, s in run.series do
+		print(string.format("| %s | %s | %s | %s | %s | %d/%d | %s | %d | %d | %s | %s |", ts(s.t), ts(s.played), y(s.yen), y(s.earnedLife), y(org(s)),
+			s.herd, s.cap, table.concat(s.stars, ","), s.facLevels, s.staffTotal, s.best, tostring(s.waiting)))
+	end
+	for _, o in run.offline do
+		print(string.format("offline at %s away=%ds simulated=%ds yen=%s earned=%s capped=%s", ts(o.t), o.away, o.simulated, y(o.yen), y(o.earned), tostring(o.capped)))
+	end
+	print("rejected:")
+	for k, v in run.rejectedBy do print("  " .. k .. " " .. v) end
+elseif mode == "buy" then
+	local count = {}
+	for _, p in run.purchases.list do
+		count[p.id] = (count[p.id] or 0) + 1
+		if p.id == "skip_2h" or p.id == "skip_30m" or p.id == "starter_pack" then
+			-- series row just before and just after this purchase (by played time)
+			local before, after = nil, nil
+			for _, s in run.series do
+				if s.played < p.played then before = s elseif after == nil and s.played >= p.played and s.t > (before and before.t or 0) then after = s end
+			end
+			if before and after then
+				print(string.format("%s at %s: yen %s -> %s, organic %s -> %s (+%s), feed +%s, herd %d -> %d, sold +%d proc +%d",
+					p.id, ts(p.played), y(before.yen), y(after.yen), y(org(before)), y(org(after)), y(org(after) - org(before)),
+					y(after.feed - before.feed), before.herd, after.herd, after.sold - before.sold, after.processed - before.processed))
+			end
+		end
+	end
+	for id, n in count do print("  bought " .. id .. " x" .. n) end
+	print("robux " .. run.purchases.robux)
 elseif mode == "firsts" then
 	for _, k in run.firstOrder do
 		local f = run.firsts[k]

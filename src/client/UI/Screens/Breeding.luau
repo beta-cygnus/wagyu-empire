@@ -515,7 +515,7 @@ function Screen.build(app: any): any
 			parent = actions,
 			layoutOrder = 2,
 			text = "Discard",
-			icon = "🗑",
+			icon = "❌",
 			variant = "danger",
 			sizeName = "sm",
 			hold = 1.0,
@@ -525,7 +525,7 @@ function Screen.build(app: any): any
 					errors = { NotFound = "That straw lot is already gone." },
 				})
 				if ok then
-					app.Toasts.show("🗑 Straw lot discarded.", "info")
+					app.Toasts.show("❌ Straw lot discarded.", "info")
 				end
 			end,
 		})
@@ -902,7 +902,7 @@ function Screen.build(app: any): any
 		pvOdds.setText(table.concat({
 			`✨ Mutation chance {pct}%: one random trait below 100 gains +{p.mutationMin} to +{p.mutationMax}.`,
 			`♀ {female}% heifer · ♂ {100 - female}% bull`,
-			`⏱ Gestation {Format.duration(math.ceil(eta))}{if math.abs(speed - 1) > 1e-6 then string.format(" (speed ×%.2f)", speed) else ""}`,
+			`⏳ Gestation {Format.duration(math.ceil(eta))}{if math.abs(speed - 1) > 1e-6 then string.format(" (speed ×%.2f)", speed) else ""}`,
 			`🧬 Gene bonus +{string.format("%.2f", opts.bonus)} narrows the spread and lifts the average.`,
 			`Slots in use: {used}/{slots}`,
 		}, "\n"))

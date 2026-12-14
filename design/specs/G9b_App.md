@@ -727,7 +727,7 @@ return Screen
 | Element | HintId | Shows | Data | Tap |
 |---|---|---|---|---|
 | Yen chip | `Hud.Yen` | balance (ticks to the new value in 0.6 s), `+¥…/min`, floating deltas | `state.wallet.yen`, `Wallet.incomePerMin(state)` | opens `Store` when that screen exists and is unlocked |
-| Reputation chip | `Hud.Reputation` | caption `Reputation` above the tier icon + name, progress bar to the next tier (round C: the bare tier name "Unknown" read like a missing value) | `Reputation.tier`, `Reputation.points`, `Config.ReputationTiers` | bubble "2,340 / 10,000 to National" |
+| Reputation chip | `Hud.Reputation` | caption `Reputation` above the tier icon + name, progress bar to the next tier (round C: the bare tier name "Unknown" read like a missing value). Name and icon come only from `Config.ReputationTiers.list` through `AppLogic.repView` (round D: the client copy is gone; the chip hides if the list is missing) | `Reputation.tier`, `Reputation.points`, `Config.ReputationTiers` | bubble "2,340 / 10,000 to National" |
 | Legacy chip | `Hud.Legacy` | Legacy points; visible once `sys.prestige` is unlocked, or `prestige.count > 0`, or points > 0 | G6a accessor (§11) | opens `Prestige` |
 | Boost chips | `Hud.Boosts` (row), `Hud.Boost.<boostId>` (chip) | icon + `Format.duration(remaining)`, at most 3 chips then `+N` | `Config.BoostDefs.list`, `Boosts.remaining(state, id)` | bubble: name, desc, time left |
 | Side rail | `Hud.<ScreenId>` per button, `Hud.More` | icon, title, badge, `NEW` tag, highlight on the open screen | screen registry + `Hud.addButton` | `Screens.toggle(id)` / `onActivated` |
@@ -773,7 +773,7 @@ Rules:
 | `isVisible()` | current HUD visibility |
 | `reveal(buttonId)` | makes the button reachable: opens the More drawer when it lives there. `false` when no such unlocked button exists. `buttonId` is the screen id / `spec.id`. |
 | `anchor(name)` | the GuiObject of a HUD element (Fx targets, tutorial); nil while that element is hidden |
-| `pushTicker(text, opts?)` | shows a line on the ticker next, for `opts.seconds or 6` seconds, once. Queue cap 6. |
+| `pushTicker(text, opts?)` | shows a line on the ticker next, for `opts.seconds or 6` seconds, once. Queue cap 6. A push cuts a rotation line short after 0.3 s but queues behind a pushed line still on screen, so back-to-back Global shouts each stay their full time (round D, E4; `AppLogic.tickerPushDeadline`). |
 
 ### 7.2 `app.Hints` (tutorial targets)
 
@@ -833,7 +833,7 @@ Need another key? Ask through `design/requests`; until then an unknown key just 
 | Function | Normal | Reduced motion (`Fx.reducedMotion()`) | Low detail (`Device.lowDetail()`) |
 |---|---|---|---|
 | `confetti(opts?)` | 80 pieces (`gold = true`: 120 gold pieces) from `origin` (default top-centre), 2.2 s; sound `fx.confetti` | no pieces; a soft gold edge glow fades over 0.5 s | piece count × 0.4 |
-| `coinBurst(from, opts?)` | 10 coins (`opts.count`, max 24) arc from `from` to `opts.to` (default: the HUD yen chip) in 0.7 s; target pops; `coin.tick`; `opts.text` floats at the source | no flight; `opts.text` fades in place | at most 4 coins |
+| `coinBurst(from, opts?)` | 10 coins (`opts.count`, max 24) arc from `from` to `opts.to` (default: the HUD yen chip) in 0.7 s; target pops; `coin.tick`; `opts.text` floats at the source; default glyph `AppLogic.COIN_ICON` = 💰 (round D: was U+1FA99, Unicode 13) | no flight; `opts.text` fades in place | at most 4 coins |
 | `flash(opts?)` | full-screen colour (default washi white), opacity ≤ 0.6 → 0 in 0.35 s; at most 2 per second | skipped | as normal |
 | `floatText(text, at, opts?)` | rises 40 dp and fades in 1.0 s | fades in place | as normal |
 | `pop(target, opts?)` | scale 1 → 1.12 → 1 in 0.22 s (through a temporary UIScale) | skipped | as normal |
@@ -901,7 +901,7 @@ everything the player reads**; use `Lib/Format` directly only where no `app` is 
 | `compact(n)` | `Format.compact(n)` → `1.25M` | grouped whole number → `1,250,000` |
 | `signed(n)` | `Format.signed(n)` | sign + grouped whole number |
 | `number(n)`, `duration(s)`, `percent(x, d?)`, `kg(n)` | pass-through to `Lib/Format` | pass-through |
-| `safeText(s)` (round C) | `AppLogic.safeText`: drops U+FE0E/FE0F, tag characters, Emoji 14+ pictographs and every ZWJ-joined component after the first, so the real engine draws no missing-glyph box. Toasts, window titles, rail labels, ticker, quest tracker and HUD chips apply it; use it for any config icon / title you print. | same |
+| `safeText(s)` (round C) | `AppLogic.safeText`: drops U+FE0E/FE0F, tag characters, Unicode 13+ pictographs (round D; Unicode 12 and older render) and every ZWJ-joined component after the first, so the real engine draws no missing-glyph box. Toasts, window titles, rail labels, ticker, quest tracker and HUD chips apply it; use it for any config icon / title you print. | same |
 
 Full-format strings are longer (up to 16 characters for ¥100 B): give yen labels room or `TextScaled`.
 

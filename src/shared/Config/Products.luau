@@ -68,10 +68,7 @@ Products.BOOST_IDS = {
 Products.RECEIPT_CAP = 200
 Products.PENDING_SKIP_CAP = 2592000 -- seconds (30 days)
 Products.SKIP_SLICE = 30 -- seconds simulated per fastForward call by the server pump
--- Flat "auto.sell" strength contributed while a purchased skip is playing out: finished animals go to auction
--- as they finish instead of eating feed for the rest of the skip (Market's auto-sell policy, keep flags,
--- locks and butchery claims still apply). 0 = off.
-Products.SKIP_AUTO_SELL = 1
+-- Finished animals are auctioned during a skip by Market's offline selling (ctx.offline, policy.offlineSell).
 -- Time-skip seconds purchasable per server day (prompts beyond it are refused with "Limit"; a receipt that
 -- arrives anyway is always granted). 14400 = two Two-Hour Leaps a day.
 Products.SKIP_DAILY_CAP = 14400

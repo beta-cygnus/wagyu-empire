@@ -20,6 +20,7 @@ local Wallet: any = require(Core:WaitForChild("Wallet"))
 local Screen: any = {
 	id = "CalfShop",
 	title = "Calf Market",
+	shortTitle = "Calves", -- rail label (G9b AppLogic.railLabel, <= 10 characters); same text as RAIL_SHORT
 	icon = "🐮",
 	order = 30,
 	slices = { "herd", "wallet", "derived", "unlocks" },
@@ -240,7 +241,7 @@ function Screen.build(app: any): any
 			row.genesKey = key
 			row.genes.setGenes(offer.genes, if breed then breed.ranges else nil, nil)
 		end
-		row.traitLabel.setText(if breed then `💪 {breed.strength}  ⚠ {breed.flaw}` else "")
+		row.traitLabel.setText(if breed then `💪 {breed.strength}  ❗ {breed.flaw}` else "")
 
 		-- price, affordability, capacity
 		local price = HerdSys.offerPrice(state, offer)
@@ -276,7 +277,7 @@ function Screen.build(app: any): any
 		rerollBtn.setSubText(Format.yen(cost))
 		rerollBtn.setDisabled(not Wallet.canAfford(state, cost), `Need {Format.yen(math.max(0, cost - Wallet.balance(state)))} more for fresh offers.`)
 		note.Text = if count >= capacity
-			then "⚠ Pens full — sell or add pens before buying"
+			then "❗ Pens full — sell or add pens before buying"
 			elseif dh.starterFree then "🌱 The starter calf is free while your pens are empty"
 			else "Every calf shows its exact genes before you buy"
 

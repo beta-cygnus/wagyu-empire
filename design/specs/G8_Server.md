@@ -49,6 +49,8 @@ export type MonetizationState = {
 	robuxSpent: number,
 	pendingSkip: number,
 	skipTotal: number,
+	skipDay: number,
+	skipToday: number,
 	income: { ref: number, best: number, last: number, win: { number }, pos: number, fill: number, tracked: number, v: number },
 	vipDay: number,
 	vipBase: number,
@@ -68,6 +70,7 @@ export type MonetizationState = {
 | `robuxSpent` | Robux spent on developer products (from receipts) | integer ≥ 0 | 0 | kept |
 | `pendingSkip` | purchased fast-forward not yet simulated, seconds | 0 … 2 592 000 (`PENDING_SKIP_CAP`) | 0 | kept |
 | `skipTotal` | size of the skip batch being run, seconds (progress denominator) | 0 … 2 592 000; 0 whenever `pendingSkip == 0` | 0 | kept |
+| `skipDay` / `skipToday` | server day index and skip seconds bought that day (`SKIP_DAILY_CAP`, round D) | integer ≥ 0 / ≥ 0; unreadable → today / cap (fails closed); absent on old saves → 0 / 0 | 0 / 0 | kept |
 | `income.ref` | yen / min — 30-minute windowed average of sales income, online steps only (§5.2) | ≥ 0 | 0 | **reset to 0** |
 | `income.best` | yen / min — highest `ref` of this run (display only, sizes nothing) | ≥ 0 | 0 | **reset to 0** |
 | `income.last` | whole yen — organic (sales) lifetime earnings seen by the last step | ≥ 0 | current organic value | kept |
@@ -158,6 +161,7 @@ Products.BOOST_IDS = { growth = "growth", marbling = "marbling", sell = "sell", 
 Products.RECEIPT_CAP = 200
 Products.PENDING_SKIP_CAP = 2592000        -- s (30 days)
 Products.SKIP_SLICE = 30                   -- s simulated per fastForward call
+Products.SKIP_DAILY_CAP = 14400            -- skip seconds purchasable per server day (prompt refused with Limit beyond it; receipts always granted) (round D)
 Products.INCOME_WINDOW_BUCKETS = 6         -- income window: 6 x 300 s of online play (§5.2)
 Products.INCOME_BUCKET_SECONDS = 300
 Products.INCOME_MIN_MINUTES = 20           -- minimum divisor: a lump sale sizes at most 1/20 of itself per minute
@@ -269,7 +273,7 @@ Error codes G8 returns (all from `Core/Errors`): `RateLimited NotReady BadArgs U
 | Args | `{ productId: string, purchaseId: string, robux: number?, minYen: number? }` — `purchaseId` 1–100 bytes; `robux` integer 0 … 10 000 000; `minYen` finite 0 … 1e15 (the quote the server showed, §4.3) |
 | Validation | 1. args table, `productId` string else `BadArgs` · 2. in `Products.byId` else `NotFound` · 3. `purchaseId`, `robux`, `minYen` shapes else `BadArgs` · 4. receipt already recorded → `(true, { duplicate = true, … })`, nothing changes · 5. every `effects.boosts[i].id` exists in `ctx.config.BoostDefs.byId` (skipped when that config is absent) else `Invalid` |
 | Idempotence | by `purchaseId`, through `receipts` |
-| Effects | record receipt (`receiptSeq += 1`, evict oldest above the cap); `products[id].count += 1`, `.last = floor(ctx.now)`; `robuxSpent += robux`; **yen**: `base = yenMinutes * yenPerMin(state)`, `yen = min(MAX_YEN_PER_GRANT, max(base, min(minYen or 0, QUOTE_MAX_FACTOR * base)))`, `Wallet.earn(state, yen, "iap:" .. id, ctx)`, `yenGranted += added`; **skip**: `pendingSkip += timeSkip` (clamped to the cap), `skipTotal` = new `pendingSkip` if it was 0 before, else `+= added`; **unlock**: `Unlocks.grant`; stats `products.purchased` +1, `robux.spent` + robux; emits `Monetization.ProductGranted`. `limit` is **not** checked here |
+| Effects | record receipt (`receiptSeq += 1`, evict oldest above the cap); `products[id].count += 1`, `.last = floor(ctx.now)`; `robuxSpent += robux`; **yen**: `base = yenMinutes * yenPerMin(state)`, `yen = min(MAX_YEN_PER_GRANT, max(base, min(minYen or 0, QUOTE_MAX_FACTOR * base)))`, `Wallet.earn(state, yen, "iap:" .. id, ctx)`, `yenGranted += added`; **skip**: `pendingSkip += timeSkip` (clamped to the cap), `skipTotal` = new `pendingSkip` if it was 0 before, else `+= added`; `skipToday += timeSkip` (reset to 0 when `skipDay` is not today); **unlock**: `Unlocks.grant`; stats `products.purchased` +1, `robux.spent` + robux; emits `Monetization.ProductGranted`. `limit` is **not** checked here |
 | Not done here | boosts: the pure system sits beside `Boosts` in the layer order, so it only *returns* them; `MonetizationService` applies each one with the serverCommand `Boosts.Grant` in the same resumption (no yield in between). The time skip is run by the pump (§5.9) |
 | Result | `{ duplicate: boolean, productId: string, count: number, yen: number, skipSeconds: number, boosts: { BoostGrant }, unlock: string? }` (for a duplicate: `yen = 0`, `skipSeconds = 0`, `boosts = {}`) |
 | Errors | `BadArgs`, `NotFound`, `Invalid`, `Forbidden` (kernel) |
@@ -319,8 +323,8 @@ export type StoreInfo = {
 	paidRandomRestricted: boolean,
 	yenPerMin: number,
 	passes: { [string]: { forSale: boolean, owned: boolean, price: number? } },
-	products: { [string]: { forSale: boolean, hidden: boolean, soldOut: boolean, count: number,
-	                        price: number?, yen: number? } },
+	products: { [string]: { forSale: boolean, hidden: boolean, soldOut: boolean, dailyCapped: boolean, count: number,
+	                        price: number?, yen: number? } },   -- dailyCapped: time skip over today's SKIP_DAILY_CAP (soldOut is then true too)
 }
 export type BoardInfo = { id: string, title: string, icon: string, format: "yen" | "number" }
 export type BoardEntry = { rank: number, userId: number, name: string, value: number, here: boolean }
@@ -496,7 +500,7 @@ A new key starts full. `capacity = 30`, `refillPerSecond = 12`. Sustained 12 com
 | 11 | PlayerRemoving | session is **closing** (commands → `NotReady`); final `sim:step` up to now; `sim:touch`; leaderboard submit; `PlotService.release`; `DataService.release(userId, state)`; session removed | |
 | 12 | BindToClose | Global `Shutdown`, then 11 for every session in parallel, waits ≤ 25 s; then `DataService.releaseAll(getState, 3)` as a safety net (playable sessions written with their live state, sessions still loading / preparing unlocked without a write) | |
 
-* Load failure kick texts by DataService code: `SessionLocked` (still open on another server, rejoin in about a minute) · `StoreUnavailable` (Roblox saving is down, try later) · `Corrupt` / `SchemaTooNew` (nothing was overwritten, contact support) · anything else (generic "please rejoin in a minute"); the code is appended in brackets.
+* Load failure kick texts by DataService code (and `SchemaTooNew` also when `sim:prepare` throws `Sim.ERR_SCHEMA_TOO_NEW`, round D; any other prepare throw is `PrepareFailed`): `SessionLocked` (still open on another server, rejoin in about a minute) · `StoreUnavailable` (Roblox saving is down, try later) · `Corrupt` / `SchemaTooNew` (nothing was overwritten, contact support) · anything else (generic "please rejoin in a minute"); the code is appended in brackets.
 * A player who leaves during 3–6 is released without a write. Events produced before `Ready` are not forwarded, except `Offline.Summary`.
 * Firing `Ready` again later requests a fresh `full` (resync), at most once per 5 s.
 * Clock: `GameService.now()` = `workspace:GetServerTimeNow()` rounded to milliseconds (unix seconds, monotonic within a server). It is the `now` of every sim call and the `serverNow` of every `State` message; the client's own `workspace:GetServerTimeNow()` is on the same timeline.
@@ -685,6 +689,8 @@ Monetization.yenPerMin(state, config: any): number                            --
 Monetization.quoteYen(state, productId: string, config: any): number          -- yenMinutes * yenPerMin; 0 without yenMinutes
 Monetization.canClaimVipDaily(state, now: number): boolean
 Monetization.pendingSkip(state): number
+Monetization.skipLeftToday(state, config: any, now: number): number          -- skip seconds still purchasable today (round D)
+Monetization.isSkipCapped(state, productId: string, config: any, now: number): boolean   -- this skip product would exceed today's allowance
 Monetization.hasReceipt(state, purchaseId: string): boolean
 Monetization.receiptKey(purchaseId: string): string     -- [%w_%-] kept, every other byte -> ":" .. two upper-case hex digits (injective, no "/")
 Monetization.organicEarned(state): number               -- sum of sales.{auction,cuts,retail,contracts}.yen, >= 0
@@ -811,6 +817,7 @@ state.derived.monetization = {
 	yenPerMin: number,        -- whole yen per minute behind every yenMinutes effect right now (>= Balance.REWARD_MIN_INCOME_PER_MIN)
 	vipDailyReady: boolean,   -- owns vip and today's gift is unclaimed (resets 00:00 UTC)
 	vipGiftYen: number,       -- exactly what Monetization.ClaimVipDaily pays now; 0 while not claimable (round B)
+	skipLeftToday: number,    -- time-skip seconds still purchasable today (Products.SKIP_DAILY_CAP; round D)
 }
 ```
 
@@ -864,7 +871,7 @@ Needed beyond the frames (also in `design/requests/G8_Server.md`); every item ha
 * Static text and layout from `app.Config.Products` (`categories`, `list`, `passes`: `name`, `desc`, `icon`, `perks` / `lines`).
 * On open and after `Monetization.PassGranted` / `Monetization.ProductGranted`: `Server.GetStore` (cache ≥ 30 s otherwise).
 * Pass card: owned (`state.monetization.passes[id] ~= nil`) → "Owned"; else `forSale` → Buy with `price` (omit the number while `nil`) → `Server.PromptPass`; else "Not for sale yet".
-* Product card: skip entirely when `hidden`; `soldOut` → "Purchased"; not `forSale` → "Not for sale yet"; Buy → `Server.PromptProduct`.
+* Product card: skip entirely when `hidden`; `dailyCapped` → "Daily limit reached - back tomorrow"; otherwise `soldOut` → "Purchased"; not `forSale` → "Not for sale yet"; Buy → `Server.PromptProduct`.
 * Yen cards show the exact amount: `Format.yen(effects.yenMinutes * state.derived.monetization.yenPerMin)` plus the line "{minutes} minutes of your income"; after the prompt call show "at least {quoteYen}".
 * Never open a prompt except from a tap on Buy; no countdowns, no "limited" labels. Map errors: `Locked` "Sell your first cow to open the store", `Limit` "Already owned", `Invalid` "Not for sale yet", `Forbidden` "Not available in your region", `Cooldown` "One moment…".
 * A cancelled Roblox prompt produces no event: never block the UI waiting for a purchase.
@@ -887,3 +894,10 @@ Needed beyond the frames (also in `design/requests/G8_Server.md`); every item ha
 * Gold name / Founder tag: Player attributes `Vip`, `Founder` (or `state.monetization.passes.vip`, `state.unlocks["perm.founder"]` inside `PlotSummary`).
 * `A5Landed` → celebration at the plot of `userId`; `Praise` → hearts over the plot of `toUserId`.
 * Visitors arrive by server-side teleport (`Server.Visit`); world prompts ("Visit", "Praise" at a ranch gate) call the same commands.
+
+## Round D changes
+
+* Time skips (BH): finished animals are auctioned during a skip by Market's own offline selling (`ctx.offline`, `policy.offlineSell`, G3 round D); Monetization contributes no skip modifier, so the player's opt-out holds. Products skip cards disclose it ("Finished animals are auctioned as they finish", "Feed and wages are paid as usual", "Up to 4 hours of leaps per day"). New `Products.SKIP_DAILY_CAP = 14400`: `Server.PromptProduct` returns `Limit` for a skip beyond today's allowance; `Server.GetStore` marks it `soldOut` + `dailyCapped`; `state.derived.monetization.skipLeftToday`. A projected net-yen preview before purchase is not provided (open issue).
+* GameService: a `sim:prepare` throw of `Sim.ERR_SCHEMA_TOO_NEW` kicks with the SchemaTooNew text (save untouched, released without a write).
+* Main: `DataService.init()` is still called without `maxDataVersion` until DataService refuses only versions `Migrations.isTooNew` refuses (requested from G7); Sim.prepare's refusal plus a no-write release already protect newer saves.
+* LeaderboardService: town-board name truncation uses "..." (U+2026 is not verified on the engine font).

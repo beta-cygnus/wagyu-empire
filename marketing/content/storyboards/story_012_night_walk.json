@@ -12,7 +12,7 @@
   "captions": "line",
   "_note": "Captions-only glow-up as a quiet first-person night walk. Hard cut hour 1 -> hour 4, biggest change first (R2 F3). GAME_FRAME 9: 0 min two pens; 4 h herd 18-30, ~¥5M/min, retail, mostly automated; staff ~70%. Facility names are GAME_FRAME 12 ids (farm_shop shown as Steakhouse at higher levels).",
   "post": {
-    "caption": "Animated concept, not gameplay. Wagyu Empire: minute one, two pens. Hour four, a night walk through the whole empire. Made with code and AI tools.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: it starts with two pens. A night walk through the ranch it became. Made with code and AI tools.",
     "hashtags": [
       "#wagyuempire",
       "#roblox",
@@ -37,7 +37,7 @@
           "id": "calf",
           "type": "cow",
           "coat": "black",
-          "size": 0.5,
+          "size": 0.7,
           "stars": 1,
           "action": "graze",
           "at": [
@@ -59,7 +59,7 @@
           "heading": 60
         }
       ],
-      "narration": "Minute one. Two pens. One calf.",
+      "narration": "The start: two pens, one calf.",
       "overlay": [
         {
           "kind": "bigText",
@@ -80,7 +80,7 @@
     {
       "dur": 3.2,
       "scene": "ranch_big",
-      "time": "night",
+      "time": "sunset",
       "camera": {
         "move": "crane_up",
         "intensity": 0.8
@@ -138,13 +138,52 @@
             -2
           ],
           "heading": 200
+        },
+        {
+          "id": "c5",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 3,
+          "action": "graze",
+          "at": [
+            0,
+            -3
+          ],
+          "heading": 90
+        },
+        {
+          "id": "c6",
+          "type": "cow",
+          "coat": "brown",
+          "size": 1,
+          "stars": 3,
+          "action": "idle",
+          "at": [
+            -8,
+            -1
+          ],
+          "heading": 60
+        },
+        {
+          "id": "c7",
+          "type": "cow",
+          "coat": "red",
+          "size": 1,
+          "stars": 4,
+          "action": "graze",
+          "at": [
+            8,
+            -4
+          ],
+          "heading": 250
         }
       ],
-      "narration": "Hour four.",
+      "narration": "Same ranch, much later.",
       "overlay": [
         {
           "kind": "bigText",
-          "text": "HOUR 4",
+          "text": "SAME RANCH, LATER",
           "at": "top",
           "start": 0.1
         },
@@ -340,7 +379,7 @@
           ]
         }
       ],
-      "narration": "The butchery fills crates of cuts all night.",
+      "narration": "The butchery keeps filling crates of cuts.",
       "overlay": [
         {
           "kind": "bigText",
@@ -384,17 +423,18 @@
             2,
             0
           ],
-          "heading": -150
+          "heading": -20
         },
         {
           "id": "crowd",
           "type": "crowd",
-          "count": 25,
+          "count": 8,
           "action": "idle",
           "at": [
-            -3,
-            3
-          ]
+            -6,
+            -5
+          ],
+          "heading": 20
         }
       ],
       "narration": "And in town, the ranch's own steakhouse.",
@@ -415,6 +455,12 @@
       "overlay": [
         {
           "kind": "badge",
+          "text": "FARM SHOP, NOW A STEAKHOUSE",
+          "at": "top",
+          "start": 0.6
+        },
+        {
+          "kind": "badge",
           "text": "Animated concept, not gameplay",
           "at": "bottom",
           "start": 0,
@@ -428,35 +474,31 @@
       "time": "night",
       "camera": {
         "move": "push_in",
-        "target": "me",
+        "target": "star",
         "intensity": 0.6
       },
       "actors": [
         {
-          "id": "me",
-          "type": "rancher",
-          "outfit": "vermilion",
-          "hat": "straw",
-          "action": "idle",
+          "id": "star",
+          "type": "cow",
+          "coat": "gold",
+          "size": 1.2,
+          "stars": 5,
+          "action": "moo",
           "at": [
             0,
-            2
+            0
           ],
-          "heading": 180
+          "heading": 60
         }
       ],
-      "narration": "About five million yen a minute.",
+      "narration": "And the best cow on the ranch: five stars.",
       "overlay": [
         {
-          "kind": "counter",
-          "prefix": "¥",
-          "from": 2000,
-          "to": 5000000,
-          "compact": true,
-          "label": "per minute",
-          "at": "center",
-          "start": 0.3,
-          "dur": 2.2
+          "kind": "badge",
+          "text": "5 STARS",
+          "at": "top",
+          "start": 0.5
         },
         {
           "kind": "badge",
@@ -468,16 +510,16 @@
       ],
       "fx": [
         {
-          "kind": "coins",
-          "at": "me",
-          "start": 0.5,
-          "dur": 2
+          "kind": "sparkles",
+          "at": "star",
+          "start": 0.4,
+          "dur": 2.4
         }
       ],
       "sfx": [
         {
-          "name": "coin",
-          "at": 2.5
+          "name": "sparkle",
+          "at": 0.5
         }
       ]
     },
@@ -486,14 +528,14 @@
       "scene": "title_card",
       "time": "night",
       "actors": [],
-      "narration": "It all started with one calf.",
+      "narration": "All of it, from two pens.",
       "overlay": [
         {
           "kind": "cta",
           "text": "Wagyu Empire",
           "sub": "In development",
           "at": "top",
-          "start": 0.2
+          "start": 0
         },
         {
           "kind": "badge",
@@ -510,5 +552,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_reviewNote": "R6 review 2026-12-13: no minute/hour counts or yen figures until GAME_STATUS.md exists (RUNBOOK step 3.7), so Minute one / Hour four / 5M yen a minute are gone; offline progress is capped (Balance OFFLINE_CAP_BASE 2 h at 50 %), so no all night; 26 cows fits pens max 2+2x14 = 30 (Facilities.luau); Steakhouse = farm_shop level 5 (Facilities.luau levelNames); the after-shot is at sunset so the payoff reads; ending no longer repeats story_010 one calf line; crowd moved out of the foreground."
 }

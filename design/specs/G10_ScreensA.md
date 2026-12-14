@@ -2,7 +2,7 @@
 
 Files: `src/client/UI/Screens/{Herd,CowDetail,CalfShop,Breeding,Collection}.luau`. Client-only screen modules
 (TECH_FRAME §6.3, G9b §6). G10 owns no state slice, command, modifier, stat, unlock flag or game event.
-No pure modules, so no specs under `tests/specs`.
+No pure modules. Specs (round D): `tests/specs/HerdScreenPhone.spec.luau` (boots the game headlessly via tools/rbxmock E2EKit: phone filter row >= 44 px, filter picker filters, desktop gets the tab row back) and `tests/specs/ScreensAGlyphs.spec.luau` (engine-safe glyphs in all five files).
 
 ## 1. Screen modules
 
@@ -10,7 +10,7 @@ No pure modules, so no specs under `tests/specs`.
 |---|---|---|---|---|---|---|---|
 | `Herd` | Herd | 🐄 | 10 | main | — | herd wallet derived market unlocks runStats | count of finished, unlocked cows |
 | `CowDetail` | Animal (window title set to the cow's name) | 🐄 | 0 | overlay, `chrome = true`, `maxSize = 720×560` | — | herd wallet derived market unlocks runStats breeding | — |
-| `CalfShop` | Calf Market | 🐮 | 30 | main | — | herd wallet derived unlocks | dot while `derived.herd.starterFree` or the herd is empty with free pens |
+| `CalfShop` | Calf Market (rail: `shortTitle` "Calves") | 🐮 | 30 | main | — | herd wallet derived unlocks | dot while `derived.herd.starterFree` or the herd is empty with free pens |
 | `Breeding` | Breeding | 🧬 | 90 | main | `"sys.breeding"` (lockedText: build the Genetics Lab) | breeding herd wallet derived unlocks | nursery calf count |
 | `Collection` | Bloodlines | 📖 | 120 | main | — | collection derived unlocks | `derived.collection.claimable` |
 
@@ -79,6 +79,8 @@ Optional world hooks (G13b `WorldApi`, resolved lazily with `pcall` from `Client
 * **Herd** — toolbar (horizontally scrolling): pen capacity meter, Calf market (highlighted when the herd is empty),
   Care for all (disabled with `CARE_ALL_HINT` until the Barn), Sell finished (n), Best feed for all, feed ¥/min.
   Filter tabs All / Growing / Ready / Needs care (with counts) + sort dropdown (closest to finished, value, genes,
+  [round D: when the Filters row is narrower than 176 + 4 x 88 dp the tabs hide and a filter Dropdown `FilterPicker`
+  (same `Herd.Filter` hint, counts in its option texts) shares the row 50/50 with the sort field; the two stay in sync]
   stress, newest, name). Keyed card list: name (📌 when kept), breed · stars · sex, grade-colour accent, progress bar
   with % and ETA (or lock reason / "not growing"), stage pill, feed pill ("· auto" unless pinned; "On pasture" when
   `fallback`), 😣 stress 💗 health, limit icon + title, grade estimate pill + value, quick care (cooldown in the label),
@@ -131,7 +133,7 @@ breeding.start breeding.mutation collection.new quest.claim`.
 
 ## 9. Known limits
 
-* Visible text (Round C, real engine): no variation selectors (U+FE0F) or joiners; emoji are Unicode 11 or older (🧈 replaced by 🥓, ✓ by ✅, → by »). Still unverified on the real engine: ★ ☆ ♀ ♂ ≈ ≥ (also used by Kit Display) — confirm in the Studio client/tour screenshots.
+* Visible text (Round C, real engine): no variation selectors (U+FE0F) or joiners; emoji are Unicode 11 or older (🧈 replaced by 🥓, ✓ by ✅, → by »). Round D: text-presentation symbols replaced by emoji-presentation ones (⚠ -> ❗, ⏱ -> ⏳, ❄ -> 🍖 as in Theme.Traits, ⚖ -> 🐄, 🕰 -> 📅, ⚙ -> 🔧, 🗑 -> ❌) and empty stars ☆ by the Latin-1 middle dot (★★★··); enforced by `ScreensAGlyphs`. Still unverified on the real engine: ★ ♀ ♂ ≈ ≥ (WGL4 shapes, ★ is Theme.Glyph.star).
 
 * 3-D cow previews (`WorldApi.mountCowPreview`) are not used; cards use breed emoji + gene charts.
 * Herd quotes growers with `Market.quoteCow` on the client each update (≤ 5×/s, only growers; finishers use

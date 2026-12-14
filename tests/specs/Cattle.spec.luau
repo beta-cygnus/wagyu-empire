@@ -2,6 +2,7 @@
 local TestKit = require("../TestKit")
 local Helpers = require("../Helpers")
 local Cattle = require("../../src/shared/Core/Lib/Cattle")
+local KitMath = require("../../src/client/UI/Kit/KitMath")
 
 local GENES = { marbling = 60, growth = 50, frame = 50, temperament = 50, vitality = 50 }
 
@@ -164,6 +165,81 @@ return function(T: TestKit.T)
 			T.expect(cow.stage).toBe("finished")
 			T.expect(cow.marbling).toBeLessThanOrEqual(Cattle.marblingCap(cow, cfg) + 1e-9)
 			T.expect(cow.weight).toBeLessThanOrEqual(Cattle.targetWeight(cow, cfg) + 1e-6)
+		end)
+
+		T.it("keeps a finished animal's condition on the maintenance ration (round D)", function()
+			local cfg = config()
+			local cow = newCow(cfg)
+			local e = env(cfg, "imperial")
+			runToFinish(cow, e, cfg, 5, 5000)
+			T.expect(cow.stage).toBe("finished")
+			local fat, marbling, weight = cow.fat, cow.marbling, cow.weight
+			local rest = env(cfg, "hay")
+			rest.maintenance = true
+			for _ = 1, 30 do
+				Cattle.simulate(cow, 10, rest, cfg)
+			end
+			-- hay would pull fat down and the hold would add marbling: neither happens while resting
+			T.expect(cow.fat).toBe(fat)
+			T.expect(cow.marbling).toBe(marbling)
+			T.expect(cow.weight).toBe(weight)
+			cow.comfort, cow.stress, cow.health = 100, 5, 98 -- a calm, healthy animal: nothing else to report
+			T.expect(Cattle.limitingFactor(cow, rest, cfg)).toBe("maintenance")
+			T.expect(cfg.CattleTuning.LIMITS.maintenance).toBeTruthy()
+			-- back on a pinned finishing ration the hold builds marbling again
+			Cattle.simulate(cow, 60, e, cfg)
+			T.expect(cow.marbling).toBeGreaterThan(marbling)
+		end)
+
+		T.it("ships only icons the engine font draws (no variation selectors, joiners or Unicode 12+ emoji)", function()
+			local cfg = config()
+			local bad = {}
+			local function check(where: string, s: any)
+				if type(s) == "string" and not KitMath.glyphSafe(s) then
+					table.insert(bad, where .. ": " .. table.concat(KitMath.glyphIssues(s), ", "))
+				end
+			end
+			for _, feed in cfg.Feeds.list do
+				check("Feeds." .. feed.id .. ".icon", feed.icon)
+				check("Feeds." .. feed.id .. ".name", feed.name)
+				check("Feeds." .. feed.id .. ".bestFor", feed.bestFor)
+			end
+			for _, action in cfg.CareActions.list do
+				check("CareActions." .. action.id .. ".icon", action.icon)
+				check("CareActions." .. action.id .. ".desc", action.desc)
+			end
+			for code, info in cfg.CattleTuning.LIMITS do
+				check("LIMITS." .. code .. ".icon", info.icon)
+				check("LIMITS." .. code .. ".hint", info.hint)
+			end
+			for _, entry in cfg.Names.list do
+				check("Names." .. entry.id, entry.name)
+			end
+			check("CalfOffers.STARTER_FREE_TEXT", cfg.CalfOffers.STARTER_FREE_TEXT)
+			check("CattleTuning.CARE_ALL_HINT", cfg.CattleTuning.CARE_ALL_HINT)
+			T.expect(table.concat(bad, "; ")).toBe("")
+			-- one icon per concept: the health limit and the vet check-up share their icon
+			T.expect(cfg.CattleTuning.LIMITS.health.icon).toBe(cfg.CareActions.byId.checkup.icon)
+		end)
+
+		T.it("prices calves so a well-raised animal's value / calf price rises with rarity (round D)", function()
+			local cfg = config()
+			-- reference auction values of a well-raised animal (tools/balance/probe_value.luau, round C Market)
+			local reference = { 2376, 23261, 112178, 757049, 3679485 }
+			local lastRatio = 0
+			for stars = 1, 5 do
+				local row = cfg.CattleTuning.byStars[stars]
+				if stars > 1 then
+					T.expect(row.calfPrice).toBeGreaterThan(cfg.CattleTuning.byStars[stars - 1].calfPrice)
+				end
+				-- probe breeds' priceMult 1 / 1.2 / 1.5 / 1.9 / 2.6 at a genes score of about 50
+				local mult = ({ 1, 1.2, 1.5, 1.9, 2.6 })[stars]
+				local ratio = reference[stars] / (row.calfPrice * mult)
+				T.expect(ratio).toBeGreaterThan(lastRatio)
+				T.expect(ratio).toBeGreaterThan(2.2)
+				T.expect(ratio).toBeLessThan(4.5)
+				lastRatio = ratio
+			end
 		end)
 
 		T.it("gives diminishing returns for holding a finished animal", function()

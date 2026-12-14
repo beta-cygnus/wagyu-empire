@@ -56,7 +56,7 @@ local Theme = require(script.Parent.Parent.Theme)
 | `Theme.Elevation[0..3]` | drop-shadow `{ offset, transparency }`: 0 none, 1 `2/0.86`, 2 `4/0.80`, 3 `7/0.72` |
 | `Theme.Font` | `body Gotham` `medium GothamMedium` `bold GothamBold` `heavy GothamBlack` `display Merriweather` `mono RobotoMono` `hand PatrickHand` (all `Enum.Font`) |
 | `Theme.Text[style]` | `{ font, size, color, minSize }`: `micro 10` `caption 12` `body 14` `bodyStrong 14` `label 13` `button 15` `title 18` `heading 22 (serif)` `display 30 (serif)` `number 16` `numberLarge 26` `hero 44` `stamp 40` |
-| `Theme.Size` | `touch 44 buttonSm 44 buttonMd 48 buttonLg 56 icon 20 iconLg 28 row 64 rowCompact 52 tab 40 toggleW 52 toggleH 30 sliderTrack 6 sliderKnob 24 progress 10 badge 20 pill 24 modalWidth 420 tooltipMax 260 scrollBar 6` |
+| `Theme.Size` | `touch 44 buttonSm 46 buttonMd 48 buttonLg 56 icon 20 iconLg 28 row 64 rowCompact 52 tab 44 toggleW 52 toggleH 30 sliderTrack 6 sliderKnob 24 progress 10 badge 20 pill 24 modalWidth 420 tooltipMax 260 scrollBar 6` |
 | `Theme.Breakpoints` | `phoneMaxWidth 700`, `phoneMaxHeight 480`, `tabletMaxWidth 1100` (dp) |
 | `Theme.Motion` | seconds: `instant .06 fast .12 base .18 slow .30 slower .50 tick .60 stamp .42 hold 1.0 tooltipDelay .35 longPress .45`; `pressScale .95`, `hoverLift 2`; easings `easing Quint`, `easingSoft Sine`, `easingBounce Back` |
 | `Theme.Z` | `base 1 raised 5 popup 50 tooltip 80 modal 100` |
@@ -155,7 +155,7 @@ count rises.
 |---|---|---|
 | `text`, `icon`, `subText` | — | label, emoji, small second line (e.g. a price `¥1,200`) |
 | `variant` | `"primary"` | `primary secondary danger ghost gold indigo success` |
-| `sizeName` | `"md"` | `sm` 44 dp, `md` 48 dp, `lg` 56 dp tall (includes the 2–4 dp lip) |
+| `sizeName` | `"md"` | `sm` 46 dp, `md` 48 dp, `lg` 56 dp tall (includes the 2 / 3 / 4 dp lip; the tappable `Face` is ≥ 44 dp for every size) |
 | `onActivated` | — | `() -> ()`, may yield |
 | `autoBusy` | `true` | busy while `onActivated` runs (spinner after 0.15 s, double taps ignored) |
 | `disabled`, `disabledReason` | false | greyed; tap → shake + `ui.error` + tooltip with the reason; hover / long-press shows it too |
@@ -247,7 +247,7 @@ props: `icon ("🌾")`, `title`, `body`, `action ({ text, onActivated, variant?,
 **`Kit.Tabs(props)`** → `{ instance, setSelected(id, silent?), getSelected, setBadge(id, value), setItems(items), setDisabled(id, on, reason?), destroy }`
 props: `items ({ { id, text, icon?, badge?, hint?, disabled?, disabledReason? } })`, `selected` (default first),
 `onChanged ((id) -> ())`, `variant ("segmented" | "underline")`, `fill (true)`, `sound ("ui.tab")`. Selection
-indicator slides between tabs; height 46 / 44 dp.
+indicator slides between tabs; height 50 (segmented) / 48 (underline) dp; every tab button is ≥ 44 dp tall.
 ```lua
 local tabs = Kit.Tabs({ items = { { id = "all", text = "All" }, { id = "ready", text = "Ready", badge = 2 } },
 	onChanged = function(id) filter = id; refresh() end, parent = top })
@@ -271,7 +271,7 @@ Kit.Slider({ label = "Interface size", min = 0.8, max = 1.3, step = 0.05, value 
 **`Kit.Stepper(props)`** → `{ instance, setValue(v, silent?), getValue, setBounds(min, max), setDisabled(on, reason?), destroy }`
 props: `value`, `min (0)`, `max (100)`, `step (1)`, `format`, `onChanged`, `valueWidth (64)`, `minReason`,
 `maxReason`, `disabled`, `disabledReason`, `hint` (buttons get `<hint>.Minus` / `<hint>.Plus`). − / + are
-44 dp; press-and-hold repeats after 0.4 s, accelerating. Size `(152 + 8) × 44` dp.
+46 dp `sm` buttons (44 dp face); press-and-hold repeats after 0.4 s, accelerating. Size `(2 × 46 + valueWidth + 8) × 46` dp.
 
 **`Kit.Dropdown(props)`** → `{ instance, setOptions(options), setSelected(id, silent?), getSelected, open(), close(), isOpen(), setDisabled(on, reason?), destroy }`
 props: `options ({ { id, text, icon?, desc? } })`, `selected`, `placeholder ("Choose…")`, `onChanged ((id) -> ())`,
@@ -336,7 +336,8 @@ end
 **Tooltips.** `Kit.tooltip(target: GuiObject, text: string | () -> string?, opts?) -> { setText, destroy }` —
 hover (after 0.35 s), gamepad selection, touch long-press (0.45 s); opts `{ delay, prefer ("above"|"below"),
 tone ("ink"|"indigo"|"vermilion"), title }`. `Kit.showTooltip(target, text, opts?) -> hide()` shows one now
-(opts add `seconds` auto-hide). `Kit.hideTooltip()`. One tooltip at a time; max width 260 dp.
+(opts add `seconds` auto-hide). `Kit.hideTooltip()`. One tooltip at a time; max width 260 dp. The popup-layer
+frame `KitTooltip` has a fixed size equal to its `Bubble` (it never grows while shown); the arrow hangs over its edge.
 
 ## 10. Charts (Frames only)
 
@@ -409,7 +410,9 @@ extent(values) -> (min?, max?) plot(values, w, h, yMin, yMax) -> {{x, y}} segmen
 radarPoint(i, n, frac, radius, cx, cy) polygon(n, r, cx, cy) segments(value, count) -> (full, partial)
 stars(n, max?) deltaTone(d) -> "up"|"down"|"flat" reconcile(oldKeySet, newKeys) -> {order, add, keep, remove, duplicates}
 number(n) compact(n) yen(n) signed(n) percent(x, d?) duration(s) clock(s)
-glyphIssue(cp) -> reason? glyphIssues(s) -> {"U+XXXX reason"} glyphSafe(s) -> boolean safeGlyphs(s) -> string checkmark(size) -> {Segment, Segment}`.
+glyphIssue(cp) -> reason? glyphIssues(s) -> {"U+XXXX reason"} glyphSafe(s) -> boolean safeGlyphs(s) -> string checkmark(size) -> {Segment, Segment}
+TOUCH_MIN (44) BUTTON_LIP ({sm=2, md=3, lg=4}) buttonFaceHeight(height, lip) -> number
+tooltipPlace(tx, ty, tw, th, layerW, layerH, bubbleW, bubbleH, prefer?, gap?) -> { x, y, w, h, above, arrowX, arrowY }`.
 Glyph rules (Round C, real engine: an emoji newer than the engine font drew a box): risky = variation selectors,
 zero-width joiner / invisible format characters, keycap, skin-tone modifiers, tag and private-use code points,
 U+FFFD, emoji added in Unicode 12+ (e.g. all of U+1FA70..1FAFF), invalid UTF-8. `safeGlyphs` drops them (a ZWJ

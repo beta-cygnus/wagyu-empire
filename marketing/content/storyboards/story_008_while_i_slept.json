@@ -1,19 +1,19 @@
 {
   "_idNote": "id shortened from story_008_while_i_slept by content QA 2026-12-13: the director names its work folder <id>_<pid>_<ms>, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it).",
   "id": "story_008_slept",
-  "title": "Mei logged off. Her staff didn't.",
+  "title": "Mei logged off. Her ranch hand didn't.",
   "format": "story",
   "pillar": "rags_to_ranch",
-  "hook": "SHE LOGGED OFF",
-  "music": "none",
+  "hook": "Who feeds the cows at night?",
+  "music": "upbeat_festival",
   "voice": {
-    "name": "david",
-    "rate": 0.95
+    "name": "none",
+    "rate": 1
   },
   "captions": "word",
-  "_note": "Quiet, music-free cut (narration + sfx only) to vary the batch. True to GAME_FRAME: Bunkhouse unlocks staff; staff automate ~70% of care and feeding; offline progress with a base cap of 2 h that never feels punishing; Offline.Summary event on return. Deliberately does NOT mention the offline_plus pass. Hand care still grades best (pillar 2).",
+  "_note": "True to the config: the Bunkhouse grants sys.staff (Facilities); the Ranch Hand 'keeps every trough topped up... Automates feeding' (StaffRoles ranch_hand; brushing is the Groomer's job, and 'about 70 % as good as you' is a full trained groomer crew, not one hire); base offline cap 2 h (Balance.OFFLINE_CAP_BASE 7200) at 0.5 efficiency; the return screen is titled 'Welcome back' (UI/Screens/OfflineSummary). No offline sales without a Sales Agent (StaffRoles sales_agent auto.sell), so no earnings figure is shown. Deliberately does NOT mention the offline_plus pass. Hand care still grades best (GAME_FRAME pillar 2). R5 review 2026-12-13: voice set to none (STRATEGY C18) and music added so the cut has no dead air; 70 % automation and ¥46,000 offline earnings removed (untrue for one ranch hand); faces turned to camera (heading 0 faces the camera).",
   "post": {
-    "caption": "Animated concept, not gameplay. Wagyu Empire: Mei hires her first ranch hand, logs off, and comes back to a full summary. Made with code and AI tools.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: Mei hires her first ranch hand, logs off, and comes back two hours later. Made with code and AI tools.",
     "hashtags": [
       "#wagyuempire",
       "#roblox",
@@ -40,12 +40,12 @@
           "type": "rancher",
           "outfit": "green",
           "hat": "cap",
-          "action": "brush",
+          "action": "carry",
           "at": [
             0,
-            0
+            1
           ],
-          "heading": 90
+          "heading": 20
         },
         {
           "id": "c1",
@@ -53,12 +53,12 @@
           "coat": "black",
           "size": 1,
           "stars": 2,
-          "action": "happy",
+          "action": "eat",
           "at": [
-            1.5,
+            1.8,
             0
           ],
-          "heading": -90
+          "heading": -60
         },
         {
           "id": "c2",
@@ -68,8 +68,8 @@
           "stars": 2,
           "action": "sleep",
           "at": [
-            -4,
-            -2
+            -2.5,
+            -1
           ],
           "heading": 30
         }
@@ -78,10 +78,10 @@
       "overlay": [
         {
           "kind": "bigText",
-          "text": "SHE LOGGED OFF",
+          "text": "Who feeds the cows at night?",
           "at": "top",
           "start": 0,
-          "dur": 2.4
+          "dur": 2.8
         },
         {
           "kind": "badge",
@@ -99,13 +99,13 @@
       ]
     },
     {
-      "dur": 5.6,
+      "dur": 4,
       "scene": "ranch_big",
       "time": "day",
       "camera": {
-        "move": "crane_up",
+        "move": "push_in",
         "target": "sign",
-        "intensity": 0.5
+        "intensity": 0.3
       },
       "actors": [
         {
@@ -114,7 +114,7 @@
           "label": "Bunkhouse",
           "at": [
             0,
-            -3
+            2
           ]
         },
         {
@@ -124,8 +124,8 @@
           "hat": "straw",
           "action": "point",
           "at": [
-            -2,
-            0
+            -1.6,
+            3
           ],
           "heading": 30
         },
@@ -136,13 +136,13 @@
           "hat": "cap",
           "action": "wave",
           "at": [
-            2,
-            0
+            1.6,
+            3
           ],
-          "heading": -90
+          "heading": -30
         }
       ],
-      "narration": "Earlier that day she built a bunkhouse, and hired her first ranch hand.",
+      "narration": "Earlier, she built a bunkhouse and hired a ranch hand.",
       "overlay": [
         {
           "kind": "badge",
@@ -166,11 +166,12 @@
       ]
     },
     {
-      "dur": 3.4,
+      "dur": 3,
       "scene": "barn_interior",
       "time": "night",
       "camera": {
-        "move": "pan_left",
+        "move": "follow",
+        "target": "hand",
         "intensity": 0.3
       },
       "actors": [
@@ -182,11 +183,11 @@
           "action": "carry",
           "path": [
             [
-              4,
-              1
+              3,
+              1.5
             ],
             [
-              -3,
+              -1.5,
               1
             ]
           ]
@@ -202,19 +203,16 @@
             0,
             -1
           ],
-          "heading": 0
+          "heading": 20
         }
       ],
-      "narration": "Staff handle most of the feeding and brushing.",
+      "narration": "He keeps every trough filled.",
       "overlay": [
         {
-          "kind": "progress",
-          "label": "Care automated",
-          "from": 0,
-          "to": 0.7,
+          "kind": "badge",
+          "text": "FEEDING: AUTOMATED",
           "at": "top",
-          "start": 0.4,
-          "dur": 2.4
+          "start": 0.4
         },
         {
           "kind": "badge",
@@ -226,11 +224,13 @@
       ]
     },
     {
-      "dur": 3,
+      "dur": 2.8,
       "scene": "ranch_big",
       "time": "dawn",
       "camera": {
-        "move": "static"
+        "move": "push_in",
+        "target": "c1",
+        "intensity": 0.3
       },
       "actors": [
         {
@@ -241,10 +241,10 @@
           "stars": 2,
           "action": "idle",
           "at": [
-            -2,
-            0
+            -1,
+            1
           ],
-          "heading": 30
+          "heading": 20
         },
         {
           "id": "c2",
@@ -254,19 +254,19 @@
           "stars": 2,
           "action": "graze",
           "at": [
-            2,
-            -1
+            1.5,
+            0
           ],
-          "heading": 150
+          "heading": -40
         }
       ],
-      "narration": "Two hours later, she came back to this.",
+      "narration": "Two hours later, she came back.",
       "overlay": [
         {
           "kind": "bigText",
           "text": "2 HOURS LATER",
           "at": "top",
-          "start": 0.3
+          "start": 0.2
         },
         {
           "kind": "badge",
@@ -279,18 +279,18 @@
       "sfx": [
         {
           "name": "whoosh",
-          "at": 0.3
+          "at": 0.2
         }
       ]
     },
     {
-      "dur": 3.6,
+      "dur": 3.4,
       "scene": "ranch_big",
       "time": "dawn",
       "camera": {
         "move": "push_in",
         "target": "me",
-        "intensity": 0.6
+        "intensity": 0.5
       },
       "actors": [
         {
@@ -301,28 +301,31 @@
           "action": "cheer",
           "at": [
             0,
-            1
+            2
           ],
-          "heading": 180
+          "heading": 0
+        },
+        {
+          "id": "c1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.1,
+          "stars": 2,
+          "action": "happy",
+          "at": [
+            2,
+            0.5
+          ],
+          "heading": -40
         }
       ],
-      "narration": "Two cows finished, fed, and calm. Money waiting.",
+      "narration": "Both cows fed and finished. Ready to sell.",
       "overlay": [
         {
           "kind": "badge",
-          "text": "WHILE YOU WERE AWAY",
+          "text": "WELCOME BACK",
           "at": "top",
           "start": 0.2
-        },
-        {
-          "kind": "counter",
-          "prefix": "¥",
-          "from": 0,
-          "to": 46000,
-          "label": "offline earnings",
-          "at": "center",
-          "start": 0.8,
-          "dur": 1.8
         },
         {
           "kind": "badge",
@@ -334,21 +337,21 @@
       ],
       "fx": [
         {
-          "kind": "coins",
-          "at": "me",
+          "kind": "sparkles",
+          "at": "c1",
           "start": 0.8,
           "dur": 1.8
         }
       ],
       "sfx": [
         {
-          "name": "coin",
-          "at": 2.6
+          "name": "sparkle",
+          "at": 0.8
         }
       ]
     },
     {
-      "dur": 3.6,
+      "dur": 3.8,
       "scene": "barn_interior",
       "time": "day",
       "camera": {
@@ -419,7 +422,19 @@
       "dur": 3,
       "scene": "title_card",
       "time": "night",
-      "actors": [],
+      "actors": [
+        {
+          "id": "best",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.8,
+          "stars": 3,
+          "accessory": "bell",
+          "action": "sleep",
+          "at": "pedestal",
+          "heading": 20
+        }
+      ],
       "narration": "Play hard, or rest. Both count.",
       "overlay": [
         {

@@ -61,7 +61,6 @@
           "heading": 70
         }
       ],
-      "narration": "Perfect marbling. Still graded A2.",
       "overlay": [
         {
           "kind": "gradeStamp",
@@ -125,7 +124,7 @@
         {
           "kind": "counter",
           "from": 20,
-          "to": 85,
+          "to": 60,
           "label": "stress",
           "at": "top",
           "start": 0.2,
@@ -149,7 +148,7 @@
       ]
     },
     {
-      "dur": 4.6,
+      "dur": 3.2,
       "scene": "barn_interior",
       "time": "day",
       "camera": {
@@ -172,14 +171,15 @@
           "heading": 20
         }
       ],
-      "narration": "In the game, a stressed life lowers calm, and calm sets the colour score.",
+      "narration": "In the game, stress drags colour down.",
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "Colour 2",
           "at": "top",
           "start": 0.4,
-          "color": "grey"
+          "color": "green",
+          "dur": 2.75
         },
         {
           "kind": "badge",
@@ -236,7 +236,7 @@
       "overlay": [
         {
           "kind": "counter",
-          "from": 85,
+          "from": 60,
           "to": 10,
           "label": "stress",
           "at": "top",
@@ -297,11 +297,12 @@
       "narration": "Same breed, same feed, calmer life.",
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "Colour 5",
           "at": "top",
           "start": 0.3,
-          "color": "gold"
+          "color": "gold",
+          "dur": 2.25
         },
         {
           "kind": "badge",
@@ -428,5 +429,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_reviewNote": "R1 review 2026-12-13: hook narration removed (it duplicated the big hook text as a caption); stress peak 85 -> 60 (by Grades.COLOR and CattleTuning welfare, stress 85 gives colour 1 = A1, not A2); colour claim corrected (colour = health 0.55 + calm 0.45 - stress 0.3, so health counts too); barn shot shortened from 5 s; colour cards as big top text in grade colours."
 }

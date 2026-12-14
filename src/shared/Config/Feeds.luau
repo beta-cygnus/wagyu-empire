@@ -11,7 +11,9 @@
 --                needs no flag. A nil requirement means "granted at the start of every run".
 --
 -- Tuning: a well-raised animal of each rarity eats feed worth ~20-30 % of its reference sale value
--- (GAME_FRAME §9): 1★ grain, 2★ barley, 3★ soy & maize, 4★ elite, 5★ imperial.
+-- (GAME_FRAME §9): 1★ grain, 2★ barley, 3★ soy & maize, 4★ elite, 5★ imperial. Round D raised the
+-- finishing rations (barley 2.4 -> 4.2, soy & maize 8 -> 9.5, elite 35 -> 65, imperial 200 -> 300) because the
+-- probe measured only 11-18 % for 2★-5★; finished animals no longer eat them while they wait (maintenance).
 
 export type StageFit = { calf: number, grower: number, finisher: number, finished: number }
 export type Requirement = { unlocks: { string }?, run: { [string]: number }?, life: { [string]: number }? }
@@ -97,7 +99,7 @@ Feeds.list = {
 		icon = "🌾",
 		desc = "Steam-rolled barley that builds clean white fat in the finishing months.",
 		order = 5,
-		costPerKgMin = 2.4,
+		costPerKgMin = 4.2,
 		growth = 1.0,
 		marbling = 1.25,
 		fatQuality = 70,
@@ -111,7 +113,7 @@ Feeds.list = {
 		icon = "🌽",
 		desc = "A rich blend milled on the ranch. Strong marbling for good bloodlines.",
 		order = 6,
-		costPerKgMin = 8,
+		costPerKgMin = 9.5,
 		growth = 1.08,
 		marbling = 1.45,
 		fatQuality = 80,
@@ -125,7 +127,7 @@ Feeds.list = {
 		icon = "⭐",
 		desc = "Hand-mixed grains, toasted soy and a secret pinch of kelp. Deep, fine marbling.",
 		order = 7,
-		costPerKgMin = 35,
+		costPerKgMin = 65,
 		growth = 1.12,
 		marbling = 1.65,
 		fatQuality = 90,
@@ -139,7 +141,7 @@ Feeds.list = {
 		icon = "👑",
 		desc = "The province's legendary finishing ration. Only worth it for the very best animals.",
 		order = 8,
-		costPerKgMin = 200,
+		costPerKgMin = 300,
 		growth = 1.15,
 		marbling = 1.85,
 		fatQuality = 98,

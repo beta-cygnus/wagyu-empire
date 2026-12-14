@@ -80,7 +80,7 @@ CareActions.list = {
 	{
 		id = "checkup",
 		name = "Vet Check-up",
-		icon = "🩺",
+		icon = "💊", -- same icon as the "Poor health" limit; the stethoscope (Unicode 12) may draw a box
 		desc = "The travelling vet looks the animal over. A big boost to health.",
 		order = 5,
 		cooldown = 120,

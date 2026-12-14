@@ -22,6 +22,8 @@
 --   Health          approaches Heq = 100 - 0.45 * stress * (1.3 - 0.6 vitality/100) at 1/90 s
 --                   (times cattle.healthRegen while rising).
 --   Fat / Calm      running averages toward feed.fatQuality / (100 - stress), time constants 0.2 / 0.3 cycle.
+--   Maintenance     env.maintenance on a finished animal (Herd: finished, feed plan not pinned): it keeps its
+--                   condition, so fat, weight and marbling do not change; comfort, stress, health, calm and age do.
 
 export type Genes = { marbling: number, growth: number, frame: number, temperament: number, vitality: number }
 export type Stage = "calf" | "grower" | "finisher" | "finished"
@@ -65,6 +67,7 @@ export type Env = {
 	comfortBonus: number, -- "cattle.comfort" (flat points)
 	crowd: number, -- crowding multiplier >= 1
 	feedCostMult: number, -- "feed.costMult"
+	maintenance: boolean?, -- finished animal waiting on the maintenance ration (condition held, no hold gains)
 }
 
 local Genetics = require("./Genetics")
@@ -444,9 +447,13 @@ function Cattle.simulate(cow: Cow, dt: number, env: Env, config: any): boolean
 	local calmTau = math.max(1, tun.CALM_TAU_FRACTION * cycle)
 	cow.calm = clamp((100 - cow.stress) + (cow.calm - (100 - cow.stress)) * math.exp(-dt / calmTau), 0, 100)
 
-	local fatTarget = clamp(num(env.feed and env.feed.fatQuality, 0), 0, 100)
-	local fatTau = math.max(1, tun.FAT_TAU_FRACTION * cycle)
-	cow.fat = clamp(fatTarget + (cow.fat - fatTarget) * math.exp(-dt / fatTau), 0, 100)
+	-- a finished animal on the maintenance ration keeps its condition (no fat drift, no hold gains)
+	local resting = cow.stage == "finished" and env.maintenance == true
+	if not resting then
+		local fatTarget = clamp(num(env.feed and env.feed.fatQuality, 0), 0, 100)
+		local fatTau = math.max(1, tun.FAT_TAU_FRACTION * cycle)
+		cow.fat = clamp(fatTarget + (cow.fat - fatTarget) * math.exp(-dt / fatTau), 0, 100)
+	end
 
 	-- growth and marbling ------------------------------------------------------------------------
 	local target = Cattle.targetWeight(cow, config)
@@ -493,7 +500,7 @@ function Cattle.simulate(cow: Cow, dt: number, env: Env, config: any): boolean
 		end
 	end
 
-	if cow.stage == "finished" and holdTime > 0 then
+	if cow.stage == "finished" and holdTime > 0 and not resting then
 		local sHold = math.max(0, sOf(cow, target) - r * tun.HOLD_GROWTH_RATE * holdTime)
 		cow.weight = target * (1 - sHold * sHold)
 		local rate = tun.MARBLING_K * tun.HOLD_MARBLING_RATE / cycle
@@ -521,7 +528,7 @@ function Cattle.etaSeconds(cow: Cow, env: Env, config: any): number
 end
 
 --- The single most important thing holding this animal back right now (code into CattleTuning.LIMITS):
---- locked | hungry | health | stress | feed_stage | comfort | feed_quality | genes | ready | none
+--- locked | hungry | health | stress | feed_stage | comfort | feed_quality | genes | maintenance | ready | none
 function Cattle.limitingFactor(cow: Cow, env: Env, config: any): string
 	local tun = config.CattleTuning
 	if cow.lock ~= nil then
@@ -545,6 +552,9 @@ function Cattle.limitingFactor(cow: Cow, env: Env, config: any): string
 	end
 	local cap = Cattle.marblingCap(cow, config)
 	if cow.stage == "finished" then
+		if env.maintenance == true then
+			return "maintenance"
+		end
 		if cow.marbling >= tun.CAP_NEAR * cap then
 			return "ready"
 		end

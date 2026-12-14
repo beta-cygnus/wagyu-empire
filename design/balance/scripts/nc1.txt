@@ -1,0 +1,72 @@
+﻿| min | yen | earned | rewards | organic | org/min | herd | stars 1-5 | facLv | tier | best | sold | proc | contracts | waiting |
+| 0 | 3.0k | 0 | 0 | 0 | 0 | 0/2 | 0,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 0 | 3.2k | 1.8k | 1.8k | 0 | 0 | 2/2 | 2,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 1 | 3.9k | 2.7k | 2.7k | 0 | 0 | 2/2 | 2,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 2 | 3.5k | 2.7k | 2.7k | 0 | 0 | 2/2 | 2,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 3 | 7.0k | 6.8k | 6.8k | 0 | 0 | 2/2 | 2,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 4 | 11.8k | 34.9k | 30.1k | 4.7k | 4.7k | 6/6 | 6,0,0,0,0 | 6 | 2 | C3 | 2 | 0 | 0 | nothing pays back in 0 min (best facility feed_mill 4 min) |
+| 5 | 10.6k | 34.9k | 30.1k | 4.7k | 0 | 6/6 | 6,0,0,0,0 | 6 | 2 | C3 | 2 | 0 | 0 | nothing pays back in 0 min (best facility feed_mill 4 min) |
+| 6 | 11.3k | 55.5k | 37.4k | 18.1k | 13.4k | 6/8 | 6,0,0,0,0 | 9 | 2 | C3 | 8 | 0 | 0 | nothing pays back in 0 min (best facility feed_mill 4 min) |
+| 7 | 8.4k | 55.5k | 37.4k | 18.1k | 0 | 8/8 | 8,0,0,0,0 | 9 | 2 | C3 | 8 | 0 | 0 | nothing pays back in 0 min (best facility pens 1 min) |
+| 8 | 10.1k | 59.7k | 37.4k | 22.3k | 4.2k | 7/8 | 7,0,0,0,0 | 9 | 2 | C3 | 10 | 0 | 0 | nothing pays back in 0 min (best facility feed_mill 3 min) |
+| 9 | 12.5k | 74.5k | 40.4k | 34.1k | 11.8k | 8/8 | 7,1,0,0,0 | 9 | 2 | C3 | 16 | 0 | 0 | nothing pays back in 0 min (best facility pens 1 min) |
+| 10 | 10.5k | 74.5k | 40.4k | 34.1k | 0 | 8/8 | 7,1,0,0,0 | 9 | 2 | C3 | 16 | 0 | 0 | nothing pays back in 0 min (best facility pens 0 min) |
+| 11 | 16.7k | 87.8k | 40.4k | 47.5k | 13.3k | 8/8 | 7,1,0,0,0 | 9 | 2 | C3 | 23 | 0 | 0 | nothing pays back in 0 min (best facility pens 0 min) |
+| 12 | 14.6k | 110.4k | 49.0k | 61.5k | 14.0k | 10/10 | 8,2,0,0,0 | 10 | 2 | C4 | 24 | 0 | 0 | nothing pays back in 0 min (best facility pens 1 min) |
+| 13 | 5.3k | 129.9k | 54.1k | 75.9k | 14.4k | 10/10 | 6,4,0,0,0 | 11 | 2 | C4 | 31 | 0 | 0 | nothing pays back in 0 min (best facility pens 0 min) |
+| 14 | 2.8k | 132.0k | 54.1k | 77.9k | 2.0k | 9/10 | 5,4,0,0,0 | 11 | 2 | C4 | 32 | 0 | 0 | nothing pays back in 0 min (best facility butchery 1 min) |
+| 15 | 25.4k | 192.3k | 73.1k | 119.2k | 41.3k | 12/12 | 10,2,0,0,0 | 14 | 2 | C4 | 39 | 0 | 0 | nothing pays back in 0 min (best facility butchery 1 min) |
+| 16 | 21.1k | 243.5k | 93.4k | 150.2k | 31.0k | 12/12 | 11,1,0,0,0 | 16 | 2 | C4 | 41 | 0 | 0 | nothing pays back in 0 min (best facility butchery 1 min) |
+
+progress:
+  0m01s unlock feed.hay (gap 1s) []
+  0m01s unlock feed.grain (gap 0s) []
+  0m01s unlock breed.mizuho_black (gap 0s) []
+  0m01s unlock breed.hillside_brown (gap 0s) []
+  0m01s unlock breed.riverbend_polled (gap 0s) []
+  0m02s unlock feed.calf_starter (gap 1s) []
+  3m22s grade C3 (gap 200s) []
+  3m22s unlock sys.facilities (gap 0s) []
+  3m25s facility pens L1 (gap 3s) []
+  3m31s facility barn L1 (gap 6s) []
+  3m34s facility pens L2 (gap 3s) [nothing pays back in 0 min (best facility pens 0 min)]
+  3m37s rep tier 2 (gap 3s) [nothing pays back in 0 min (best facility feed_mill 2 min)]
+  3m38s unlock breed.tsuru_belted (gap 1s) [nothing pays back in 0 min (best facility feed_mill 2 min)]
+  3m43s facility feed_mill L1 (gap 5s) []
+  3m43s unlock feed.barley (gap 0s) []
+  3m44s unlock breed.shirakawa_cream (gap 1s) []
+  3m52s facility barn L2 (gap 8s) []
+  3m55s facility feed_mill L2 (gap 3s) []
+  5m40s facility pens L3 (gap 105s) []
+  5m41s unlock breed.kasumi_red (gap 1s) []
+  5m43s facility ranch_house L1 (gap 2s) []
+  5m49s facility barn L3 (gap 6s) []
+  11m13s grade C4 (gap 324s) []
+  11m13s facility pens L4 (gap 0s) []
+  12m37s facility feed_mill L3 (gap 84s) []
+  14m31s facility ranch_house L2 (gap 114s) []
+  14m46s facility pens L5 (gap 15s) []
+  14m55s facility barn L4 (gap 9s) []
+  15m55s facility feed_mill L4 (gap 60s) []
+  15m58s unlock sys.processing (gap 3s) [nothing pays back in 0 min (best facility butchery 1 min)]
+  15m58s facility butchery L1 (gap 0s) [nothing pays back in 0 min (best facility butchery 1 min)]
+rewards top:
+  16m40s collection.own_6 22.8k ema=3.8k
+  16m40s collection.tier_2 22.8k ema=3.8k
+  16m43s quest:ranch.4 14.4k ema=3.8k
+  15m55s quest:quality.4 12.1k ema=3.2k
+  17m40s quest:butchery.2 11.1k ema=4.4k
+  17m40s quest:tut.sell_cuts 8.9k ema=4.4k
+  15m01s daily:playtime:play15 8.2k ema=2.7k
+  14m52s quest:builder.3 7.8k ema=2.6k
+  16m43s quest:butchery.1 7.7k ema=3.8k
+  16m37s quest:tut.first_process 7.5k ema=3.8k
+  3m52s daily:bonus 7.2k ema=28
+  16m01s quest:tut.butchery 6.6k ema=3.3k
+  14m49s quest:builder.2 6.4k ema=2.6k
+  3m49s daily:d_earn 6.0k ema=25
+  12m34s collection.tier_1 5.1k ema=1.7k
+byKind:
+  collection 54.4k
+  daily 31.6k
+  quest 109.4k

@@ -19,6 +19,7 @@ local Sim = require("../../src/shared/Core/Sim")
 local Reputation = require("../../src/shared/Core/Systems/Reputation")
 local Boosts = require("../../src/shared/Core/Systems/Boosts")
 local Daily = require("../../src/shared/Core/Systems/Daily")
+local Herd = require("../../src/shared/Core/Systems/Herd")
 
 local DAY = 86400
 
@@ -758,21 +759,43 @@ return function(T: TestKit.T)
 	end)
 
 	T.describe("RT2 time skips", function()
+		-- RTM round D speed-up: a day-long skip (17,280 sub-steps) dominated five tests that each built their
+		-- own ranch. Their setups are applied to ONE ranch (login claimed, VIP claimed, a small herd), which is
+		-- skipped once by a request of 1e9 s (capped to MAX_FAST_FORWARD = one day); each test asserts on a deep
+		-- copy of the result, so the assertions are unchanged.
+		local SKIP: any = nil
+		local function skippedRanch(): (any, any)
+			if SKIP == nil then
+				local g = Helpers.newGame({ seed = 21, yen = 1e12, unlockAll = true })
+				buyAllRegular(g)
+				local pre: any = {}
+				pre.claimed = (g:cmd("Daily.Claim", {}))
+				pre.granted = (g:cmd("Monetization.GrantPass", { passId = "vip" }, true))
+				pre.vip = (g:cmd("Monetization.ClaimVipDaily", {}))
+				g:advance(5, 1)
+				pre.quests = Util.deepCopy(g.state.quests.daily)
+				pre.playtime = Stats.get(g.state, "playtime")
+				local cow = anyCow(g, nil)
+				pre.cowId = if cow then cow.id else nil
+				pre.age0 = if cow then cow.age else nil
+				g:fastForward(1e9)
+				SKIP = { pre = pre, state = Util.deepCopy(g.state), sim = g.sim, now = g.now, mt = getmetatable(g) }
+			end
+			local copy = setmetatable({ sim = SKIP.sim, state = Util.deepCopy(SKIP.state), now = SKIP.now }, SKIP.mt)
+			return copy, SKIP.pre
+		end
+
 		T.it("a time skip does not open the daily login reward", function()
-			local g = Helpers.newGame({ seed = 21, yen = 1e6, unlockAll = true })
-			local ok = g:cmd("Daily.Claim", {})
-			T.expect(ok).toBe(true)
-			g:fastForward(DAY)
+			local g, pre = skippedRanch()
+			T.expect(pre.claimed).toBe(true)
 			local ok2, code = g:cmd("Daily.Claim", {})
 			T.expect(ok2).toBe(false)
 			T.expect(code).toBe("Cooldown")
 		end)
 
 		T.it("a time skip does not redraw or reset the daily quests", function()
-			local g = Helpers.newGame({ seed = 22, yen = 1e6, unlockAll = true })
-			g:advance(2, 1)
-			local before = Util.deepCopy(g.state.quests.daily)
-			g:fastForward(DAY)
+			local g, pre = skippedRanch()
+			local before = pre.quests
 			T.expect(g.state.quests.daily.day).toBe(before.day)
 			T.expect(g.state.quests.daily.rerolls).toBe(before.rerolls)
 			for key, slot in before.slots do
@@ -781,21 +804,17 @@ return function(T: TestKit.T)
 		end)
 
 		T.it("a time skip does not reopen the VIP daily gift", function()
-			local g = Helpers.newGame({ seed = 23, yen = 1e6, unlockAll = true })
-			T.expect((g:cmd("Monetization.GrantPass", { passId = "vip" }, true))).toBe(true)
-			T.expect((g:cmd("Monetization.ClaimVipDaily", {}))).toBe(true)
-			g:fastForward(DAY)
+			local g, pre = skippedRanch()
+			T.expect(pre.granted).toBe(true)
+			T.expect(pre.vip).toBe(true)
 			local ok, code = g:cmd("Monetization.ClaimVipDaily", {})
 			T.expect(ok).toBe(false)
 			T.expect(code).toBe("Cooldown")
 		end)
 
 		T.it("a time skip does not fill session playtime gifts or the playtime stat", function()
-			local g = Helpers.newGame({ seed = 24, yen = 1e6, unlockAll = true })
-			g:advance(5, 1)
-			local playtime = Stats.get(g.state, "playtime")
-			g:fastForward(DAY)
-			T.expect(Stats.get(g.state, "playtime")).toBe(playtime)
+			local g, pre = skippedRanch()
+			T.expect(Stats.get(g.state, "playtime")).toBe(pre.playtime)
 			local ok, code = g:cmd("Daily.ClaimPlaytime", { giftId = g.sim.config.DailyRewards.playtime.list[1].id })
 			T.expect(ok).toBe(false)
 			T.expect(code).toBe("NotReady")
@@ -820,13 +839,9 @@ return function(T: TestKit.T)
 		end)
 
 		T.it("a time skip is capped at MAX_FAST_FORWARD", function()
-			local g = Helpers.newGame({ seed = 27, yen = 1e12, unlockAll = true })
-			buyAllRegular(g)
-			g:advance(2, 1)
-			local cow = anyCow(g, nil)
-			local age0 = cow.age
-			g:fastForward(1e9)
-			T.expect(g.state.herd.cows[cow.id].age - age0).toBeLessThanOrEqual(DAY + 1e-6)
+			local g, pre = skippedRanch() -- the shared ranch was skipped by a request of 1e9 seconds
+			T.expect(pre.cowId).never.toBeNil()
+			T.expect(g.state.herd.cows[pre.cowId].age - pre.age0).toBeLessThanOrEqual(DAY + 1e-6)
 		end)
 
 		T.it("a time skip progresses manual-care cooldowns", function()
@@ -852,7 +867,19 @@ return function(T: TestKit.T)
 			for id, r in s.inventory.racks do
 				racks[id] = Util.deepCopy(r)
 			end
-			g:fastForward(DAY)
+			-- RTM round D speed-up: the same day-long skip in 30-minute slices (equal to one call, see "thirty
+			-- 60-second skips"), stopping as soon as every timer that was running has completed something.
+			local skipped = 0
+			while skipped < DAY do
+				g:fastForward(1800)
+				skipped += 1800
+				local r = queued == 0 or #s.research.queue < queued
+				local p = jobs == 0 or Util.count(s.processing.jobs) < jobs
+				local b = breeding == 0 or Util.count(s.breeding.jobs) < breeding
+				if r and p and b then
+					break
+				end
+			end
 			if queued > 0 then
 				T.expect(#s.research.queue).toBeLessThan(queued)
 			end
@@ -937,6 +964,10 @@ return function(T: TestKit.T)
 			end
 			T.expect(claimed).toBeGreaterThan(0)
 			local yenAfter = Stats.get(g.state, "yen.earned")
+			local walletAfter = g.state.wallet.yen
+			-- RTM round D: the test itself injects target * 10 + 1e7 into each slot's stats; when the seed draws a
+			-- daily that tracks yen.earned (d_earn), that injection is not a reward and is subtracted below.
+			local injectedEarned = 0
 			-- one step on a server whose clock is 10 s behind (previous day), then back to day D
 			g.sim:step(g.state, 1, dayStart - 5)
 			g.now += 2
@@ -950,6 +981,9 @@ return function(T: TestKit.T)
 				g.sim:mutate(g.state, g.now, function(state, _ctx)
 					for _, stat in def.stats do
 						Stats.inc(state, stat, slot.target * 10 + 1e7)
+						if stat == "yen.earned" then
+							injectedEarned += slot.target * 10 + 1e7
+						end
 					end
 				end)
 				g:advance(1, 1)
@@ -958,7 +992,9 @@ return function(T: TestKit.T)
 				end
 			end
 			T.expect(again).toBe(0)
-			T.expect(Stats.get(g.state, "yen.earned")).toBe(yenAfter)
+			-- no reward reached the wallet or the earnings by any other path either
+			T.expect(g.state.wallet.yen).toBe(walletAfter)
+			T.expect(Stats.get(g.state, "yen.earned") - injectedEarned).toBe(yenAfter)
 		end)
 
 		T.it("care done on a fast-clock server cannot lock that care action for days", function()
@@ -978,7 +1014,10 @@ return function(T: TestKit.T)
 				sim2:step(saved, 1, t + i)
 			end
 			local ok, code = sim2:command(saved, "Herd.Care", { cowId = cow.id, actionId = action.id }, t + math.ceil(cd), nil)
-			T.expect(code).toBeNil()
+			-- RTM round D: a successful command returns (true, resultTable), so only a refusal carries a code
+			if not ok then
+				T.fail("care action still locked after a full cooldown on the correct clock: " .. tostring(code))
+			end
 			T.expect(ok).toBe(true)
 		end)
 
@@ -1050,8 +1089,13 @@ return function(T: TestKit.T)
 			local sim2 = Sim.new({ strict = true })
 			sim2:prepare(saved, g.now + DAY)
 			local ok2, code = sim2:command(saved, "Monetization.ClaimVipDaily", {}, g.now + DAY, nil)
-			T.expect(code).toBeNil()
+			-- RTM round D: a successful claim returns (true, { yen = ... }); only a refusal carries a code
+			if not ok2 then
+				T.fail("VIP gift still locked on the next real day after a fast-clock claim: " .. tostring(code))
+			end
 			T.expect(ok2).toBe(true)
+			-- and it is still once per day on the correct clock
+			T.expect((sim2:command(saved, "Monetization.ClaimVipDaily", {}, g.now + DAY, nil))).toBe(false)
 		end)
 
 		T.it("a fast server clock locks the login calendar for at most one day (control for the VIP test)", function()
@@ -1079,6 +1123,14 @@ return function(T: TestKit.T)
 
 		T.it("rejoining does not refresh the calf offers early (the refresh timer and paid reroll stand)", function()
 			local g = Helpers.newGame({ seed = 47, yen = 1e9, unlockAll = true })
+			-- RTM round D: the base pens (2) cannot hold the 3 regular offers, so the board could never be bought
+			-- empty and the test stopped at its own setup. Build pens until the whole board fits.
+			for _ = 1, 6 do
+				if Herd.capacity(g.state) - Herd.count(g.state) >= regularOfferCount(g.state) then
+					break
+				end
+				T.expect((g:cmd("Facilities.Upgrade", { facilityId = "pens" }))).toBe(true)
+			end
 			g:advance(2, 1)
 			local bought = buyAllRegular(g)
 			T.expect(bought).toBeGreaterThan(0)

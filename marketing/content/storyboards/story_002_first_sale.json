@@ -1,18 +1,18 @@
 {
   "id": "story_002_first_sale",
-  "title": "Her first grade decides everything (part 2)",
+  "title": "B2 or B3? Her first grade (part 2)",
   "format": "story",
   "pillar": "rags_to_ranch",
-  "hook": "Her first grade decides everything.",
+  "hook": "B2 or B3? Watch the stamp.",
   "music": "upbeat_festival",
   "voice": {
-    "name": "david",
+    "name": "zira",
     "rate": 1.05
   },
   "captions": "word",
-  "_note": "Pays off story_001. True to GAME_FRAME: four sub-scores (marbling, colour, firmness, fat), quality = the lowest one; colour driven by calm + health; first sale ~¥2,500-4,000 at B2-B3; first sale grants sys.facilities; Grading.explain gives the best improvement.",
+  "_note": "Pays off story_001. True to src/shared/Config/Grades.luau: four sub-scores, quality = the lowest; colour = health and calm minus stress; the limiting sub-score shows an improvement tip; first sale opens Facilities (Facilities.GATE_FLAG sys.facilities). No yen figures.",
   "post": {
-    "caption": "Animated concept, not gameplay. Wagyu Empire, part 2: Mei's first cow meets the judges. Every grade tells you why. Made with code and AI tools.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire, part 2: Mei's first cow meets the grader. Every grade tells you why. Made with code and AI tools.",
     "hashtags": [
       "#wagyuempire",
       "#roblox",
@@ -74,7 +74,7 @@
       "overlay": [
         {
           "kind": "bigText",
-          "text": "Her first grade decides everything.",
+          "text": "B2 or B3? Watch the stamp.",
           "at": "top",
           "start": 0,
           "dur": 2.4
@@ -99,8 +99,9 @@
       "scene": "auction_hall",
       "time": "day",
       "camera": {
-        "move": "static",
-        "target": "cow1"
+        "move": "orbit",
+        "target": "cow1",
+        "intensity": 0.4
       },
       "actors": [
         {
@@ -131,9 +132,9 @@
       "overlay": [
         {
           "kind": "progress",
-          "label": "Marbling plate",
+          "label": "Four sub-scores",
           "from": 0,
-          "to": 0.35,
+          "to": 1,
           "at": "top",
           "start": 0.3,
           "dur": 3
@@ -201,19 +202,13 @@
           "heading": 60
         }
       ],
-      "narration": "B2. Her weakest score was color. She was stressed.",
+      "narration": "B2. Color was the weakest score: the cow was stressed.",
       "overlay": [
         {
           "kind": "gradeStamp",
           "text": "B2",
-          "at": "center",
-          "start": 0.3
-        },
-        {
-          "kind": "badge",
-          "text": "COLOR: TOO STRESSED",
           "at": "top",
-          "start": 1.6
+          "start": 0.3
         },
         {
           "kind": "badge",
@@ -263,17 +258,13 @@
           ]
         }
       ],
-      "narration": "Still: two thousand eight hundred yen. Mei's first sale.",
+      "narration": "Still, it sold. Mei's first sale.",
       "overlay": [
         {
-          "kind": "counter",
-          "prefix": "¥",
-          "from": 0,
-          "to": 2800,
-          "label": "first sale",
-          "at": "center",
-          "start": 0.3,
-          "dur": 1.6
+          "kind": "bigText",
+          "text": "FIRST SALE",
+          "at": "top",
+          "start": 0.3
         },
         {
           "kind": "badge",
@@ -294,7 +285,7 @@
       "sfx": [
         {
           "name": "coin",
-          "at": 1.9
+          "at": 0.5
         }
       ]
     },
@@ -397,7 +388,7 @@
           "heading": 90
         }
       ],
-      "narration": "Next calf, Mei kept her calm. Watch her color.",
+      "narration": "Next calf, Mei kept her calm. Watch the color.",
       "overlay": [
         {
           "kind": "badge",
@@ -451,5 +442,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_review": "R4 review 2026-12-13: no yen figures or minute counts (STRATEGY s3 truth-source rule: marketing/GAME_STATUS.md does not exist; balance runs put the first exact A5 at 1h09m-3h58m, newcomers never). Grade stamps moved to the top slot so they no longer cover the cow. Mei is always vermilion/straw."
 }

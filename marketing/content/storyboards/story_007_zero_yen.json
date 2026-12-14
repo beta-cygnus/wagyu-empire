@@ -1,16 +1,16 @@
 {
   "id": "story_007_zero_yen",
-  "title": "She hit zero yen. Then this.",
+  "title": "She hit zero yen. Now what?",
   "format": "story",
   "pillar": "rags_to_ranch",
-  "hook": "She hit zero yen. Then this.",
+  "hook": "Zero yen. Now what?",
   "music": "lofi_farm",
   "voice": {
     "name": "none",
     "rate": 1
   },
   "captions": "line",
-  "_note": "Captions-only. GAME_FRAME 9 'no dead ends and no debt': at zero yen cattle fall back to free pasture grass (slow growth, no marbling), a free starter calf offer always exists. Shows the game is forgiving without promising anything paid.",
+  "_note": "Captions-only. Feeds.FREE_ID = pasture: costs 0, growth 0.55, marbling 0.15, fatQuality 15 ('the fallback when the wallet is empty'); CattleTuning.LIMITS.hungry 'Out of money for its feed plan, so it is grazing'. Grades: quality = lowest sub-score; fat 15 scores 1 (Grades.SCORE_THRESHOLDS), so a pasture-finished animal grades quality 1 (the idler balance bot sold B1/B1/B1, design/balance/RUNS.md). R5 review 2026-12-13: removed the false 'always a free starter calf' (CalfOffers: the starter offer is free only while the pens are empty and the player cannot afford it; Mei still had two cows) and the false B3 / ¥3,400 payoff (a pasture-raised calf cannot grade B3); the honest payoff is a low-grade sale that still pays. Mei now faces the camera (heading 0 faces the camera).",
   "post": {
     "caption": "Animated concept, not gameplay. Wagyu Empire: Mei upgraded too fast and hit zero yen. No debt, no dead ends. Made with code and AI tools.",
     "hashtags": [
@@ -44,17 +44,17 @@
             0,
             1
           ],
-          "heading": 180
+          "heading": 0
         }
       ],
       "narration": "Mei upgraded too fast. Zero yen.",
       "overlay": [
         {
           "kind": "bigText",
-          "text": "She hit zero yen. Then this.",
+          "text": "Zero yen. Now what?",
           "at": "top",
           "start": 0,
-          "dur": 2.4
+          "dur": 2.8
         },
         {
           "kind": "counter",
@@ -63,8 +63,8 @@
           "to": 0,
           "label": "wallet",
           "at": "center",
-          "start": 0.3,
-          "dur": 1.2
+          "start": 0.2,
+          "dur": 1.6
         },
         {
           "kind": "badge",
@@ -82,12 +82,13 @@
       ]
     },
     {
-      "dur": 3.4,
+      "dur": 4,
       "scene": "ranch_small",
       "time": "night",
       "camera": {
-        "move": "pan_right",
-        "intensity": 0.3
+        "move": "push_in",
+        "target": "c1",
+        "intensity": 0.4
       },
       "actors": [
         {
@@ -98,8 +99,8 @@
           "stars": 2,
           "action": "graze",
           "at": [
-            -2,
-            0
+            -1,
+            1
           ],
           "heading": 30
         },
@@ -111,13 +112,13 @@
           "stars": 1,
           "action": "graze",
           "at": [
-            2,
-            -1
+            1.5,
+            0
           ],
-          "heading": 120
+          "heading": -40
         }
       ],
-      "narration": "No feed money. So the cows went back to free pasture grass.",
+      "narration": "No feed money, so the cows went back to free pasture grass.",
       "overlay": [
         {
           "kind": "badge",
@@ -135,7 +136,7 @@
       ]
     },
     {
-      "dur": 3.2,
+      "dur": 3.8,
       "scene": "ranch_small",
       "time": "dawn",
       "camera": {
@@ -155,19 +156,16 @@
             0,
             0
           ],
-          "heading": 60
+          "heading": 30
         }
       ],
-      "narration": "They still grew. Slowly. No marbling. But no debt.",
+      "narration": "They still grew. Slowly. Almost no marbling. But no debt.",
       "overlay": [
         {
-          "kind": "progress",
-          "label": "Growth, slow",
-          "from": 0.4,
-          "to": 0.55,
+          "kind": "badge",
+          "text": "NO DEBT",
           "at": "top",
-          "start": 0.3,
-          "dur": 2.6
+          "start": 2.4
         },
         {
           "kind": "badge",
@@ -179,49 +177,43 @@
       ]
     },
     {
-      "dur": 3,
-      "scene": "town",
-      "time": "day",
+      "dur": 3.6,
+      "scene": "auction_hall",
+      "time": "sunset",
       "camera": {
-        "move": "push_in",
-        "target": "sign",
+        "move": "pull_out",
+        "target": "c1",
         "intensity": 0.5
       },
       "actors": [
         {
-          "id": "sign",
-          "type": "signboard",
-          "label": "Calf Market",
-          "at": [
-            0,
-            -2
-          ]
+          "id": "c1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.1,
+          "stars": 2,
+          "action": "moo",
+          "at": "stage_center",
+          "heading": 0
         },
         {
           "id": "me",
           "type": "rancher",
           "outfit": "vermilion",
           "hat": "cap",
-          "action": "walk",
-          "path": [
-            [
-              -6,
-              4
-            ],
-            [
-              -1,
-              0
-            ]
-          ]
+          "action": "cheer",
+          "at": "stage_left",
+          "heading": 30
         }
       ],
-      "narration": "And the calf market always has a free starter calf.",
+      "narration": "She sold them anyway. A low grade, but real yen.",
       "overlay": [
         {
-          "kind": "bigText",
-          "text": "ALWAYS ONE FREE CALF",
-          "at": "top",
-          "start": 0.6
+          "kind": "gradeStamp",
+          "text": "B1",
+          "at": "center",
+          "start": 0.3,
+          "dur": 1.5
         },
         {
           "kind": "badge",
@@ -231,15 +223,27 @@
           "color": "indigo"
         }
       ],
+      "fx": [
+        {
+          "kind": "coins",
+          "at": "me",
+          "start": 1.6,
+          "dur": 1.4
+        }
+      ],
       "sfx": [
         {
-          "name": "pop",
-          "at": 0.6
+          "name": "stamp",
+          "at": 0.3
+        },
+        {
+          "name": "coin",
+          "at": 1.8
         }
       ]
     },
     {
-      "dur": 3.2,
+      "dur": 3.6,
       "scene": "barn_interior",
       "time": "day",
       "camera": {
@@ -259,7 +263,7 @@
             0,
             0
           ],
-          "heading": 90
+          "heading": 30
         },
         {
           "id": "me",
@@ -274,7 +278,7 @@
           "heading": 90
         }
       ],
-      "narration": "She took it, and raised it like a champion.",
+      "narration": "Enough for a new calf, and proper feed this time.",
       "fx": [
         {
           "kind": "hearts",
@@ -286,66 +290,9 @@
       "overlay": [
         {
           "kind": "badge",
-          "text": "Animated concept, not gameplay",
-          "at": "bottom",
-          "start": 0,
-          "color": "indigo"
-        }
-      ]
-    },
-    {
-      "dur": 3.2,
-      "scene": "auction_hall",
-      "time": "sunset",
-      "camera": {
-        "move": "pull_out",
-        "target": "calf",
-        "intensity": 0.5
-      },
-      "actors": [
-        {
-          "id": "calf",
-          "type": "cow",
-          "coat": "black",
-          "size": 1,
-          "stars": 1,
-          "action": "moo",
-          "at": [
-            0,
-            0
-          ],
-          "heading": 0
-        },
-        {
-          "id": "me",
-          "type": "rancher",
-          "outfit": "vermilion",
-          "hat": "cap",
-          "action": "cheer",
-          "at": [
-            -3,
-            1
-          ],
-          "heading": 60
-        }
-      ],
-      "narration": "B3. Three thousand four hundred yen. Back in business.",
-      "overlay": [
-        {
-          "kind": "gradeStamp",
-          "text": "B3",
-          "at": "center",
-          "start": 0.3
-        },
-        {
-          "kind": "counter",
-          "prefix": "¥",
-          "from": 0,
-          "to": 3400,
-          "label": "wallet",
+          "text": "BACK IN BUSINESS",
           "at": "top",
-          "start": 1,
-          "dur": 1.4
+          "start": 0.6
         },
         {
           "kind": "badge",
@@ -354,31 +301,39 @@
           "start": 0,
           "color": "indigo"
         }
-      ],
-      "fx": [
-        {
-          "kind": "coins",
-          "at": "me",
-          "start": 1,
-          "dur": 1.4
-        }
-      ],
-      "sfx": [
-        {
-          "name": "stamp",
-          "at": 0.3
-        },
-        {
-          "name": "coin",
-          "at": 2.4
-        }
       ]
     },
     {
       "dur": 3,
       "scene": "title_card",
       "time": "dawn",
-      "actors": [],
+      "actors": [
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "cap",
+          "action": "wave",
+          "at": [
+            -0.8,
+            0
+          ],
+          "heading": 0
+        },
+        {
+          "id": "calf",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.6,
+          "stars": 1,
+          "action": "idle",
+          "at": [
+            0.9,
+            0
+          ],
+          "heading": -20
+        }
+      ],
       "narration": "No dead ends. Just slower days.",
       "overlay": [
         {

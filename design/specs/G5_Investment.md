@@ -41,7 +41,13 @@ Pens start unbuilt (level 0): the two starting pens are `Balance.BASE_PEN_CAPACI
 **Event** `Facilities.Upgraded { facilityId, level, name, cost, built: boolean (true on 0→1), visualTier, unlocks: {string} }`
 
 **Config shape** (`Config.Facilities`): `list`, `byId`, `MOD_LABELS[key] = {label, unit}`, `UNLOCK_TEXT[flag]`,
-`GATE_STAT = "cows.sold"`, `GATE_FLAG = "sys.facilities"`, `describeMod(ModEntry) -> string` (pure text helper).
+`GATE_STAT = "cows.sold"`, `GATE_FLAG = "sys.facilities"`, `describeMod(ModEntry) -> string` (pure text helper),
+(round D) `ECON_WEIGHTS[key]`, `estimateGain(mods: {ModEntry}, { income, herdCap, wageBill }) -> number` (whole yen/min >= 0:
+`income * value * ECON_WEIGHTS[key]`; `herd.capacity` = `income / herdCap * value * 0.8`; `staff.wageMult` = `wageBill * -value`;
+`staff.efficiency` = `wageBill * value * 2`; automation switches, research speed, storage and offline keys are not priced = 0),
+`paybackMinutes(cost, gainPerMin) -> number?` (`cost / gain` to 0.1 min; nil when gain < 1). The income is `Wallet.incomePerMin`.
+Icons (round D, real-engine glyph rule): no U+FE0F, no ZWJ, nothing newer than Unicode 12 (Barn 🏠, Cold Storage ⛄,
+Bunkhouse 🛌); specs check every icon with `KitMath.glyphIssues`.
 Entry `{ id, name, icon, desc, order, maxLevel, baseCost, growth, levels }`; level
 `{ level, cost, requirement: Requirement?, visualTier 0..4, name, desc, mods: {ModEntry}, unlocks: {string} }`.
 `ModEntry = { key, kind: "flat"|"pct"|"mult", value }`; a level's `mods` are **cumulative totals** at that
@@ -49,7 +55,7 @@ level. Cost(n) = `nice(baseCost * growth^(n-1))` (2 significant digits). visualT
 
 | id | name (level names) | max | base ¥ | growth | grants @L1 | effects (cumulative at max) | requirements |
 |---|---|---|---|---|---|---|---|
-| `pens` | Pens | 14 | 1,500 | 1.6 | – | `herd.capacity` +2/level (+28) | L5 cows.finished≥12, L8 ≥40, L11 ≥120, L13 ≥300 |
+| `pens` | Pens | 14 | 1,500 | 1.6 | – | `herd.capacity` +2/level (+28) | L2 cows.finished≥2, L3 ≥4, L4 ≥8 (round D, BH), L5 ≥12, L8 ≥40, L11 ≥120, L13 ≥300 |
 | `barn` | Barn | 12 | 2,500 | 1.6 | – (G1 grants `herd.careAll` at run facility.barn≥1; Vet Check-up at ≥2) | `cattle.stressGain` −3.5%/lv, `cattle.stressDecay` +6%/lv, `cattle.healthRegen` +6%/lv from L2, `cattle.comfort` +2 flat/lv (+24) | L7 cows.finished≥30 |
 | `feed_mill` | Feed Mill | 12 | 3,000 | 1.6 | – | `feed.costMult` −3%/lv, `cattle.marblingRate` +1.5%/lv from L2, `cattle.growthRate` +1%/lv from L3 | L7 cows.finished≥30 |
 | `butchery` | Butchery | 10 | 30,000 | 1.6 | `sys.processing` | `processing.slots` +1 at L3/6/9, `processing.speed` +10%/lv from L2, `processing.yield` +1%/lv from L2 | L1 cows.finished≥4 |
@@ -67,7 +73,9 @@ Yards, Grand Pastures). Feed Mill levels 1–4 are what G1 `Feeds[].unlock` keys
 **derived** `state.derived.facilities = { unlocked, order: {id}, built, totalLevels, upgradable, byId }`,
 `byId[id] = { id, icon, desc, level, maxLevel, maxed, built, name (current level name or base), baseName,
 visualTier, effects: {string}, canAfford, requirementsMet, missing: {string}, canUpgrade,
-[nextLevel, nextCost, nextName, nextDesc, nextEffects: {string}] (absent when maxed) }`.
+[nextLevel, nextCost, nextName, nextDesc, nextEffects: {string}, nextGainPerMin: number (estimated yen/min the
+next level adds), nextPaybackMin: number? (nil when not measurable)] (absent when maxed) }`, plus top-level
+`incomePerMin` (round D, BH).
 
 ## 2. Staff (`state.staff`)
 
@@ -101,9 +109,11 @@ Stats: `staff.hired` (+1 per hire), `staff.trained` (+1 per training, new key). 
 `Staff.Dismissed { roleId, name, count }`, `Staff.WentIdle { wagePerMin, resumeAt }`, `Staff.Resumed { wagePerMin }`.
 
 **Wages** (step, any dt): `owed += wagePerMin/60*dt`; whole yen are charged with `Wallet.spend(..., "staff.wages")`.
-If the wallet cannot cover it: `idle = true`, `owed = 0`, modifiers off (no debt, never negative). While idle
+If the wallet cannot cover it: `idle = true`, `owed = 0`, modifiers off (no debt, never negative) **except**
+`StaffRoles.IDLE_WORKING_KEYS` = `auto.sell`, `auto.process`, `auto.deliver` (round D, BH death spiral: the jobs
+that bring money in keep running unpaid so the wallet can refill; their bonuses such as auction price stop). While idle
 nothing accrues; staff resume once the balance ≥ `ceil(wagePerMin * RESUME_MINUTES(1))`.
-**Contribution** (not idle): per role `perStaff.value * count * STRENGTH_BY_LEVEL[level] * eff`
+**Contribution** (not idle; idle = only the IDLE_WORKING_KEYS entries): per role `perStaff.value * count * STRENGTH_BY_LEVEL[level] * eff`
 (`staff.efficiency` entries are not scaled by eff). `eff = clamp(Mods.get("staff.efficiency",1), 0.25, 3)`,
 refreshed in step (invalidates when it changes). `onPrestige`: slice reset.
 **Load repair** (`init`, round C): unknown roles dropped; `count` clamped to `0..Staff.cap` (the Bunkhouse cap,
@@ -126,9 +136,13 @@ Automation strengths: `auto.feed/sell/process/deliver` ≈ staff-equivalents (�
 `auto.care` ≈ 0..1 scale where a full trained crew is ≈0.7–1.0 (consumers should clamp at 1).
 
 **derived** `state.derived.staff = { unlocked, idle, wagePerMin, wageMult, efficiency, resumeAt (0 unless idle),
-total, bunkhouseLevel, wagesPaid, order: {roleId}, byId, effects: {string} (all active staff effects) }`,
+total, bunkhouseLevel, wagesPaid, order: {roleId}, byId, effects: {string} (all active staff effects),
+idleWorking: {string} (round D: readable automation still running while idle; empty otherwise), incomePerMin }`,
 `byId[id] = { id, name, icon, desc, count, cap, maxCount, level, maxLevel, full, wageEach, wagePerMin,
-perStaffEffects: {string}, requirementsMet, missing, canAffordHire, canHire, [hireCost], canTrain, [trainCost] }`.
+perStaffEffects: {string}, requirementsMet, missing, canAffordHire, canHire, [hireCost], canTrain, [trainCost],
+automates: boolean, hireGainPerMin (estimated yen/min of one more hire, automation not priced), hireNetPerMin
+(gain minus that hire's wage), [hirePaybackMin: number? (hireCost / net; nil when net < 1)] }` (round D, BH).
+Icons (round D): Ranch Hand 🤠, Groomer 💆, Vet 💉 (were a ZWJ sequence, U+1FAAE, U+1FA7A).
 
 ## 3. Research (`state.research`)
 
@@ -188,7 +202,10 @@ branches: {branchId}, activeEffects: {string}, queue, techs }`; `queue[i] = { id
 duration, pct 0..1, active, blocked, refund, [eta seconds when active] }`; `techs[id] = { id, status:
 "done"|"queued"|"available"|"locked", cost, duration, effDuration, effects: {string}, unlockEffects: {string}
 (readable unlock lines, empty when the tech grants only `tech.<id>`), missing: {string},
-canStart, [canAfford] }` ("available" = could be queued now, ignoring money).
+canStart, [canAfford], gainPerMin (estimated yen/min), paybackMin: number? }` ("available" = could be queued now,
+ignoring money); top-level `incomePerMin` (round D, BH). Icons (round D): no U+FE0F / Unicode 12+ glyphs remain
+(Herd Health 💊, Master Stockman 🏅, Feed Ratios 🥄, Fermented Feed 🍯, Carcass Mapping 📐, Cold Chain ⛄,
+Dry-Aging Rooms ⏳, Restaurant Network 🍴, Fair Wages 👷, Shop Displays 💡, Export License 🚢).
 
 ## 4. Cross-group summary
 

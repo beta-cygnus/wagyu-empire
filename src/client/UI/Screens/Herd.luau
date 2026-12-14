@@ -37,7 +37,7 @@ local LOCK_TEXT = {
 
 local function starText(n: number): string
 	local s = math.clamp(math.floor(tonumber(n) or 1), 1, 5)
-	return string.rep("★", s) .. string.rep("☆", 5 - s)
+	return string.rep("★", s) .. string.rep("·", 5 - s) -- empty slots: Latin-1 middle dot (U+2606 is not a verified engine glyph)
 end
 
 local function idNumber(id: string): number
@@ -293,7 +293,7 @@ function Screen.build(app: any): any
 		anchorPoint = Vector2.new(1, 0),
 		hint = "Herd.Sort",
 		options = {
-			{ id = "progress", text = "Closest to finished", icon = "⏱" },
+			{ id = "progress", text = "Closest to finished", icon = "⏳" },
 			{ id = "value", text = "Highest value", icon = "💴" },
 			{ id = "stars", text = "Best genes", icon = "⭐" },
 			{ id = "stress", text = "Most stressed", icon = "😣" },
@@ -427,7 +427,7 @@ function Screen.build(app: any): any
 			local confirmed = Kit.confirm({
 				title = `Sell {cow.name} early?`,
 				body = `{cow.name} is not finished yet and will grade lower now. It finishes in {eta}. Sell anyway?`,
-				icon = "⚠",
+				icon = "❗",
 				confirmText = "Sell now",
 				danger = true,
 			})

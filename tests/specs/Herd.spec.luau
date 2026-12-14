@@ -251,9 +251,37 @@ return function(T: TestKit.T)
 				local ok2, result = game:cmd("Herd.BuyCalf", { offerId = starterId(game) })
 				T.expect(ok2).toBe(true)
 				T.expect(result.price).toBe(0)
-				local ok3, code3 = game:cmd("Herd.BuyCalf", { offerId = starterId(game) })
-				T.expect(ok3).toBe(false)
-				T.expect(code3).toBe("InsufficientFunds")
+				-- round D: one unfinished animal and no yen still gets a second free calf, a third is paid
+				local ok3, result3 = game:cmd("Herd.BuyCalf", { offerId = starterId(game) })
+				T.expect(ok3).toBe(true)
+				T.expect(result3.price).toBe(0)
+				local third = game.state.herd.offers[starterId(game)]
+				T.expect(Herd.offerPrice(game.state, third)).toBe(third.price)
+			end)
+
+			T.it("rescues a broke rancher with one unsellable animal, never one with an animal to sell (round D)", function()
+				local game = Helpers.newGame({ yen = 0 })
+				local first = buyStarter(game)
+				local offer = game.state.herd.offers[starterId(game)]
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
+				game:advance(1, 1)
+				T.expect(game.state.derived.herd.starterFree).toBe(true)
+				T.expect(game.state.derived.herd.offers[offer.id].price).toBe(0)
+				local cow = game.state.herd.cows[first]
+				cow.stage = "finished"
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
+				cow.lock = "pregnant" -- finished but not sellable
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
+				cow.lock = nil
+				cow.stage = "calf"
+				game.state.wallet.yen = offer.price
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
+				game.state.wallet.yen = 0
+				local s: any = game.state
+				local hadBreeding = s.breeding
+				s.breeding = { nursery = { n1 = { breedId = breedId(game) } } } -- two animals owned
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
+				s.breeding = hadBreeding
 			end)
 
 			T.it("does not count free rescue calves as purchases (no stat farming by buy + release)", function()
@@ -283,7 +311,10 @@ return function(T: TestKit.T)
 				T.expect(code).toBe("InsufficientFunds")
 				s.research = hadResearch
 				local hadBreeding = s.breeding
+				-- round D: one waiting nursery calf still leaves the rescue on (RESCUE_MAX_ANIMALS = 1), two do not
 				s.breeding = { nursery = { n1 = { breedId = breedId(game) } } }
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
+				s.breeding = { nursery = { n1 = { breedId = breedId(game) }, n2 = { breedId = breedId(game) } } }
 				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
 				s.breeding = hadBreeding
 				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
@@ -681,6 +712,104 @@ return function(T: TestKit.T)
 				T.expect(game.state.herd.offers[d.offerOrder[1]].starter).toBe(true)
 				T.expect(d.rerollCost).toBeGreaterThan(0)
 				T.expect(d.offersRefreshIn).toBeGreaterThan(0)
+			end)
+		end)
+
+		T.describe("round D: maintenance ration, offer projections, careAllReady", function()
+			T.it("puts finished, unpinned animals on the maintenance ration and a pinned feed holds them", function()
+				local game = Helpers.newGame({ yen = 1e9 })
+				local cfg = game.sim.config
+				for _, feed in cfg.Feeds.list do
+					game:unlock("feed." .. feed.id)
+				end
+				local id = buyStarter(game)
+				local cow = game.state.herd.cows[id]
+				cow.stage = "finished"
+				cow.weight = Cattle.targetWeight(cow, cfg) * cfg.CattleTuning.FINISH_FRACTION
+				cow.feedId = "imperial"
+				cow.feedPinned = nil
+				cow.fat, cow.marbling = 90, 5
+				cow.comfort, cow.stress, cow.health = 100, 5, 98
+				game:advance(1, 1)
+				local d = game.state.derived.herd.cows[id]
+				T.expect(d.maintenance).toBe(true)
+				T.expect(d.limit).toBe("maintenance")
+				local hay = cfg.Feeds.byId[cfg.CattleTuning.MAINTENANCE_FEED]
+				T.expect(d.feedCostPerMin).toBe(math.floor(hay.costPerKgMin * cow.weight + 0.5))
+				local yen0 = game.state.wallet.yen
+				game:advance(60, 1)
+				local paid = yen0 - game.state.wallet.yen
+				T.expect(paid).toBeCloseTo(hay.costPerKgMin * cow.weight, 2)
+				T.expect(cow.fat).toBe(90)
+				T.expect(cow.marbling).toBe(5)
+				-- the player pins a finishing ration: full price, and the hold builds marbling again
+				local ok = game:cmd("Herd.SetFeed", { feedId = "imperial", cowId = id })
+				T.expect(ok).toBe(true)
+				local yen1 = game.state.wallet.yen
+				game:advance(60, 1)
+				local paidPinned = yen1 - game.state.wallet.yen
+				T.expect(paidPinned).toBeGreaterThan(paid * 100)
+				T.expect(cow.marbling).toBeGreaterThan(5)
+				T.expect(game.state.derived.herd.cows[id].maintenance).toBe(false)
+				T.expect(game.state.derived.herd.cows[id].limit ~= "maintenance").toBe(true)
+			end)
+
+			T.it("projects every calf offer (finish time, feed bill) without touching the state", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				game:advance(1, 1)
+				local cfg = game.sim.config
+				local d = game.state.derived.herd
+				local n = 0
+				for id, offer in game.state.herd.offers do
+					local e = d.offers[id]
+					T.expect(e).toBeTruthy()
+					T.expect(e.price).toBe(Herd.offerPrice(game.state, offer))
+					T.expect(e.finishes).toBe(true)
+					local cycle = cfg.CattleTuning.byStars[offer.stars].cycleSeconds
+					T.expect(e.finishSeconds).toBeGreaterThan(cycle * 0.5)
+					T.expect(e.finishSeconds).toBeLessThan(cycle * 2.5)
+					T.expect(e.feedBill).toBeGreaterThan(0)
+					T.expect(e.feedPerMin).toBeGreaterThan(0)
+					T.expect(e.weight).toBeGreaterThan(0)
+					n += 1
+				end
+				T.expect(n).toBe(#offerIds(game, true) + #offerIds(game, false))
+				local yen0, count0, next0 = game.state.wallet.yen, Herd.count(game.state), game.state.meta.nextId
+				local offer = game.state.herd.offers[starterId(game)]
+				local genes0 = table.clone(offer.genes)
+				local p = Herd.projectOffer(game.state, offer, cfg)
+				T.expect(p).toBeTruthy()
+				local proj = p :: any
+				T.expect(proj.cow.stage).toBe("finished")
+				T.expect(proj.finishSeconds).toBeCloseTo(proj.cow.finishedAge, 1e-6)
+				T.expect(game.state.wallet.yen).toBe(yen0)
+				T.expect(Herd.count(game.state)).toBe(count0)
+				T.expect(game.state.meta.nextId).toBe(next0)
+				for trait, v in genes0 do
+					T.expect(offer.genes[trait]).toBe(v)
+				end
+				-- a corrupt offer is not projected
+				local broken = table.clone(offer)
+				broken.breedId = "no_such_breed"
+				T.expect(Herd.projectOffer(game.state, broken, cfg)).toBeNil()
+			end)
+
+			T.it("tells the screens when Care All has something to do (careAllReady)", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				buyStarter(game)
+				game:advance(1, 1)
+				T.expect(game.state.derived.herd.careAllReady).toBe(false) -- Care All still locked
+				T.expect(game.state.derived.herd.careReady).toBe(1)
+				game:unlock("herd.careAll")
+				game:advance(1, 1)
+				T.expect(game.state.derived.herd.careAllReady).toBe(true)
+				local ok = game:cmd("Herd.CareAll", {})
+				T.expect(ok).toBe(true)
+				game:advance(1, 1)
+				T.expect(game.state.derived.herd.careAllReady).toBe(false)
+				T.expect(game.state.derived.herd.careReady).toBe(0)
+				game:advance(25, 5) -- brushing (20 s) is ready again
+				T.expect(game.state.derived.herd.careAllReady).toBe(true)
 			end)
 		end)
 

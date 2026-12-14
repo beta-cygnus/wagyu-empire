@@ -7,13 +7,13 @@
   "hook": "SHE GAVE IT AWAY",
   "music": "calm_koto",
   "voice": {
-    "name": "david",
-    "rate": 0.92
+    "name": "none",
+    "rate": 1
   },
   "captions": "line",
-  "_note": "Legacy (prestige): unlocked at reputation tier 4; first Legacy at ~¥1B lifetime earnings gives ~10 Legacy points; perks are permanent; each run 30-40% faster for the first several runs (GAME_FRAME 9). Herd 18-30 at 4 h. Slow, reflective voice rate on purpose.",
+  "_note": "Legacy (prestige): reset needs reputation tier 4 = National (PrestigePerks.RESET_REQUIREMENT, ReputationTiers); ~10 Legacy Points at a ¥1B run (PrestigePerks LEGACY_SCALE 10, LEGACY_REF 1e9); a reset returns to 2 pens (Balance.BASE_PEN_CAPACITY) and START_YEN; perks are permanent: Hardy Bloodlines +10 % growth, Family Name +5 % sell price, Inheritance start yen (PrestigePerks). Herd 30-32 at the 2-4 h anchors (design/balance/RUNS.md). The Steakhouse is the farm_shop facility on the ranch (WorldLayout), not in town. R5 review 2026-12-13: voice set to none (STRATEGY C18: no TTS until the owner confirms the voice terms); yen figures removed (STRATEGY 5 lint: no yen while GAME_STATUS.md is missing); 'second run a third faster' removed (design target only, no balance run measures it); faces turned to camera (heading 0 faces the camera).",
   "post": {
-    "caption": "Animated concept, not gameplay. Wagyu Empire: a billion yen, then Mei hands the ranch to the next generation. Made with code and AI tools.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: thirty cows, a steakhouse, then Mei hands the ranch to the next generation. Made with code and AI tools.",
     "hashtags": [
       "#wagyuempire",
       "#roblox",
@@ -26,13 +26,13 @@
   },
   "shots": [
     {
-      "dur": 4.2,
+      "dur": 3.8,
       "scene": "ranch_big",
       "time": "sunset",
       "camera": {
-        "move": "crane_up",
+        "move": "push_in",
         "target": "me",
-        "intensity": 0.6
+        "intensity": 0.5
       },
       "actors": [
         {
@@ -45,7 +45,7 @@
             0,
             3
           ],
-          "heading": 180
+          "heading": 0
         },
         {
           "id": "c1",
@@ -55,8 +55,8 @@
           "stars": 5,
           "action": "graze",
           "at": [
-            -5,
-            -3
+            -2.5,
+            1
           ],
           "heading": 30
         },
@@ -68,10 +68,10 @@
           "stars": 4,
           "action": "graze",
           "at": [
-            4,
-            -4
+            2.5,
+            1
           ],
-          "heading": 120
+          "heading": -40
         },
         {
           "id": "c3",
@@ -81,31 +81,20 @@
           "stars": 4,
           "action": "sleep",
           "at": [
-            7,
-            0
+            5,
+            -1
           ],
           "heading": 200
         }
       ],
-      "narration": "One billion yen. Thirty cows. A steakhouse in town.",
+      "narration": "Thirty cows. Her own steakhouse. A national name.",
       "overlay": [
         {
           "kind": "bigText",
           "text": "SHE GAVE IT AWAY",
           "at": "top",
           "start": 0,
-          "dur": 2.6
-        },
-        {
-          "kind": "counter",
-          "prefix": "¥",
-          "from": 3000,
-          "to": 1000000000,
-          "compact": true,
-          "label": "lifetime earnings",
-          "at": "center",
-          "start": 1,
-          "dur": 2.4
+          "dur": 2.8
         },
         {
           "kind": "badge",
@@ -118,10 +107,11 @@
     },
     {
       "dur": 3,
-      "scene": "town",
+      "scene": "ranch_big",
       "time": "sunset",
       "camera": {
-        "move": "pan_left",
+        "move": "push_in",
+        "target": "shop",
         "intensity": 0.4
       },
       "actors": [
@@ -131,7 +121,7 @@
           "label": "Steakhouse",
           "at": [
             0,
-            -2
+            3
           ]
         },
         {
@@ -139,23 +129,23 @@
           "type": "chef",
           "action": "idle",
           "at": [
-            2,
-            0
+            1.8,
+            4
           ],
-          "heading": -150
+          "heading": -20
         },
         {
           "id": "crowd",
           "type": "crowd",
-          "count": 15,
+          "count": 8,
           "action": "idle",
           "at": [
-            -3,
-            3
+            -2,
+            5
           ]
         }
       ],
-      "narration": "Then the game offered Mei a Legacy.",
+      "narration": "Then the game offered her a Legacy.",
       "overlay": [
         {
           "kind": "badge",
@@ -179,11 +169,12 @@
       ]
     },
     {
-      "dur": 3.6,
+      "dur": 4,
       "scene": "ranch_small",
       "time": "dawn",
       "camera": {
         "move": "push_in",
+        "target": "sign",
         "intensity": 0.4
       },
       "actors": [
@@ -193,11 +184,23 @@
           "label": "Two pens",
           "at": [
             0,
-            -2
+            1
           ]
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "indigo",
+          "hat": "straw",
+          "action": "idle",
+          "at": [
+            1.5,
+            2
+          ],
+          "heading": -20
         }
       ],
-      "narration": "Hand the ranch to the next generation. Start over.",
+      "narration": "Hand the ranch to the next generation, and start over.",
       "overlay": [
         {
           "kind": "bigText",
@@ -221,12 +224,12 @@
       ]
     },
     {
-      "dur": 4,
+      "dur": 3.4,
       "scene": "ranch_big",
       "time": "sunset",
       "camera": {
         "move": "static",
-        "target": "heir"
+        "target": "me"
       },
       "actors": [
         {
@@ -236,10 +239,10 @@
           "hat": "straw",
           "action": "wave",
           "at": [
-            -2,
-            1
+            -1,
+            3
           ],
-          "heading": 60
+          "heading": 50
         },
         {
           "id": "heir",
@@ -249,26 +252,27 @@
           "action": "walk",
           "path": [
             [
-              6,
-              5
+              5,
+              4
             ],
             [
               1,
-              1
+              3
             ]
-          ]
+          ],
+          "pathDur": 2.2
         }
       ],
-      "narration": "She said yes. Ten Legacy points, kept forever.",
+      "narration": "She said yes. Ten Legacy points.",
       "overlay": [
         {
           "kind": "counter",
           "from": 0,
           "to": 10,
           "label": "Legacy points",
-          "at": "center",
+          "at": "top",
           "start": 0.8,
-          "dur": 1.6
+          "dur": 2.4
         },
         {
           "kind": "badge",
@@ -298,7 +302,7 @@
       "scene": "ranch_small",
       "time": "dawn",
       "camera": {
-        "move": "follow",
+        "move": "push_in",
         "target": "heir",
         "intensity": 0.4
       },
@@ -308,17 +312,12 @@
           "type": "rancher",
           "outfit": "green",
           "hat": "cap",
-          "action": "walk",
-          "path": [
-            [
-              -6,
-              3
-            ],
-            [
-              0,
-              1
-            ]
-          ]
+          "action": "idle",
+          "at": [
+            -0.8,
+            1.5
+          ],
+          "heading": 10
         },
         {
           "id": "calf",
@@ -326,20 +325,15 @@
           "coat": "black",
           "size": 0.5,
           "stars": 2,
-          "action": "walk",
-          "path": [
-            [
-              -4,
-              2
-            ],
-            [
-              2,
-              0
-            ]
-          ]
+          "action": "graze",
+          "at": [
+            1,
+            1
+          ],
+          "heading": -40
         }
       ],
-      "narration": "Back to two pens. But with permanent perks.",
+      "narration": "Back to two pens. But her perks are permanent.",
       "overlay": [
         {
           "kind": "badge",
@@ -376,7 +370,7 @@
             0,
             1
           ],
-          "heading": 180
+          "heading": 0
         },
         {
           "id": "c1",
@@ -386,22 +380,19 @@
           "stars": 3,
           "action": "happy",
           "at": [
-            -3,
-            -1
+            -2,
+            0
           ],
-          "heading": 45
+          "heading": 30
         }
       ],
-      "narration": "The second run went about a third faster.",
+      "narration": "Faster growth. Better prices. A head start.",
       "overlay": [
         {
-          "kind": "progress",
-          "label": "Run two",
-          "from": 0,
-          "to": 0.66,
+          "kind": "badge",
+          "text": "RUN TWO",
           "at": "top",
-          "start": 0.3,
-          "dur": 2.6
+          "start": 0.3
         },
         {
           "kind": "badge",
@@ -416,7 +407,32 @@
       "dur": 3.4,
       "scene": "title_card",
       "time": "sunset",
-      "actors": [],
+      "actors": [
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "indigo",
+          "hat": "straw",
+          "action": "wave",
+          "at": [
+            -0.9,
+            0
+          ],
+          "heading": 0
+        },
+        {
+          "id": "heir",
+          "type": "rancher",
+          "outfit": "green",
+          "hat": "cap",
+          "action": "cheer",
+          "at": [
+            0.9,
+            0
+          ],
+          "heading": 0
+        }
+      ],
       "narration": "Some empires are meant to be handed down.",
       "overlay": [
         {

@@ -8,8 +8,8 @@
   "hook": "A5 needs four perfect scores",
   "music": "calm_koto",
   "voice": {
-    "name": "david",
-    "rate": 1.05
+    "name": "none",
+    "rate": 1
   },
   "captions": "word",
   "cover": 1,
@@ -101,11 +101,12 @@
       "narration": "One. Marbling, built up over its whole life.",
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "1 Marbling",
           "at": "top",
           "start": 0.1,
-          "color": "gold"
+          "color": "gold",
+          "dur": 2.65
         },
         {
           "kind": "badge",
@@ -161,11 +162,12 @@
       "narration": "Two. Colour, from a calm and healthy cow.",
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "2 Colour",
           "at": "top",
           "start": 0.1,
-          "color": "gold"
+          "color": "gold",
+          "dur": 2.65
         },
         {
           "kind": "badge",
@@ -191,7 +193,7 @@
       ]
     },
     {
-      "dur": 2.4,
+      "dur": 2.8,
       "scene": "ranch_big",
       "time": "day",
       "camera": {
@@ -219,14 +221,15 @@
           ]
         }
       ],
-      "narration": "Three. Firmness.",
+      "narration": "Three. Firmness, from selling at the right age.",
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "3 Firmness",
           "at": "top",
           "start": 0.1,
-          "color": "gold"
+          "color": "gold",
+          "dur": 2.65
         },
         {
           "kind": "badge",
@@ -270,11 +273,12 @@
       "narration": "Four. Fat, the quality of everything it ate.",
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "4 Fat",
           "at": "top",
           "start": 0.1,
-          "color": "gold"
+          "color": "gold",
+          "dur": 2.65
         },
         {
           "kind": "badge",
@@ -326,7 +330,7 @@
           "heading": 240
         }
       ],
-      "narration": "Your grade is the lowest of the four.",
+      "narration": "Hit all four, and the stamp reads A5.",
       "overlay": [
         {
           "kind": "gradeStamp",
@@ -336,7 +340,7 @@
         },
         {
           "kind": "bigText",
-          "text": "Lowest score decides",
+          "text": "All four at 5",
           "at": "top",
           "start": 0.1,
           "dur": 2.8
@@ -389,7 +393,7 @@
           "heading": 180
         }
       ],
-      "narration": "The game always shows you why.",
+      "narration": "The game tells you which one to fix.",
       "overlay": [
         {
           "kind": "cta",
@@ -407,5 +411,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_reviewNote": "R1 review 2026-12-13: voice none (STRATEGY C18: no Windows TTS until the owner confirms the terms; captions still come from narration); sub-score cards as big top text instead of small badges; firmness now says what drives it (Grades.luau FIRMNESS: finishing window + frame/temperament genes); payoff reworded to all-four-at-5 so it does not repeat the play_002 twist; end line points at the in-game fix tip (Grades.SUBSCORES[].tip)."
 }

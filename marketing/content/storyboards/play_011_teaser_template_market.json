@@ -1,372 +1,376 @@
 {
-  "_note": "UPDATE-TEASER TEMPLATE B (world event / market moment). Default skin explains a real system: Market.indexAt is a pure function of time, so prices and scheduled market events are the same on every server at the same moment (GAME_FRAME s5). RE-SKIN for a named in-game event only once that event exists in a build and its dates are confirmed; never invent an event, never imply scarcity or urgency ('ends soon', 'last chance' are banned).",
-  "_slots": {
-    "event": "shot 1 bigText + signboard label + hook (default: 'Market event')",
-    "effect": "shot 3 counter: the event's real auction index multiplier (default 1.0 -> 1.3, an illustrative swing; replace with the configured value)",
-    "date": "add a lowerThird with the confirmed date to shot 5 when known; leave out otherwise",
-    "status": "cta sub 'Coming to Roblox' or 'Now on Roblox'"
-  },
-  "_idNote": "id shortened from play_011_teaser_template_market by content QA 2026-12-13: the director names its work folder <id>_<pid>_<ms>, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it).",
-  "id": "play_011_tpl_market",
-  "title": "Every server, same market",
-  "format": "story",
-  "pillar": "update_drop",
-  "hook": "Auction prices just moved. Everywhere.",
-  "music": "upbeat_festival",
-  "voice": {
-    "name": "none",
-    "rate": 1
-  },
-  "captions": "line",
-  "cover": 4,
-  "post": {
-    "caption": "Animated concept, not gameplay. In Wagyu Empire the auction market moves for every server at once. Sell or hold? Made with code and AI tools.",
-    "hashtags": [
-      "#WagyuEmpire",
-      "#roblox",
-      "#tycoon",
-      "#simulator",
-      "#wagyu"
-    ],
-    "cta": "Wagyu Empire. In development.",
-    "aiDisclosure": true
-  },
-  "shots": [
-    {
-      "dur": 2.2,
-      "scene": "auction_hall",
-      "time": "day",
-      "camera": {
-        "move": "crane_up",
-        "target": null,
-        "intensity": 0.7
-      },
-      "actors": [
-        {
-          "id": "crowd",
-          "type": "crowd",
-          "count": 50,
-          "action": "cheer",
-          "at": [
-            0,
-            -6
-          ]
-        },
-        {
-          "id": "judge",
-          "type": "judge",
-          "action": "point",
-          "at": [
-            0,
-            0
-          ],
-          "heading": 180
-        },
-        {
-          "id": "sign",
-          "type": "signboard",
-          "label": "Market event",
-          "at": [
-            0,
-            -3
-          ]
-        }
-      ],
-      "narration": "Auction prices just moved.",
-      "overlay": [
-        {
-          "kind": "bigText",
-          "text": "Auction prices just moved. Everywhere.",
-          "at": "top",
-          "start": 0,
-          "dur": 2.2
-        },
-        {
-          "kind": "badge",
-          "text": "Animated concept, not gameplay",
-          "at": "bottom",
-          "start": 0,
-          "color": "indigo"
-        }
-      ],
-      "sfx": [
-        {
-          "name": "drum",
-          "at": 0
-        },
-        {
-          "name": "cheer",
-          "at": 0.6
-        }
-      ]
-    },
-    {
-      "dur": 2.6,
-      "scene": "town",
-      "time": "day",
-      "camera": {
-        "move": "pan_right",
-        "target": null,
-        "intensity": 0.6
-      },
-      "actors": [
-        {
-          "id": "r1",
-          "type": "rancher",
-          "outfit": "vermilion",
-          "hat": "straw",
-          "action": "shocked",
-          "at": [
-            -4,
-            0
-          ],
-          "heading": 180
-        },
-        {
-          "id": "r2",
-          "type": "rancher",
-          "outfit": "green",
-          "hat": "cap",
-          "action": "point",
-          "at": [
-            0,
-            1
-          ],
-          "heading": 180
-        },
-        {
-          "id": "r3",
-          "type": "rancher",
-          "outfit": "gold",
-          "hat": "none",
-          "action": "cheer",
-          "at": [
-            4,
-            0
-          ],
-          "heading": 180
-        }
-      ],
-      "narration": "Same market on every server, at the same moment.",
-      "overlay": [
-        {
-          "kind": "badge",
-          "text": "Every server",
-          "at": "top",
-          "start": 0.3,
-          "color": "indigo"
-        },
-        {
-          "kind": "badge",
-          "text": "Animated concept, not gameplay",
-          "at": "bottom",
-          "start": 0,
-          "color": "indigo"
-        }
-      ]
-    },
-    {
-      "dur": 2.4,
-      "scene": "auction_hall",
-      "time": "day",
-      "camera": {
-        "move": "push_in",
-        "target": "cow",
-        "intensity": 0.5
-      },
-      "actors": [
-        {
-          "id": "cow",
-          "type": "cow",
-          "coat": "black",
-          "size": 1.2,
-          "stars": 4,
-          "action": "idle",
-          "at": [
-            0,
-            0
-          ],
-          "heading": 180
-        }
-      ],
-      "overlay": [
-        {
-          "kind": "counter",
-          "from": 1,
-          "to": 1.3,
-          "decimals": 2,
-          "prefix": "x",
-          "label": "auction index",
-          "at": "top",
-          "start": 0.2,
-          "dur": 1.6
-        },
-        {
-          "kind": "badge",
-          "text": "Animated concept, not gameplay",
-          "at": "bottom",
-          "start": 0,
-          "color": "indigo"
-        }
-      ],
-      "sfx": [
-        {
-          "name": "coin",
-          "at": 0.6
-        },
-        {
-          "name": "coin",
-          "at": 1.2
-        }
-      ]
-    },
-    {
-      "dur": 2.6,
-      "scene": "ranch_big",
-      "time": "sunset",
-      "camera": {
-        "move": "orbit",
-        "target": "best",
-        "intensity": 0.4
-      },
-      "actors": [
-        {
-          "id": "best",
-          "type": "cow",
-          "coat": "gold",
-          "size": 1.3,
-          "stars": 5,
-          "accessory": "crown",
-          "action": "graze",
-          "at": [
-            0,
-            0
-          ],
-          "heading": 120
-        },
-        {
-          "id": "me",
-          "type": "rancher",
-          "outfit": "vermilion",
-          "hat": "straw",
-          "action": "idle",
-          "at": [
-            -2,
-            1
-          ],
-          "heading": 70
-        }
-      ],
-      "narration": "Sell into the rise, or keep your best for later?",
-      "overlay": [
-        {
-          "kind": "bigText",
-          "text": "Sell now or hold?",
-          "at": "top",
-          "start": 0.3,
-          "dur": 2.2
-        },
-        {
-          "kind": "badge",
-          "text": "Animated concept, not gameplay",
-          "at": "bottom",
-          "start": 0,
-          "color": "indigo"
-        }
-      ]
-    },
-    {
-      "dur": 2.2,
-      "scene": "auction_hall",
-      "time": "night",
-      "camera": {
-        "move": "shake",
-        "target": "best",
-        "intensity": 0.5
-      },
-      "actors": [
-        {
-          "id": "best",
-          "type": "cow",
-          "coat": "gold",
-          "size": 1.3,
-          "stars": 5,
-          "accessory": "crown",
-          "action": "happy",
-          "at": [
-            0,
-            0
-          ],
-          "heading": 180
-        }
-      ],
-      "narration": "Your call.",
-      "overlay": [
-        {
-          "kind": "gradeStamp",
-          "text": "A5",
-          "at": "center",
-          "start": 0.3
-        },
-        {
-          "kind": "badge",
-          "text": "Animated concept, not gameplay",
-          "at": "bottom",
-          "start": 0,
-          "color": "indigo"
-        }
-      ],
-      "fx": [
-        {
-          "kind": "coins",
-          "at": "best",
-          "start": 0.4,
-          "dur": 1.6
-        }
-      ],
-      "sfx": [
-        {
-          "name": "stamp",
-          "at": 0.3
-        }
-      ]
-    },
-    {
-      "dur": 2.6,
-      "scene": "title_card",
-      "time": "day",
-      "camera": {
-        "move": "static",
-        "target": null,
-        "intensity": 0.2
-      },
-      "actors": [
-        {
-          "id": "sign",
-          "type": "signboard",
-          "label": "Market event",
-          "at": [
-            0,
-            -1
-          ]
-        }
-      ],
-      "overlay": [
-        {
-          "kind": "cta",
-          "text": "Wagyu Empire",
-          "sub": "In development",
-          "at": "top",
-          "start": 0.2
-        },
-        {
-          "kind": "badge",
-          "text": "Animated concept, not gameplay",
-          "at": "center",
-          "start": 0,
-          "color": "indigo"
-        }
-      ]
-    }
-  ]
+    "_note":  "UPDATE-TEASER TEMPLATE B (world event / market moment). Default skin explains a real system: Market.indexAt is a pure function of time, so prices and scheduled market events are the same on every server at the same moment (GAME_FRAME s5). RE-SKIN for a named in-game event only once that event exists in a build and its dates are confirmed; never invent an event, never imply scarcity or urgency (\u0027ends soon\u0027, \u0027last chance\u0027 are banned).",
+    "_slots":  {
+                   "event":  "shot 1 bigText + signboard label + hook (default: \u0027Market event\u0027)",
+                   "effect":  "shot 3 counter: the event\u0027s configured auction multiplier. Set 2026-12-13 by R3 to Auction Festival x1.25 (src/shared/Config/MarketTuning.luau EVENTS.auction_festival.effect.auction); re-check after every rebalance",
+                   "date":  "add a lowerThird with the confirmed date to shot 5 when known; leave out otherwise",
+                   "status":  "cta sub \u0027Coming to Roblox\u0027 or \u0027Now on Roblox\u0027"
+               },
+    "_idNote":  "id shortened from play_011_teaser_template_market by content QA 2026-12-13: the director names its work folder \u003cid\u003e_\u003cpid\u003e_\u003cms\u003e, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it).",
+    "id":  "play_011_tpl_market",
+    "title":  "Every server, same market",
+    "format":  "story",
+    "pillar":  "update_drop",
+    "hook":  "Auction prices just moved. Everywhere.",
+    "music":  "upbeat_festival",
+    "voice":  {
+                  "name":  "none",
+                  "rate":  1
+              },
+    "captions":  "line",
+    "cover":  4,
+    "post":  {
+                 "caption":  "Animated concept, not gameplay. In Wagyu Empire the auction moves for every server at once. Festival: x1.25. Sell or hold? Made with code and AI.",
+                 "hashtags":  [
+                                  "#WagyuEmpire",
+                                  "#roblox",
+                                  "#tycoon",
+                                  "#simulator",
+                                  "#wagyu"
+                              ],
+                 "cta":  "Wagyu Empire. In development.",
+                 "aiDisclosure":  true
+             },
+    "shots":  [
+                  {
+                      "dur":  2.2,
+                      "scene":  "auction_hall",
+                      "time":  "day",
+                      "camera":  {
+                                     "move":  "crane_up",
+                                     "target":  null,
+                                     "intensity":  0.7
+                                 },
+                      "actors":  [
+                                     {
+                                         "id":  "crowd",
+                                         "type":  "crowd",
+                                         "count":  50,
+                                         "action":  "cheer",
+                                         "at":  [
+                                                    0,
+                                                    -6
+                                                ]
+                                     },
+                                     {
+                                         "id":  "judge",
+                                         "type":  "judge",
+                                         "action":  "point",
+                                         "at":  [
+                                                    0,
+                                                    0
+                                                ],
+                                         "heading":  180
+                                     },
+                                     {
+                                         "id":  "sign",
+                                         "type":  "signboard",
+                                         "label":  "Auction Festival",
+                                         "at":  [
+                                                    0,
+                                                    -3
+                                                ]
+                                     }
+                                 ],
+                      "overlay":  [
+                                      {
+                                          "kind":  "bigText",
+                                          "text":  "Auction prices just moved. Everywhere.",
+                                          "at":  "top",
+                                          "start":  0,
+                                          "dur":  2.2
+                                      },
+                                      {
+                                          "kind":  "badge",
+                                          "text":  "Animated concept, not gameplay",
+                                          "at":  "bottom",
+                                          "start":  0,
+                                          "color":  "indigo"
+                                      }
+                                  ],
+                      "sfx":  [
+                                  {
+                                      "name":  "drum",
+                                      "at":  0
+                                  },
+                                  {
+                                      "name":  "cheer",
+                                      "at":  0.6
+                                  }
+                              ]
+                  },
+                  {
+                      "dur":  2.6,
+                      "scene":  "town",
+                      "time":  "day",
+                      "camera":  {
+                                     "move":  "pan_right",
+                                     "target":  null,
+                                     "intensity":  0.6
+                                 },
+                      "actors":  [
+                                     {
+                                         "id":  "r1",
+                                         "type":  "rancher",
+                                         "outfit":  "vermilion",
+                                         "hat":  "straw",
+                                         "action":  "shocked",
+                                         "at":  [
+                                                    -4,
+                                                    0
+                                                ],
+                                         "heading":  180
+                                     },
+                                     {
+                                         "id":  "r2",
+                                         "type":  "rancher",
+                                         "outfit":  "green",
+                                         "hat":  "cap",
+                                         "action":  "point",
+                                         "at":  [
+                                                    0,
+                                                    1
+                                                ],
+                                         "heading":  180
+                                     },
+                                     {
+                                         "id":  "r3",
+                                         "type":  "rancher",
+                                         "outfit":  "gold",
+                                         "hat":  "none",
+                                         "action":  "cheer",
+                                         "at":  [
+                                                    4,
+                                                    0
+                                                ],
+                                         "heading":  180
+                                     }
+                                 ],
+                      "narration":  "Same market on every server, at the same moment.",
+                      "overlay":  [
+                                      {
+                                          "kind":  "badge",
+                                          "text":  "Every server",
+                                          "at":  "top",
+                                          "start":  0.3,
+                                          "color":  "indigo"
+                                      },
+                                      {
+                                          "kind":  "badge",
+                                          "text":  "Animated concept, not gameplay",
+                                          "at":  "bottom",
+                                          "start":  0,
+                                          "color":  "indigo"
+                                      }
+                                  ]
+                  },
+                  {
+                      "dur":  3,
+                      "scene":  "auction_hall",
+                      "time":  "day",
+                      "camera":  {
+                                     "move":  "push_in",
+                                     "target":  "cow",
+                                     "intensity":  0.5
+                                 },
+                      "actors":  [
+                                     {
+                                         "id":  "cow",
+                                         "type":  "cow",
+                                         "coat":  "black",
+                                         "size":  1.2,
+                                         "stars":  4,
+                                         "action":  "idle",
+                                         "at":  [
+                                                    0,
+                                                    0
+                                                ],
+                                         "heading":  180
+                                     }
+                                 ],
+                      "overlay":  [
+                                      {
+                                          "kind":  "counter",
+                                          "from":  1,
+                                          "to":  1.25,
+                                          "decimals":  2,
+                                          "prefix":  "x",
+                                          "label":  "Auction Festival",
+                                          "at":  "top",
+                                          "start":  0.1,
+                                          "dur":  2.8
+                                      },
+                                      {
+                                          "kind":  "badge",
+                                          "text":  "Animated concept, not gameplay",
+                                          "at":  "bottom",
+                                          "start":  0,
+                                          "color":  "indigo"
+                                      }
+                                  ],
+                      "sfx":  [
+                                  {
+                                      "name":  "coin",
+                                      "at":  0.6
+                                  },
+                                  {
+                                      "name":  "coin",
+                                      "at":  1.2
+                                  }
+                              ],
+                      "narration":  "Auction Festival: buyers bid higher."
+                  },
+                  {
+                      "dur":  2.6,
+                      "scene":  "ranch_big",
+                      "time":  "sunset",
+                      "camera":  {
+                                     "move":  "orbit",
+                                     "target":  "best",
+                                     "intensity":  0.4
+                                 },
+                      "actors":  [
+                                     {
+                                         "id":  "best",
+                                         "type":  "cow",
+                                         "coat":  "gold",
+                                         "size":  1.3,
+                                         "stars":  5,
+                                         "accessory":  "crown",
+                                         "action":  "graze",
+                                         "at":  [
+                                                    0,
+                                                    0
+                                                ],
+                                         "heading":  120
+                                     },
+                                     {
+                                         "id":  "me",
+                                         "type":  "rancher",
+                                         "outfit":  "vermilion",
+                                         "hat":  "straw",
+                                         "action":  "idle",
+                                         "at":  [
+                                                    -2,
+                                                    1
+                                                ],
+                                         "heading":  70
+                                     }
+                                 ],
+                      "narration":  "Sell into the rise, or keep your best for later?",
+                      "overlay":  [
+                                      {
+                                          "kind":  "bigText",
+                                          "text":  "Sell now or hold?",
+                                          "at":  "top",
+                                          "start":  0.3,
+                                          "dur":  2.2
+                                      },
+                                      {
+                                          "kind":  "badge",
+                                          "text":  "Animated concept, not gameplay",
+                                          "at":  "bottom",
+                                          "start":  0,
+                                          "color":  "indigo"
+                                      }
+                                  ]
+                  },
+                  {
+                      "dur":  2.2,
+                      "scene":  "auction_hall",
+                      "time":  "night",
+                      "camera":  {
+                                     "move":  "shake",
+                                     "target":  "best",
+                                     "intensity":  0.5
+                                 },
+                      "actors":  [
+                                     {
+                                         "id":  "best",
+                                         "type":  "cow",
+                                         "coat":  "gold",
+                                         "size":  1.3,
+                                         "stars":  5,
+                                         "accessory":  "crown",
+                                         "action":  "happy",
+                                         "at":  [
+                                                    0,
+                                                    0
+                                                ],
+                                         "heading":  180
+                                     }
+                                 ],
+                      "narration":  "Your call.",
+                      "overlay":  [
+                                      {
+                                          "kind":  "gradeStamp",
+                                          "text":  "A5",
+                                          "at":  "top",
+                                          "start":  0.3
+                                      },
+                                      {
+                                          "kind":  "badge",
+                                          "text":  "Animated concept, not gameplay",
+                                          "at":  "bottom",
+                                          "start":  0,
+                                          "color":  "indigo"
+                                      }
+                                  ],
+                      "fx":  [
+                                 {
+                                     "kind":  "coins",
+                                     "at":  "best",
+                                     "start":  0.4,
+                                     "dur":  1.6
+                                 }
+                             ],
+                      "sfx":  [
+                                  {
+                                      "name":  "stamp",
+                                      "at":  0.3
+                                  }
+                              ]
+                  },
+                  {
+                      "dur":  2.6,
+                      "scene":  "title_card",
+                      "time":  "day",
+                      "camera":  {
+                                     "move":  "static",
+                                     "target":  null,
+                                     "intensity":  0.2
+                                 },
+                      "actors":  [
+                                     {
+                                         "id":  "cow",
+                                         "type":  "cow",
+                                         "coat":  "black",
+                                         "size":  1,
+                                         "stars":  4,
+                                         "action":  "happy",
+                                         "at":  [
+                                                    0,
+                                                    0
+                                                ],
+                                         "heading":  180
+                                     }
+                                 ],
+                      "overlay":  [
+                                      {
+                                          "kind":  "cta",
+                                          "text":  "Wagyu Empire",
+                                          "sub":  "In development",
+                                          "at":  "top",
+                                          "start":  0.2
+                                      },
+                                      {
+                                          "kind":  "badge",
+                                          "text":  "Animated concept, not gameplay",
+                                          "at":  "center",
+                                          "start":  0,
+                                          "color":  "indigo"
+                                      }
+                                  ]
+                  }
+              ]
 }

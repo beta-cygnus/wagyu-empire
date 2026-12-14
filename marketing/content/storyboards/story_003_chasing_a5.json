@@ -1,18 +1,18 @@
 {
   "id": "story_003_chasing_a5",
-  "title": "Eighty minutes chasing one stamp",
+  "title": "A3. A4. Then the stamp she wanted",
   "format": "story",
   "pillar": "rags_to_ranch",
-  "hook": "Eighty minutes chasing one stamp: A5.",
+  "hook": "What turns an A4 into A5?",
   "music": "tension_build",
   "voice": {
-    "name": "david",
+    "name": "zira",
     "rate": 1
   },
   "captions": "word",
-  "_note": "Ladder A3 -> A4 -> A5. GAME_FRAME 9: first A4 ~30 min, first A5 in the 60-90 min window; 3-star cycle ~8 min; 3-star well raised ~¥100k (A5 premium -> ¥128k plausible). Quality = min of four sub-scores, so A5 needs 5/5/5/5. A5 triggers gold confetti and a server-wide shout (GAME_FRAME 11).",
+  "_note": "Ladder A3 -> A4 -> A5. Quality = min of four sub-scores (Grades.luau), so A5 needs 5/5/5/5 and yield A. A5 triggers a server-wide shout (SocialService onA5, first A5 always delivered). No yen or minute figures.",
   "post": {
-    "caption": "Animated concept, not gameplay. Wagyu Empire: A3, then A4, then eighty minutes in, the stamp Mei wanted. Made with code and AI tools.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: A3, then A4, then the stamp Mei wanted. Made with code and AI tools.",
     "hashtags": [
       "#wagyuempire",
       "#roblox",
@@ -25,7 +25,7 @@
   },
   "shots": [
     {
-      "dur": 3,
+      "dur": 3.4,
       "scene": "auction_hall",
       "time": "night",
       "camera": {
@@ -50,8 +50,8 @@
         {
           "id": "me",
           "type": "rancher",
-          "outfit": "indigo",
-          "hat": "cap",
+          "outfit": "vermilion",
+          "hat": "straw",
           "action": "idle",
           "at": [
             -3,
@@ -60,11 +60,11 @@
           "heading": 60
         }
       ],
-      "narration": "Thirty minutes in, Mei's best cow was A3.",
+      "narration": "Mei's best cow so far: A3.",
       "overlay": [
         {
           "kind": "bigText",
-          "text": "Eighty minutes chasing one stamp: A5.",
+          "text": "What turns an A4 into A5?",
           "at": "top",
           "start": 0,
           "dur": 2.2
@@ -72,8 +72,8 @@
         {
           "kind": "gradeStamp",
           "text": "A3",
-          "at": "center",
-          "start": 0.8
+          "at": "top",
+          "start": 2.3
         },
         {
           "kind": "badge",
@@ -86,7 +86,7 @@
       "sfx": [
         {
           "name": "stamp",
-          "at": 0.8
+          "at": 2.3
         }
       ]
     },
@@ -95,8 +95,9 @@
       "scene": "barn_interior",
       "time": "day",
       "camera": {
-        "move": "pan_left",
-        "intensity": 0.4
+        "move": "push_in",
+        "target": "cow2",
+        "intensity": 0.5
       },
       "actors": [
         {
@@ -115,8 +116,8 @@
         {
           "id": "me",
           "type": "rancher",
-          "outfit": "indigo",
-          "hat": "cap",
+          "outfit": "vermilion",
+          "hat": "straw",
           "action": "carry",
           "path": [
             [
@@ -181,19 +182,13 @@
           "heading": -60
         }
       ],
-      "narration": "A4. Close. But firmness held her back.",
+      "narration": "A4. Close. But color held her back.",
       "overlay": [
         {
           "kind": "gradeStamp",
           "text": "A4",
-          "at": "center",
-          "start": 0.3
-        },
-        {
-          "kind": "badge",
-          "text": "FIRMNESS: 4 OF 5",
           "at": "top",
-          "start": 1.6
+          "start": 0.3
         },
         {
           "kind": "badge",
@@ -241,8 +236,8 @@
         {
           "id": "me",
           "type": "rancher",
-          "outfit": "indigo",
-          "hat": "cap",
+          "outfit": "vermilion",
+          "hat": "straw",
           "action": "walk",
           "path": [
             [
@@ -256,7 +251,7 @@
           ]
         }
       ],
-      "narration": "Next: a three-star calf. Brushed every round. Never stressed.",
+      "narration": "Next: a three-star calf. Brushed often. Never stressed.",
       "overlay": [
         {
           "kind": "progress",
@@ -310,8 +305,8 @@
         {
           "id": "me",
           "type": "rancher",
-          "outfit": "indigo",
-          "hat": "cap",
+          "outfit": "vermilion",
+          "hat": "straw",
           "action": "brush",
           "at": [
             -1.5,
@@ -320,7 +315,7 @@
           "heading": 90
         }
       ],
-      "narration": "Eight minutes of care. She barely left the pen.",
+      "narration": "Rich feed, calm days, sold right on time.",
       "overlay": [
         {
           "kind": "progress",
@@ -345,9 +340,9 @@
       "scene": "auction_hall",
       "time": "night",
       "camera": {
-        "move": "push_in",
+        "move": "orbit",
         "target": "star",
-        "intensity": 0.9
+        "intensity": 0.5
       },
       "actors": [
         {
@@ -414,9 +409,9 @@
       "scene": "auction_hall",
       "time": "night",
       "camera": {
-        "move": "shake",
+        "move": "push_in",
         "target": "star",
-        "intensity": 0.4
+        "intensity": 0.5
       },
       "actors": [
         {
@@ -436,8 +431,8 @@
         {
           "id": "me",
           "type": "rancher",
-          "outfit": "indigo",
-          "hat": "cap",
+          "outfit": "vermilion",
+          "hat": "straw",
           "action": "cheer",
           "at": [
             -3,
@@ -448,11 +443,11 @@
         {
           "id": "crowd",
           "type": "crowd",
-          "count": 40,
+          "count": 12,
           "action": "cheer",
           "at": [
             0,
-            6
+            -5
           ]
         }
       ],
@@ -461,18 +456,8 @@
         {
           "kind": "gradeStamp",
           "text": "A5",
-          "at": "center",
-          "start": 0.2
-        },
-        {
-          "kind": "counter",
-          "prefix": "¥",
-          "from": 0,
-          "to": 128000,
-          "label": "sale",
           "at": "top",
-          "start": 1.2,
-          "dur": 1.6
+          "start": 0.2
         },
         {
           "kind": "badge",
@@ -488,12 +473,6 @@
           "at": "star",
           "start": 0.3,
           "dur": 3
-        },
-        {
-          "kind": "coins",
-          "at": "me",
-          "start": 1.2,
-          "dur": 1.6
         }
       ],
       "sfx": [
@@ -504,10 +483,6 @@
         {
           "name": "cheer",
           "at": 0.5
-        },
-        {
-          "name": "coin",
-          "at": 2.8
         }
       ]
     },
@@ -516,7 +491,7 @@
       "scene": "title_card",
       "time": "night",
       "actors": [],
-      "narration": "Eighty minutes. Worth every one.",
+      "narration": "One stamp. Worth the chase.",
       "overlay": [
         {
           "kind": "cta",
@@ -540,5 +515,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_review": "R4 review 2026-12-13: no yen figures or minute counts (STRATEGY s3 truth-source rule: marketing/GAME_STATUS.md does not exist; balance runs put the first exact A5 at 1h09m-3h58m, newcomers never). Grade stamps moved to the top slot so they no longer cover the cow. Mei is always vermilion/straw. Logic fix: the A4 was held back by colour (fixed by calm care), not firmness (fixed by finishing age and genes), so the shown fix now matches the problem."
 }

@@ -117,11 +117,12 @@
       ],
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "Marbling 5",
-          "at": "center",
+          "at": "top",
           "start": 0.1,
-          "color": "gold"
+          "color": "gold",
+          "dur": 1.15
         },
         {
           "kind": "badge",
@@ -165,11 +166,12 @@
       ],
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "Colour 5",
-          "at": "center",
+          "at": "top",
           "start": 0.1,
-          "color": "gold"
+          "color": "gold",
+          "dur": 1.15
         },
         {
           "kind": "badge",
@@ -213,11 +215,12 @@
       ],
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "Firmness 5",
-          "at": "center",
+          "at": "top",
           "start": 0.1,
-          "color": "gold"
+          "color": "gold",
+          "dur": 1.15
         },
         {
           "kind": "badge",
@@ -261,11 +264,12 @@
       ],
       "overlay": [
         {
-          "kind": "badge",
+          "kind": "bigText",
           "text": "Fat 4",
-          "at": "center",
+          "at": "top",
           "start": 0.1,
-          "color": "purple"
+          "color": "purple",
+          "dur": 1.45
         },
         {
           "kind": "badge",
@@ -314,7 +318,7 @@
       "overlay": [
         {
           "kind": "progress",
-          "label": "BMS plate",
+          "label": "Marbling plate (BMS)",
           "from": 0,
           "to": 0.75,
           "at": "center",
@@ -439,11 +443,11 @@
           "heading": 270
         }
       ],
-      "narration": "In the game, the lowest score sets the grade.",
+      "narration": "In the game, the weakest score sets the grade.",
       "overlay": [
         {
           "kind": "bigText",
-          "text": "Lowest score sets it",
+          "text": "Fat 4 capped it",
           "at": "top",
           "start": 0.2,
           "dur": 2.2
@@ -499,5 +503,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_reviewNote": "R1 review 2026-12-13: sub-score cards moved from small badges on the cow face to big top text in grade colours; end-shot narration shortened (it repeated the big text word for word)."
 }

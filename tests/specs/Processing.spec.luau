@@ -579,7 +579,8 @@ return function(T: TestKit.T)
 				T.expect(q.seconds).toBeGreaterThan(0)
 				-- the per-kg cache used by derive agrees with exact per-cut quotes to within a yen per cut
 				local direct = Processing.quoteCow(game.state, Herd.getCow(game.state, cowId), ctx)
-				T.expect(math.abs(direct.value - q.value)).toBeLessThanOrEqual(#Cuts.list)
+				-- (each cut's whole-yen rounding is scaled by the pedigree)
+				T.expect(math.abs(direct.value - q.value)).toBeLessThanOrEqual(#Cuts.list * math.max(1, q.pedigree))
 				T.expect(direct.kg).toBe(q.kg)
 				-- a quote is a preview: it never changes the herd or the rng
 				local rngBefore = game.state.meta.rng.s
@@ -604,9 +605,11 @@ return function(T: TestKit.T)
 				local one = Processing.quoteCow(game.state, live, ctx)
 				live.stars = 4
 				local four = Processing.quoteCow(game.state, live, ctx)
-				local ratio = Inventory.clampPedigree(Market.pedigreeMult(live, game.sim.config)) / one.pedigree
-				T.expect(ratio).toBeGreaterThan(1)
-				T.expect(four.value / one.value).toBeCloseTo(ratio, ratio * 0.02)
+				local expected = Inventory.clampPedigree(Market.pedigreeMult(live, game.sim.config))
+				T.expect(four.pedigree).toBeCloseTo(expected, 0.001)
+				T.expect(four.pedigree).toBeGreaterThan(one.pedigree)
+				-- stars may also move the estimated grade, so the value grows at least by the pedigree step
+				T.expect(four.value / one.value).toBeGreaterThan(expected / one.pedigree * 0.9)
 				local auction = Market.quoteCow(game.state, live, ctx).total
 				T.expect(auction).toBeGreaterThan(0)
 				T.expect(four.value / auction).toBeGreaterThan(0.5)

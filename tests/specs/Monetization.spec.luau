@@ -5,6 +5,9 @@ local Monetization = require("../../src/shared/Core/Systems/Monetization")
 local Products = require("../../src/shared/Config/Products")
 local Wallet = require("../../src/shared/Core/Wallet")
 local Stats = require("../../src/shared/Core/Stats")
+local Herd = require("../../src/shared/Core/Systems/Herd")
+local Cattle = require("../../src/shared/Core/Lib/Cattle")
+local Grading = require("../../src/shared/Core/Lib/Grading")
 
 local function copy(value: any): any
 	if type(value) ~= "table" then
@@ -357,6 +360,91 @@ return function(T: TestKit.T)
 				T.expect(code).toBe(case[2])
 			end
 			T.expect(slice(g)).toEqual(before)
+		end)
+	end)
+
+	T.describe("Monetization time skips: daily cap and selling (BH round D)", function()
+		local T0 = 1767225600 + 1800
+
+		T.it("caps time-skip purchases per server day and reopens the next day", function()
+			local g = Helpers.newGame({ seed = 40, now = T0 })
+			local c = g.sim.config
+			local cap = Products.SKIP_DAILY_CAP
+			T.expect(cap).toBe(14400)
+			T.expect(Monetization.skipLeftToday(g.state, c, g.now)).toBe(cap)
+			T.expect(Monetization.isSkipCapped(g.state, "skip_2h", c, g.now)).toBe(false)
+			T.expect(Monetization.isSkipCapped(g.state, "yen_s", c, g.now)).toBe(false)
+			T.expect((g:cmd("Monetization.GrantProduct", { productId = "skip_2h", purchaseId = "d1" }, true))).toBe(true)
+			T.expect(Monetization.skipLeftToday(g.state, c, g.now)).toBe(cap - 7200)
+			T.expect(g.state.derived.monetization.skipLeftToday).toBe(cap - 7200)
+			T.expect((g:cmd("Monetization.GrantProduct", { productId = "skip_2h", purchaseId = "d2" }, true))).toBe(true)
+			-- a replayed receipt is a duplicate and never counts twice
+			g:cmd("Monetization.GrantProduct", { productId = "skip_2h", purchaseId = "d2" }, true)
+			T.expect(Monetization.skipLeftToday(g.state, c, g.now)).toBe(0)
+			T.expect(Monetization.isSkipCapped(g.state, "skip_30m", c, g.now)).toBe(true)
+			T.expect(Monetization.isSkipCapped(g.state, "skip_2h", c, g.now)).toBe(true)
+			T.expect(g.state.derived.monetization.skipLeftToday).toBe(0)
+			-- a receipt that arrives anyway (paid) is always granted
+			T.expect((g:cmd("Monetization.GrantProduct", { productId = "skip_30m", purchaseId = "d3" }, true))).toBe(true)
+			T.expect(Monetization.pendingSkip(g.state)).toBe(7200 * 2 + 1800)
+			-- the next server day the allowance is back
+			T.expect(Monetization.skipLeftToday(g.state, c, g.now + 86400)).toBe(cap)
+			T.expect(Monetization.isSkipCapped(g.state, "skip_2h", c, g.now + 86400)).toBe(false)
+		end)
+
+		T.it("an unreadable skip ledger fails closed for today only", function()
+			local g = Helpers.newGame({ seed = 41, now = T0 })
+			local c = g.sim.config
+			g.state.monetization.skipToday = "lots" :: any
+			g.sim:prepare(g.state, g.now)
+			T.expect(Monetization.skipLeftToday(g.state, c, g.now)).toBe(0)
+			T.expect(Monetization.skipLeftToday(g.state, c, g.now + 86400)).toBe(Products.SKIP_DAILY_CAP)
+			-- NaN straight into init (the kernel's sanitize normally scrubs it first) also fails closed
+			g.state.monetization.skipToday = 0 / 0
+			local ctx: any = { now = g.now, dt = 0, offline = false, server = true, config = c, emit = function() end }
+			Monetization.init(g.state, ctx)
+			T.expect(Monetization.skipLeftToday(g.state, c, g.now)).toBe(0)
+			-- an old save without the ledger starts with the full allowance
+			g.state.monetization.skipDay = nil
+			g.state.monetization.skipToday = nil
+			g.sim:prepare(g.state, g.now)
+			T.expect(Monetization.skipLeftToday(g.state, c, g.now)).toBe(Products.SKIP_DAILY_CAP)
+		end)
+
+		T.it("a purchased time skip auctions finished animals instead of feeding them", function()
+			local g = Helpers.newGame({ seed = 42, now = T0 })
+			local config = g.sim.config
+			local cow: any = Cattle.newCow({
+				id = "sk1",
+				name = "Cow sk1",
+				breedId = config.Breeds.list[1].id,
+				sex = "F",
+				genes = { marbling = 60, growth = 60, frame = 70, temperament = 70, vitality = 60 },
+			}, config)
+			cow.stars = 1
+			cow.stage = "finished"
+			cow.marbling = 40
+			cow.health = 90
+			cow.calm = 85
+			cow.stress = 5
+			cow.fat = 80
+			cow.age = Grading.idealAge(cow.stars, g.state) * 1.3
+			cow.weight = Cattle.targetWeight(cow, config)
+			local addCtx: any = { now = g.now, dt = 0, offline = false, server = true, config = config, emit = function() end }
+			T.expect(Herd.addCow(g.state, cow, addCtx)).toBe(true)
+			T.expect(g:mod("auto.sell", 0)).toBe(0) -- no Sales Agent
+			local soldBefore = Stats.get(g.state, "cows.sold")
+			T.expect((g:cmd("Monetization.GrantProduct", { productId = "skip_30m", purchaseId = "s1" }, true))).toBe(true)
+			local guard = 0
+			while Monetization.pendingSkip(g.state) > 0 and guard < 100 do
+				guard += 1
+				local ok, r = g:cmd("Monetization.ConsumeSkip", { seconds = Products.SKIP_SLICE }, true)
+				T.expect(ok).toBe(true)
+				g:fastForward(r.consumed)
+			end
+			T.expect(Monetization.pendingSkip(g.state)).toBe(0)
+			T.expect(Herd.getCow(g.state, "sk1")).toBeNil()
+			T.expect(Stats.get(g.state, "cows.sold")).toBeGreaterThan(soldBefore)
 		end)
 	end)
 

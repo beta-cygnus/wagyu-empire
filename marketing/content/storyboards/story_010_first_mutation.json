@@ -7,7 +7,7 @@
   "hook": "Two 3-star parents. Then this calf.",
   "music": "calm_koto",
   "voice": {
-    "name": "zira",
+    "name": "none",
     "rate": 1
   },
   "captions": "word",
@@ -28,7 +28,7 @@
     {
       "dur": 3.4,
       "scene": "barn_interior",
-      "time": "night",
+      "time": "dawn",
       "camera": {
         "move": "push_in",
         "target": "calf",
@@ -38,10 +38,10 @@
         {
           "id": "calf",
           "type": "cow",
-          "coat": "silver",
-          "size": 0.5,
+          "coat": "black",
+          "size": 0.7,
           "stars": 4,
-          "action": "sleep",
+          "action": "happy",
           "at": [
             0,
             0
@@ -76,7 +76,7 @@
       ]
     },
     {
-      "dur": 5.5,
+      "dur": 4,
       "scene": "lab",
       "time": "day",
       "camera": {
@@ -120,16 +120,16 @@
             0,
             2
           ],
-          "heading": 180
+          "heading": -20
         }
       ],
-      "narration": "The lab showed every trait range, and the mutation odds, before she committed.",
+      "narration": "The lab showed trait ranges and mutation odds first.",
       "overlay": [
         {
           "kind": "badge",
           "text": "ODDS SHOWN UP FRONT",
           "at": "top",
-          "start": 1
+          "start": 0.5
         },
         {
           "kind": "badge",
@@ -147,7 +147,7 @@
       ]
     },
     {
-      "dur": 3,
+      "dur": 2.6,
       "scene": "barn_interior",
       "time": "sunset",
       "camera": {
@@ -170,7 +170,7 @@
           "heading": 90
         }
       ],
-      "narration": "Then, gestation. A long wait in the barn.",
+      "narration": "Then a few minutes of gestation.",
       "overlay": [
         {
           "kind": "progress",
@@ -179,7 +179,7 @@
           "to": 1,
           "at": "top",
           "start": 0.2,
-          "dur": 2.6
+          "dur": 2.2
         },
         {
           "kind": "badge",
@@ -203,8 +203,8 @@
         {
           "id": "calf",
           "type": "cow",
-          "coat": "silver",
-          "size": 0.5,
+          "coat": "black",
+          "size": 0.7,
           "stars": 4,
           "action": "happy",
           "at": [
@@ -274,7 +274,7 @@
         {
           "id": "calf",
           "type": "cow",
-          "coat": "silver",
+          "coat": "black",
           "size": 0.7,
           "stars": 4,
           "action": "run",
@@ -297,7 +297,7 @@
           "from": 62,
           "to": 81,
           "label": "marbling gene",
-          "at": "center",
+          "at": "top",
           "start": 0.4,
           "dur": 1.8
         },
@@ -323,7 +323,7 @@
         {
           "id": "calf",
           "type": "cow",
-          "coat": "silver",
+          "coat": "black",
           "size": 0.8,
           "stars": 4,
           "accessory": "bell",
@@ -384,7 +384,7 @@
           "text": "Wagyu Empire",
           "sub": "In development",
           "at": "top",
-          "start": 0.2
+          "start": 0
         },
         {
           "kind": "badge",
@@ -401,5 +401,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_reviewNote": "R6 review 2026-12-13: offspring breed = the higher-tier parent (Breeding.luau), so two black parents give a black calf, not silver; gestation is 150-540 s at speed 1 (BreedingTuning GESTATION_SECONDS) so a few minutes, not a long wait; mutation +6..18 to one trait (BreedingTuning) makes 62->81 plausible; 3-star->4-star needs score >= 60 (STAR_THRESHOLDS); voice none (C18)."
 }

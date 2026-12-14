@@ -37,7 +37,46 @@ Plan: build place → open in Studio → Play → read log for errors → route 
 in-Studio self-test harness (same harness on mock and in Studio) → multi-client local server test → leave a test
 instance running for the owner.
 
-## State at 22:15 (read this block first, then the 21:50 block)
+## State at 22:30 (READ THIS FIRST after a resume; measured clock times)
+
+CLOCK NOTE: times I typed by hand between 22:12 and 22:36 in older blocks and in messages to the owner ran about
+10 minutes ahead (round D really started 22:12:54 and ended about 22:25; the video review started about 22:22).
+
+ROUND D FINISHED about 22:25 (`wf_4b8357df-e3b`, 15/15 teams, 120 files, ~3,300 lines, 88 agent-minutes in 12 wall
+minutes = 7.4x; `design/reports/reconcile-D.result.txt`). VERIFIED BY ME 22:25–22:28: product specs
+`RESULT passed=1081 failed=1 files=50`; smoke boot errors=0 warnings=0; check-names 0; check-contracts 0; syntax 246
+files / 101,216 lines; place build 164 scripts / 2.36 MB (`build/roundD/WagyuEmpire.rbxlx`).
+The 1 failure: `Monetization.spec.luau:414` "a purchased time skip auctions finished animals instead of feeding
+them" (G8 wrote the test; G3's offline selling is paced by real time, so a skip sells nothing).
+MY DECISION (in `design/requests/ORCH.md`, routed to G3, G8, G1): a purchased time skip behaves exactly like the same
+real time away, including offline selling; the test stands; G3 implements.
+
+ROUND E: requests marked at 22:28; 12 teams have NEW lines (G1 2, G3 2, G6a 1, G6b 1, G7 3, G8 3, G9b 1, G10 3,
+G11 3, G12a 3, G12b 3, K 1). If no task id for round E is recorded below, it was NOT launched: launch
+`reconcile-v1.js` with those 12 groups and a short note (state above, the ORCH decision, same rules as round D: no
+RT files, no E2_EveryScreen, no full suite, never start Studio).
+
+ROUND E LAUNCHED 22:30: task `wo7o5a99i`, run `wf_31d73943-302` (12 teams). After it: product specs by name (expect the Monetization time-skip test to pass), smoke boot, analyzers.
+
+STILL RUNNING (each notifies when done; on each: save result to design/reports/, verify on disk, route requests):
+| lane | task id | run id | what to do with the result |
+|---|---|---|---|
+| Maintenance RTM + AN | `wrd72gdb5` | `wf_09137132-9dc` | then re-run the 4 RT files myself (baseline on round C code: 437/443); requests in `design/requests/MAINT.md` |
+| Studio lane (ST unit-on-real-VM, SC client+tour, SF flow, SM multi, then SV) | `wd9okbizl` | `wf_b77f64ef-e1b` | `design/studio/REPORT.md`, `design/requests/STUDIO.md`; then run the tour with `--show` and screenshot each screen with app_screenshot |
+| Real saves SD + review launcher SO, then SDV | `ws4kgpjpx` | `wf_2865d7ca-ce9` | then `node tools/studio/review.mjs` opens the owner's review session |
+| Headless boot / e2e lane (since 20:41) | `wuqts2073` | `wf_140c3f01-7a4` | `tests/e2e/run.luau`; E2_EveryScreen was too slow (35+ min) |
+| Balance + red team (since 20:19) | `wgujbxkz8` | `wf_5c6e1be1-951` | `design/balance/REPORT.md`, BH/BA request lines; `_unrouted.md` has lines FOR this lane (new prices, probe must apply pedigree) to feed its next wave |
+| Video review R1–R6 then PF | `wygq31lrc` | `wf_fb07b1dc-be1` | then I run PF's changed-only batch render in the background, verify, present to the owner (publish nothing) |
+`design/inbox/_unrouted.md` (11 lines) holds requests addressed to lanes (SC/STUDIO glyph sheet and phone/tablet
+re-check, BH/BA re-measure, RT4 test fix, E2 selector change, analyzer owner): hand them to the next wave of each lane.
+
+AFTER THE LANES: round F with everything they found; then full verification (product specs by name, 4 RT files, e2e,
+smoke boot, analyzers, Studio suites boot/unit/client/flow/multi/saves); tour screenshots and visual review; open the
+review session for the owner; final report with measured Amdahl numbers (rounds: A 12 teams/10 min, B 18/13.4 min,
+C 18/47 min = 9.2x, D 15/12 min = 7.4x; per-agent times are in design/reports/*.result.txt).
+Usage 22:28: weekly all models 26 %, Fable 9 %.
+
+## State at 22:15 (older)
 
 ROUND C FINISHED 22:03 (`wf_5d5c757a-e1f`, 18/18 teams, 161 files, ~4,600 lines, 432 agent-minutes in 47 wall
 minutes = 9.2x; result in `design/reports/reconcile-C.result.txt`). VERIFIED BY ME ON DISK 22:03–22:06:

@@ -8,7 +8,7 @@
 --
 -- Price = CattleTuning star calfPrice * breed.priceMult * (0.85 + 0.3 * Genetics.score/100) * "calf.priceMult",
 -- rounded, at least MIN_PRICE. The starter offer is STARTER_DISCOUNT of that and becomes free when the
--- player has no animals and cannot afford it (no soft-lock).
+-- player cannot afford it and owns at most CattleTuning.RESCUE_MAX_ANIMALS unsellable animals (no soft-lock).
 
 export type TierRow = { id: string, tier: number, quality: number, tierBias: number }
 
@@ -39,7 +39,7 @@ CalfOffers.MAX_PRICE_RATIO = 4
 
 CalfOffers.STARTER_QUALITY = 0.06
 CalfOffers.STARTER_DISCOUNT = 0.65
-CalfOffers.STARTER_FREE_TEXT = "A neighbour's gift: free while your pens are empty"
+CalfOffers.STARTER_FREE_TEXT = "A neighbour's gift: free while you are short of yen"
 
 -- Paid reroll: max(REROLL_MIN, REROLL_FRACTION * average regular offer price) * (1 + REROLL_GROWTH * rerolls)
 -- where `rerolls` counts paid rerolls since the last automatic refresh.

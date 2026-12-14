@@ -7,6 +7,7 @@ local Stats = require("../../src/shared/Core/Stats")
 local Mods = require("../../src/shared/Core/Mods")
 local Unlocks = require("../../src/shared/Core/Unlocks")
 local Wallet = require("../../src/shared/Core/Wallet")
+local KitMath = require("../../src/client/UI/Kit/KitMath")
 
 local T1 = "hus_gentle_handling" -- husbandry tier 1 (90 s)
 local T2 = "hus_pasture_rotation" -- husbandry tier 2 (150 s), needs T1
@@ -373,6 +374,33 @@ return function(T: TestKit.T)
 				return game.state
 			end
 			T.expect(run()).toEqual(run())
+		end)
+	end)
+
+	T.describe("Research round D", function()
+		T.it("uses only icons the real engine renders (no U+FE0F, no ZWJ, nothing newer than Unicode 12)", function()
+			for _, tech in ResearchTree.list do
+				T.expect(KitMath.glyphIssues(tech.icon)).toEqual({})
+				T.expect(KitMath.glyphIssues(tech.name .. " " .. tech.desc)).toEqual({})
+			end
+			for _, b in ResearchTree.branches do
+				T.expect(KitMath.glyphIssues(b.icon .. " " .. b.name .. " " .. b.desc)).toEqual({})
+			end
+		end)
+
+		T.it("derive estimates each tech's yen/min and payback at the current income", function()
+			local game = labGame()
+			game.state.wallet.incomeEma = 100000 -- test setup: 100k yen/min
+			Research.derive(game.state, testCtx(game))
+			local d = game.state.derived.research
+			T.expect(d.incomePerMin).toBe(100000)
+			-- Auction Savvy: +5% auction prices at 70% of income through auction = 3,500 yen/min
+			local savvy = d.techs.com_auction_savvy
+			T.expect(savvy.gainPerMin).toBe(3500)
+			T.expect(savvy.paybackMin).toBeCloseTo(math.round(ResearchTree.byId.com_auction_savvy.cost / 3500 * 10) / 10, 0.01)
+			-- Cold Chain adds storage only: not priced in yen/min, so no payback
+			T.expect(d.techs.cra_cold_chain.gainPerMin).toBe(0)
+			T.expect(d.techs.cra_cold_chain.paybackMin).toBeNil()
 		end)
 	end)
 end

@@ -9,6 +9,9 @@ Common rules
   (latched + event); **rewards are paid only by an explicit claim command**.
 * All rewards go through `Rewards.grant(state, reward, reason, ctx)`. Yen parts are `yenMinutes` only, multiplied
   by `Mods.get(state, "quests.rewardMult", 1)` (clamped 0..10, rounded to 0.01 min); `rep`, `boost` unscaled.
+* **Per-claim cap (round D, BH):** after `quests.rewardMult` (and the login week bonus) one claim pays at most
+  `MAX_CLAIM_YEN_MINUTES = 15` yenMinutes (`QuestDefs`, re-exported as `AchievementDefs.` / `DailyRewards.
+  MAX_CLAIM_YEN_MINUTES`; a config without it is uncapped). Rewards are a top-up of income, not the economy.
 * Reasons: `quest:<questId>`, `daily:<dailyId>`, `daily:bonus`, `achievement:<id>:<tier>`,
   `daily:login:day<1..7>`, `daily:playtime:<giftId>`.
 * No purchase prompts; no hint points at `Store`. Days = `Util.dayIndex(ctx.now)` (UTC).
@@ -98,7 +101,7 @@ Quests.current(state, config, lineId): QuestDef?
 Quests.progress(state, config, questId): (value: number, target: number, ready: boolean)   -- line id or "daily.N"
 Quests.dailyReward(config, dailyId, stage): Reward?         -- unscaled by quests.rewardMult
 Quests.dailyText(config, dailyId, target): string           -- desc with "{n}" formatted (Format.yen / kg / number)
-Quests.scaleReward(reward, mult): Reward                    -- yen / yenMinutes × mult
+Quests.scaleReward(reward, mult, capMinutes?): Reward       -- yen / yenMinutes × mult; yenMinutes ≤ capMinutes if given
 Achievements.value(state, def): number                      -- Σ lifetime stats of the def
 Achievements.claimable(state, config): number               -- unclaimed tiers incl. not-yet-latched
 Achievements.bonusFor(config, claimedTiers): number         -- quests.rewardMult pct bonus
@@ -143,8 +146,9 @@ state.derived.daily = { today, canClaim, claimedToday, streak, best, streakAlive
 `tut.sales_office` · `tut.first_contract` · `tut.rep_local` rep.tier≥2 · `tut.bunkhouse` · `tut.first_hire` ·
 `tut.first_a4` Q4+≥1 · `tut.genetics_lab` · `tut.first_breeding` · `tut.first_born` · `tut.research_institute` ·
 `tut.first_research` · `tut.farm_shop` · `tut.first_retail` sales.retail.yen≥5000 · `tut.rep_national`
-rep.tier≥4 · `tut.first_legacy` prestige.count≥1 (life). Rewards 1→60 yenMinutes + rep; step 6 and 30 add a
-`growth` boost.
+rep.tier≥4 · `tut.first_legacy` prestige.count≥1 (life). Rewards authored 1→60 and stored × `LINE_YEN_SCALE`
+(0.25, round D BH) = 0.25→15 yenMinutes + rep; step 6 and 30 add a `growth` boost. Side-line yenMinutes are
+scaled the same way (authored 3→60, stored 0.75→15).
 
 **Side lines** (51 quests; id `<line>.<n>`): `ranch`(4, none) `care`(4, none) `auction`(5) `quality`(6)
 `builder`(4) [sys.facilities] · `butchery`(4) [sys.processing] · `contracts`(4) `brand`(3) [sys.contracts] ·
@@ -155,17 +159,17 @@ rep.tier≥4 · `tut.first_legacy` prestige.count≥1 (life). Rewards 1→60 yen
 d_finish d_earn d_auction d_invest d_feed`; sys.facilities — `d_upgrade d_quality`; sys.staff — `d_premium`;
 sys.processing — `d_process d_cuts_kg d_cuts_yen`; sys.contracts — `d_contract d_rep`; sys.breeding —
 `d_breed d_born`; sys.research — `d_research`; sys.retail — `d_retail`. Reward = `minutes`/`rep` ×
-(1 + 0.12 × (stage − 1)). Bonus for all three: 20 yenMinutes, 25 rep, `growth` boost 900 s. 1 reroll/day.
+(1 + 0.12 × (stage − 1)). Bonus for all three: 12 yenMinutes, 25 rep, `growth` boost 900 s (late-stage dailies hit the 15-minute cap). 1 reroll/day.
 
-**Achievements** (48; 41 Bronze/Silver/Gold + 7 single "feats"; 130 tiers). Tier rewards: 5 yenMinutes + 10 rep /
-15 + 40 / 40 + 150 + 1800 s boost; feats 15 + 30. Ids: `cattle_buyer finishing_school going_once star_gazer
+**Achievements** (48; 41 Bronze/Silver/Gold + 7 single "feats"; 130 tiers). Tier rewards (round D): 2 yenMinutes + 10 rep /
+5 + 40 / 12 + 150 + 1800 s boost; feats 5 + 30. Ids: `cattle_buyer finishing_school going_once star_gazer
 gentle_hands fine_dining solid_stock premium_line a5_club marbling_master top_yield headline_sale auction_house
 rising_fortune big_spender architect renovator butcher wholesaler cut_above kitchen_partner team_builder matchmaker
 nursery happy_accident collector scholar shopkeeper word_of_mouth household_name dynasty heritage quest_runner
 side_hustle daily_devotion clean_sweep faithful regular old_hand boosted achiever` + feats `feat_butchery
 feat_sales_office feat_genetics_lab feat_research feat_farm_shop feat_ranch_house feat_graduate`.
 
-**Daily login** (`DailyRewards.list`, ids `day1..day7`): yenMinutes 3/5/6/8/10/12/25 with rep, boosts on days 3
+**Daily login** (`DailyRewards.list`, ids `day1..day7`): yenMinutes 3/5/6/8/10/12/14 with rep, boosts on days 3
 (`growth`), 5 (`marbling`), 7 (`sell`). Streak continues if the last claim was ≤ 2 days ago (`GRACE_DAYS = 1`);
 week bonus +25 %/completed week (max 4). **Playtime gifts** (`DailyRewards.playtime`): `play5` 300 s, `play15`
 900 s, `play30` 1800 s, `play60` 3600 s of ONLINE session time; a 1800 s gap without online steps starts a new

@@ -21,7 +21,7 @@
       "#wagyu",
       "#gamingtips"
     ],
-    "cta": "Wagyu Empire. In development.",
+    "cta": "Wagyu Empire. Coming to Roblox.",
     "aiDisclosure": true
   },
   "shots": [
@@ -86,7 +86,7 @@
       ]
     },
     {
-      "dur": 4.4,
+      "dur": 3,
       "scene": "barn_interior",
       "time": "day",
       "camera": {
@@ -109,11 +109,11 @@
           "heading": 90
         }
       ],
-      "narration": "In the game, the fat score is the running average of every meal.",
+      "narration": "In the game, fat quality remembers what it eats.",
       "overlay": [
         {
           "kind": "badge",
-          "text": "Fat = every meal",
+          "text": "Fat quality = what it ate",
           "at": "top",
           "start": 0.3,
           "color": "gold"
@@ -157,7 +157,7 @@
           "heading": 200
         }
       ],
-      "narration": "A cheap last stretch drags the whole average down.",
+      "narration": "A cheap last stretch drags it down.",
       "overlay": [
         {
           "kind": "progress",
@@ -224,7 +224,7 @@
         {
           "kind": "gradeStamp",
           "text": "A3",
-          "at": "center",
+          "at": "top",
           "start": 0.4
         },
         {
@@ -283,7 +283,7 @@
       "overlay": [
         {
           "kind": "bigText",
-          "text": "Grass: slow, no marbling",
+          "text": "Grass: slow, little marbling",
           "at": "top",
           "start": 0.3,
           "dur": 2.2
@@ -337,7 +337,7 @@
         {
           "kind": "gradeStamp",
           "text": "A4",
-          "at": "center",
+          "at": "top",
           "start": 0.3
         },
         {
@@ -391,7 +391,7 @@
         {
           "kind": "cta",
           "text": "Wagyu Empire",
-          "sub": "In development",
+          "sub": "Coming to Roblox",
           "at": "top",
           "start": 0.2
         },
@@ -404,5 +404,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_reviewR2": "R2 2026-12-13: fat is an EMA (CattleTuning.FAT_TAU_FRACTION 0.2), not a plain average of every meal: wording softened to match Grades fat tip. Pasture marbling 0.15 = little, not none. Grade stamps moved to top so they stop covering the cow."
 }

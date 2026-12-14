@@ -1,18 +1,18 @@
 {
   "id": "story_011_hanas_line",
-  "title": "BMS 11. One step from perfect.",
+  "title": "BMS 11 of 12. Three generations.",
   "format": "story",
   "pillar": "bloodline_lab",
-  "hook": "BMS 11. One step from perfect.",
+  "hook": "BMS 11 of 12. Three generations.",
   "music": "triumphant",
   "voice": {
-    "name": "zira",
-    "rate": 1.05
+    "name": "none",
+    "rate": 1
   },
   "captions": "word",
   "_note": "Three-generation arc toward the BMS 12 line (GAME_FRAME 2 'days' loop). BMS 1..12; inside quality 5 the BMS 8->12 ladder runs x1 -> x2. 4-star well raised ~¥700k, so a BMS 11 A5 granddaughter at ¥1.3M is the right order. Cow name from a curated list (no free text).",
   "post": {
-    "caption": "Animated concept, not gameplay. Wagyu Empire: BMS 8, then 10, then 11. Somewhere in Hana's line is a 12. Made with code and AI tools.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: three generations of Hana's line, from BMS 8 to 11. Made with code and AI tools.",
     "hashtags": [
       "#wagyuempire",
       "#roblox",
@@ -25,7 +25,7 @@
   },
   "shots": [
     {
-      "dur": 3.2,
+      "dur": 3.4,
       "scene": "auction_hall",
       "time": "night",
       "camera": {
@@ -47,23 +47,13 @@
             0
           ],
           "heading": 0
-        },
-        {
-          "id": "crowd",
-          "type": "crowd",
-          "count": 40,
-          "action": "cheer",
-          "at": [
-            0,
-            7
-          ]
         }
       ],
-      "narration": "BMS eleven. One step from perfect.",
+      "narration": "BMS eleven of twelve. Three generations in the making.",
       "overlay": [
         {
           "kind": "bigText",
-          "text": "BMS 11. One step from perfect.",
+          "text": "BMS 11 of 12. Three generations.",
           "at": "top",
           "start": 0,
           "dur": 2.6
@@ -72,7 +62,8 @@
           "kind": "gradeStamp",
           "text": "A5",
           "at": "center",
-          "start": 0.5
+          "start": 0.5,
+          "dur": 1.5
         },
         {
           "kind": "badge",
@@ -102,7 +93,7 @@
       ]
     },
     {
-      "dur": 3.6,
+      "dur": 3.8,
       "scene": "ranch_small",
       "time": "dawn",
       "camera": {
@@ -126,13 +117,13 @@
           "heading": 30
         }
       ],
-      "narration": "It started with her grandmother, Hana. BMS eight.",
+      "narration": "It started with her grandmother, Hana. Estimated BMS eight.",
       "overlay": [
         {
           "kind": "lowerThird",
           "text": "Hana",
-          "sub": "Generation 1, BMS 8",
-          "at": "center",
+          "sub": "Generation 1, est. BMS 8",
+          "at": "top",
           "start": 0.6
         },
         {
@@ -168,7 +159,7 @@
           "accessory": "bell",
           "action": "idle",
           "at": [
-            -2,
+            -1.5,
             0
           ],
           "heading": 60
@@ -180,10 +171,10 @@
           "hat": "straw",
           "action": "point",
           "at": [
-            2,
+            1.5,
             1
           ],
-          "heading": -120
+          "heading": -60
         }
       ],
       "narration": "Mei paired Hana with her best sire straw, for marbling.",
@@ -233,7 +224,7 @@
           "heading": 90
         }
       ],
-      "narration": "Her daughter reached BMS ten.",
+      "narration": "Her daughter: estimated BMS ten.",
       "overlay": [
         {
           "kind": "counter",
@@ -260,7 +251,7 @@
       ]
     },
     {
-      "dur": 3.4,
+      "dur": 3.8,
       "scene": "ranch_small",
       "time": "sunset",
       "camera": {
@@ -306,7 +297,7 @@
           ]
         }
       ],
-      "narration": "Then the granddaughter. Same plan. Brushed every single day.",
+      "narration": "Then the granddaughter. Same plan, brushed and fed with care.",
       "overlay": [
         {
           "kind": "badge",
@@ -351,7 +342,7 @@
             0,
             1
           ],
-          "heading": 180
+          "heading": 20
         },
         {
           "id": "grand",
@@ -368,18 +359,17 @@
           "heading": -60
         }
       ],
-      "narration": "A5, BMS eleven. Over a million yen.",
+      "narration": "Graded A5, BMS eleven. The best in the line so far.",
       "overlay": [
         {
           "kind": "counter",
-          "prefix": "¥",
-          "from": 0,
-          "to": 1300000,
-          "compact": true,
-          "label": "her sale",
-          "at": "center",
+          "prefix": "BMS ",
+          "from": 10,
+          "to": 11,
+          "label": "her grade",
+          "at": "top",
           "start": 0.4,
-          "dur": 1.8
+          "dur": 1.2
         },
         {
           "kind": "badge",
@@ -418,7 +408,7 @@
           "id": "calf",
           "type": "cow",
           "coat": "black",
-          "size": 0.5,
+          "size": 0.7,
           "stars": 4,
           "action": "happy",
           "at": [
@@ -469,7 +459,7 @@
           "text": "Wagyu Empire",
           "sub": "In development",
           "at": "top",
-          "start": 0.2
+          "start": 0
         },
         {
           "kind": "badge",
@@ -486,5 +476,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_reviewNote": "R6 review 2026-12-13: BMS 1..12 (Grades.luau BMS ladder; 12 = Perfect snowflake marbling); a living dam has only a grade estimate (Grading.estimate), so generations 1-2 say est.; cattle cycles are minutes (GAME_FRAME 9) so no brushed every day; no yen figures until GAME_STATUS.md exists; crowd removed from the foreground (it covered the cow); voice none (C18)."
 }

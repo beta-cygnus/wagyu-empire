@@ -13,6 +13,7 @@ local Requirements = require("../Requirements")
 local Genetics = require("../Lib/Genetics")
 local Cattle = require("../Lib/Cattle")
 local Balance = require("../../Config/Balance")
+local CattleTuningModule = require("../../Config/CattleTuning") -- fallback for helpers called without a config
 
 type State = Types.State
 type Ctx = Types.Ctx
@@ -28,6 +29,15 @@ export type CalfOffer = {
 	price: number, -- list price in yen (see Herd.offerPrice for the starter rescue)
 	name: string,
 	starter: boolean?, -- the always-present cheap starter-grade offer
+}
+
+-- Herd.projectOffer: the calf of an offer raised on reference care (see CattleTuning "Calf-offer projection").
+export type OfferProjection = {
+	finished: boolean, -- false when it would not finish within CattleTuning.PROJECTION_MAX_SECONDS
+	finishSeconds: number, -- seconds from purchase to finished (the limit when not finished)
+	feedBill: number, -- yen of feed eaten on the way (un-rounded)
+	feedPerMin: number, -- yen per minute of its first feed plan (as a fresh calf)
+	cow: Cattle.Cow, -- the projected finished animal (a private copy; quote it, never add it to a herd)
 }
 
 export type HerdState = {
@@ -226,6 +236,32 @@ function Herd.bestFeed(state: State, cow: Cow, config: any, checkWallet: boolean
 		end
 	end
 	return best
+end
+
+--- The ration a finished, unpinned animal waits on (CattleTuning.MAINTENANCE_FEED; pasture if not unlocked).
+function Herd.maintenanceFeed(state: State, config: any): any
+	local feeds = config.Feeds
+	local id = config.CattleTuning.MAINTENANCE_FEED
+	local feed = if type(id) == "string" then feeds.byId[id] else nil
+	if feed ~= nil and Herd.feedUnlocked(state, feed, config) then
+		return feed
+	end
+	return feeds.byId[feeds.FREE_ID]
+end
+
+--- True when this animal waits on the maintenance ration: finished, feed plan not pinned by the player,
+--- not at the butchery. It keeps its condition and costs only the maintenance feed (balance lane BH).
+function Herd.onMaintenance(cow: Cow): boolean
+	return cow.stage == "finished" and cow.feedPinned ~= true and cow.lock ~= PROCESSING
+end
+
+--- The Feeds entry this animal's plan calls for right now (before the wallet check).
+local function plannedFeed(state: State, cow: Cow, config: any): any
+	if Herd.onMaintenance(cow) then
+		return Herd.maintenanceFeed(state, config)
+	end
+	local feeds = config.Feeds
+	return feeds.byId[cow.feedId] or feeds.byId[feeds.FREE_ID]
 end
 
 -- names ---------------------------------------------------------------------------------------------
@@ -484,21 +520,102 @@ local function nurseryCount(state: State): number
 	return n
 end
 
---- True while the starter rescue applies: the player owns no animals (pen and nursery empty) and cannot
---- afford the starter even counting yen parked in refundable research, so nobody can soft-lock.
-function Herd.rescueActive(state: State, offer: CalfOffer): boolean
-	return offer.starter == true
-		and Herd.count(state) == 0
-		and nurseryCount(state) == 0
-		and Wallet.balance(state) + Herd.parkedYen(state) < offer.price
+--- True while the starter rescue applies: the player owns at most CattleTuning.RESCUE_MAX_ANIMALS animals
+--- (pens + nursery), none of them sellable (finished and unlocked), and cannot afford the starter even
+--- counting yen parked in refundable research. Nobody can soft-lock, even with one slow pasture-fed animal.
+--- `config` is optional (defaults to the shipped CattleTuning).
+function Herd.rescueActive(state: State, offer: CalfOffer, config: any?): boolean
+	if offer.starter ~= true then
+		return false
+	end
+	local tun = if config ~= nil and config.CattleTuning ~= nil then config.CattleTuning else CattleTuningModule
+	local maxAnimals = if finite(tun.RESCUE_MAX_ANIMALS) then math.max(0, tun.RESCUE_MAX_ANIMALS) else 0
+	if Herd.count(state) + nurseryCount(state) > maxAnimals then
+		return false
+	end
+	if Wallet.balance(state) + Herd.parkedYen(state) >= offer.price then
+		return false
+	end
+	local herd = state.herd
+	if type(herd) == "table" then
+		for _, cow in (herd :: HerdState).cows do
+			if cow.stage == "finished" and cow.lock == nil then
+				return false -- it can be sold: the player is not stuck
+			end
+		end
+	end
+	return true
 end
 
 --- What buying this offer costs right now: 0 for the starter while the rescue applies, else the list price.
-function Herd.offerPrice(state: State, offer: CalfOffer): number
-	if Herd.rescueActive(state, offer) then
+function Herd.offerPrice(state: State, offer: CalfOffer, config: any?): number
+	if Herd.rescueActive(state, offer, config) then
 		return 0
 	end
 	return offer.price
+end
+
+--- Raises a private copy of the offer's calf on reference care with the best unlocked stage feed within its
+--- budget and today's modifiers (CattleTuning "Calf-offer projection"). nil for an offer that cannot be sold.
+--- Pure with respect to state (reads only). Market (G3) can quote `projection.cow` for an expected sale value.
+function Herd.projectOffer(state: State, offer: CalfOffer, config: any): OfferProjection?
+	local breeds = config.Breeds
+	local breed = breeds and breeds.byId and breeds.byId[offer.breedId]
+	if breed == nil or not genesValid(offer.genes) then
+		return nil
+	end
+	local tun = config.CattleTuning
+	local cow = Cattle.newCow({
+		id = "projection",
+		name = if type(offer.name) == "string" then offer.name else config.Names.FALLBACK,
+		breedId = offer.breedId,
+		sex = if offer.sex == "M" then "M" else "F",
+		genes = copyGenes(offer.genes),
+		gen = 0,
+	}, config)
+	local env = Herd.environment(state, config)
+	env.crowd = Cattle.crowdFactor(Herd.count(state) + 1, Herd.capacity(state), config)
+	local stepSeconds = math.max(1, tun.PROJECTION_STEP)
+	local limit = math.max(stepSeconds, tun.PROJECTION_MAX_SECONDS)
+	local t, bill = 0, 0
+	local firstPerMin: number? = nil
+	local finished = false
+	while not finished and t < limit do
+		local feed = Herd.bestFeed(state, cow, config, false)
+		env.feed = feed
+		cow.comfort = math.max(cow.comfort, tun.REFERENCE_COMFORT)
+		local before = Cattle.feedCostPerMin(cow, feed, env.feedCostMult)
+		if firstPerMin == nil then
+			firstPerMin = before
+		end
+		local age0 = cow.age
+		finished = Cattle.simulate(cow, stepSeconds, env, config)
+		local used = if finished and finite(cow.finishedAge) then math.max(0, (cow.finishedAge :: number) - age0) else stepSeconds
+		local after = Cattle.feedCostPerMin(cow, feed, env.feedCostMult)
+		bill += (before + after) / 2 * used / 60
+		t += used
+	end
+	return {
+		finished = finished,
+		finishSeconds = t,
+		feedBill = bill,
+		feedPerMin = firstPerMin or 0,
+		cow = cow,
+	}
+end
+
+-- Projections cached per offer table (weak keys: dropped with the offer); refreshed every PROJECTION_REFRESH s.
+local projectionCache: { [any]: { at: number, value: OfferProjection? } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function cachedProjection(state: State, offer: CalfOffer, config: any, now: number): OfferProjection?
+	local hit = projectionCache[offer]
+	local refresh = config.CattleTuning.PROJECTION_REFRESH
+	if hit ~= nil and math.abs(now - hit.at) < refresh then
+		return hit.value
+	end
+	local value = Herd.projectOffer(state, offer, config)
+	projectionCache[offer] = { at = now, value = value }
+	return value
 end
 
 --- Price of the next paid reroll.
@@ -780,8 +897,10 @@ function Herd.step(state: State, dt: number, ctx: Ctx)
 			continue -- at the butchery: not fed, not growing
 		end
 
-		-- feed: paid continuously; unpaid => grazes pasture this step
-		local feed = feeds.byId[cow.feedId] or pasture
+		-- feed: paid continuously; unpaid => grazes pasture this step. A finished animal whose plan is not
+		-- pinned waits on the cheap maintenance ration and keeps its condition (env.maintenance).
+		local resting = Herd.onMaintenance(cow)
+		local feed = plannedFeed(state, cow, config)
 		local eaten = feed
 		if feed.costPerKgMin > 0 then
 			local cost = Cattle.feedCostPerMin(cow, feed, env.feedCostMult) * dt / 60
@@ -805,6 +924,7 @@ function Herd.step(state: State, dt: number, ctx: Ctx)
 		end
 		cow.unfed = if eaten ~= feed then true else nil
 		env.feed = eaten
+		env.maintenance = resting
 
 		-- automated care (strength = fraction of ideal manual care)
 		if autoCare > 0 then
@@ -829,21 +949,51 @@ function Herd.derive(state: State, ctx: Ctx)
 	local herd = slice(state)
 	local feeds = config.Feeds
 	local env = Herd.environment(state, config)
+	local now = if finite(ctx.now) then ctx.now else 0
+	local careAllOn = Herd.careAllUnlocked(state, config)
 	local cows: { [string]: any } = {}
 	local totalCost = 0
+	local careReady = 0
 	for id, cow in herd.cows do
-		local feed = feeds.byId[cow.feedId] or feeds.byId[feeds.FREE_ID]
+		local feed = plannedFeed(state, cow, config)
+		local resting = Herd.onMaintenance(cow)
 		local perMin = if cow.lock == PROCESSING then 0 else Cattle.feedCostPerMin(cow, feed, env.feedCostMult)
 		totalCost += perMin
 		env.feed = if cow.unfed then feeds.byId[feeds.FREE_ID] else feed
+		env.maintenance = resting
 		local eta = Cattle.etaSeconds(cow, env, config)
 		cows[id] = {
 			eta = if eta < 0 then -1 else math.ceil(eta),
 			limit = Cattle.limitingFactor(cow, env, config),
 			fallback = cow.unfed == true,
+			maintenance = resting,
 			feedCostPerMin = math.floor(perMin + 0.5),
 			progress = math.floor(Cattle.finishProgress(cow, config) * 1000 + 0.5) / 1000,
 		}
+		if cow.lock ~= PROCESSING then
+			for _, action in config.CareActions.list do
+				if now >= (cow.care[action.id] or 0) and Herd.careUnlocked(state, action) then
+					careReady += 1
+					break
+				end
+			end
+		end
+	end
+	env.maintenance = nil
+	-- calf offers: what each one costs now and what raising it takes (reference care, best stage feed)
+	local offers: { [string]: any } = {}
+	for id, offer in herd.offers do
+		local entry: { [string]: any } = { price = Herd.offerPrice(state, offer, config) }
+		local p = cachedProjection(state, offer, config, now)
+		if p ~= nil then
+			entry.finishSeconds = math.ceil(p.finishSeconds)
+			entry.finishes = p.finished
+			entry.feedBill = math.floor(p.feedBill + 0.5)
+			entry.feedPerMin = math.floor(p.feedPerMin + 0.5)
+			entry.weight = math.floor(p.cow.weight + 0.5)
+			entry.marbling = math.floor(p.cow.marbling * 10 + 0.5) / 10
+		end
+		offers[id] = entry
 	end
 	local order = sortedKeys(herd.offers)
 	table.sort(order, function(a: string, b: string): boolean
@@ -858,7 +1008,7 @@ function Herd.derive(state: State, ctx: Ctx)
 	end)
 	local starterFree = false
 	for _, offer in herd.offers do
-		if offer.starter and Herd.offerPrice(state, offer) == 0 then
+		if offer.starter and Herd.offerPrice(state, offer, config) == 0 then
 			starterFree = true
 		end
 	end
@@ -874,7 +1024,10 @@ function Herd.derive(state: State, ctx: Ctx)
 		offersRefreshIn = math.max(0, math.ceil(herd.offersIn)),
 		rerollCost = Herd.rerollCost(state, config),
 		starterFree = starterFree,
-		careAllUnlocked = Herd.careAllUnlocked(state, config),
+		careAllUnlocked = careAllOn,
+		careAllReady = careAllOn and careReady > 0,
+		careReady = careReady,
+		offers = offers,
 		autoFeed = Mods.get(state, "auto.feed", 0) > 0,
 		autoCare = clamp(Mods.get(state, "auto.care", 0), 0, 1),
 		cows = cows,
@@ -921,7 +1074,7 @@ function commands.BuyCalf(state: State, args: any, ctx: Ctx): (boolean, any)
 	if not Herd.hasSpace(state, 1) then
 		return false, "Full"
 	end
-	local price = Herd.offerPrice(state, offer)
+	local price = Herd.offerPrice(state, offer, config)
 	if price > 0 and not Wallet.canAfford(state, price) then
 		return false, "InsufficientFunds"
 	end

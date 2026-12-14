@@ -25,13 +25,112 @@
   },
   "shots": [
     {
-      "dur": 3.6,
-      "scene": "auction_hall",
+      "dur": 3.4,
+      "scene": "ranch_small",
       "time": "day",
       "camera": {
         "move": "push_in",
+        "target": "me",
+        "intensity": 0.6
+      },
+      "actors": [
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "shocked",
+          "at": [
+            0,
+            1
+          ],
+          "heading": 0
+        },
+        {
+          "id": "h1",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.9,
+          "stars": 2,
+          "action": "idle",
+          "at": [
+            -2.5,
+            -1
+          ],
+          "heading": 30
+        },
+        {
+          "id": "h2",
+          "type": "cow",
+          "coat": "brown",
+          "size": 0.9,
+          "stars": 2,
+          "action": "idle",
+          "at": [
+            2.5,
+            -1.2
+          ],
+          "heading": 150
+        },
+        {
+          "id": "h3",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.8,
+          "stars": 2,
+          "action": "idle",
+          "at": [
+            -1,
+            -2.5
+          ],
+          "heading": 80
+        },
+        {
+          "id": "h4",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.8,
+          "stars": 2,
+          "action": "eat",
+          "at": [
+            1.2,
+            -3
+          ],
+          "heading": 100
+        }
+      ],
+      "narration": "The whole server lit up. Mei's neighbor landed an A5.",
+      "overlay": [
+        {
+          "kind": "bigText",
+          "text": "Her neighbor got A5. She didn't.",
+          "at": "top",
+          "start": 0,
+          "dur": 2.6
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "cheer",
+          "at": 0.1
+        }
+      ]
+    },
+    {
+      "dur": 3,
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "orbit",
         "target": "theircow",
-        "intensity": 0.7
+        "intensity": 0.5
       },
       "actors": [
         {
@@ -59,38 +158,15 @@
             1
           ],
           "heading": -90
-        },
-        {
-          "id": "me",
-          "type": "rancher",
-          "outfit": "vermilion",
-          "hat": "straw",
-          "action": "shocked",
-          "at": [
-            -4,
-            2
-          ],
-          "heading": 60
-        },
-        {
-          "id": "crowd",
-          "type": "crowd",
-          "count": 30,
-          "action": "cheer",
-          "at": [
-            0,
-            7
-          ]
         }
       ],
-      "narration": "The whole server lit up. Mei's neighbor got an A5.",
+      "narration": "A perfect cow, and a very happy rancher.",
       "overlay": [
         {
-          "kind": "bigText",
-          "text": "Her neighbor got A5. She didn't.",
+          "kind": "gradeStamp",
+          "text": "A5",
           "at": "top",
-          "start": 0,
-          "dur": 2.4
+          "start": 0.2
         },
         {
           "kind": "badge",
@@ -110,8 +186,8 @@
       ],
       "sfx": [
         {
-          "name": "cheer",
-          "at": 0.1
+          "name": "stamp",
+          "at": 0.2
         }
       ]
     },
@@ -150,12 +226,12 @@
           "heading": 60
         }
       ],
-      "narration": "Same auction, same hour. Hers graded B3.",
+      "narration": "Same market, same hour. Hers graded B3.",
       "overlay": [
         {
           "kind": "gradeStamp",
           "text": "B3",
-          "at": "center",
+          "at": "top",
           "start": 0.6
         },
         {
@@ -421,12 +497,12 @@
           "heading": -60
         }
       ],
-      "narration": "An hour later, the server lit up again. For Mei.",
+      "narration": "Later, the server lit up again. For Mei.",
       "overlay": [
         {
           "kind": "gradeStamp",
           "text": "A5",
-          "at": "center",
+          "at": "top",
           "start": 0.4
         },
         {
@@ -485,5 +561,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_review": "R4 review 2026-12-13: no yen figures or minute counts (STRATEGY s3 truth-source rule: marketing/GAME_STATUS.md does not exist; balance runs put the first exact A5 at 1h09m-3h58m, newcomers never). Grade stamps moved to the top slot so they no longer cover the cow. Mei is always vermilion/straw. Opening moved off the auction hall (002 and 003 already open there) to Mei at her own crowded ranch; crowding stress is real (CattleTuning.CROWD_STRESS 0.2 above CROWD_FREE 0.5 occupancy)."
 }

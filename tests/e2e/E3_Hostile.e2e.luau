@@ -77,6 +77,9 @@ return function(t)
 			{ "visit string id", "Server.Visit", { userId = "4702" }, "BadArgs" },
 			{ "prompt unknown product", "Server.PromptProduct", { productId = "free_money" }, "NotFound" },
 			{ "prompt product wrong type", "Server.PromptProduct", { productId = 8002 }, "BadArgs" },
+			{ "an Instance as an argument", "Server.Praise", { userId = p }, "BadArgs" },
+			{ "VIP gift without the pass", "Monetization.ClaimVipDaily", {}, "Locked" },
+			{ "store prompt before the store opens", "Server.PromptPass", { passId = "vip" }, "Locked" },
 		}
 		for _, c in ipairs(cases) do
 			local r = L.rawInvoke(g, p, c[2], c[3])
@@ -147,6 +150,39 @@ return function(t)
 		g:expectNoErrors()
 	end)
 
+	t.test("spamming Ready resyncs at most once per 5 s", function(g)
+		local p = g:join({ userId = 4708 })
+		local realm = g.world:realmOf(p)
+		local fulls = 0
+		g:inClient(p, function()
+			local folder = g.game.ReplicatedStorage:WaitForChild("Remotes")
+			folder:WaitForChild("State").OnClientEvent:Connect(function(kind)
+				if kind == "full" then
+					fulls += 1
+				end
+			end)
+		end)
+		g:advance(6)
+		local ready = g.game.ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("Ready")
+		for _ = 1, 30 do
+			g.world.scheduler:spawnRealm(realm, function()
+				ready:FireServer()
+			end)
+			g:step()
+		end
+		g:advance(1)
+		t.ok(fulls <= 1, "at most one resync for 30 Ready in 1 s (got " .. fulls .. ")")
+		local afterSpam = fulls
+		g:advance(6)
+		g.world.scheduler:spawnRealm(realm, function()
+			ready:FireServer()
+		end)
+		g:advance(1)
+		t.eq(fulls, afterSpam + 1, "a single Ready after 5 s quiet does resync (the counter works)")
+		t.ok(g:isReady(p), "the client is still fine")
+		g:expectNoErrors()
+	end)
+
 	t.test("a flood past the rate limit is RateLimited, does not slow another player, and is kicked past 300", function(g)
 		local task = g.world.envBase.task
 		local a = g:join({ userId = 4706 })
@@ -186,7 +222,14 @@ return function(t)
 		t.eq(codes.done, 100, "every flooded call got an answer (threw " .. codes.threw .. ": " .. tostring(codes.err) .. ")")
 		t.ok(codes.limited >= 60, "most of the burst is RateLimited (" .. codes.limited .. ")")
 		t.ok(codes.ok + codes.other <= 31, "at most the 30-token burst is served (" .. (codes.ok + codes.other) .. ")")
-		-- B is not affected, in the same frame as A's next flood
+		-- B is not affected, in the same frames as A's next flood
+		local cmd = g.game.ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("Command")
+		g:advance(3)
+		for _ = 1, 60 do
+			g.world.scheduler:spawnRealm(g.world:realmOf(a), function()
+				cmd:InvokeServer("Herd.CareAll", {})
+			end)
+		end
 		local bStart = g.world:now()
 		local okB, resB = g:command(b, "Herd.BuyCalf", { offerId = L.firstOffer(g, b) })
 		local bTook = g.world:now() - bStart

@@ -4,14 +4,14 @@
   "title": "Grandpa left Mei two empty pens (part 1)",
   "format": "story",
   "pillar": "rags_to_ranch",
-  "hook": "Grandpa left her two empty pens.",
+  "hook": "Can one calf build an empire?",
   "music": "calm_koto",
   "voice": {
     "name": "zira",
     "rate": 1
   },
   "captions": "word",
-  "_note": "Part 1 of a serialized arc; ends on a cliffhanger (her grade) that story_002 pays off. Numbers: start ¥3,000, first calf ~¥600, 1-star cycle ~3 min (GAME_FRAME 9).",
+  "_note": "Part 1 of a serialized arc; ends on a cliffhanger (her grade) that story_002 pays off. No yen or minute figures until GAME_STATUS.md confirms them.",
   "post": {
     "caption": "Animated concept, not gameplay. Wagyu Empire, part 1: Mei inherits a run-down hill ranch with two empty pens. Made with code and AI tools.",
     "hashtags": [
@@ -31,7 +31,7 @@
       "time": "dawn",
       "camera": {
         "move": "push_in",
-        "target": "sign",
+        "target": "calf1",
         "intensity": 0.6
       },
       "actors": [
@@ -40,8 +40,26 @@
           "type": "signboard",
           "label": "Hill Ranch",
           "at": [
-            0,
+            -3,
             -3
+          ]
+        },
+        {
+          "id": "calf1",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.5,
+          "stars": 1,
+          "action": "walk",
+          "path": [
+            [
+              -2,
+              3
+            ],
+            [
+              0,
+              0
+            ]
           ]
         },
         {
@@ -52,8 +70,8 @@
           "action": "walk",
           "path": [
             [
-              -8,
-              6
+              -6,
+              4
             ],
             [
               -2,
@@ -62,14 +80,14 @@
           ]
         }
       ],
-      "narration": "Mei's grandpa left her a ranch in the Mizuho hills.",
+      "narration": "Mei's grandpa left her a run-down ranch in the Mizuho hills.",
       "overlay": [
         {
           "kind": "bigText",
-          "text": "Grandpa left her two empty pens.",
+          "text": "Can one calf build an empire?",
           "at": "top",
           "start": 0,
-          "dur": 2.4
+          "dur": 2.6
         },
         {
           "kind": "badge",
@@ -108,13 +126,13 @@
           "heading": 0
         }
       ],
-      "narration": "Two empty pens, a creaky gate, and three thousand yen.",
+      "narration": "Two empty pens, a creaky gate, and a little money.",
       "overlay": [
         {
           "kind": "badge",
-          "text": "¥3,000 TO START",
+          "text": "TWO EMPTY PENS",
           "at": "top",
-          "start": 1.2
+          "start": 0.6
         },
         {
           "kind": "badge",
@@ -126,8 +144,8 @@
       ],
       "sfx": [
         {
-          "name": "coin",
-          "at": 1.2
+          "name": "click",
+          "at": 0.6
         }
       ]
     },
@@ -177,17 +195,13 @@
           ]
         }
       ],
-      "narration": "Six hundred yen got her one tiny black calf.",
+      "narration": "Her savings bought one tiny black calf.",
       "overlay": [
         {
-          "kind": "counter",
-          "prefix": "¥",
-          "from": 3000,
-          "to": 2400,
-          "label": "wallet",
+          "kind": "badge",
+          "text": "FIRST CALF",
           "at": "top",
-          "start": 0.6,
-          "dur": 1.6
+          "start": 0.6
         },
         {
           "kind": "badge",
@@ -240,7 +254,7 @@
           "heading": 90
         }
       ],
-      "narration": "Every round, Mei brushed the calf, fed her, and kept her calm.",
+      "narration": "Mei brushed her, fed her, and kept her calm.",
       "overlay": [
         {
           "kind": "bigText",
@@ -289,7 +303,7 @@
           "heading": 45
         }
       ],
-      "narration": "Three minutes later, the calf was fully grown.",
+      "narration": "Soon, the calf was fully grown.",
       "overlay": [
         {
           "kind": "progress",
@@ -328,9 +342,9 @@
       "scene": "auction_hall",
       "time": "day",
       "camera": {
-        "move": "pull_out",
+        "move": "orbit",
         "target": "cow1",
-        "intensity": 0.5
+        "intensity": 0.4
       },
       "actors": [
         {
@@ -355,19 +369,9 @@
             -1
           ],
           "heading": -60
-        },
-        {
-          "id": "crowd",
-          "type": "crowd",
-          "count": 20,
-          "action": "idle",
-          "at": [
-            0,
-            6
-          ]
         }
       ],
-      "narration": "Next, the auction judges her. Mei's first grade ever.",
+      "narration": "Next, the auction grades her. Mei's first grade ever.",
       "overlay": [
         {
           "kind": "bigText",
@@ -419,5 +423,6 @@
         }
       ]
     }
-  ]
+  ],
+  "_review": "R4 review 2026-12-13: no yen figures or minute counts (STRATEGY s3 truth-source rule: marketing/GAME_STATUS.md does not exist; balance runs put the first exact A5 at 1h09m-3h58m, newcomers never). Grade stamps moved to the top slot so they no longer cover the cow. Mei is always vermilion/straw."
 }

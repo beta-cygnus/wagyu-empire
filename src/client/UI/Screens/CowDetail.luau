@@ -48,7 +48,7 @@ local LOCK_TEXT = {
 }
 local SUBSCORES = { "marbling", "color", "firmness", "fat" }
 local SUBSCORE_FALLBACK = {
-	marbling = { name = "Marbling", icon = "❄" },
+	marbling = { name = "Marbling", icon = "🍖" },
 	color = { name = "Colour", icon = "🎨" },
 	firmness = { name = "Firmness", icon = "💪" },
 	fat = { name = "Fat", icon = "🥓" },
@@ -56,7 +56,7 @@ local SUBSCORE_FALLBACK = {
 
 local function starText(n: number): string
 	local s = math.clamp(math.floor(tonumber(n) or 1), 1, 5)
-	return string.rep("★", s) .. string.rep("☆", 5 - s)
+	return string.rep("★", s) .. string.rep("·", 5 - s) -- empty slots: Latin-1 middle dot (U+2606 is not a verified engine glyph)
 end
 
 local function fmt1(x: number): string
@@ -286,9 +286,9 @@ function Screen.build(app: any): any
 			animate = false,
 		}))
 	end
-	local weightStat = stat(1, "Weight", "⚖")
-	local marblingStat = stat(2, "Marbling", "❄")
-	local ageStat = stat(3, "Age", "🕰")
+	local weightStat = stat(1, "Weight", "🐄")
+	local marblingStat = stat(2, "Marbling", "🍖")
+	local ageStat = stat(3, "Age", "📅")
 	local feedStat = stat(4, "Feed cost", "🥣")
 
 	------------------------------------------------------------------------------------ 3 welfare
@@ -518,7 +518,7 @@ function Screen.build(app: any): any
 	local breedInfo = label(sLineage, 2, "caption", Theme.Color.inkSoft)
 
 	------------------------------------------------------------------------------------ 10 actions
-	local sActions = section(10, "⚙ Actions", nil)
+	local sActions = section(10, "🔧 Actions", nil)
 	local actionRow = wrapRow(sActions, 1)
 
 	local function closeIfGone(id: string)
@@ -548,7 +548,7 @@ function Screen.build(app: any): any
 				local confirmed = Kit.confirm({
 					title = `Sell {cow.name} early?`,
 					body = `{cow.name} is not finished yet and will grade lower than it could. Sell anyway?`,
-					icon = "⚠",
+					icon = "❗",
 					confirmText = "Sell now",
 					danger = true,
 				})
@@ -1055,7 +1055,7 @@ function Screen.build(app: any): any
 				row.cost.Text = `Free · best for {feed.bestFor}`
 			else
 				local short = balance < perMin * config.CattleTuning.AUTO_FEED_RESERVE_MINUTES
-				row.cost.Text = `{Format.yen(math.floor(perMin + 0.5))}/min for this animal · best for {feed.bestFor}{if short then " · ⚠ low funds" else ""}`
+				row.cost.Text = `{Format.yen(math.floor(perMin + 0.5))}/min for this animal · best for {feed.bestFor}{if short then " · ❗ low funds" else ""}`
 			end
 			local isCurrent = feed.id == cow.feedId
 			row.frame.BackgroundTransparency = if isCurrent then 0.6 else 1
@@ -1093,7 +1093,7 @@ function Screen.build(app: any): any
 		end
 		lineageLabel.setText(table.concat(lines, "\n"))
 		breedInfo.setText(if breed
-			then `{breed.origin} · Tier {breed.tier}\n💪 {breed.strength}\n⚠ {breed.flaw}`
+			then `{breed.origin} · Tier {breed.tier}\n💪 {breed.strength}\n❗ {breed.flaw}`
 			else "")
 
 		-- actions

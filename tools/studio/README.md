@@ -13,7 +13,7 @@ node tools/studio/run.mjs --suite <name> [--mode play|run|multi] [--players n] [
 | Option | Default | Meaning |
 |---|---|---|
 | `--suite` | (required) | module name under `tests/studio/server/suites/` and/or `tests/studio/client/suites/` |
-| `--mode` | `play` | `play` = play solo (server + 1 client in one Studio process), `run` = server only (no player), `multi` = `ExecuteMultiplayerTestAsync` (signature not confirmed yet, see section 6) |
+| `--mode` | `play` | `play` = play solo (server + 1 client in one Studio process), `run` = server only (no player), `multi` = `ExecuteMultiplayerTestAsync(players, args)` (server and each client in their own Studio process, section 6) |
 | `--players` | 1 (2 for multi) | players the framework waits for |
 | `--timeout` | 420 | seconds from Studio launch; then the runner stops ITS Studio process id and that process's children |
 | `--hold` | 20 | seconds a suite keeps the session running (`ctx.hold`) |
@@ -188,15 +188,27 @@ Hit while building the runner (2026-12-13):
 * The DataStore warnings of DataService/LeaderboardService are expected in an unpublished place (2 warnings).
 * A play session ends with `stopPlaySoloImpl … with playtest running` and `Handling test has ended` in the log;
   the driver returns about 1.5 s after `EndTest`.
+* Other engineers save files while a runner builds: once the build's self-verification failed with "Source
+  differs" (an editor's temp file `*.tmp.<n>` was also seen). The runner now builds again (3 attempts) when the
+  only verify failures are "Source differs".
+* The lock is shared with every engineer and the orchestrator: expect `LOCK waiting` for many minutes; run long
+  batches in the background and give `--lock-wait` enough room.
 * One boot run takes about 53-60 s wall time (Studio start ~8 s, settle 10 s, boot ~4 s, hold 20 s, exit ~5 s).
 
-## 6. Not verified yet
+## 6. Run and multi modes (measured 2026-12-13 22:12 and 22:19)
 
-* `--mode multi`: `ExecuteMultiplayerTestAsync` exists, its signature is unknown. The driver tries
-  `(players, args)`, `(args, players)`, `(args)` and prints `STUDIO-DRIVER multi attempt …` for each; the
-  runner shows them as `DRIVER` lines. Child processes are watched by the window helper and stopped on timeout;
-  their logs are picked only if their header names this run's directory.
-* `--mode run` (server only, no player).
+* `--mode run`: `ExecuteRunModeAsync(args)` runs the server only (no player, no client suite); boot passed 3/3,
+  26 s wall time, server Heartbeat 55.9/s over a 5 s hold.
+* `--mode multi`: `ExecuteMultiplayerTestAsync(players, args)` (number first) works on the first try and returns the
+  EndTest value like play mode (verified with 1 player; boot passed 7/7, 47 s wall time). The edit Studio starts a
+  separate server Studio process (`Creating ServerAndClientsTestExecutor`), which starts one Studio process per
+  client; each has its own window (minimised by the helper), its own crash-handler child and its own log (the
+  runner found 3 logs and merges their lines). Test players are `Player -1`, `-2`, ... (negative user ids, not the
+  signed-in account), so DataStore keys of multi tests never touch the owner's save. Client viewport 1094x700.
+  Every process of the tree is a descendant of our Studio pid: a timeout stops the whole tree.
+  The driver still tries `(args, players)` and `(args)` if the first form ever fails fast, and prints
+  `STUDIO-DRIVER multi attempt …` lines (shown as `DRIVER` lines). Memory: 3 Studio processes for 1 player; check
+  free memory before multi runs with more players (another program on this machine also runs Studio).
 
 ## 7. Real saves (`--real-saves`, owner: SD)
 
@@ -329,3 +341,22 @@ StarterPlayerScripts); `--driver-json <json>` merges into the driver config (`se
 `sessionAttributes`, `endFromEditAfter`, `after`, `testArgs`: see the template's header); `--hold-lock <s>` keeps
 the Studio lock pinned (`until`) until `--stop` or s seconds, so no test Studio runs beside a verification
 session. `WAGYU_REVIEW_BOOT_SCRIPT=<file.luau>` replaces the boot check script (used to test the refusal).
+* Proof of the protection (every run prints it): `guard compare ownerKey before=table json=<n> hash=<h>
+  after=table json=<n> hash=<h>` and `guard compare keys=8 identical=8` (canonical sorted-key text, FNV-1a written
+  with letters so the runner's digit masking never hides it; sizes are printed with thousands separators).
+
+Pitfalls hit (2026-12-13, Studio 0.750):
+* The game's player load starts within ~0.4 s of the play session (the player is added before
+  `DataService.init` finishes): instrument DataService at MODULE level (`DataService.load/save/release/init`, which
+  GameService looks up at call time) as the first thing a server suite does; wrapping the instance is too late.
+* Studio ends a play test about 1 s after the game KICKS the only player (load refused) - before the suite's
+  `EndTest`. A kick by the suite itself after the player was playing for a while did not end it. The saves suite
+  therefore mirrors its results to `WE_StudioTest_Engine_v1/shadow_<session>` (flushed from the `LoadFailed`
+  diagnostic, which GameService fires right before the kick) and the driver merges them (`NOTE ... results mirrored`).
+* Kick texts appear in the log as `Server Kick Message: <text>; Metadata:` on the error channel: the runner counts
+  them as errors. They are the evidence of what the player sees.
+* Read with `DataStoreGetOptions.UseCache = false` when another DataModel (the play session, the edit-mode driver)
+  may have written the key in the last seconds.
+* Warnings logged during the player's load can reach `LogService:GetLogHistory()` late: poll for a few seconds.
+* `ExecutePlayModeAsync` can be called again 3 s after the previous play test ended; each call is a fresh server
+  (fresh `DataService` session id, fresh `JobId`), with the args of that call.

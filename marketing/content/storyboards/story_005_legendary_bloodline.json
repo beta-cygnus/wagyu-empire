@@ -1,5 +1,5 @@
 {
-  "_idNote": "id shortened from story_005_legendary_bloodline by content QA 2026-12-13: the director names its work folder <id>_<pid>_<ms>, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it).",
+  "_idNote": "id shortened from story_005_legendary_bloodline by content QA 2026-12-13: the director names its work folder <id>_<pid>_<ms>, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it). RENDER_QUEUE.json uses the short id; launch_calendar.json still says story_005_legendary_bloodline (calendar owner to align).",
   "id": "story_005_bloodline",
   "title": "Five generations to breed this cow",
   "format": "story",
@@ -11,9 +11,9 @@
     "rate": 1
   },
   "captions": "word",
-  "_note": "Captions-only cut (voice A/B, STRATEGY 4.4). Breeding is free and shows offspring trait ranges + mutation odds before you commit (GAME_FRAME 10); sire straws, mutations, stars 1..5 and the collection are real (GAME_FRAME 3-4). Opens on the payoff (gold 5-star) then rewinds.",
+  "_note": "Captions-only cut. Breeding preview shows exact offspring trait ranges, star bounds and mutation odds before you commit (src/shared/Core/Systems/Breeding.luau Breeding.Preview; GAME_FRAME 10). Mutation = rare (+6..18 on one trait, base 3 %, BreedingTuning). Stars come from the gene score (BreedingTuning.STAR_THRESHOLDS 30/45/60/75). R5 review 2026-12-13: shot-1 narration no longer repeats the hook (captions-only made the same sentence appear twice), subjects get camera targets, gen-5 text moved off the cow, gold cow on the end-card pedestal, collection line removed (the collection tracks bloodlines, not one cow's line).",
   "post": {
-    "caption": "Animated concept, not gameplay. Wagyu Empire: two ordinary parents, five generations, one five-star line. Made with code and AI tools.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: two ordinary parents, five generations, one five-star cow. Made with code and AI tools.",
     "hashtags": [
       "#wagyuempire",
       "#roblox",
@@ -50,14 +50,14 @@
           "heading": 0
         }
       ],
-      "narration": "Five generations to breed this one cow.",
+      "narration": "Five stars. Bred, not bought.",
       "overlay": [
         {
           "kind": "bigText",
           "text": "Five generations to breed this cow.",
           "at": "top",
           "start": 0,
-          "dur": 2.6
+          "dur": 2.8
         },
         {
           "kind": "badge",
@@ -87,8 +87,9 @@
       "scene": "ranch_small",
       "time": "dawn",
       "camera": {
-        "move": "pan_left",
-        "intensity": 0.3
+        "move": "push_in",
+        "target": "sire",
+        "intensity": 0.4
       },
       "actors": [
         {
@@ -99,8 +100,8 @@
           "stars": 2,
           "action": "graze",
           "at": [
-            -2,
-            0
+            -1.3,
+            0.5
           ],
           "heading": 30
         },
@@ -112,10 +113,10 @@
           "stars": 2,
           "action": "idle",
           "at": [
-            2,
+            1.3,
             0
           ],
-          "heading": 150
+          "heading": -30
         }
       ],
       "narration": "Generation one: two ordinary parents.",
@@ -142,7 +143,7 @@
       ]
     },
     {
-      "dur": 3.2,
+      "dur": 3.4,
       "scene": "lab",
       "time": "day",
       "camera": {
@@ -171,8 +172,8 @@
           "stars": 2,
           "action": "idle",
           "at": [
-            3,
-            -1
+            2.5,
+            0
           ],
           "heading": -90
         }
@@ -205,7 +206,7 @@
       "scene": "ranch_small",
       "time": "day",
       "camera": {
-        "move": "follow",
+        "move": "push_in",
         "target": "gen2",
         "intensity": 0.4
       },
@@ -214,19 +215,14 @@
           "id": "gen2",
           "type": "cow",
           "coat": "black",
-          "size": 0.7,
+          "size": 0.8,
           "stars": 3,
-          "action": "walk",
-          "path": [
-            [
-              -4,
-              2
-            ],
-            [
-              2,
-              0
-            ]
-          ]
+          "action": "eat",
+          "at": [
+            0,
+            1
+          ],
+          "heading": 30
         }
       ],
       "narration": "Gen two kept the best marbling.",
@@ -243,8 +239,8 @@
           "to": 61,
           "label": "marbling gene",
           "at": "center",
-          "start": 0.6,
-          "dur": 1.6
+          "start": 0.5,
+          "dur": 1.8
         },
         {
           "kind": "badge",
@@ -269,17 +265,17 @@
           "id": "gen3",
           "type": "cow",
           "coat": "silver",
-          "size": 0.7,
+          "size": 0.8,
           "stars": 4,
           "action": "happy",
           "at": [
             0,
             0
           ],
-          "heading": 90
+          "heading": 60
         }
       ],
-      "narration": "Gen three: a mutation. Four stars.",
+      "narration": "Gen three: a rare mutation. Four stars.",
       "overlay": [
         {
           "kind": "badge",
@@ -291,7 +287,8 @@
           "kind": "bigText",
           "text": "MUTATION",
           "at": "center",
-          "start": 1
+          "start": 1,
+          "dur": 1.4
         },
         {
           "kind": "badge",
@@ -321,8 +318,9 @@
       "scene": "lab",
       "time": "night",
       "camera": {
-        "move": "pan_right",
-        "intensity": 0.4
+        "move": "push_in",
+        "target": "gen4",
+        "intensity": 0.3
       },
       "actors": [
         {
@@ -333,22 +331,22 @@
           "stars": 4,
           "action": "idle",
           "at": [
-            -1,
-            0
+            -0.8,
+            0.5
           ],
-          "heading": 60
+          "heading": 30
         },
         {
           "id": "me",
           "type": "rancher",
           "outfit": "indigo",
           "hat": "none",
-          "action": "idle",
+          "action": "point",
           "at": [
-            2,
-            1
+            1.2,
+            1.2
           ],
-          "heading": -90
+          "heading": -60
         }
       ],
       "narration": "Gen four got the best sire straw Mei owned.",
@@ -382,14 +380,14 @@
           "id": "gold",
           "type": "cow",
           "coat": "gold",
-          "size": 0.6,
+          "size": 0.8,
           "stars": 5,
           "action": "happy",
           "at": [
             0,
             0
           ],
-          "heading": 90
+          "heading": 0
         },
         {
           "id": "me",
@@ -398,25 +396,19 @@
           "hat": "none",
           "action": "shocked",
           "at": [
-            -2,
+            -1.6,
             1
           ],
-          "heading": 60
+          "heading": 30
         }
       ],
       "narration": "Gen five. Five stars. Gold.",
       "overlay": [
         {
-          "kind": "badge",
-          "text": "GEN 5",
-          "at": "top",
-          "start": 0.1
-        },
-        {
           "kind": "bigText",
-          "text": "FIVE STARS",
-          "at": "center",
-          "start": 0.8
+          "text": "GEN 5: FIVE STARS",
+          "at": "top",
+          "start": 0.6
         },
         {
           "kind": "badge",
@@ -430,14 +422,14 @@
         {
           "kind": "confetti",
           "at": "gold",
-          "start": 0.8,
+          "start": 0.6,
           "dur": 2.4
         }
       ],
       "sfx": [
         {
           "name": "cheer",
-          "at": 0.8
+          "at": 0.6
         }
       ]
     },
@@ -445,8 +437,20 @@
       "dur": 3.2,
       "scene": "title_card",
       "time": "day",
-      "actors": [],
-      "narration": "Her line is in Mei's collection now.",
+      "actors": [
+        {
+          "id": "gold",
+          "type": "cow",
+          "coat": "gold",
+          "size": 0.9,
+          "stars": 5,
+          "accessory": "crown",
+          "action": "idle",
+          "at": "pedestal",
+          "heading": 20
+        }
+      ],
+      "narration": "A five-star line, bred from scratch.",
       "overlay": [
         {
           "kind": "cta",

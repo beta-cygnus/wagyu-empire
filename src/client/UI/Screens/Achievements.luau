@@ -23,6 +23,81 @@ local CLAIM_ERRORS = {
 }
 local CLAIM_ALL_LIMIT = 40 -- commands per "Claim all" tap (client bucket is 24 burst + 10/s)
 
+-- BEGIN PURE FilterLayout
+-- Header layout as a pure function of the screen's content width in dp (plain numbers and tables, no Roblox API),
+-- loaded headlessly by tests/specs/ScreensDSeams.spec.luau.
+-- E2 (round D): on a 390 x 844 phone the four filter tabs shared one row with the 178-dp category dropdown and
+-- were 18 dp wide ("In progress" / "Complete" crushed, untappable). When four tabs would be narrower than
+-- MIN_TAB beside the dropdown, the header stacks: the tabs take a full-width row of their own with short labels,
+-- the dropdown gets the next row at full width, then the summary bar with a narrower "Claim all", then the grid.
+local FilterLayout = {
+	MIN_TAB = 76, -- dp: "In progress" at the tab text size stays readable without shrinking
+	TABS = 4,
+	ROW = 46, -- tab row / dropdown row pitch is ROW + GAP
+	GAP = 6,
+	DROPDOWN_WIDTH = 178,
+	CLAIM_WIDTH = 178,
+	CLAIM_WIDTH_COMPACT = 124,
+	SUMMARY_HEIGHT = 44,
+}
+
+export type FilterPlan = {
+	compact: boolean,
+	tabsReserve: number, -- dp kept free to the right of the tab row (the dropdown when it shares the row)
+	tabWidth: number, -- dp per filter tab
+	dropdownFull: boolean, -- dropdown on its own full-width row
+	dropdownY: number,
+	headerHeight: number,
+	summaryY: number,
+	gridY: number,
+	claimWidth: number,
+	labels: { [string]: string },
+}
+
+function FilterLayout.plan(width: number): FilterPlan
+	local L = FilterLayout
+	local w = if type(width) == "number" and width == width and width > 0 then width else 0
+	local reserve = L.DROPDOWN_WIDTH + 8
+	local compact = (w - reserve) / L.TABS < L.MIN_TAB
+	local pitch = L.ROW + L.GAP
+	if compact then
+		return {
+			compact = true,
+			tabsReserve = 0,
+			tabWidth = w / L.TABS,
+			dropdownFull = true,
+			dropdownY = pitch,
+			headerHeight = pitch + 44,
+			summaryY = 2 * pitch,
+			gridY = 2 * pitch + L.SUMMARY_HEIGHT + L.GAP,
+			claimWidth = L.CLAIM_WIDTH_COMPACT,
+			labels = { all = "All", ready = "Ready", open = "Open", done = "Done" },
+		}
+	end
+	return {
+		compact = false,
+		tabsReserve = reserve,
+		tabWidth = (w - reserve) / L.TABS,
+		dropdownFull = false,
+		dropdownY = 1,
+		headerHeight = L.ROW,
+		summaryY = pitch,
+		gridY = pitch + L.SUMMARY_HEIGHT + L.GAP,
+		claimWidth = L.CLAIM_WIDTH,
+		labels = { all = "All", ready = "Ready", open = "In progress", done = "Complete" },
+	}
+end
+-- END PURE FilterLayout
+
+local function filterItems(plan: FilterPlan): { any }
+	return {
+		{ id = "all", text = plan.labels.all },
+		{ id = "ready", text = plan.labels.ready, icon = "🎁" },
+		{ id = "open", text = plan.labels.open },
+		{ id = "done", text = plan.labels.done },
+	}
+end
+
 local Screen = {
 	id = "Achievements",
 	title = "Achievements",
@@ -160,16 +235,12 @@ function Screen.build(app: App): AppTypes.ScreenController
 	end
 
 	---------------------------------------------------------------------------------------------- header
-	local top = Kit.create("Frame", { Name = "Top", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46), Parent = root })
+	local regularPlan = FilterLayout.plan(1000)
+	local top = Kit.create("Frame", { Name = "Top", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, regularPlan.headerHeight), Parent = root })
 	local tabs = Kit.Tabs({
-		items = {
-			{ id = "all", text = "All" },
-			{ id = "ready", text = "Ready", icon = "🎁" },
-			{ id = "open", text = "In progress" },
-			{ id = "done", text = "Complete" },
-		},
+		items = filterItems(regularPlan),
 		selected = filter,
-		size = UDim2.new(1, -186, 1, 0),
+		size = UDim2.new(1, -regularPlan.tabsReserve, 0, FilterLayout.ROW),
 		onChanged = function(id: string)
 			filter = id
 			refresh()
@@ -306,6 +377,46 @@ function Screen.build(app: App): AppTypes.ScreenController
 		empty = { icon = "🏆", title = "Nothing here yet", body = "Try another filter — every achievement is on the All tab." },
 	})
 	maid:add(grid)
+
+	-- E2 (round D): re-plan the header whenever the window's width changes (rotation, phone vs desktop slot).
+	local compactNow: boolean? = nil
+	local function relayout()
+		if destroyed then
+			return
+		end
+		local scale = math.max(0.01, app.Device.scale())
+		local width = root.AbsoluteSize.X / scale
+		if width < 1 then
+			return
+		end
+		local plan = FilterLayout.plan(width)
+		if plan.compact == compactNow then
+			return
+		end
+		compactNow = plan.compact
+		top.Size = UDim2.new(1, 0, 0, plan.headerHeight)
+		tabs.instance.Size = UDim2.new(1, -plan.tabsReserve, 0, FilterLayout.ROW)
+		tabs.setItems(filterItems(plan))
+		tabs.setSelected(filter, true)
+		if plan.dropdownFull then
+			dropdown.instance.AnchorPoint = Vector2.new(0, 0)
+			dropdown.instance.Position = UDim2.fromOffset(0, plan.dropdownY)
+			dropdown.instance.Size = UDim2.new(1, 0, 0, 44)
+		else
+			dropdown.instance.AnchorPoint = Vector2.new(1, 0)
+			dropdown.instance.Position = UDim2.new(1, 0, 0, plan.dropdownY)
+			dropdown.instance.Size = UDim2.new(0, FilterLayout.DROPDOWN_WIDTH, 0, 44)
+		end
+		summary.Position = UDim2.fromOffset(0, plan.summaryY)
+		totalBar.instance.Size = UDim2.new(1, -(plan.claimWidth + 12), 0, 30)
+		bonusLabel.instance.Size = UDim2.new(1, -(plan.claimWidth + 12), 0, 14)
+		claimAll.instance.Size = UDim2.new(0, plan.claimWidth, 0, 44)
+		grid.instance.Position = UDim2.fromOffset(0, plan.gridY)
+		grid.instance.Size = UDim2.new(1, 0, 1, -plan.gridY)
+		refresh() -- Tabs.setItems rebuilt the tab buttons: repaint the Ready badge
+	end
+	maid:add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
+	maid:add(app.Device.changed:connect(relayout))
 
 	---------------------------------------------------------------------------------------------- cells
 	local firstClaim: Instance? = nil

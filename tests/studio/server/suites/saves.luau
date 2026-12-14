@@ -751,15 +751,23 @@ function S.staleLock(ctx, obs)
 		return
 	end
 	ctx.metric("readyAfter", math.floor(elapsed * 10) / 10)
-	local took = false
-	local okH, history = pcall(function()
-		return game:GetService("LogService"):GetLogHistory()
-	end)
-	for _, h in (if okH then history else {}) do
-		if string.find(tostring(h.message), "took over a stale lock", 1, true) then
-			took = true
+	-- the warning is emitted during the load (before this script subscribed); it reaches the log history late
+	local took = waitFor(function()
+		for _, l in obs.logs do
+			if string.find(l.m, "took over a stale lock", 1, true) then
+				return true
+			end
 		end
-	end
+		local okH, history = pcall(function()
+			return game:GetService("LogService"):GetLogHistory()
+		end)
+		for _, h in (if okH then history else {}) do
+			if string.find(tostring(h.message), "took over a stale lock", 1, true) then
+				return true
+			end
+		end
+		return false
+	end, 8)
 	ctx.check("expired lock: DataService logged the takeover", took, "no 'took over a stale lock' warning seen")
 	local player = obs.player
 	local key = RealSaves.keyFor(player.UserId)

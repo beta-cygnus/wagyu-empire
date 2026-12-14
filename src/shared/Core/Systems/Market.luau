@@ -9,9 +9,11 @@
 -- * Personal saturation: each sale adds load that decays with a half-life; heavy dumping lowers your own price.
 -- * Selling whole animals (Market.SellCow / Market.SellAllFinished), auto-sell policy (Market.SetPolicy) and
 --   auto-sell in step when Mods "auto.sell" > 0.
--- * Offline sales (round D, balance lane BH): during offline catch-up / time skips (ctx.offline) finished cows
---   are sold under the same policy even without a Sales Agent, one per AUTO_INTERVAL, unless the player turned
---   policy.offlineSell (or policy.enabled) off. Idling is respected (GAME_FRAME §2 pillar 2).
+-- * Offline sales (round D, balance lane BH): during offline catch-up (ctx.offline while the clock moves) finished
+--   cows are sold under the same policy even without a Sales Agent, one per AUTO_INTERVAL of real time away,
+--   unless the player turned policy.offlineSell (or policy.enabled) off. Idling is respected (GAME_FRAME §2).
+--   A time skip (sim:fastForward, clock frozen) does not sell without staff: the player is present and sells
+--   the finished animals with the grade reveal.
 -- * Market.quoteCuts / Market.recordSale for the butchery (G4).
 --
 -- Pure: no Roblox API, no clock, no global randomness. Time = ctx.now, randomness = ctx.rng (via Grading).
@@ -57,6 +59,7 @@ export type MarketState = {
 	sat: { [string]: Saturation }, -- by channel id
 	history: { SaleRecord }, -- newest first, ≤ HISTORY_CAP
 	autoTimer: number, -- seconds accumulated toward the next auto-sell check
+	clock: number?, -- ctx.now of the last step: real time covered by a step paces offline sales
 }
 
 export type EventEffect = { auction: number, cuts: number, rep: number }
@@ -893,6 +896,13 @@ function Market.init(state: State, ctx: Ctx)
 	-- A stored timer never holds more than one interval (a corrupted 1e12 would otherwise grant that many checks).
 	local interval = math.max(0.1, finite(tuning.AUTO_INTERVAL, 2))
 	m.autoTimer = clamp(finite(m.autoTimer, 0), 0, interval)
+
+	-- Last step's clock: unreadable -> forgotten (the next step starts counting from its own now), future -> now.
+	if type(m.clock) ~= "number" or m.clock ~= m.clock or m.clock < 0 or m.clock == math.huge then
+		m.clock = nil
+	elseif now > 0 and m.clock > now then
+		m.clock = now
+	end
 end
 
 function Market.step(state: State, dt: number, ctx: Ctx)
@@ -935,8 +945,15 @@ function Market.step(state: State, dt: number, ctx: Ctx)
 		end
 	end
 
-	-- Auto-sell: online it needs Mods "auto.sell" > 0 (Sales Agents); while away (ctx.offline: catch-up or a
-	-- time skip) finished cows are also sold without staff, one per interval, when policy.offlineSell is on.
+	-- Real time this step covers: ctx.now minus the previous step's, at most dt. It is dt online and in offline
+	-- catch-up (the clock moves through the absence) and 0 in a time skip (ctx.now frozen).
+	local simulatedDt = math.max(0, finite(dt, 0))
+	local clockDt = clamp(now - finite(m.clock, now), 0, simulatedDt)
+	m.clock = now
+
+	-- Auto-sell: online it needs Mods "auto.sell" > 0 (Sales Agents). While away (ctx.offline catch-up) finished
+	-- cows are also sold without staff when policy.offlineSell is on, paced by real time away (clockDt), so a time
+	-- skip does not sell without staff.
 	local strength = finite(Mods.get(state, "auto.sell", 0), 0)
 	local policy = m.policy
 	local offline = type(ctx) == "table" and ctx.offline == true
@@ -947,7 +964,7 @@ function Market.step(state: State, dt: number, ctx: Ctx)
 	end
 
 	local interval = math.max(0.1, finite(tuning.AUTO_INTERVAL, 2))
-	m.autoTimer = math.max(0, finite(m.autoTimer, 0)) + math.max(0, finite(dt, 0))
+	m.autoTimer = math.max(0, finite(m.autoTimer, 0)) + (if strength > 0 then simulatedDt else clockDt)
 	if m.autoTimer < interval then
 		return
 	end

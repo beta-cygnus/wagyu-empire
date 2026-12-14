@@ -7,6 +7,7 @@ local Stats = require("../../src/shared/Core/Stats")
 local Mods = require("../../src/shared/Core/Mods")
 local Unlocks = require("../../src/shared/Core/Unlocks")
 local Wallet = require("../../src/shared/Core/Wallet")
+local KitMath = require("../../src/client/UI/Kit/KitMath")
 
 local REQUIRED_IDS = {
 	"pens",
@@ -357,6 +358,69 @@ return function(T: TestKit.T)
 			b:advance(600, 10)
 			T.expect(a:mod("feed.costMult", 1)).toBeCloseTo(b:mod("feed.costMult", 1))
 			T.expect(Facilities.level(a.state, "feed_mill")).toBe(Facilities.level(b.state, "feed_mill"))
+		end)
+	end)
+
+	T.describe("Facilities round D", function()
+		T.it("gates pens levels 2-4 on finished cattle (2 / 4 / 8)", function()
+			local game = openGame(10000000)
+			T.expect((game:cmd("Facilities.Upgrade", { facilityId = "pens" }))).toBe(true)
+			for _, step in { { 2, 2 }, { 3, 4 }, { 4, 8 } } do
+				local level, need = step[1], step[2]
+				local ok, code = game:cmd("Facilities.Upgrade", { facilityId = "pens" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Requirements")
+				T.expect(Facilities.level(game.state, "pens")).toBe(level - 1)
+				Stats.inc(game.state, "cows.finished", need - Stats.getRun(game.state, "cows.finished"))
+				local ok2, res = game:cmd("Facilities.Upgrade", { facilityId = "pens" })
+				T.expect(ok2).toBe(true)
+				T.expect(res.level).toBe(level)
+			end
+			local req = FacilitiesConfig.byId.pens.levels[2].requirement
+			T.expect(req.run["cows.finished"]).toBe(2)
+		end)
+
+		T.it("uses only icons the real engine renders (no U+FE0F, no ZWJ, nothing newer than Unicode 12)", function()
+			for _, f in FacilitiesConfig.list do
+				T.expect(KitMath.glyphIssues(f.icon)).toEqual({})
+				T.expect(KitMath.glyphIssues(f.name .. " " .. f.desc)).toEqual({})
+				for _, lv in f.levels do
+					T.expect(KitMath.glyphIssues(lv.name .. " " .. lv.desc)).toEqual({})
+				end
+			end
+		end)
+
+		T.it("estimateGain prices modifier deltas against the current income", function()
+			local info = { income = 10000, herdCap = 4, wageBill = 2000 }
+			local est = FacilitiesConfig.estimateGain
+			T.expect(est({ { key = "market.sellPrice", kind = "pct", value = 0.1 } }, info)).toBe(1000)
+			T.expect(est({ { key = "herd.capacity", kind = "flat", value = 2 } }, info)).toBe(4000)
+			T.expect(est({ { key = "feed.costMult", kind = "pct", value = -0.04 } }, info)).toBe(100)
+			T.expect(est({ { key = "staff.wageMult", kind = "pct", value = -0.1 } }, info)).toBe(200)
+			T.expect(est({ { key = "auto.feed", kind = "flat", value = 1 } }, info)).toBe(0)
+			T.expect(est({ { key = "market.sellPrice", kind = "pct", value = 0.1 } }, { income = 0 / 0, herdCap = 0, wageBill = -5 })).toBe(0)
+			T.expect(FacilitiesConfig.paybackMinutes(6000, 1000)).toBe(6)
+			T.expect(FacilitiesConfig.paybackMinutes(6000, 0)).toBeNil()
+		end)
+
+		T.it("derive shows the next level's estimated yen/min and payback minutes", function()
+			local game = openGame(10000000)
+			game.state.wallet.incomeEma = 4000 -- test setup: a steady 4,000 yen/min
+			Facilities.derive(game.state, testCtx(game))
+			local d = game.state.derived.facilities
+			T.expect(d.incomePerMin).toBe(4000)
+			local pens = d.byId.pens
+			local cap = game:mod("herd.capacity", 2)
+			local expected = math.round(4000 / cap * 2 * 0.8)
+			T.expect(pens.nextGainPerMin).toBe(expected)
+			T.expect(pens.nextPaybackMin).toBeCloseTo(math.round(pens.nextCost / expected * 10) / 10, 0.01)
+			-- the Bunkhouse level 1 only unlocks a system: nothing to price
+			T.expect(d.byId.bunkhouse.nextGainPerMin).toBe(0)
+			T.expect(d.byId.bunkhouse.nextPaybackMin).toBeNil()
+			-- with no income yet there is no estimate at all
+			game.state.wallet.incomeEma = 0
+			Facilities.derive(game.state, testCtx(game))
+			T.expect(game.state.derived.facilities.byId.pens.nextPaybackMin).toBeNil()
 		end)
 	end)
 end

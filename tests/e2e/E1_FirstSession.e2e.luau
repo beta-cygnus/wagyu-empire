@@ -89,6 +89,22 @@ local function runSession(t, g, p, cap, stopAfter)
 		local q = defs.quests[tut.questId]
 		local idx = stepIndex(tut.questId)
 		local s = g:serverState(p, true)
+		-- the step's screen is open and its target exists, but the ring is not on it: the target sits outside the
+		-- visible part of a scrolling list. The guide does not say so; a player would have to scroll and look.
+		if q and q.hint and not tut.ready and app.Screens.isOpen(q.hint.screen) and not cur.scrolled then
+			local target = g:findHint(p, q.hint.hintId)
+			if target and L.pointed(g, p) == nil then
+				local okRect = pcall(app.Hints.rect, target) and app.Hints.rect(target)
+				if not okRect then
+					cur.scrolled = true
+					check(false, string.format("step %s: the guide's target %s is off-screen inside a scrolling list (top at y=%d, viewport height %d): no ring, no bubble, nothing tells the player to scroll",
+						q.id, q.hint.hintId, math.floor(target.AbsolutePosition.Y), math.floor(g.world.workspace.CurrentCamera.ViewportSize.Y)))
+					if L.scrollIntoView(g, p, target) then
+						return true
+					end
+				end
+			end
+		end
 		closeAll()
 		-- the step's world target (3-D beacon)
 		if q and q.hint and q.hint.world and not tut.ready then
@@ -263,6 +279,8 @@ local function report(records, events)
 	end
 end
 
+local scenarioJoin = L.scenarioJoin
+
 return function(t)
 	t.test("first session: join, loading screen, HUD and the guide on step 1", function(g)
 		local p = g:join({ wait = false })
@@ -328,53 +346,53 @@ return function(t)
 		g:expectNoErrors()
 	end)
 
-	t.test("first session B: from the quest board to the Butchery, the first new system (steps 9-13)", function(g)
-		-- scenario: the save of a player who has just finished steps 1-8 (set up through the DataStore, like a
-		-- returning player): ¥16,000, pens level 2, facilities unlocked, an empty herd
-		local p0 = g:join()
-		local uid = p0.UserId
-		g:leave(p0)
-		L.waitFor(g, function()
-			local r = g:saved(uid)
-			return r ~= nil and r.data ~= nil and (r.session == nil or r.session == false or next(r.session) == nil)
-		end, 15, 0.5)
-		g:advance(1)
-		local rec = g:saved(uid)
-		L.log("saved record keys: " .. table.concat((function() local a = {} for k, v in pairs(rec or {}) do table.insert(a, k .. "=" .. tostring(v)) end return a end)(), " "))
-		t.ok(rec and rec.data, "the first visit was saved")
-		local d = rec.data
-		d.wallet.yen = 16000
-		local life = { ["cows.bought"] = 3, ["care.actions"] = 12, ["feed.yen"] = 300, ["cows.finished"] = 1, ["cows.sold"] = 1,
-			["facilities.levels"] = 3, ["facilities.built"] = 1, ["facility.pens"] = 2, ["quests.tutorial"] = 8, ["yen.earned"] = 6000 }
-		d.stats = d.stats or {}
-		d.runStats = d.runStats or {}
-		for k, v in pairs(life) do
-			d.stats[k] = v
-			if k ~= "quests.tutorial" then
-				d.runStats[k] = v
-			end
-		end
-		d.unlocks["sys.facilities"] = true
-		d.facilities.levels = d.facilities.levels or {}
-		d.facilities.levels.pens = 2
-		d.quests.lines = d.quests.lines or {}
-		d.quests.lines.tutorial = nil
-		g.world.datastore:set(t.E2E.STORE, t.E2E.KEY_PREFIX .. tostring(uid), rec)
-		local p = g:join({ userId = uid })
+	t.test("first session B: the quest board, the daily gift and a steady trade (steps 9-11)", function(g)
+		-- scenario: the save of a player who has just finished steps 1-8 (¥16,000, pens level 2, 3 cattle sold)
+		local p = scenarioJoin(t, g, 16000, 8, { ["cows.sold"] = 3, ["cows.finished"] = 3 })
 		local tut = L.tut(g, p)
 		t.eq(tut and tut.questId, "tut.quest_board", "the save resumes the guide at step 9")
-		local records, events, reveals, fails, outOfBudget = runSession(t, g, p, PART_B_CAP, "tut.butchery")
+		local records, events, reveals, fails, outOfBudget = runSession(t, g, p, PART_B_CAP, "tut.five_sold")
 		report(records, events)
 		local function check(cond, msg)
 			if not cond then
 				table.insert(fails, msg)
 			end
 		end
-		if not outOfBudget then
-			check(events["unlock.processing"] ~= nil, "a new system (Butchery -> sys.processing) unlocked within " .. PART_B_CAP .. "s of step 9 (at " .. tostring(events["unlock.processing"]) .. ")")
-		end
+		check(not outOfBudget, "steps 9-11 finished inside the CPU budget")
 		check((g:serverState(p, true).stats["quests.side"] or 0) >= 1, "a side quest was claimed on the quest board")
 		check((g:serverState(p, true).stats["daily.streak"] or 0) >= 1, "the daily gift was claimed")
+		L.finalChecks(g, p, records, fails, check)
+		t.ok(#fails == 0, #fails .. " check(s) failed:\n  " .. table.concat(fails, "\n  ", 1, math.min(#fails, 20)))
+		g:expectNoErrors()
+	end)
+
+	t.test("first session C: the guide builds the Butchery and the first new system opens (step 13 -> 14)", function(g)
+		-- scenario: steps 1-12 done, ¥32,000 in the bank (the Butchery costs ¥30,000)
+		local p = scenarioJoin(t, g, 32000, 12, { ["cows.sold"] = 6, ["cows.finished"] = 6, ["cows.graded.B3"] = 1, ["quests.side"] = 1, ["daily.streak"] = 1 })
+		local app = g:app(p)
+		local tut = L.tut(g, p)
+		t.eq(tut and tut.questId, "tut.butchery", "the save resumes the guide at step 13")
+		t.ok(g:findHint(p, "Hud.Processing") == nil, "no Processing button before the Butchery exists")
+		local records, events, reveals, fails = runSession(t, g, p, 5 * 60, "tut.butchery")
+		report(records, events)
+		local function check(cond, msg)
+			if not cond then
+				table.insert(fails, msg)
+			end
+		end
+		check(events["unlock.processing"] ~= nil, "building the Butchery unlocked sys.processing")
+		check((g:serverState(p, true).facilities.levels or {}).butchery == 1, "the Butchery stands at level 1")
+		-- the new toy: a HUD button for Processing appears (maybe in the More drawer) and its screen opens
+		local okBtn = L.waitFor(g, function()
+			return app.Screens.isUnlocked("Processing")
+		end, 3)
+		check(okBtn, "the Processing screen is unlocked on the client")
+		check(g:openScreen(p, "Processing"), "the Processing screen opens from the HUD")
+		local root = g:screenRoot(p, "Processing")
+		check(root ~= nil and L.texts(g, p, root) ~= "", "the Processing screen shows content")
+		g:closeScreen(p, "Processing")
+		local nextTut = L.tut(g, p)
+		check(nextTut and nextTut.questId == "tut.first_process", "the guide moves on to step 14 (" .. tostring(nextTut and nextTut.questId) .. ")")
 		L.finalChecks(g, p, records, fails, check)
 		t.ok(#fails == 0, #fails .. " check(s) failed:\n  " .. table.concat(fails, "\n  ", 1, math.min(#fails, 20)))
 		g:expectNoErrors()

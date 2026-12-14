@@ -1,5 +1,5 @@
 {
-  "_note": "Tips / bloodline: value grows much faster than time (GAME_FRAME s9). Cycle 1*=3 min ... 5*=15 min; reference sale 1*~3k, 2*~15k, 3*~100k, 4*~700k, 5*~6M. Five times the time, two thousand times the value. Ends on breeding toward 5 stars (Genetics Lab, ranges shown before you commit). Zira, triumphant; each rung a camera crane up the 'ladder'.",
+  "_note": "Tips / bloodline: value grows much faster than time (GAME_FRAME s9). Cycle 1*=3 min ... 5*=15 min; sale values updated by R2 2026-12-13 to tools/balance/probe_value.luau on tonight's config (well-raised, no upgrades): 1* 2.4k, 2* 23k, 3* 112k, 4* 757k, 5* 3.68M (ratio ~1,550x). Ends on breeding toward 5 stars (Genetics Lab, ranges shown before you commit). Zira, triumphant; each rung a camera crane up the 'ladder'.",
   "id": "play_007_star_ladder",
   "title": "3 minutes vs 15 minutes",
   "format": "tips",
@@ -13,7 +13,7 @@
   "captions": "word",
   "cover": 12,
   "post": {
-    "caption": "Animated concept, not gameplay. In Wagyu Empire a 5-star cow takes 5x the time of a 1-star, for about 2,000x the value. Made with code and AI tools.",
+    "caption": "Animated concept, not gameplay. In Wagyu Empire a 5-star cow takes about 5x the time of a 1-star, for over 1,000x the value. Made with code + AI.",
     "hashtags": [
       "#WagyuEmpire",
       "#roblox",
@@ -21,7 +21,7 @@
       "#wagyu",
       "#breeding"
     ],
-    "cta": "Wagyu Empire. In development.",
+    "cta": "Wagyu Empire. Coming to Roblox.",
     "aiDisclosure": true
   },
   "shots": [
@@ -124,7 +124,7 @@
           "kind": "counter",
           "prefix": "¥",
           "from": 0,
-          "to": 3000,
+          "to": 2400,
           "label": "1 star",
           "at": "top",
           "start": 0.2,
@@ -174,8 +174,8 @@
         {
           "kind": "counter",
           "prefix": "¥",
-          "from": 3000,
-          "to": 15000,
+          "from": 2400,
+          "to": 23000,
           "label": "2 stars",
           "at": "top",
           "start": 0.2,
@@ -225,8 +225,8 @@
         {
           "kind": "counter",
           "prefix": "¥",
-          "from": 15000,
-          "to": 100000,
+          "from": 23000,
+          "to": 110000,
           "compact": true,
           "label": "3 stars",
           "at": "top",
@@ -282,8 +282,8 @@
         {
           "kind": "counter",
           "prefix": "¥",
-          "from": 100000,
-          "to": 700000,
+          "from": 110000,
+          "to": 750000,
           "compact": true,
           "label": "4 stars",
           "at": "top",
@@ -353,8 +353,8 @@
         {
           "kind": "counter",
           "prefix": "¥",
-          "from": 700000,
-          "to": 6000000,
+          "from": 750000,
+          "to": 3700000,
           "compact": true,
           "label": "5 stars",
           "at": "top",
@@ -424,14 +424,14 @@
           "heading": 70
         }
       ],
-      "narration": "Five times the time. About two thousand times the value. So breed up.",
+      "narration": "Five times the time. Over a thousand times the value. So breed up.",
       "overlay": [
         {
           "kind": "bigText",
-          "text": "5x time, 2,000x value",
+          "text": "5x the time, 1,000x+ value",
           "at": "top",
           "start": 0.3,
-          "dur": 2.6
+          "dur": 4.2
         },
         {
           "kind": "badge",
@@ -439,14 +439,6 @@
           "at": "bottom",
           "start": 0,
           "color": "indigo"
-        }
-      ],
-      "fx": [
-        {
-          "kind": "hearts",
-          "at": "calf",
-          "start": 0.6,
-          "dur": 1.6
         }
       ]
     },
@@ -478,7 +470,7 @@
         {
           "kind": "cta",
           "text": "Wagyu Empire",
-          "sub": "In development",
+          "sub": "Coming to Roblox",
           "at": "top",
           "start": 0.2
         },

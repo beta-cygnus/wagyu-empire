@@ -6,6 +6,7 @@ local StaffRoles = require("../../src/shared/Config/StaffRoles")
 local Stats = require("../../src/shared/Core/Stats")
 local Mods = require("../../src/shared/Core/Mods")
 local Wallet = require("../../src/shared/Core/Wallet")
+local KitMath = require("../../src/client/UI/Kit/KitMath")
 
 local function findEvent(events: { any }, name: string): any
 	for _, e in events do
@@ -233,6 +234,74 @@ return function(T: TestKit.T)
 			T.expect(Staff.isIdle(game.state)).toBe(false)
 			T.expect(game:mod("auto.feed", 0)).toBeCloseTo(on)
 			T.expect(findEvent(game:events(), "Staff.Resumed")).never.toBeNil()
+		end)
+
+		T.it("keeps auto-sell / auto-process / auto-deliver running unpaid while idle (no death spiral)", function()
+			local game = staffGame(nil, 6)
+			Stats.max(game.state, "facility.butchery", 1)
+			Stats.max(game.state, "facility.sales_office", 1)
+			for _, id in { "ranch_hand", "sales_agent", "butcher", "delivery_driver" } do
+				local ok = game:cmd("Staff.Hire", { roleId = id })
+				T.expect(ok).toBe(true)
+			end
+			local sell = game:mod("auto.sell", 0)
+			local process = game:mod("auto.process", 0)
+			local deliver = game:mod("auto.deliver", 0)
+			T.expect(sell > 0 and process > 0 and deliver > 0).toBe(true)
+			T.expect(game:mod("auto.feed", 0) > 0).toBe(true)
+			local speedOn = game:mod("processing.speed", 1)
+			T.expect(speedOn > 1).toBe(true)
+			game.state.wallet.yen = 0 -- test setup: the feed bill drained the wallet
+			game:advance(10)
+			T.expect(Staff.isIdle(game.state)).toBe(true)
+			-- the jobs that bring money in keep running ...
+			T.expect(game:mod("auto.sell", 0)).toBeCloseTo(sell)
+			T.expect(game:mod("auto.process", 0)).toBeCloseTo(process)
+			T.expect(game:mod("auto.deliver", 0)).toBeCloseTo(deliver)
+			-- ... everything else stops, bonuses included
+			T.expect(game:mod("auto.feed", 0)).toBe(0)
+			T.expect(game:mod("market.auctionPrice", 1)).toBeCloseTo(1)
+			T.expect(game:mod("processing.speed", 1) < speedOn).toBe(true)
+			local d = game.state.derived.staff
+			T.expect(d.idle).toBe(true)
+			T.expect(#d.idleWorking).toBe(3)
+			-- and no wages are owed while idle: the balance never goes negative, nothing is charged
+			local paid = game.state.staff.wagesPaid
+			game:advance(120, 5)
+			T.expect(Wallet.balance(game.state) >= 0).toBe(true)
+			T.expect(game.state.staff.wagesPaid).toBe(paid)
+			-- refilled (as auto-sell would) the crew resumes in full
+			game:give(1000000)
+			game:advance(2)
+			T.expect(Staff.isIdle(game.state)).toBe(false)
+			T.expect(game:mod("auto.feed", 0) > 0).toBe(true)
+			T.expect(#game.state.derived.staff.idleWorking).toBe(0)
+		end)
+
+		T.it("derive estimates each hire's yen/min, net of its wage, and the payback", function()
+			local game = staffGame()
+			game.state.wallet.incomeEma = 500000 -- test setup: 500k yen/min
+			Staff.derive(game.state, testCtx(game))
+			local d = game.state.derived.staff
+			T.expect(d.incomePerMin).toBe(500000)
+			local agent = d.byId.sales_agent
+			-- +2% auction price at 70% of income through auction
+			T.expect(agent.hireGainPerMin).toBe(math.round(500000 * 0.02 * 0.7))
+			T.expect(agent.hireNetPerMin).toBe(math.round(agent.hireGainPerMin - agent.wageEach))
+			T.expect(agent.automates).toBe(true)
+			T.expect(agent.hirePaybackMin).toBeCloseTo(math.round(agent.hireCost / agent.hireNetPerMin * 10) / 10, 0.01)
+			-- a hire whose measurable gain does not cover its wage has no payback
+			game.state.wallet.incomeEma = 0
+			Staff.derive(game.state, testCtx(game))
+			T.expect(game.state.derived.staff.byId.sales_agent.hirePaybackMin).toBeNil()
+			T.expect(game.state.derived.staff.byId.sales_agent.hireNetPerMin < 0).toBe(true)
+		end)
+
+		T.it("uses only role icons the real engine renders (no U+FE0F, no ZWJ, nothing newer than Unicode 12)", function()
+			for _, role in StaffRoles.list do
+				T.expect(KitMath.glyphIssues(role.icon)).toEqual({})
+				T.expect(KitMath.glyphIssues(role.name .. " " .. role.desc)).toEqual({})
+			end
 		end)
 
 		T.it("ranch managers cut the wage bill and lift efficiency", function()

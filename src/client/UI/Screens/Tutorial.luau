@@ -35,7 +35,6 @@ local RESOLVE_INTERVAL = 0.2 -- seconds between Hints.find scans
 local DOCK_SECONDS = 10 -- how long the docked bubble stays when the target cannot be pointed at
 local SHOW_DELAY = 0.6 -- grace after a step change before pointing (claims and patches settle)
 local BUBBLE_WIDTH = 270
-local ARROW_GAP = 26
 
 -- Screens that have no HUD button, and the screen the player reaches them from.
 local REACHED_VIA: { [string]: { screen: string, hintId: string } } = {
@@ -62,6 +61,222 @@ local function withFallbacks(hintId: string): { string }
 	end
 	return list
 end
+
+-- BEGIN PURE CalloutLayout
+-- Callout placement as a pure function (plain numbers and tables, no Roblox API), loaded headlessly by
+-- tests/specs/ScreensDSeams.spec.luau. Every value is in dp relative to the overlay root's top-left.
+-- STUDIO (round D, real engine 1310 x 690): the step-1 callout pointed at Calves in the LEFT column of the nav
+-- rail; its arrow sat on the Quests button in the right column and its bubble started inside the rail. Now:
+--   * a target inside the HUD rail gets its arrow just outside the rail's right edge (pointing left at the target,
+--     bobbing outward only) and its bubble beside the arrow; on narrow phones below the rail or in a narrower
+--     column beside it, above or below the arrow;
+--   * every other target keeps its bubble out of the rail;
+--   * the arrow side is chosen so the arrow covers no other HUD region when any side allows it;
+--   * a bubble position that would cover the target, the arrow, the rail or another visible HUD region is never
+--     used; when no position is free the bubble hides (ring, arrow and the HUD quest tracker's step title remain).
+type Box = { x0: number, y0: number, x1: number, y1: number }
+export type CalloutInput = {
+	W: number, -- overlay root size
+	H: number,
+	minY: number, -- dp covered by Roblox's own top bar (topReserve)
+	ring: { cx: number, cy: number, w: number, h: number }, -- smoothed spotlight
+	target: Box, -- the target's real rect
+	bubble: { w: number, h: number }, -- bubble size as measured now (h at width w)
+	rail: Box?, -- the HUD rail while it is visible
+	inRail: boolean, -- the target is a rail button (or More)
+	obstacles: { Box }, -- other visible HUD regions (top-bar chips, ticker, quest tracker)
+	bob: number, -- arrow bob offset, -5..5
+}
+export type CalloutResult = {
+	placement: string, -- "rail" | "right" | "below" | "above"
+	arrowX: number,
+	arrowY: number,
+	rotation: number, -- 0 points down, 90 left, 180 up
+	bubbleX: number,
+	bubbleY: number,
+	bubbleW: number,
+	showBubble: boolean,
+}
+
+local CalloutLayout = {
+	BUBBLE_WIDTH = 270,
+	MIN_BUBBLE_WIDTH = 180, -- narrowest bubble beside a rail arrow
+	NARROW_BUBBLE_WIDTH = 120, -- narrowest bubble in the column beside the rail (phones)
+	ARROW_GAP = 26,
+	ARROW_HALF = 20, -- the arrow frame is 40 x 40
+	RAIL_ARROW_OFFSET = 6, -- arrow's left edge sits 1..11 dp right of the rail while it bobs
+	MARGIN = 8,
+}
+
+function CalloutLayout.box(x: number, y: number, w: number, h: number): Box
+	return { x0 = x, y0 = y, x1 = x + w, y1 = y + h }
+end
+
+function CalloutLayout.overlaps(a: Box, b: Box): boolean
+	return a.x0 < b.x1 and a.x1 > b.x0 and a.y0 < b.y1 and a.y1 > b.y0
+end
+
+-- Bubble height at width w, estimated from the height measured at the current width (wrapped text reflows
+-- roughly inversely to the width).
+local function bubbleHeightAt(input: CalloutInput, w: number): number
+	local cw = math.max(1, input.bubble.w)
+	local h = math.max(40, input.bubble.h)
+	if math.abs(w - cw) < 1 then
+		return h
+	end
+	return math.max(60, h * cw / math.max(1, w))
+end
+
+local function arrowFor(placement: string, ring: { cx: number, cy: number, w: number, h: number }, bob: number): (number, number, number)
+	local gap = CalloutLayout.ARROW_GAP
+	if placement == "right" then
+		return ring.cx + ring.w / 2 + gap + bob, ring.cy, 90
+	elseif placement == "below" then
+		return ring.cx, ring.cy + ring.h / 2 + gap + bob, 180
+	end
+	return ring.cx, ring.cy - ring.h / 2 - gap - bob, 0
+end
+
+function CalloutLayout.place(input: CalloutInput): CalloutResult
+	local L = CalloutLayout
+	local M = L.MARGIN
+	local HALF = L.ARROW_HALF
+	local W, H = input.W, input.H
+	local ring = input.ring
+	local target = input.target
+	local rail = input.rail
+	local bob = math.clamp(input.bob, -5, 5)
+	local top = math.max(0, input.minY) + M
+
+	local others: { Box } = {}
+	for _, o in input.obstacles do
+		if not L.overlaps(o, target) then
+			table.insert(others, o)
+		end
+	end
+	local function clearOf(b: Box, list: { Box }): boolean
+		for _, o in list do
+			if L.overlaps(b, o) then
+				return false
+			end
+		end
+		return true
+	end
+
+	type Cand = { x: number, y: number, w: number, h: number }
+	local cands: { Cand } = {}
+	local leftBound = M
+	local function add(x: number, y: number, w: number, h: number, minTop: number)
+		local cx = math.clamp(x, leftBound, math.max(leftBound, W - w - M))
+		local cy = math.clamp(y, minTop, math.max(minTop, H - h - M))
+		table.insert(cands, { x = cx, y = cy, w = w, h = h })
+	end
+
+	local placement: string
+	local ax, ay, rot
+	if input.inRail and rail then
+		placement = "rail"
+		ax, ay, rot = rail.x1 + HALF + L.RAIL_ARROW_OFFSET + bob, ring.cy, 90
+		local railTop = math.max(top, rail.y0)
+		local left = rail.x1 + L.RAIL_ARROW_OFFSET + 5 + 2 * HALF + M -- clear of the arrow at its furthest bob
+		local avail = W - left - M
+		if avail >= L.MIN_BUBBLE_WIDTH then
+			local w = math.min(L.BUBBLE_WIDTH, avail)
+			local h = bubbleHeightAt(input, w)
+			add(left, ay - h / 2, w, h, railTop)
+		end
+		local below = math.min(L.BUBBLE_WIDTH, W - 2 * M)
+		add(M, rail.y1 + M, below, bubbleHeightAt(input, below), top)
+		local narrow = math.min(L.BUBBLE_WIDTH, W - rail.x1 - 2 * M)
+		if narrow >= L.NARROW_BUBBLE_WIDTH then
+			local h = bubbleHeightAt(input, narrow)
+			leftBound = rail.x1 + M
+			add(rail.x1 + M, ay + HALF + 6, narrow, h, railTop)
+			add(rail.x1 + M, ay - HALF - 6 - h, narrow, h, railTop)
+		end
+	else
+		local th = target.y1 - target.y0
+		local primary = if ring.cx < W * 0.22 and th < 160 then "right" elseif ring.cy < H * 0.55 then "below" else "above"
+		-- keep the arrow off other HUD regions and the rail when another side allows it
+		local arrowBlockers: { Box } = table.clone(others)
+		if rail and not L.overlaps(rail, target) then
+			table.insert(arrowBlockers, rail)
+		end
+		placement = primary
+		for _, side in { primary, "below", "above", "right" } do
+			local x, y = arrowFor(side, ring, 0)
+			local b = L.box(x - HALF - 5, y - HALF - 5, 2 * HALF + 10, 2 * HALF + 10)
+			if b.x0 >= 0 and b.x1 <= W and b.y0 >= top - M and b.y1 <= H and clearOf(b, arrowBlockers) then
+				placement = side
+				break
+			end
+		end
+		ax, ay, rot = arrowFor(placement, ring, bob)
+		if rail then
+			leftBound = math.max(leftBound, rail.x1 + M)
+		end
+		local w = math.min(L.BUBBLE_WIDTH, math.max(L.NARROW_BUBBLE_WIDTH, W - leftBound - M))
+		local h = bubbleHeightAt(input, w)
+		local aboveY = ring.cy - ring.h / 2 - L.ARROW_GAP - 22 - h
+		local belowY = ring.cy + ring.h / 2 + L.ARROW_GAP + 22
+		if placement == "right" then
+			add(ring.cx + ring.w / 2 + L.ARROW_GAP + 22, ring.cy - h / 2, w, h, top)
+			add(ring.cx - w / 2, belowY, w, h, top)
+			add(ring.cx - w / 2, aboveY, w, h, top)
+		elseif placement == "below" then
+			add(ring.cx - w / 2, belowY, w, h, top)
+			add(ring.cx - w / 2, aboveY, w, h, top)
+		else
+			add(ring.cx - w / 2, aboveY, w, h, top)
+			add(ring.cx - w / 2, belowY, w, h, top)
+		end
+	end
+
+	local arrowBox = L.box(ax - HALF, ay - HALF, 2 * HALF, 2 * HALF)
+	local blockers: { Box } = { target, arrowBox }
+	if rail then
+		table.insert(blockers, rail)
+	end
+	for _, o in others do
+		table.insert(blockers, o)
+	end
+	local function free(b: Box): boolean
+		if b.x0 < M - 0.5 or b.x1 > W - M + 0.5 or b.y0 < top - 0.5 or b.y1 > H - M + 0.5 then
+			return false
+		end
+		return clearOf(b, blockers)
+	end
+	local function result(c: Cand?, show: boolean): CalloutResult
+		local cc: Cand = c or { x = M, y = top, w = math.min(L.BUBBLE_WIDTH, math.max(0, W - 2 * M)), h = 0 }
+		return {
+			placement = placement,
+			arrowX = ax,
+			arrowY = ay,
+			rotation = rot,
+			bubbleX = cc.x,
+			bubbleY = cc.y,
+			bubbleW = cc.w,
+			showBubble = show,
+		}
+	end
+	for _, c in cands do
+		if free(L.box(c.x, c.y, c.w, c.h)) then
+			return result(c, true)
+		end
+	end
+	-- slide a candidate vertically past whatever is in its way
+	for _, c in cands do
+		for _, o in blockers do
+			for _, y in { o.y1 + M, o.y0 - M - c.h } do
+				if free(L.box(c.x, y, c.w, c.h)) then
+					return result({ x = c.x, y = y, w = c.w, h = c.h }, true)
+				end
+			end
+		end
+	end
+	return result(cands[1], false)
+end
+-- END PURE CalloutLayout
 
 local Screen = {
 	id = "Tutorial",
@@ -270,6 +485,11 @@ function Screen.build(app: App): AppTypes.ScreenController
 
 	local target: GuiObject? = nil
 	local targetIsHud = false
+	-- HUD regions the callout must not cover (refreshed by resolve; measured every frame)
+	local railInst: GuiObject? = nil
+	local targetInRail = false
+	local obstacleInsts: { GuiObject } = {}
+	local bubbleWidth = BUBBLE_WIDTH
 	local worldHint: string? = nil
 	local mode: "hidden" | "ring" | "dock" = "hidden"
 	local resolveAcc = RESOLVE_INTERVAL
@@ -427,6 +647,30 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		worldHint = world
 
+		-- HUD geometry the callout keeps clear of (Hud.anchor returns nil for hidden regions)
+		railInst = nil
+		targetInRail = false
+		table.clear(obstacleInsts)
+		local okA, anchors = pcall(function(): { [string]: GuiObject? }
+			local out: { [string]: GuiObject? } = {}
+			for _, name in { "rail", "yen", "reputation", "legacy", "boosts", "ticker", "quest" } do
+				out[name] = app.Hud.anchor(name :: any)
+			end
+			return out
+		end)
+		if okA and anchors then
+			railInst = anchors.rail
+			for _, name in { "yen", "reputation", "legacy", "boosts", "ticker", "quest" } do
+				local inst = anchors[name]
+				if inst then
+					table.insert(obstacleInsts, inst)
+				end
+			end
+		end
+		if target and railInst then
+			targetInRail = target == railInst or target:IsDescendantOf(railInst)
+		end
+
 		local blocking = app.Screens.isBlocking()
 		local dialog = Kit.isDialogOpen()
 		local popups = app.Layers.popups
@@ -502,13 +746,29 @@ function Screen.build(app: App): AppTypes.ScreenController
 		return math.floor(math.min(dp, rootSize().Y / 3) + 0.5)
 	end
 
-	local function overlaps(ax: number, ay: number, aw: number, ah: number, r: Rect): boolean
-		return ax < r.Max.X and ax + aw > r.Min.X and ay < r.Max.Y and ay + ah > r.Min.Y
+	-- Rect of a HUD region in overlay dp as a plain box; nil when it is hidden, off-screen or gone.
+	local function rectBox(inst: GuiObject?): Box?
+		if inst == nil or inst.Parent == nil then
+			return nil
+		end
+		local ok, r = pcall(app.Hints.rect, inst)
+		if not ok or r == nil or r.Width <= 0 or r.Height <= 0 then
+			return nil
+		end
+		return { x0 = r.Min.X, y0 = r.Min.Y, x1 = r.Max.X, y1 = r.Max.Y }
+	end
+
+	local function setBubbleWidth(w: number)
+		local width = math.max(CalloutLayout.NARROW_BUBBLE_WIDTH, math.floor(w + 0.5))
+		if width ~= bubbleWidth then
+			bubbleWidth = width
+			bubble.instance.Size = UDim2.fromOffset(width, 0)
+		end
 	end
 
 	local function showRing(on: boolean)
 		ring.Visible = on
-		glow.Visible = on
+		glow.Visible = on and not targetInRail -- the pulsing glow would spill onto neighbouring rail buttons
 		arrow.Visible = on
 		if on and stopPulse == nil then
 			stopPulse = Kit.Tween.pulse(glow, 1.08, 1.1)
@@ -534,8 +794,11 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local reduced = app.Fx.reducedMotion()
 		local cx = (rect.Min.X + rect.Max.X) / 2
 		local cy = (rect.Min.Y + rect.Max.Y) / 2
-		local w = math.max(rect.Width + 14, 52)
-		local h = math.max(rect.Height + 14, 52)
+		-- a rail button gets a snug ring (rail gap is 4-6 dp) so the stroke never lies on its neighbours
+		local pad = if targetInRail then 2 else 14
+		local minSide = if targetInRail then 0 else 52
+		local w = math.max(rect.Width + pad, minSide)
+		local h = math.max(rect.Height + pad, minSide)
 		if not cur.valid or reduced then
 			cur.cx, cur.cy, cur.w, cur.h, cur.valid = cx, cy, w, h, true
 		else
@@ -553,50 +816,47 @@ function Screen.build(app: App): AppTypes.ScreenController
 		ringStroke.Color = color
 		glowStroke.Color = if plan.ready then Theme.Color.green else Theme.Color.vermilion
 
-		local placement = if cur.cx < W * 0.22 and rect.Height < 160 then "right" elseif cur.cy < H * 0.55 then "below" else "above"
-		local bob = if reduced then 0 else math.sin(os.clock() * 4) * 5
-		local ax, ay, rot
-		if placement == "right" then
-			ax, ay, rot = cur.cx + cur.w / 2 + ARROW_GAP + bob, cur.cy, 90
-		elseif placement == "below" then
-			ax, ay, rot = cur.cx, cur.cy + cur.h / 2 + ARROW_GAP + bob, 180
-		else
-			ax, ay, rot = cur.cx, cur.cy - cur.h / 2 - ARROW_GAP - bob, 0
-		end
-		arrow.Position = UDim2.fromOffset(ax, ay)
-		arrow.Rotation = rot
-		setArrowColor(if plan.ready then Theme.Color.green else Theme.Color.vermilion)
-
+		-- STUDIO (round D): pure placement keeps the arrow and bubble off the rail and the other HUD regions.
 		local bs = bubbleSize()
-		local bx, by
-		if placement == "right" then
-			bx, by = ax + 22, cur.cy - bs.Y / 2
-		elseif placement == "below" then
-			bx, by = cur.cx - bs.X / 2, ay + 22
-		else
-			bx, by = cur.cx - bs.X / 2, ay - 22 - bs.Y
-		end
-		local minY = topReserve() + 8
-		bx = math.clamp(bx, 8, math.max(8, W - bs.X - 8))
-		by = math.clamp(by, minY, math.max(minY, H - bs.Y - 8))
-		local covered = overlaps(bx, by, bs.X, bs.Y, rect)
-		if covered and placement ~= "right" then
-			-- try the other side of the target
-			local alt = if placement == "below" then cur.cy - cur.h / 2 - ARROW_GAP - 22 - bs.Y else cur.cy + cur.h / 2 + ARROW_GAP + 22
-			alt = math.clamp(alt, minY, math.max(minY, H - bs.Y - 8))
-			if not overlaps(bx, alt, bs.X, bs.Y, rect) then
-				by = alt
-				covered = false
+		local railBox = rectBox(railInst)
+		local obstacleBoxes: { Box } = {}
+		for _, inst in obstacleInsts do
+			local b = rectBox(inst)
+			if b then
+				table.insert(obstacleBoxes, b)
 			end
 		end
-		bubble.instance.Position = UDim2.fromOffset(bx, by)
-		showBubble(not covered)
+		local placed = CalloutLayout.place({
+			W = W,
+			H = H,
+			minY = topReserve(),
+			ring = { cx = cur.cx, cy = cur.cy, w = cur.w, h = cur.h },
+			target = { x0 = rect.Min.X, y0 = rect.Min.Y, x1 = rect.Max.X, y1 = rect.Max.Y },
+			bubble = { w = bs.X, h = bs.Y },
+			rail = railBox,
+			inRail = targetInRail and railBox ~= nil,
+			obstacles = obstacleBoxes,
+			bob = if reduced then 0 else math.sin(os.clock() * 4) * 5,
+		})
+		arrow.Position = UDim2.fromOffset(placed.arrowX, placed.arrowY)
+		arrow.Rotation = placed.rotation
+		setArrowColor(if plan.ready then Theme.Color.green else Theme.Color.vermilion)
+		setBubbleWidth(placed.bubbleW)
+		bubble.instance.Position = UDim2.fromOffset(placed.bubbleX, placed.bubbleY)
+		showBubble(placed.showBubble)
 	end
 
 	local function layoutDock()
 		local size = rootSize()
+		-- keep the docked bubble out of the rail (on phones the rail takes a third of the width)
+		local left = 8
+		local railBox = rectBox(railInst)
+		if railBox then
+			left = math.max(left, railBox.x1 + 8)
+		end
+		setBubbleWidth(math.min(BUBBLE_WIDTH, math.max(CalloutLayout.NARROW_BUBBLE_WIDTH, size.X - left - 8)))
 		local bs = bubbleSize()
-		local bx = math.max(8, size.X / 2 - bs.X / 2)
+		local bx = math.clamp(size.X / 2 - bs.X / 2, left, math.max(left, size.X - bs.X - 8))
 		local by = math.max(8, size.Y - bs.Y - 44)
 		bubble.instance.Position = UDim2.fromOffset(bx, by)
 		showBubble(true)

@@ -146,6 +146,94 @@ return function(t)
 		B:expectNoErrors()
 	end)
 
+	t.test("two servers: B takes over a stale lock; A's next save is refused, A stops without overwriting B", function(g)
+		local storage = {}
+		local A = t.world({ storage = storage, jobId = "server-A" })
+		local B = t.world({ storage = storage, jobId = "server-B" })
+		local uid = 4303
+		local pA = A:join({ userId = uid })
+		A:command(pA, "Herd.BuyCalf", { offerId = L.firstOffer(A, pA) })
+		A:inServer(function()
+			return L.GS(A).saveNow(pA)
+		end)
+		local herdA = L.cowIdentity(A:serverState(pA))
+		-- A's server froze long enough for its lock to go stale (no write for > 300 s)
+		local rec = A:saved(uid)
+		rec.session.at = rec.session.at - 400
+		A.world.datastore:set(L.STORE, L.key(uid), rec)
+		local pB = B:join({ userId = uid, wait = false })
+		local ok = L.stepAll({ A, B }, function()
+			return B:isReady(pB)
+		end, 40)
+		t.ok(ok, "B takes the stale session over")
+		t.eq(L.cowIdentity(B:serverState(pB)), herdA, "B continues from A's last save")
+		local bSession = B:saved(uid).session
+		t.ok(bSession ~= nil and bSession.id ~= rec.session.id, "the lock now belongs to B")
+		-- A keeps playing, then saves (its autosave): refused, A must stop without writing
+		A:command(pA, "Herd.BuyCalf", { offerId = L.firstOffer(A, pA) })
+		local saved = A:inServer(function()
+			return L.GS(A).saveNow(pA)
+		end)
+		t.eq(saved, false, "A's save is refused")
+		local kicked = L.stepAll({ A, B }, function()
+			return A.world.kicked[uid] ~= nil
+		end, 10)
+		t.ok(kicked, "A tells the player and stops the session")
+		t.ok(string.find(tostring(A.world.kicked[uid]), "another server", 1, true) ~= nil, "message: " .. tostring(A.world.kicked[uid]))
+		L.stepAll({ A, B }, function()
+			return false
+		end, 3)
+		local now = B:saved(uid)
+		t.eq(now.session and now.session.id, bSession.id, "B still owns the lock")
+		t.eq(L.cowIdentity(now.data), herdA, "the store holds B's ranch: A's later calf was not written over it")
+		t.ok(B:serverState(pB) ~= nil and B.world.kicked[uid] == nil, "B's session is unaffected")
+		A:expectNoErrors()
+		B:expectNoErrors()
+	end)
+
+	t.test("BindToClose while a player is still loading unlocks without writing", function(g)
+		local uid = 4510
+		local seeded = L.seedSave(g, uid, function(s)
+			s.wallet.yen = 4321
+		end)
+		g:failDataStore(3, "502: API Services rejected request with error. HTTP 500 (Internal Server Error)")
+		g:join({ userId = uid, wait = false })
+		g:advance(0.3)
+		t.ok(g:shutdown(), "BindToClose finished")
+		local s = g:saved(uid)
+		t.ok(s.session == nil, "the lock is released")
+		t.eq(s.data, seeded.data, "the save is untouched")
+		g:expectNoErrors()
+	end)
+
+	t.test("BindToClose right after purchases (write cooldown) and with flaky writes still saves all eight", function(g)
+		local players = {}
+		for i = 1, 8 do
+			local p = g:join({ userId = 4520 + i })
+			g:command(p, "Herd.BuyCalf", { offerId = L.firstOffer(g, p) })
+			table.insert(players, p)
+		end
+		-- every ranch was just written (as after a purchase): each release must wait out the 6 s key cooldown
+		for _, p in ipairs(players) do
+			g:inServer(function()
+				return L.GS(g).saveNow(p)
+			end)
+		end
+		local herds = {}
+		for i, p in ipairs(players) do
+			herds[i] = L.cowIdentity(g:serverState(p))
+		end
+		g:failDataStore(4)
+		local t0 = g.world:now()
+		t.ok(g:shutdown(), "BindToClose finished in " .. string.format("%.1f", g.world:now() - t0) .. " s")
+		for i = 1, 8 do
+			local s = g:saved(4520 + i)
+			t.ok(s.session == nil, "player " .. i .. " released")
+			t.eq(L.cowIdentity(s.data), herds[i], "player " .. i .. " saved")
+		end
+		g:expectNoErrors()
+	end)
+
 	t.test("DataStore: transient read failures at join are retried, the player gets in", function(g)
 		L.seedSave(g, 4401, function(s)
 			s.wallet.yen = 12345
@@ -245,6 +333,30 @@ return function(t)
 		t.ok(string.find(msg, "newer version", 1, true) ~= nil, "message: " .. msg)
 		g:advance(5)
 		t.eq(g:saved(uid), seeded, "the newer save is byte-for-byte untouched")
+		g:expectNoErrors()
+	end)
+
+	t.test("a ranch whose state version is newer than this build is refused and never overwritten", function(g)
+		local uid = 4407
+		local seeded = L.seedSave(g, uid, function(s)
+			s.wallet.yen = 31337
+			s.v = 2 -- written by the next release (Migrations.CURRENT + 1)
+		end)
+		t.eq(seeded.data.v, 2, "seeded a v2 ranch")
+		local p = g:join({ userId = uid, wait = false })
+		g:waitFor(function()
+			return g.world.kicked[uid] ~= nil or g:isReady(p)
+		end, 30)
+		local msg = tostring(g.world.kicked[uid])
+		t.ok(string.find(msg, "newer version", 1, true) ~= nil, "the player is told (kick: " .. msg .. ")")
+		g:advance(5)
+		if g.world.kicked[uid] == nil then
+			g:leave(p)
+			g:advance(10)
+		end
+		local now = g:saved(uid)
+		t.eq(now.data, seeded.data, "the newer ranch is untouched")
+		t.ok(now.session == nil, "and unlocked")
 		g:expectNoErrors()
 	end)
 

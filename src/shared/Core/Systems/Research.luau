@@ -337,6 +337,22 @@ function Research.onPrestige(state: State, _ctx: Ctx)
 	Mods.invalidate(state)
 end
 
+-- Inputs of the shared income estimate (Config/Facilities.estimateGain). The wage bill is read from the
+-- Staff display slice (same layer: no require); it only weighs staff.wageMult / staff.efficiency.
+local function econInfo(state: State, ctx: Ctx): { income: number, herdCap: number, wageBill: number }
+	local bal = (ctx.config :: any).Balance
+	local base = if type(bal) == "table" and type(bal.BASE_PEN_CAPACITY) == "number" then bal.BASE_PEN_CAPACITY else 2
+	local income = Wallet.incomePerMin(state)
+	local d = (state :: any).derived
+	local staffD = if type(d) == "table" then d.staff else nil
+	local wages = if type(staffD) == "table" and type(staffD.wagePerMin) == "number" then staffD.wagePerMin else 0
+	return {
+		income = if isFinite(income) then math.max(0, income) else 0,
+		herdCap = Mods.get(state, "herd.capacity", base),
+		wageBill = wages,
+	}
+end
+
 function Research.derive(state: State, ctx: Ctx)
 	local s = state :: any
 	if type(s.derived) ~= "table" or type(s.research) ~= "table" then
@@ -387,6 +403,12 @@ function Research.derive(state: State, ctx: Ctx)
 		end
 	end
 
+	-- estimated yen/min each tech adds at the current income, and its payback (BH round C)
+	local fcfg = (ctx.config :: any).Facilities
+	local estimate = if type(fcfg) == "table" and type(fcfg.estimateGain) == "function" then fcfg.estimateGain else nil
+	local payback = if type(fcfg) == "table" and type(fcfg.paybackMinutes) == "function" then fcfg.paybackMinutes else nil
+	local econ = econInfo(state, ctx)
+
 	local techs: { [string]: any } = {}
 	local doneMods: { any } = {}
 	local doneIndex: { [string]: any } = {}
@@ -401,6 +423,9 @@ function Research.derive(state: State, ctx: Ctx)
 			effects = describe(ctx, tech.mods),
 			unlockEffects = unlockLines(cfg, tech),
 		}
+		local gain = if estimate then estimate(tech.mods, econ) else 0
+		entry.gainPerMin = gain
+		entry.paybackMin = if payback then payback(tech.cost, gain) else nil
 		if slice.done[tech.id] then
 			status = "done"
 			completed += 1
@@ -456,6 +481,7 @@ function Research.derive(state: State, ctx: Ctx)
 		completed = completed,
 		total = #cfg.list,
 		activeEffects = describe(ctx, doneMods),
+		incomePerMin = math.round(econ.income),
 	}
 end
 

@@ -1547,14 +1547,23 @@ return function(T: TestKit.T)
 				end
 			end
 			item.progress = 0
-			item.paid = 1e12
-			local st = load(save)
-			local before = st.wallet.yen
-			local ok = SIM:command(st, "Research.Cancel", { techId = item.id }, st.meta.lastSeen + 1)
-			local refund = st.wallet.yen - before
 			local cost = ResearchTree.byId[item.id].cost
-			if refund > cost then
-				error(string.format("Research.Cancel ok=%s refunded %.0f yen for %s whose cost is %.0f", tostring(ok), refund, item.id, cost), 0)
+			-- RTM round D: Research.Cancel also cancels (and refunds) every queued tech that depends on this one,
+			-- so the bound is a control: the same save with this item honestly paid in full (paid = cost, the
+			-- only amount Start ever charges). A forged 'paid' may never refund more than that.
+			local function cancelRefund(paid: number): (number, any, any)
+				item.paid = paid
+				local st = load(save)
+				local before = st.wallet.yen
+				local ok, res = SIM:command(st, "Research.Cancel", { techId = item.id }, st.meta.lastSeen + 1)
+				return st.wallet.yen - before, ok, res
+			end
+			local honest, okH = cancelRefund(cost)
+			T.expect(okH).toBe(true)
+			local refund, ok, res = cancelRefund(1e12)
+			if refund > honest then
+				local n = if ok and type(res) == "table" and type(res.cancelled) == "table" then #res.cancelled else 0
+				error(string.format("Research.Cancel ok=%s refunded %.0f yen for %s (cost %.0f, %d item(s) cancelled); the same queue honestly paid refunds %.0f", tostring(ok), refund, item.id, cost, n, honest), 0)
 			end
 		end)
 

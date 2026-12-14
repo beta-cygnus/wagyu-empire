@@ -48,9 +48,10 @@ Any non-nil lock blocks `Herd.Release`. `keep` is only stored; Market / Processi
 | `Herd.Release` | `{ cowId }` | `{ cowId }` | BadArgs, NotFound, Locked (any lock) |
 | `Herd.SetKeep` | `{ cowId, keep: boolean }` | `{ keep }` | BadArgs, NotFound |
 
-Ids must match `^[%w_%-:%.]+$`, length 1..64. Starter rescue: the starter offer costs ¥0 while the
-pen AND Breeding's nursery are empty and wallet + yen parked in the research queue (`Herd.parkedYen`) is
-below its price (`Herd.rescueActive`, `Herd.offerPrice`). A free rescue calf does not bump `cows.bought`.
+Ids must match `^[%w_%-:%.]+$`, length 1..64. Starter rescue (round D): the starter offer costs ¥0 while
+pens + Breeding's nursery hold at most `CattleTuning.RESCUE_MAX_ANIMALS` (1) animals, none of them sellable
+(finished and unlocked), and wallet + yen parked in the research queue (`Herd.parkedYen`) is below its price
+(`Herd.rescueActive`, `Herd.offerPrice`). A free rescue calf does not bump `cows.bought`.
 
 ## 3. Events emitted
 
@@ -83,7 +84,7 @@ Cattle.feedFactors(feed, stage): (growth, marbling) ; Cattle.feedScore(feed, sta
 Cattle.feedCostPerMin(cow, feed, costMult): number
 Cattle.stressEquilibrium(cow, env, config) ; Cattle.healthEquilibrium(cow, config) ; Cattle.crowdFactor(count, cap, config)
 Cattle.defaultEnv(config): Env ; Cattle.clampStars(x) ; Cattle.starRow(stars, config) ; Cattle.stageForFraction(f, config)
-Cattle.TRAITS, Cattle.STAGES
+Cattle.TRAITS, Cattle.STAGES          -- Env.maintenance?: boolean (round D, see §5)
 
 -- Herd (GAME_FRAME §5 exactly, plus helpers)
 Herd.getCow(state, cowId): Cow?        Herd.count(state): number        Herd.capacity(state): number
@@ -93,7 +94,10 @@ Herd.setLock(state, cowId, lock?): boolean
 Herd.createCalf(state, { breedId, genes, sex?, gen?, sireName?, damName?, name? }, ctx): Cow?   -- does NOT bump cows.born (Breeding does)
 Herd.mult(state, key, config): number   -- multiplier mod (base 1) floored at CattleTuning.MOD_FLOORS[key]
 Herd.bestFeed(state, cow, config, checkWallet): Feed   Herd.feedUnlocked(state, feed, config): boolean
-Herd.offerPrice(state, offer): number  Herd.rescueActive(state, offer): boolean  Herd.parkedYen(state): number
+Herd.offerPrice(state, offer, config?): number  Herd.rescueActive(state, offer, config?): boolean  Herd.parkedYen(state): number
+Herd.maintenanceFeed(state, config): Feed   Herd.onMaintenance(cow): boolean   -- round D maintenance ration
+Herd.projectOffer(state, offer, config): OfferProjection?   -- round D; { finished, finishSeconds, feedBill, feedPerMin, cow }
+                                       -- reads only; cow = private finished copy (G3 may quote it)
 Herd.rerollCost(state, config): number  Herd.offerSlots(state, config): number
 Herd.calfPrice(state, breed, genes, stars, starter, config): number   Herd.availableBreeds(state, config): {Breed}
 Herd.calfBasePrice(breed, genes, stars, starter, config): number  -- un-rounded, before calf.priceMult
@@ -116,6 +120,12 @@ Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): 
   each ready action 8 s after it is ready at power `care.power * s`, i.e. fraction s of ideal care.
 * Feed: charged every step from the wallet, `costPerKgMin * weight * feed.costMult / 60` per second, in whole
   yen with a fractional carry; unpaid ⇒ that cow eats pasture this step and `unfed = true`.
+* Maintenance ration (round D): a finished animal whose plan is not pinned (`Herd.onMaintenance`) is charged
+  `CattleTuning.MAINTENANCE_FEED` (hay) instead of its plan and simulated with `env.maintenance = true`: fat,
+  weight and marbling stay as they are (comfort, stress, health, calm, age still move). Limit code
+  "maintenance". A pinned feed holds it at full price and the hold keeps building marbling.
+* Offer projection (round D): `Herd.projectOffer` raises a copy with comfort held at `REFERENCE_COMFORT` (85,
+  ideal manual care) in 10 s steps on `bestFeed(..., false)` with today's modifiers, up to 3600 s.
 * Timers (ctx.now is frozen during `sim:fastForward`): progress by dt in step, so time skips advance them:
   `offersIn` (free offer refresh), `checkIn` (1 s unlock check), `autoFeedIn` (5 s auto-feed pass).
   On the clock: manual care cooldowns `cow.care[actionId]` (unix ready times the screens compare with
@@ -123,7 +133,7 @@ Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): 
   cooldowns and auto-care also progress through a time skip. Offline catch-up advances ctx.now itself.
 * `auto.feed > 0`: every 5 s each unpinned cow gets `Herd.bestFeed(..., checkWallet = true)`: best
   `stageFit * (growth*wG[stage] + marbling*wM[stage])` among unlocked feeds with base cost ≤ the star row's
-  `feedBudget` (1 / 3 / 10 / 40 / 220) and affordable for 3 minutes. New calves start on `bestFeed(..., false)`.
+  `feedBudget` (1 / 5 / 10 / 70 / 320) and affordable for 3 minutes. New calves start on `bestFeed(..., false)`.
 
 ## 6. `state.derived.herd`
 
@@ -131,10 +141,16 @@ Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): 
 { capacity, count, free, feedCostPerMin (whole yen, whole herd), offerOrder: {offerId} (starter first, then price),
   offerSlots, offersRefreshIn (s, = ceil(herd.offersIn)), rerollCost, starterFree: boolean, careAllUnlocked: boolean,
   autoFeed: boolean, autoCare: number (0..1),
+  careAllReady: boolean (round D: Care All unlocked AND some unlocked action ready on some animal),
+  careReady: number (round D: animals with at least one unlocked action ready),
+  offers = { [offerId] = { price (what BuyCalf charges now; 0 = free rescue), finishSeconds, finishes: boolean,
+                           feedBill (yen), feedPerMin (yen, as a calf), weight (kg finished), marbling (1 dp) } },  -- round D
   cows = { [cowId] = { eta (s, ceil; 0 finished; -1 not growing), limit: string, fallback: boolean,
-                       feedCostPerMin: number, progress: 0..1 (3 dp) } } }
+                       maintenance: boolean (round D), feedCostPerMin: number (maintenance price while resting),
+                       progress: 0..1 (3 dp) } } }
 ```
-Limit codes (text + icon in `CattleTuning.LIMITS`): `locked hungry health stress feed_stage comfort feed_quality genes ready none`.
+Limit codes (text + icon in `CattleTuning.LIMITS`): `locked hungry health stress feed_stage comfort feed_quality genes
+maintenance ready none` (`maintenance` new in round D).
 
 ## 7. Modifiers consumed (Herd contributes none)
 
@@ -164,15 +180,19 @@ Stats bumped: `cows.bought` (paid purchases only, price > 0), `cows.finished`, `
 * Feeds: `pasture`(free) `hay` `calf_starter` `grain` `barley` `soy_corn` `elite` `imperial`
   (fields of GAME_FRAME §12 plus `order`, `stageFit`, `bestFor`; `Feeds.FREE_ID = "pasture"`).
 * CareActions: `brush`(20 s) `massage`(45 s) `music`(60 s) `bedding`(90 s) `checkup`(120 s, gated). Icons are
-  single-codepoint emoji (no variation selectors: `bedding` uses U+1F9F9 since round C).
+  single-codepoint emoji (no variation selectors: `bedding` uses U+1F9F9 since round C; `checkup` and
+  LIMITS.health use U+1F48A since round D, the stethoscope is Unicode 12). Cattle spec checks all G1 text with
+  KitMath.glyphSafe.
 * CattleTuning: `list`/`byId`/`byStars` star rows `{ id, stars, cycleSeconds, calfPrice, feedBudget }`, constants, `LIMITS`.
 * CalfOffers: `list`/`byId` rep-tier rows `{ id, tier, quality, tierBias }`, constants.
 * Names: 220+ entries `{ id = lowercase, name }`, `Names.FALLBACK`.
 
 ## 10. Notes for other groups
 
-* Calf price per stars 700 / 4.5k / 30k / 210k / 1.8M × breed.priceMult × (0.85 + 0.3 score/100) × calf.priceMult
-  (starter: × 0.65, min ¥100).
+* Calf price per stars 1,000 / 6,500 / 23,000 / 115,000 / 380,000 (round D) × breed.priceMult × (0.85 + 0.3 score/100)
+  × calf.priceMult (starter: × 0.65, min ¥100). Probe (tools/balance/probe_value.luau): auction ÷ calf 2.61 / 3.14 /
+  3.28 / 3.35 / 3.46, feed ÷ auction 28 / 21 / 21 / 19 / 20 %. Feeds (round D): barley 4.2, soy_corn 9.5, elite 65,
+  imperial 300 yen/kg/min.
 * Prestige: `onPrestige` empties the slice; `init` regenerates offers and feed flags.
 * Loading (round C): `init` refreshes the board only for a brand-new slice or when `offersIn <= 0`; a loaded
   board (even with every regular offer bought) keeps its offers, `offersIn` and `rerolls` and draws no rng, so a

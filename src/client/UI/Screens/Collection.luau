@@ -26,7 +26,7 @@ local Screen: any = {
 
 local function starText(n: number): string
 	local s = math.clamp(math.floor(tonumber(n) or 0), 0, 5)
-	return string.rep("★", s) .. string.rep("☆", 5 - s)
+	return string.rep("★", s) .. string.rep("·", 5 - s) -- empty slots: Latin-1 middle dot (U+2606 is not a verified engine glyph)
 end
 
 -- Milestones ready to claim.
@@ -167,7 +167,7 @@ function Screen.build(app: any): any
 				Kit.Label({
 					parent = content,
 					layoutOrder = 3,
-					text = `💪 {breed.strength}{if sig then " (" .. sig.icon .. " " .. sig.name .. ")" else ""}\n⚠ {breed.flaw}{if weak then " (" .. weak.icon .. " " .. weak.name .. ")" else ""}`,
+					text = `💪 {breed.strength}{if sig then " (" .. sig.icon .. " " .. sig.name .. ")" else ""}\n❗ {breed.flaw}{if weak then " (" .. weak.icon .. " " .. weak.name .. ")" else ""}`,
 					style = "caption",
 					color = Theme.Color.inkSoft,
 					autoSize = "y",

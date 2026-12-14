@@ -612,15 +612,8 @@ function Monetization.contribute(state: State, add: ModAdder, ctx: Ctx)
 			end
 		end
 	end
-	-- While a purchased time skip is being played out, finished animals go to auction as they finish
-	-- (Market's auto-sell; the player's own policy, keep flags, locks and butchery claims still apply),
-	-- so a skip never leaves them eating feed for hours (BH round D). Invalidated when a skip starts / ends.
-	if nonNeg(m.pendingSkip, 0) > 0 then
-		local strength = nonNeg(P.SKIP_AUTO_SELL, 0)
-		if strength > 0 then
-			add("auto.sell", "flat", strength)
-		end
-	end
+	-- No skip modifier: finished animals are auctioned during a time skip by Market itself (ctx.offline
+	-- selling under the player's policy.offlineSell, G3 round D), so the player's opt-out is respected.
 end
 
 function Monetization.derive(state: State, ctx: Ctx)
@@ -812,9 +805,6 @@ local function grantProduct(state: State, args: any, ctx: Ctx): (boolean, any)
 		skipAdded = m.pendingSkip - before
 		if before <= 0 then
 			m.skipTotal = m.pendingSkip
-			if m.pendingSkip > 0 then
-				Mods.invalidate(state) -- skip auto-sell starts (contribute)
-			end
 		else
 			m.skipTotal = math.min(P.PENDING_SKIP_CAP, m.skipTotal + skipAdded)
 		end
@@ -888,7 +878,6 @@ local function consumeSkip(state: State, args: any, ctx: Ctx): (boolean, any)
 	if remaining == 0 then
 		local total = m.skipTotal
 		m.skipTotal = 0
-		Mods.invalidate(state) -- skip auto-sell ends (contribute)
 		ctx.emit("Monetization.SkipFinished", { seconds = total })
 	end
 	return true, { consumed = consumed, remaining = remaining }
