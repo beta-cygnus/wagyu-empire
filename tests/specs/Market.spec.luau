@@ -716,4 +716,53 @@ return function(T: TestKit.T)
 			T.expect(d.quotes.v1.total).toBeGreaterThan(0)
 		end)
 	end)
+
+	T.describe("pedigree ladder", function()
+		T.it("STAR_PREMIUM carries the rarity ladder (G2: about 1 / 3 / 10 / 30 / 65)", function()
+			local ladder = MarketTuning.STAR_PREMIUM
+			T.expect(#ladder).toBe(5)
+			T.expect(ladder[1]).toBe(1)
+			for s = 2, 5 do
+				T.expect(ladder[s]).toBeGreaterThan(ladder[s - 1] * 2)
+			end
+		end)
+
+		T.it("pedigreeMult = breed priceMult x star premium, and the auction price scales with it", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			local config = game.sim.config
+			local breed = config.Breeds.list[#config.Breeds.list]
+			T.expect(Market.pedigreeMult({ breedId = breed.id, stars = 5 }, config)).toBeCloseTo(breed.priceMult * MarketTuning.STAR_PREMIUM[5], 1e-9)
+			T.expect(Market.pedigreeMult({ breedId = "no_such_breed", stars = 9 }, config)).toBe(MarketTuning.STAR_PREMIUM[5])
+			T.expect(Market.pedigreeMult({}, config)).toBe(1)
+			T.expect(Market.pedigreeMult(nil, config)).toBe(1)
+
+			local one = addCow(game.state, config, game.now, { id = "p1", stars = 1 })
+			local five = addCow(game.state, config, game.now, { id = "p5", stars = 5 })
+			five.age = one.age -- same everything but the stars (same breed from addCow)
+			local ctx = plainCtx(game)
+			local g = Grading.estimate(one, game.state, ctx).grade
+			local p1 = Market.priceCow(game.state, one, g, ctx)
+			local p5 = Market.priceCow(game.state, five, g, ctx)
+			local ratio = MarketTuning.STAR_PREMIUM[5] / MarketTuning.STAR_PREMIUM[1]
+			T.expect(math.abs(p5.total / p1.total - ratio) / ratio).toBeLessThan(0.01)
+		end)
+
+		T.it("a first 1-star sale lands in the GAME_FRAME band (about 2,500 to 4,000 yen at B2-B3, index 1)", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			local config = game.sim.config
+			-- a typical tier-1 calf: frame 26 finishes at 0.95 x target weight
+			local cow: any = { breedId = config.Breeds.list[1].id, stars = 1 }
+			local target = (config.CattleTuning.TARGET_WEIGHT_BASE + config.CattleTuning.TARGET_WEIGHT_PER_FRAME * 26)
+				* (config.Breeds.list[1].sizeMult or 1)
+			local live = 0.95 * target
+			local carcass = live * 0.62
+			local b2 = carcass * MarketTuning.BASE_PRICE_PER_KG * config.Grades.QUALITY_MULT[2]
+			local b3 = carcass * MarketTuning.BASE_PRICE_PER_KG * config.Grades.QUALITY_MULT[3] * config.Grades.BMS[4].priceMult
+			T.expect(b2).toBeGreaterThan(2000)
+			T.expect(b2).toBeLessThan(3200)
+			T.expect(b3).toBeGreaterThan(3000)
+			T.expect(b3).toBeLessThan(4500)
+			T.expect(Market.pedigreeMult(cow, config)).toBe(1)
+		end)
+	end)
 end

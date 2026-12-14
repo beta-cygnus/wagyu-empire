@@ -1,12 +1,17 @@
 --!strict
--- The player's yen (TECH_FRAME §3.6). state.wallet = { yen: number, incomeEma: number }.
+-- The player's yen (TECH_FRAME §3.6). state.wallet = { yen: number, incomeEma: number, incomePending: number }.
 -- Money is a whole number of yen at every transaction. earn/spend apply NO multipliers.
 --
 -- Income EMA (Wallet.incomePerMin): an exponentially decaying average of income in yen / minute with
--- half-life Balance.INCOME_EMA_HALFLIFE. Every earn adds an impulse of amount * ln2 / halfLife * 60; the kernel
--- decays it with Wallet.tick(state, dt) on every simulated sub-step, so it follows the same clock systems
--- integrate on (online that is ctx.now; offline and fast-forward it is simulated time, which keeps a 2 h time
--- skip from inflating it). Steady income of r yen/s converges to r * 60. Earnings whose reason starts with
+-- half-life Balance.INCOME_EMA_HALFLIFE, fed through a spreading pool. Every earn adds its amount to
+-- incomePending; on every simulated sub-step Wallet.tick moves the share 1 - 0.5^(dt / INCOME_SPREAD_HALFLIFE)
+-- of the pool into the average as a rate (drained / dt * 60 yen / min) and decays the average. The kernel calls
+-- it on the same clock systems integrate on (online that is ctx.now; offline and fast-forward it is simulated
+-- time, which keeps a 2 h time skip from inflating it). Steady income of r yen/s converges to r * 60.
+-- Why the pool (RT1): a raw per-earn impulse made one lump sale read as a third of that sale EVERY minute, so
+-- "N minutes of income" rewards claimed right after a hoarded sale paid many times the sale. Through the pool a
+-- lump L never lifts the rate above about 0.034 L / min (peak about 7 minutes later), and right after the sale
+-- it has not moved at all. Earnings whose reason starts with
 -- one of EMA_EXCLUDED_PREFIXES are excluded: purchased / gifted yen ("iap:", "gift:") and reward payouts
 -- ("quest:", "daily:", "achievement:", "collection.") must not inflate "minutes of income" rewards, otherwise
 -- rewards claimed back-to-back would feed each other.
@@ -19,8 +24,8 @@ local Balance = require("../Config/Balance")
 local Wallet = {}
 
 local HUGE = math.huge
-local LN2 = math.log(2)
 local EMA_EPSILON = 1e-3
+local PENDING_EPSILON = 1e-3
 
 Wallet.EMA_EXCLUDED_PREFIXES = { "iap:", "gift:", "quest:", "daily:", "achievement:", "collection." }
 
@@ -35,7 +40,7 @@ end
 local function walletOf(state: any): any
 	local w = state.wallet
 	if type(w) ~= "table" then
-		w = { yen = 0, incomeEma = 0 }
+		w = { yen = 0, incomeEma = 0, incomePending = 0 }
 		state.wallet = w
 	end
 	return w
@@ -98,8 +103,8 @@ function Wallet.spend(state: any, amount: number, reason: string, ctx: any): boo
 	return true
 end
 
--- Add round(amount) yen (capped at Balance.YEN_MAX). Bumps "yen.earned", feeds the income EMA (unless the
--- reason starts "iap:" / "gift:"). Returns the yen actually added (0 for invalid / non-positive amounts).
+-- Add round(amount) yen (capped at Balance.YEN_MAX). Bumps "yen.earned", feeds the income pool (unless the
+-- reason starts with one of EMA_EXCLUDED_PREFIXES). Returns the yen actually added (0 for invalid / non-positive amounts).
 function Wallet.earn(state: any, amount: number, reason: string, ctx: any): number
 	if not finite(amount) or amount <= 0 then
 		return 0
@@ -117,8 +122,7 @@ function Wallet.earn(state: any, amount: number, reason: string, ctx: any): numb
 	w.yen = yen + a
 	Stats.inc(state, "yen.earned", a)
 	if not excluded(reason) then
-		local h = balanceConst(ctx, "INCOME_EMA_HALFLIFE")
-		w.incomeEma = num(w.incomeEma) + a * (LN2 / h) * 60
+		w.incomePending = num(w.incomePending) + a
 	end
 	return a
 end
@@ -163,31 +167,54 @@ function Wallet.incomePerMin(state: any): number
 	return if v > 0 then v else 0
 end
 
--- Kernel: decay the income EMA by dt simulated seconds.
+-- Kernel: advance the income average by dt simulated seconds (drain part of the pool into it, then decay).
 function Wallet.tick(state: any, dt: number, ctx: any?)
 	if not finite(dt) or dt <= 0 then
 		return
 	end
 	local w = walletOf(state)
+	local pending = num(w.incomePending)
+	if pending < 0 then
+		pending = 0
+	end
 	local ema = num(w.incomeEma)
-	if ema <= 0 then
+	if ema < 0 then
+		ema = 0
+	end
+	if ema == 0 and pending == 0 then
 		if w.incomeEma ~= 0 then
 			w.incomeEma = 0
 		end
+		if w.incomePending ~= nil and w.incomePending ~= 0 then
+			w.incomePending = 0
+		end
 		return
 	end
-	ema *= 0.5 ^ (dt / balanceConst(ctx, "INCOME_EMA_HALFLIFE"))
+	local drained = 0
+	if pending > 0 then
+		drained = pending * (1 - 0.5 ^ (dt / balanceConst(ctx, "INCOME_SPREAD_HALFLIFE")))
+		pending -= drained
+		if pending < PENDING_EPSILON then
+			drained += pending
+			pending = 0
+		end
+	end
+	-- exact discrete EMA of the drained rate: a constant rate of r yen/s settles at exactly r * 60
+	local keep = 0.5 ^ (dt / balanceConst(ctx, "INCOME_EMA_HALFLIFE"))
+	ema = ema * keep + (drained / dt) * 60 * (1 - keep)
 	if ema < EMA_EPSILON then
 		ema = 0
 	end
 	w.incomeEma = ema
+	w.incomePending = pending
 end
 
--- Kernel (Legacy reset): set the balance to round(yen) and clear the income average. No stats.
+-- Kernel (Legacy reset): set the balance to round(yen) and clear the income average and pool. No stats.
 function Wallet.reset(state: any, yen: number)
 	local w = walletOf(state)
 	w.yen = if finite(yen) and yen > 0 then math.round(yen) else 0
 	w.incomeEma = 0
+	w.incomePending = 0
 end
 
 return Wallet

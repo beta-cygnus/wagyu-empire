@@ -3,6 +3,8 @@ local TestKit = require("../TestKit")
 local Helpers = require("../Helpers")
 local Monetization = require("../../src/shared/Core/Systems/Monetization")
 local Products = require("../../src/shared/Config/Products")
+local Wallet = require("../../src/shared/Core/Wallet")
+local Stats = require("../../src/shared/Core/Stats")
 
 local function copy(value: any): any
 	if type(value) ~= "table" then
@@ -444,7 +446,7 @@ return function(T: TestKit.T)
 			local t = 0
 			while t < total - 1e-9 do
 				t += stepDt
-				state.stats["yen.earned"] = (state.stats["yen.earned"] or 0) + perSecond * stepDt
+				state.stats["sales.auction.yen"] = (state.stats["sales.auction.yen"] or 0) + perSecond * stepDt
 				Monetization.step(state, stepDt, bareCtx(t, stepDt))
 			end
 			return state.monetization.income.ref
@@ -455,34 +457,137 @@ return function(T: TestKit.T)
 			local b = run(10, 600, 100)
 			T.expect(a).toBeGreaterThan(0)
 			T.expect(math.abs(a - b) / a).toBeLessThan(0.01)
+			local c = run(1, 3600, 100)
+			local d = run(10, 3600, 100)
+			T.expect(math.abs(c - d) / c).toBeLessThan(0.01)
 		end)
 
 		T.it("converges to the true income per minute", function()
-			local ref = run(1, 6000, 50)
-			T.expect(ref).toBeCloseTo(3000, 1)
+			T.expect(run(1, 6000, 50)).toBeCloseTo(3000, 1)
+			T.expect(run(1, 2000, 100)).toBeCloseTo(6000, 1)
 		end)
 
-		T.it("ignores offline catch-up and granted yen", function()
+		T.it("counts only sales income: rewards, gifts, purchases and offline catch-up never move it", function()
 			local state = bareState()
 			Monetization.init(state, bareCtx(0, 0))
-			state.stats["yen.earned"] = 100000
+			state.stats["sales.cuts.yen"] = 100000
 			Monetization.step(state, 5, bareCtx(5, 5, true))
 			T.expect(state.monetization.income.ref).toBe(0)
-			state.stats["yen.earned"] = 200000
-			state.monetization.yenGranted = 100000
+			-- reward payouts / gifts / yen packs only bump yen.earned
+			state.stats["yen.earned"] = 5000000
 			Monetization.step(state, 1, bareCtx(6, 1))
 			T.expect(state.monetization.income.ref).toBe(0)
+			T.expect(Monetization.organicEarned(state)).toBe(100000)
+			state.stats["sales.retail.yen"] = 6000
+			state.stats["sales.contracts.yen"] = 6000
+			Monetization.step(state, 1, bareCtx(7, 1))
+			T.expect(state.monetization.income.ref).toBe(12000 / Products.INCOME_MIN_MINUTES)
 		end)
 
-		T.it("never sizes packs below the floor or half the best", function()
+		T.it("a reward claim does not raise the pack size", function()
+			local g = Helpers.newGame({ seed = 31, unlockAll = true })
+			g:advance(2, 1)
+			local before = Monetization.yenPerMin(g.state, g.sim.config)
+			g.sim:mutate(g.state, g.now, function(state, ctx)
+				Wallet.earn(state, 3000000, "daily:streak", ctx)
+				Wallet.earn(state, 3000000, "quest:q1", ctx)
+			end)
+			g:advance(2, 1)
+			T.expect(Monetization.yenPerMin(g.state, g.sim.config)).toBe(before)
+		end)
+
+		T.it("bounds one lump sale to a twentieth of itself per minute and forgets it after 30 minutes", function()
+			local state = bareState()
+			Monetization.init(state, bareCtx(0, 0))
+			state.stats["sales.auction.yen"] = 1000000
+			Monetization.step(state, 1, bareCtx(1, 1))
+			T.expect(Monetization.yenPerMin(state, nil)).toBe(50000)
+			local t = 1
+			for _ = 1, 1800 do
+				t += 1
+				Monetization.step(state, 1, bareCtx(t, 1))
+			end
+			T.expect(Monetization.yenPerMin(state, nil)).toBe(600)
+			T.expect(state.monetization.income.best).toBe(50000)
+		end)
+
+		T.it("sizes packs from the floor and the window, never from the latched best", function()
 			local state = bareState()
 			Monetization.init(state, bareCtx(0, 0))
 			T.expect(Monetization.yenPerMin(state, nil)).toBe(600)
 			state.monetization.income.best = 10000
 			state.monetization.income.ref = 1000
-			T.expect(Monetization.yenPerMin(state, nil)).toBe(5000)
+			T.expect(Monetization.yenPerMin(state, nil)).toBe(1000)
 			state.monetization.income.ref = 7000.4
 			T.expect(Monetization.yenPerMin(state, nil)).toBe(7000)
+		end)
+
+		T.it("migrates a v1 reference to an empty v2 window", function()
+			local state = bareState()
+			state.stats["yen.earned"] = 999999
+			state.stats["sales.auction.yen"] = 400
+			state.monetization = { income = { ref = 1e6, best = 2e6, last = 999999 } }
+			Monetization.init(state, bareCtx(0, 0))
+			local inc = state.monetization.income
+			T.expect(inc.v).toBe(2)
+			T.expect(inc.ref).toBe(0)
+			T.expect(inc.best).toBe(0)
+			T.expect(inc.last).toBe(400)
+			T.expect(#inc.win).toBe(Products.INCOME_WINDOW_BUCKETS)
+			T.expect(state.monetization.vipBase).toBe(400)
+			local again = copy(state.monetization)
+			Monetization.init(state, bareCtx(0, 0))
+			T.expect(state.monetization).toEqual(again)
+		end)
+	end)
+
+	T.describe("Monetization VIP gift cap", function()
+		T.it("a claim stamped by a fast server clock does not lock the gift for days", function()
+			local state = bareState()
+			Monetization.init(state, bareCtx(0, 0))
+			state.monetization.passes.vip = { at = 0, src = "grant" }
+			local now = 100 * 86400 + 5
+			state.monetization.vipDay = 100
+			T.expect(Monetization.canClaimVipDaily(state, now)).toBe(false)
+			state.monetization.vipDay = 101
+			T.expect(Monetization.canClaimVipDaily(state, now)).toBe(false)
+			state.monetization.vipDay = 130
+			T.expect(Monetization.canClaimVipDaily(state, now)).toBe(true)
+			state.monetization.vipDay = 99
+			T.expect(Monetization.canClaimVipDaily(state, now)).toBe(true)
+		end)
+
+		T.it("never pays more than the sales since the previous gift (floor excepted)", function()
+			local state = bareState()
+			Monetization.init(state, bareCtx(0, 0))
+			state.monetization.passes.vip = { at = 0, src = "grant" }
+			state.stats["sales.auction.yen"] = 400000
+			Monetization.step(state, 1, bareCtx(1, 1))
+			-- 15 min x (400,000 / 20) = 300,000 <= 400,000 sold since the last gift
+			T.expect(Monetization.vipGiftYen(state, nil)).toBe(300000)
+			state.monetization.vipBase = 350000
+			T.expect(Monetization.vipGiftYen(state, nil)).toBe(50000)
+			state.monetization.vipBase = 400000
+			T.expect(Monetization.vipGiftYen(state, nil)).toBe(Products.VIP_DAILY_YEN_MINUTES * 600)
+		end)
+
+		T.it("a day away after one lump sale pays only the floor on the second claim", function()
+			local g = Helpers.newGame({ seed = 32, unlockAll = true })
+			T.expect((g:cmd("Monetization.GrantPass", { passId = "vip" }, true))).toBe(true)
+			g.sim:mutate(g.state, g.now, function(state, _ctx)
+				Stats.inc(state, "sales.auction.yen", 300000)
+			end)
+			g:advance(1, 1)
+			local ok1, r1 = g:cmd("Monetization.ClaimVipDaily", {})
+			T.expect(ok1).toBe(true)
+			T.expect(r1.yen).toBeLessThanOrEqual(300000)
+			T.expect(slice(g).vipBase).toBe(Monetization.organicEarned(g.state))
+			slice(g).vipDay -= 1
+			g:advance(1, 1)
+			T.expect(g.state.derived.monetization.vipGiftYen).toBe(Products.VIP_DAILY_YEN_MINUTES * 600)
+			local ok2, r2 = g:cmd("Monetization.ClaimVipDaily", {})
+			T.expect(ok2).toBe(true)
+			T.expect(r2.yen).toBe(Products.VIP_DAILY_YEN_MINUTES * 600)
 		end)
 	end)
 

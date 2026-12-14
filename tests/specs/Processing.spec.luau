@@ -320,6 +320,40 @@ return function(T: TestKit.T)
 				T.expect(Inventory.amount(game.state, "ribeye", 5)).toBeCloseTo(10, 0.001)
 			end)
 
+			T.it("selling a lot in slices never pays more than selling it whole", function()
+				local whole = Helpers.newGame({ unlockAll = true, seed = 7 })
+				local sliced = Helpers.newGame({ unlockAll = true, seed = 7 })
+				Inventory.add(whole.state, "trim", 1, 10, nil)
+				Inventory.add(sliced.state, "trim", 1, 10, nil)
+				local okW, resW = whole:cmd("Processing.SellCuts", { cutId = "trim", quality = 1 })
+				T.expect(okW).toBe(true)
+				local paid = 0
+				while Inventory.amount(sliced.state, "trim", 1) > 0.25 + 1e-9 do
+					local ok, res = sliced:cmd("Processing.SellCuts", { cutId = "trim", quality = 1, kg = 0.25 })
+					T.expect(ok).toBe(true)
+					paid += res.yen
+				end
+				local okR, resR = sliced:cmd("Processing.SellCuts", { cutId = "trim", quality = 1 })
+				T.expect(okR).toBe(true)
+				paid += resR.yen
+				T.expect(paid).toBeLessThanOrEqual(resW.yen + 1)
+				T.expect(sliced.state.processing.till >= 0 and sliced.state.processing.till < 1).toBe(true)
+			end)
+
+			T.it("refuses slices below the minimum unless they empty the lot", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				Inventory.add(game.state, "ribeye", 5, 10, nil)
+				local ok, code = game:cmd("Processing.SellCuts", { cutId = "ribeye", quality = 5, kg = 0.05 })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Invalid")
+				T.expect(Inventory.amount(game.state, "ribeye", 5)).toBeCloseTo(10, 0.001)
+				Inventory.add(game.state, "tongue", 4, 0.05, nil)
+				local ok2, res2 = game:cmd("Processing.SellCuts", { cutId = "tongue", quality = 4, kg = 0.05 })
+				T.expect(ok2).toBe(true)
+				T.expect(res2.kg).toBeCloseTo(0.05, 0.001)
+				T.expect(Inventory.amount(game.state, "tongue", 4)).toBe(0)
+			end)
+
 			T.it("sell-all keeps what accepted contracts still need", function()
 				local game = Helpers.newGame({ unlockAll = true })
 				game.state.contracts.active["ctKeep"] = {

@@ -20,6 +20,7 @@ function Scheduler.new(opts)
 		cancelled = setmetatable({}, { __mode = "k" }),
 		stack = {}, -- realms of threads currently being resumed by the scheduler
 		dead = {}, -- realm -> true once a client left
+		gen = {}, -- realm -> session generation; bumped when the realm is killed (stale connections stay dead)
 		mainRealm = "server",
 		onError = opts.onError,
 		deferSignals = opts.deferSignals == true,
@@ -220,8 +221,32 @@ function Scheduler:cancel(co)
 	end
 end
 
+-- A client left: its realm stops. Every thread of that session is cancelled and its timers dropped, so a
+-- later client with the same realm (a rejoin) starts clean instead of reviving the old session's threads.
 function Scheduler:killRealm(realm: string)
 	self.dead[realm] = true
+	self.gen[realm] = (self.gen[realm] or 0) + 1
+	for co, r in pairs(self.realmOf) do
+		if r == realm then
+			self.cancelled[co] = true
+		end
+	end
+	local keep = {}
+	for _, e in ipairs(self.timers) do
+		if not self.cancelled[e.co] then
+			table.insert(keep, e)
+		end
+	end
+	self.timers = keep
+end
+
+-- A new session for a realm that was killed (same user rejoins).
+function Scheduler:reviveRealm(realm: string)
+	self.dead[realm] = nil
+end
+
+function Scheduler:generation(realm: string): number
+	return self.gen[realm] or 0
 end
 
 function Scheduler:isDead(realm: string): boolean

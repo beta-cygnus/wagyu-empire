@@ -22,7 +22,20 @@ type ModAdder = Types.ModAdder
 export type PassSource = "purchase" | "join" | "grant"
 export type PassRecord = { at: number, src: PassSource }
 export type ProductRecord = { count: number, last: number }
-export type IncomeRef = { ref: number, best: number, last: number }
+-- Income reference v2 (round B, RT1): a windowed average of ORGANIC income (sales stats only) over the
+-- last 30 minutes of online play. win = 6 buckets of 300 s (ring, pos = current bucket, fill = seconds
+-- into it), tracked = online seconds seen (<= 1800). ref = window sum / max(20, covered minutes);
+-- best = highest ref of this run (display only, never sizes anything). v = 2 marks the v2 layout.
+export type IncomeRef = {
+	ref: number,
+	best: number,
+	last: number,
+	win: { number },
+	pos: number,
+	fill: number,
+	tracked: number,
+	v: number,
+}
 export type PraiseState = { day: number, given: { [string]: boolean }, givenCount: number, receivedCount: number }
 export type MonetizationState = {
 	passes: { [string]: PassRecord },
@@ -35,16 +48,22 @@ export type MonetizationState = {
 	skipTotal: number,
 	income: IncomeRef,
 	vipDay: number,
+	vipBase: number, -- organic lifetime earnings at the last VIP gift claim (caps the next gift)
 	policy: { paidRandomRestricted: boolean },
 	praise: PraiseState,
 }
-export type DerivedMonetization = { yenPerMin: number, vipDailyReady: boolean }
+-- vipGiftYen = exactly what ClaimVipDaily would pay now (0 while not claimable).
+export type DerivedMonetization = { yenPerMin: number, vipDailyReady: boolean, vipGiftYen: number }
 
 local DAY = 86400
 local DEFAULT_MIN_INCOME = 600
 local MAX_USER_ID = 9007199254740992 -- 2^53
 local MAX_SKIP_SLICE = 600
 local PASS_SOURCES: { [string]: boolean } = { purchase = true, join = true, grant = true }
+local INCOME_VERSION = 2
+-- Organic income = yen paid for things the player produced (GAME_FRAME §8 sales stats). Reward payouts,
+-- gifts, purchases and refunds never bump these, so they can never size a pack or the VIP gift.
+local ORGANIC_STATS = { "sales.auction.yen", "sales.cuts.yen", "sales.retail.yen", "sales.contracts.yen" }
 
 local Monetization = {}
 Monetization.name = "Monetization"
@@ -94,6 +113,22 @@ local function minIncomeOf(config: any): number
 	return DEFAULT_MIN_INCOME
 end
 
+-- The VIP gift is open on a later day than the last claim. A claim day more than one day in the future
+-- can only come from a server whose clock ran fast; it must not lock the gift for days (RT2).
+local function vipDayOpen(vipDay: number, today: number): boolean
+	return today > vipDay or vipDay > today + 1
+end
+
+local function incomeBuckets(P: any): number
+	local n = P.INCOME_WINDOW_BUCKETS
+	return if isInt(n) and n >= 2 and n <= 60 then n else 6
+end
+
+local function incomeBucketSeconds(P: any): number
+	local s = P.INCOME_BUCKET_SECONDS
+	return if isFinite(s) and s >= 10 then s else 300
+end
+
 local function sliceOf(state: State): MonetizationState?
 	local m = state.monetization
 	if type(m) == "table" then
@@ -119,10 +154,29 @@ function Monetization.receiptKey(purchaseId: string): string
 	return key
 end
 
+-- Lifetime organic earnings: the sum of the sales stats (auction, cuts, retail, contracts). Quest / daily /
+-- achievement / collection rewards, VIP gifts, yen packs and refunds are not in it.
 function Monetization.organicEarned(state: State): number
+	local total = 0
+	for _, key in ORGANIC_STATS do
+		local v = Stats.get(state, key)
+		if isFinite(v) and v > 0 then
+			total += v
+		end
+	end
+	return total
+end
+
+-- The VIP gift: 15 minutes of income, but never more than the organic income earned since the previous
+-- claim (always at least 15 minutes of the reward floor). Pure; `ClaimVipDaily` pays exactly this.
+function Monetization.vipGiftYen(state: State, config: any): number
+	local P = productsOf(config)
+	local minutes = P.VIP_DAILY_YEN_MINUTES
+	local full = minutes * Monetization.yenPerMin(state, config)
 	local m = sliceOf(state)
-	local granted = if m then nonNeg(m.yenGranted, 0) else 0
-	return math.max(0, Stats.get(state, "yen.earned") - granted)
+	local since = Monetization.organicEarned(state) - (if m then nonNeg(m.vipBase, 0) else 0)
+	local cap = math.max(minutes * minIncomeOf(config), since)
+	return math.min(P.MAX_YEN_PER_GRANT, math.round(math.min(full, cap)))
 end
 
 function Monetization.hasPass(state: State, passId: string): boolean
@@ -168,7 +222,8 @@ function Monetization.yenPerMin(state: State, config: any): number
 	end
 	local ref = nonNeg(m.income.ref, 0)
 	local best = nonNeg(m.income.best, 0)
-	return math.round(math.max(floor, ref, P.INCOME_BEST_SHARE * best))
+	-- INCOME_BEST_SHARE is 0 since round B (a latched best let one lump sale size packs for a whole run).
+	return math.min(P.MAX_YEN_PER_GRANT, math.round(math.max(floor, ref, P.INCOME_BEST_SHARE * best)))
 end
 
 function Monetization.quoteYen(state: State, productId: string, config: any): number
@@ -185,7 +240,7 @@ function Monetization.canClaimVipDaily(state: State, now: number): boolean
 	if not m or type(m.passes) ~= "table" or m.passes[ProductsDefault.VIP_PASS] == nil then
 		return false
 	end
-	return dayIndex(now) > nonNeg(m.vipDay, 0)
+	return vipDayOpen(nonNeg(m.vipDay, 0), dayIndex(now))
 end
 
 function Monetization.pendingSkip(state: State): number
@@ -266,9 +321,10 @@ local function refreshDerived(state: State, now: number, config: any)
 	end
 	local y = Monetization.yenPerMin(state, config)
 	local v = Monetization.canClaimVipDaily(state, now)
+	local g = if v then Monetization.vipGiftYen(state, config) else 0
 	local d = derived.monetization
 	if type(d) ~= "table" then
-		derived.monetization = { yenPerMin = y, vipDailyReady = v }
+		derived.monetization = { yenPerMin = y, vipDailyReady = v, vipGiftYen = g }
 		return
 	end
 	if d.yenPerMin ~= y then
@@ -276,6 +332,9 @@ local function refreshDerived(state: State, now: number, config: any)
 	end
 	if d.vipDailyReady ~= v then
 		d.vipDailyReady = v
+	end
+	if d.vipGiftYen ~= g then
+		d.vipGiftYen = g
 	end
 end
 
@@ -342,14 +401,41 @@ function Monetization.init(state: State, ctx: Ctx)
 		m.skipTotal = math.min(P.PENDING_SKIP_CAP, math.max(nonNeg(m.skipTotal, 0), m.pendingSkip))
 	end
 
+	local organic = Monetization.organicEarned(state)
 	if type(m.income) ~= "table" then
 		m.income = {}
 	end
-	m.income.ref = nonNeg(m.income.ref, 0)
-	m.income.best = math.max(nonNeg(m.income.best, 0), m.income.ref)
-	m.income.last = nonNeg(m.income.last, Monetization.organicEarned(state))
+	local inc = m.income
+	local buckets = incomeBuckets(P)
+	local winOk = inc.v == INCOME_VERSION and type(inc.win) == "table" and #inc.win == buckets
+	if winOk then
+		for i = 1, buckets do
+			if not isFinite(inc.win[i]) or inc.win[i] < 0 then
+				winOk = false
+				break
+			end
+		end
+	end
+	if not winOk then
+		-- v1 saves (reference fed by yen.earned) and corrupt windows restart from an empty window.
+		inc.win = table.create(buckets, 0)
+		inc.pos = 1
+		inc.fill = 0
+		inc.tracked = 0
+		inc.ref = 0
+		inc.best = 0
+		inc.last = organic
+		inc.v = INCOME_VERSION
+	end
+	inc.pos = if isInt(inc.pos) and inc.pos >= 1 and inc.pos <= buckets then inc.pos else 1
+	inc.fill = math.min(nonNeg(inc.fill, 0), incomeBucketSeconds(P))
+	inc.tracked = math.min(nonNeg(inc.tracked, 0), buckets * incomeBucketSeconds(P))
+	inc.ref = nonNeg(inc.ref, 0)
+	inc.best = math.max(nonNeg(inc.best, 0), inc.ref)
+	inc.last = nonNeg(inc.last, organic)
 
 	m.vipDay = nonNegInt(m.vipDay, 0)
+	m.vipBase = nonNeg(m.vipBase, organic)
 
 	if type(m.policy) ~= "table" then
 		m.policy = {}
@@ -406,33 +492,57 @@ function Monetization.step(state: State, dt: number, ctx: Ctx)
 		Unlocks.grant(state, P.STORE_UNLOCK, ctx)
 	end
 
+	local inc = m.income
 	local organic = Monetization.organicEarned(state)
-	local delta = math.max(0, organic - m.income.last)
-	m.income.last = organic
-	-- Offline catch-up and purchased time skips never move the reference (they are not "your income").
-	if not ctx.offline and dt > 0 then
-		local k = 0.5 ^ (dt / P.INCOME_HALFLIFE)
-		local ref = m.income.ref * k + (delta / dt * 60) * (1 - k)
+	local delta = math.max(0, organic - inc.last)
+	inc.last = organic
+	-- Offline catch-up and purchased time skips never move the window (they are not "your income");
+	-- their earnings are consumed above so they are never counted later either.
+	if not ctx.offline and isFinite(dt) and dt > 0 then
+		local buckets = incomeBuckets(P)
+		local bucketSeconds = incomeBucketSeconds(P)
+		local win = inc.win
+		win[inc.pos] += delta
+		inc.fill += dt
+		inc.tracked = math.min(buckets * bucketSeconds, inc.tracked + dt)
+		while inc.fill >= bucketSeconds do
+			inc.fill -= bucketSeconds
+			inc.pos = inc.pos % buckets + 1
+			win[inc.pos] = 0
+		end
+		local sum = 0
+		for i = 1, buckets do
+			sum += win[i]
+		end
+		local covered = math.min(inc.tracked, (buckets - 1) * bucketSeconds + inc.fill)
+		local minutes = math.max(nonNeg(P.INCOME_MIN_MINUTES, 20), covered / 60)
+		local ref = sum / minutes
 		if not isFinite(ref) or ref < 0 then
 			ref = 0
 		end
-		m.income.ref = ref
-		if ref > m.income.best then
-			m.income.best = ref
+		inc.ref = ref
+		if ref > inc.best then
+			inc.best = ref
 		end
 	end
 
 	refreshDerived(state, ctx.now, ctx.config)
 end
 
-function Monetization.onPrestige(state: State, _ctx: Ctx)
+function Monetization.onPrestige(state: State, ctx: Ctx)
 	local m = sliceOf(state)
 	if not m or type(m.income) ~= "table" then
 		return
 	end
 	-- Packs are sized for the new run; everything purchased stays.
-	m.income.ref = 0
-	m.income.best = 0
+	local inc = m.income
+	inc.ref = 0
+	inc.best = 0
+	inc.win = table.create(incomeBuckets(productsOf(ctx.config)), 0)
+	inc.pos = 1
+	inc.fill = 0
+	inc.tracked = 0
+	inc.v = INCOME_VERSION
 end
 
 -- ---------------------------------------------------------------- commands
@@ -447,13 +557,14 @@ local function claimVipDaily(state: State, _args: any, ctx: Ctx): (boolean, any)
 		return false, "Locked"
 	end
 	local today = dayIndex(ctx.now)
-	if today <= m.vipDay then
+	if not vipDayOpen(m.vipDay, today) then
 		return false, "Cooldown"
 	end
-	local yen = math.min(P.MAX_YEN_PER_GRANT, P.VIP_DAILY_YEN_MINUTES * Monetization.yenPerMin(state, ctx.config))
+	local yen = Monetization.vipGiftYen(state, ctx.config)
 	local added = Wallet.earn(state, yen, "gift:vip_daily", ctx)
 	m.yenGranted += added
 	m.vipDay = today
+	m.vipBase = Monetization.organicEarned(state)
 	Stats.inc(state, "vip.dailyClaims", 1)
 	ctx.emit("Monetization.VipDailyClaimed", { yen = added })
 	refreshDerived(state, ctx.now, ctx.config)

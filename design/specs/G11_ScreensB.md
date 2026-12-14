@@ -3,7 +3,7 @@
 Owner **G11**. Files: `src/client/UI/Screens/{Market,GradeReveal,Processing,Contracts,Retail}.luau`, this file,
 `design/requests/G11.md`. Client group: no state slice, command, modifier, stat, unlock flag or game event of its own.
 All five are screen modules per G9b §6.1; they use only `app.*` (G9b) and `Kit` / `Theme` (G9a), and call pure
-shared code: `Market.indexAt / baseIndexAt / eventMult / eventsAt / upcomingEvents`, `Cattle.finishProgress`,
+shared code: `Market.indexAt / baseIndexAt / eventMult / eventsAt / upcomingEvents / butcheryClaims`, `Cattle.finishProgress`,
 `Grading.explain`, `Processing.canSend`, `Inventory.amount / sellableKg / parseKey`, `Unlocks.has`, `Stats.getRun`.
 No module requires `App/Types` (app is typed `any`), so no screen depends on G9b files at require time.
 
@@ -54,7 +54,8 @@ Tabs `sell` / `prices` / `auto` (badges: finished count; dot while a market even
   live auction event), **Sell all finished** (gold; subText `count · ¥estimate` from `derived.market.quotes`;
   confirm dialog; `Market.SellAllFinished {}`; disabled with reason when nothing qualifies). List of finisher + finished
   cows (finished first, then by quote): grade range pill (`labelMin–labelMax`), quote `NumberTicker`, ¥/kg + BMS range,
-  "held back by <sub-score>", Keep note, **Details** → `CowDetail { cowId }`, **Sell** → `Market.SellCow { cowId }`
+  "held back by <sub-score>", Keep note, butchery-claim note (pure `Market.butcheryClaims(state, cow, app.State.ctx())`
+  when `sys.processing` is unlocked: "Your butcher will take it: auto-sell leaves it"), **Details** → `CowDetail { cowId }`, **Sell** → `Market.SellCow { cowId }`
   (confirm when not finished; disabled with the lock reason when `cow.lock`).
 * **Prices**: channel tabs Auction / Cuts (Cuts disabled until `sys.processing`), range tabs 30m (60×30 s) / 2h
   (120×60 s) / 12h (144×300 s); `Kit.LineChart` of `Market.indexAt(channel, t, app.Config)` computed locally, baseline 1,
@@ -82,7 +83,7 @@ personal best or first-of-label at Q4+ → `Fx.confetti()` + `grade.fanfare` →
 "Best marbling ever!", "First <label>!", "New best BMS") → price lines one by one (`coin.tick`; first line ¥, later
 lines signed; butchery lines are cut values) with the total `NumberTicker` ticking up → final total =
 `payload.total` (auction) or `payload.value` / Σ lines (butchery, captioned "Cuts value") + info line
-(¥/kg, +rep, events | kg of cuts, ready in, cold storage) + 💡 `explain.bestImprovement` (payload.explain, else
+(¥/kg, +rep with "(×repMult event)" when `repMult ≠ 1`, events | kg of cuts, ready in, cold storage) + 💡 `explain.bestImprovement` (payload.explain, else
 `Grading.explain(grade, Config.Grades)`).
 
 **Batch timeline**: title "Sold n · Butchered m cattle", grade counts, best animal; rows (grade pill, 🔨/🔪, name,

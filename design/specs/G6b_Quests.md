@@ -118,7 +118,7 @@ state.derived.daily = { today, canClaim, claimedToday, streak, best, streakAlive
 **Tutorial** (`QuestDefs.tutorial`, line id `tutorial`, 30 steps, objectives = run values unless noted):
 `tut.first_calf` cows.bought≥1 · `tut.first_care` care.actions≥3 · `tut.second_calf` cows.bought≥2 ·
 `tut.better_feed` feed.yen≥100 · `tut.first_finish` cows.finished≥1 · `tut.first_sale` cows.sold≥1 ·
-`tut.first_upgrade` facilities.levels≥1 · `tut.more_pens` facility.pens≥2 · `tut.quest_board` quests.side≥1 ·
+`tut.first_upgrade` facilities.levels≥1 · `tut.more_pens` facility.pens≥2 (Pens start unbuilt: build + one expansion) · `tut.quest_board` quests.side≥1 ·
 `tut.daily_gift` daily.streak≥1 (life) · `tut.five_sold` cows.sold≥5 · `tut.quality_three` Q3+ graded≥1 ·
 `tut.butchery` facility.butchery≥1 · `tut.first_process` cows.processed≥1 · `tut.sell_cuts` sales.cuts.kg≥20 ·
 `tut.sales_office` · `tut.first_contract` · `tut.rep_local` rep.tier≥2 · `tut.bunkhouse` · `tut.first_hire` ·

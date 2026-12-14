@@ -166,10 +166,12 @@ local tutorial = line("tutorial", "First Steps", "🧭", "Learn the ranch one st
 		desc = "Send your finished animal to auction and watch its grade reveal.",
 		objective = reach({ "cows.sold" }, 1), reward = r(4, 10, "growth", 300), hint = hint("Market", "Sell", "World.CowReady") },
 	{ id = "tut.first_upgrade", title = "Investing in the Ranch", icon = "🏗️",
-		desc = "Open Facilities and upgrade any building once.",
+		desc = "Open Facilities and build or upgrade any building once.",
 		objective = reach({ "facilities.levels" }, 1), reward = r(4, 10), hint = hint("Facilities", "Upgrade") },
 	{ id = "tut.more_pens", title = "Room to Grow", icon = "🏞️",
-		desc = "Upgrade the Pens to level 2 so you can keep more cattle.",
+		-- Pens start unbuilt (level 0; the two starting pens are Balance.BASE_PEN_CAPACITY), so level 2 means
+		-- building the Pens and then expanding them once (G5 round B).
+		desc = "Build the Pens and expand them to level 2 so you can keep more cattle.",
 		objective = reach({ "facility.pens" }, 2, "count"), reward = r(5, 10), hint = hint("Facilities", "pens", "World.Facility.pens") },
 	{ id = "tut.quest_board", title = "The Quest Board", icon = "📜",
 		desc = "Open the Quest board and claim the reward of any side quest.",

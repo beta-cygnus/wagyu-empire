@@ -38,17 +38,35 @@ local function starText(n: number): string
 	return string.rep("★", s)
 end
 
+-- Trait labels: names and icons come from Config.BreedingTuning.TRAIT_INFO (G2 owns trait content, set in
+-- build); the display order follows the Kit's Theme.Traits so text rows line up with the GeneChart bars.
+local traitInfo: { [string]: any } = {}
+local traitCache: { any }? = nil
+
 local function traitList(theme: any): { any }
-	if type(theme.Traits) == "table" and #theme.Traits > 0 then
-		return theme.Traits
+	if traitCache then
+		return traitCache
 	end
-	return {
-		{ id = "marbling", name = "Marbling", icon = "❄️" },
-		{ id = "growth", name = "Growth", icon = "📈" },
-		{ id = "frame", name = "Frame", icon = "🐂" },
-		{ id = "temperament", name = "Temperament", icon = "🍃" },
-		{ id = "vitality", name = "Vitality", icon = "💗" },
-	}
+	local base = if type(theme.Traits) == "table" and #theme.Traits > 0
+		then theme.Traits
+		else {
+			{ id = "marbling", name = "Marbling", icon = "🥩" },
+			{ id = "growth", name = "Growth", icon = "📈" },
+			{ id = "frame", name = "Frame", icon = "📐" },
+			{ id = "temperament", name = "Temperament", icon = "🍃" },
+			{ id = "vitality", name = "Vitality", icon = "💚" },
+		}
+	local list = {}
+	for _, t in base do
+		local info = traitInfo[t.id]
+		table.insert(list, {
+			id = t.id,
+			name = if info and type(info.name) == "string" then info.name else t.name,
+			icon = if info and type(info.icon) == "string" then info.icon else t.icon,
+		})
+	end
+	traitCache = list
+	return list
 end
 
 local function geneText(theme: any, genes: any): string
@@ -108,6 +126,8 @@ function Screen.build(app: any): any
 	local Config = app.Config
 	local Format = app.Format
 	local T = Config.BreedingTuning
+	traitInfo = if type(T.TRAIT_INFO) == "table" then T.TRAIT_INFO else {}
+	traitCache = nil
 	local maid = Kit.Maid.new()
 
 	local page = "pair"

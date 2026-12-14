@@ -141,8 +141,13 @@ function Kit.world(opts)
 			mo[k] = v
 		end
 	end
+	-- The core's own unit tests run on the bare core: no service modules and no class database unless the
+	-- spec asks (loadServices = true, platform = true, visual = true, classes = true | ClassDB).
 	if mo.loadServices == nil then
 		mo.loadServices = false
+	end
+	if mo.classes == nil then
+		mo.classes = false
 	end
 	if opts.files then
 		mo.root = writeProject(opts.files, opts.project or Kit.DEFAULT_PROJECT)

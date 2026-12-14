@@ -204,11 +204,14 @@ local Grades = {
 	-- stays 100 until WINDOW_END, then declines to LATE_POINTS at LATE_RATIO (over-mature), flat after.
 	-- points = WINDOW_W * window + GENE_W * (FRAME_SHARE * frame + (1 - FRAME_SHARE) * temperament),
 	-- then scaled by (UNFINISHED_FLOOR + (1 - UNFINISHED_FLOOR) * finishProgress).
+	-- The ideal age ignores growth genes and feed, and the fastest animals (growth gene 90+ on the best finishing
+	-- feeds) finish at ≈ 0.72 × idealAge, so the full window opens at 0.7: a well-raised fast grower is never
+	-- penalised. Selling before the finish is still punished by finishProgress.
 	FIRMNESS = {
 		IDEAL_AGE_BY_STARS = { 180, 300, 480, 720, 900 },
-		EARLY_RATIO = 0.5,
+		EARLY_RATIO = 0.35,
 		EARLY_POINTS = 10,
-		WINDOW_START = 0.95,
+		WINDOW_START = 0.7,
 		WINDOW_END = 2.0,
 		LATE_RATIO = 4.0,
 		LATE_POINTS = 55,

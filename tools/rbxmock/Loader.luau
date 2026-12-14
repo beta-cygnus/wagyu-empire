@@ -496,6 +496,17 @@ function Loader.require(world, target, from)
 	else
 		e.state = "done"
 		e.value = res[1]
+		-- test hooks: fn(moduleScript, realm, value, file) after a module loaded in a realm (E2EKit uses this
+		-- to capture the client App); a hook error is a mock error, never the game's
+		local hooks = world.requireHooks
+		if hooks then
+			for _, hook in ipairs(hooks) do
+				local hok, herr = pcall(hook, target, realm, e.value, lib.rec(target).file)
+				if not hok then
+					world:_error("rbxmock: require hook failed: " .. tostring(herr), "", "mock")
+				end
+			end
+		end
 	end
 	for _, co in ipairs(waiters) do
 		sched:resumeLater(co)

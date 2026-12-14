@@ -14,3 +14,4 @@ marketing/out/
 marketing/pipeline/**/.cache/
 marketing/pipeline/**/.work/
 
+build/

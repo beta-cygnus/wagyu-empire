@@ -82,6 +82,9 @@ local ids: { [string]: SoundDef } = {
 	["fx.confetti"] = sfx(0.55),
 	["fx.whoosh"] = sfx(0.4),
 	["fx.sparkle"] = sfx(0.4),
+	-- World ambience (G13b)
+	["world.festival"] = sfx(0.35),
+	["world.birds"] = sfx(0.25),
 	-- Music
 	["music.ranch"] = music(),
 	["music.town"] = music(),

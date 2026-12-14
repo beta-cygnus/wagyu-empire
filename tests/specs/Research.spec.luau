@@ -91,6 +91,21 @@ return function(T: TestKit.T)
 				T.expect(visit(tech.id)).toBe(true)
 			end
 		end)
+
+		T.it("has readable text for every unlock flag", function()
+			for _, tech in ResearchTree.list do
+				T.expect(type(tech.unlockText)).toBe("table")
+				for _, flag in tech.unlocks do
+					local text = tech.unlockText[flag]
+					T.expect(type(text)).toBe("string")
+					T.expect(#text > 0).toBe(true)
+				end
+			end
+			T.expect(ResearchTree.unlockTextFor("sys.retail")).toBe("Unlocks the Farm Shop")
+			T.expect(ResearchTree.unlockTextFor("feed.soy_corn")).toBe("Unlocks the Soy corn feed")
+			T.expect(ResearchTree.unlockTextFor("perm.bigBarn")).toBe("New unlock: Big Barn")
+			T.expect(ResearchTree.unlockTextFor("plain")).toBe("New unlock: Plain")
+		end)
 	end)
 
 	T.describe("Research.Start", function()
@@ -286,6 +301,10 @@ return function(T: TestKit.T)
 			T.expect(#d.techs[T3].missing > 0).toBe(true)
 			T.expect(d.techs["nut_feed_ratios"].status).toBe("available")
 			T.expect(d.total).toBe(#ResearchTree.list)
+			for _, tech in ResearchTree.list do
+				T.expect(type(d.techs[tech.id].unlockEffects)).toBe("table")
+				T.expect(#d.techs[tech.id].unlockEffects).toBe(#tech.unlocks)
+			end
 		end)
 	end)
 

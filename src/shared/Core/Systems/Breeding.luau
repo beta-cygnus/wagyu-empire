@@ -780,7 +780,13 @@ function commands.Start(state: any, args: any, ctx: any): (boolean, any)
 	return true, { jobId = jobId, preview = preview }
 end
 
--- Breeding.Cancel { jobId } -> { jobId }. Refunds the straw use and frees the dam. Works even if locked.
+-- Breeding.Cancel { jobId } -> { jobId, refundYen? }. Refunds the straw use and frees the dam. Works even if locked.
+-- The use goes back into its lot; if the lot is gone it is re-created, unless the bank already holds STRAW_LOT_CAP
+-- lots (Start + BuyStraw + Cancel must not grow the bank past the cap). Then a bought or reward use is paid out at
+-- OVERFLOW_REFUND_FRACTION of its 1-use list price (same rate as a reward straw past the hard cap), while a use of
+-- the player's own registered sire is refused with "Full" (paying yen for it would turn bulls into cash outside the
+-- market); the player can discard or use a straw first. The "breeding.started" stat bumped by Start is taken back,
+-- so a Start / Cancel loop counts nothing toward quests and achievements.
 function commands.Cancel(state: any, args: any, ctx: any): (boolean, any)
 	local jobId = argId(args, "jobId")
 	if jobId == nil then
@@ -793,8 +799,16 @@ function commands.Cancel(state: any, args: any, ctx: any): (boolean, any)
 	end
 	local T = tuning(ctx)
 	local lot = b.straws[job.sire.lotId]
+	local refundYen: number? = nil
 	if lot and lot.breedId == job.sire.breedId then
 		lot.uses = math.min(T.STRAW_MAX_USES, lot.uses + 1)
+	elseif lotCount(b) >= T.STRAW_LOT_CAP then
+		if job.sire.source == "own" then
+			return false, "Full"
+		end
+		local refund = math.floor(Breeding.strawPrice(ctx.config, job.sire.breedId, job.sire.genes, 1) * T.OVERFLOW_REFUND_FRACTION)
+		refundYen = Wallet.earn(state, refund, "straw_overflow", ctx)
+		ctx.emit("Breeding.StrawRefunded", { breedId = job.sire.breedId, yen = refundYen })
 	else
 		local restored = newLot(state, ctx, job.sire.breedId, job.sire.name, job.sire.genes, 1, job.sire.gen, job.sire.source)
 		if b.straws[job.sire.lotId] == nil then
@@ -804,8 +818,13 @@ function commands.Cancel(state: any, args: any, ctx: any): (boolean, any)
 	end
 	b.jobs[jobId] = nil
 	unlockDam(state, job.damId)
+	-- Undo Start's count (both lifetime and run, never below 0). Jobs never outlive a prestige, so the run counter
+	-- holds this job's own increment; the guard only protects hand-edited saves.
+	if Stats.get(state, "breeding.started") >= 1 and Stats.getRun(state, "breeding.started") >= 1 then
+		Stats.inc(state, "breeding.started", -1)
+	end
 	ctx.emit("Breeding.Cancelled", { jobId = jobId, damId = job.damId })
-	return true, { jobId = jobId }
+	return true, { jobId = jobId, refundYen = refundYen }
 end
 
 -- Breeding.ClaimCalf { nurseryId } -> { cowId }

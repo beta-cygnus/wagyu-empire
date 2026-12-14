@@ -408,10 +408,45 @@ local function refreshOffers(state: State, ctx: Ctx, paid: boolean): boolean
 	return true
 end
 
---- What buying this offer costs right now. The starter offer is free while the player owns no
---- animals and cannot afford it, so nobody can soft-lock.
+--- Yen the player has parked where it can be taken back at will: the research queue refunds the paid
+--- price on cancel (read-only look at G9's slice; TECH_FRAME: everyone may read any slice).
+function Herd.parkedYen(state: State): number
+	local research = (state :: any).research
+	local total = 0
+	if type(research) == "table" and type(research.queue) == "table" then
+		for _, item in research.queue do
+			if type(item) == "table" and finite(item.paid) and item.paid > 0 then
+				total += item.paid
+			end
+		end
+	end
+	return total
+end
+
+--- Calves waiting in Breeding's nursery (they can be claimed into the empty pen, so the player is not stuck).
+local function nurseryCount(state: State): number
+	local breeding = (state :: any).breeding
+	local n = 0
+	if type(breeding) == "table" and type(breeding.nursery) == "table" then
+		for _ in breeding.nursery do
+			n += 1
+		end
+	end
+	return n
+end
+
+--- True while the starter rescue applies: the player owns no animals (pen and nursery empty) and cannot
+--- afford the starter even counting yen parked in refundable research, so nobody can soft-lock.
+function Herd.rescueActive(state: State, offer: CalfOffer): boolean
+	return offer.starter == true
+		and Herd.count(state) == 0
+		and nurseryCount(state) == 0
+		and Wallet.balance(state) + Herd.parkedYen(state) < offer.price
+end
+
+--- What buying this offer costs right now: 0 for the starter while the rescue applies, else the list price.
 function Herd.offerPrice(state: State, offer: CalfOffer): number
-	if offer.starter and Herd.count(state) == 0 and Wallet.balance(state) < offer.price then
+	if Herd.rescueActive(state, offer) then
 		return 0
 	end
 	return offer.price
@@ -828,8 +863,14 @@ function commands.BuyCalf(state: State, args: any, ctx: Ctx): (boolean, any)
 	cow.price = price
 	herd.offers[offer.id] = nil
 	cow.feedId = Herd.bestFeed(state, cow, config, false).id
-	herd.cows[cow.id] = cow
-	Stats.inc(state, "cows.bought", 1)
+	-- never overwrite an existing cow (id collision): the command fails and the kernel rolls back the spend
+	if not Herd.addCow(state, cow, ctx) then
+		return false, "Invalid"
+	end
+	-- a free rescue calf is not a purchase: it must not feed cows.bought (achievements, dailies, tutorial)
+	if price > 0 then
+		Stats.inc(state, "cows.bought", 1)
+	end
 	Stats.max(state, "best.stars", cow.stars)
 	if offer.starter then
 		ensureStarter(state, ctx)

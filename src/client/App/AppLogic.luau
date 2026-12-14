@@ -430,4 +430,42 @@ function AppLogic.cycle(ids: { string }, current: string?, step: number): string
 	return ids[((index - 1 + step) % n) + 1]
 end
 
+------------------------------------------------------------------------------------------- ceremony queue
+-- Ceremony overlays (layer "overlay", queue = true) are shown one at a time in FIFO order. A second entry for
+-- the SAME id waits too (one controller, many reveals: every dequeued entry gets its own onOpen).
+export type CeremonyItem = { id: string, params: any }
+
+-- True when a new ceremony entry must wait in the queue instead of opening now.
+function AppLogic.ceremonyMustWait(held: boolean, current: string?): boolean
+	return held or current ~= nil
+end
+
+-- Appends (id, params) unless an entry with the same id and value-equal params is already queued; drops the
+-- oldest entries beyond `cap`. Returns true when the entry was appended.
+function AppLogic.ceremonyPush(queue: { CeremonyItem }, id: string, params: any, cap: number): boolean
+	local key = AppLogic.commandKey(id, params)
+	for _, item in queue do
+		if item.id == id and AppLogic.commandKey(item.id, item.params) == key then
+			return false
+		end
+	end
+	table.insert(queue, { id = id, params = params })
+	while #queue > cap do
+		table.remove(queue, 1)
+	end
+	return true
+end
+
+-- Removes every queued entry of `id`. Returns how many were removed.
+function AppLogic.ceremonyDrop(queue: { CeremonyItem }, id: string): number
+	local removed = 0
+	for i = #queue, 1, -1 do
+		if queue[i].id == id then
+			table.remove(queue, i)
+			removed += 1
+		end
+	end
+	return removed
+end
+
 return AppLogic

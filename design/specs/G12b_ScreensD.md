@@ -107,7 +107,7 @@ Source of truth: `state.derived.quests.tutorial` (LineEntry) + `QuestDefs.quests
 |---|---|---|
 | step objective met (`ready`) | Quests closed: `Hud.Quests`; open: `Quests.TutorialClaim`, `Quests.TutorialTab` | — |
 | `hint.screen == "Hud"` | `hint.hintId` | `world` |
-| `hint.screen` open | `hint.hintId` | — |
+| `hint.screen` open | `hint.hintId`, then its fallback: `Processing.Sell`→`Processing.TabStorage`, `Processing.Queue`→`Processing.Ready`, `Contracts.Deliver`→`Contracts.TabActive`, `Market.Sell`→`Market.List` | — |
 | screen closed, has a HUD button, unlocked | `Hud.<screen>` (Hints resolves to `Hud.More` when in the drawer; `Hud.reveal` called once per step if nothing resolves) | `world` |
 | screen closed, locked | — (docked bubble) | `world` |
 | `CowDetail` closed | Herd open: `Herd.List`; else world hint if any; else `Hud.Herd` | `world` |

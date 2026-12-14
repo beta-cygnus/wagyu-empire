@@ -173,7 +173,9 @@ local list: { PerkDef } = {
 			{ key = "market.sellPrice", kind = "pct", perRank = 0.10 },
 			{ key = "legacy.gain", kind = "pct", perRank = 0.15 },
 		},
-		flags = { "perm.founder" },
+		-- Legacy veteran mark. Deliberately NOT "perm.founder": that flag is Products.FOUNDER_UNLOCK, the paid
+		-- starter-pack tag, and must never be earnable (RT3 / RT_Gates).
+		flags = { "perm.empire_founder" },
 		requires = { { id = "h_grading", rank = 2 }, { id = "c_legacy", rank = 2 }, { id = "e_lab", rank = 1 } } }),
 }
 

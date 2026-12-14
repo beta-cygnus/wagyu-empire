@@ -677,6 +677,22 @@ return function(world, Instance, D, Enum)
 		MakeJoints = function() end,
 	})
 
+	-- ParticleEmitter: no rendering; Emit / Clear keep a live particle count tests can read
+	-- (world.parts.particles(emitter)).
+	lib.registerMethods("ParticleEmitter", {
+		Emit = function(self, count)
+			local internal = lib.rec(self).internal
+			internal.particles = (internal.particles or 0) + math.max(0, math.floor(tonumber(count) or 16))
+			internal.emitted = (internal.emitted or 0) + 1
+		end,
+		Clear = function(self)
+			lib.rec(self).internal.particles = 0
+		end,
+	})
+	function M.particles(emitter)
+		return lib.rec(emitter).internal.particles or 0
+	end
+
 	world.parts = M
 	U.retrofit()
 	return M

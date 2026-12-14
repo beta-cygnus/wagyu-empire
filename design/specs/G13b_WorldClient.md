@@ -187,6 +187,11 @@ ready. Compact (≤ 90 / 55 studs): stars + bar. Hidden beyond. Whole plate is a
 
 ## 8. Performance (as built; not yet measured on a device)
 
+"Performance mode" = `app.Device.lowDetail()` (honours the `"auto" | "on" | "off"` setting) and reduced motion =
+`app.Fx.reducedMotion()`, both read only in `WorldCore.readQuality` (re-read on `app.Device.changed`, on Settings
+changes and every 2 s). The world never reads `state.settings.performanceMode` directly and never touches `Lighting`
+(G9b owns the WorldBloom / WorldGrade / WorldSunRays post effects).
+
 | | normal | performance mode |
 |---|---|---|
 | LOD near / mid / far / cull (studs) | 70 / 150 / 320 / 450 | 45 / 100 / 200 / 280 |

@@ -1,7 +1,21 @@
 {
  "attributes": {
+  "Active": {
+   "at": "src/client/World/Ambience.luau:575",
+   "n": 1,
+   "ops": [
+    "set"
+   ]
+  },
+  "Archetype": {
+   "at": "src/client/World/BuildingKit.luau:728",
+   "n": 1,
+   "ops": [
+    "set"
+   ]
+  },
   "BoardId": {
-   "at": "src/server/World/Town.luau:481",
+   "at": "src/server/World/Town.luau:491",
    "n": 1,
    "ops": [
     "set"
@@ -9,6 +23,13 @@
   },
   "Breakpoint": {
    "at": "src/client/UI/Kit/Responsive.luau:204",
+   "n": 1,
+   "ops": [
+    "set"
+   ]
+  },
+  "BreedId": {
+   "at": "src/client/World/CowModels.luau:342",
    "n": 1,
    "ops": [
     "set"
@@ -29,23 +50,83 @@
     "set"
    ]
   },
+  "CowCount": {
+   "at": "src/client/World/RanchRenderer.luau:279",
+   "n": 4,
+   "ops": [
+    "set"
+   ]
+  },
+  "CowId": {
+   "at": "src/client/World/CameraDirector.luau:101",
+   "n": 8,
+   "ops": [
+    "get",
+    "set"
+   ]
+  },
+  "CowKey": {
+   "at": "src/client/World/CowModels.luau:375",
+   "n": 2,
+   "ops": [
+    "set"
+   ]
+  },
+  "Detail": {
+   "at": "src/client/World/WorldCore.luau:122",
+   "n": 2,
+   "ops": [
+    "set"
+   ]
+  },
+  "EventId": {
+   "at": "src/client/World/Ambience.luau:576",
+   "n": 1,
+   "ops": [
+    "set"
+   ]
+  },
   "FacilityId": {
-   "at": "src/server/World/Ranch.luau:357",
+   "at": "src/client/World/BuildingKit.luau:726",
+   "n": 4,
+   "ops": [
+    "set",
+    "get"
+   ]
+  },
+  "Finished": {
+   "at": "src/client/World/CowModels.luau:344",
    "n": 1,
    "ops": [
     "set"
    ]
   },
   "Founder": {
-   "at": "src/server/Services/LeaderboardService.luau:294",
+   "at": "src/server/Services/LeaderboardService.luau:315",
    "n": 1,
    "ops": [
     "set"
    ]
   },
+  "Height": {
+   "at": "src/client/World/BuildingKit.luau:654",
+   "n": 3,
+   "ops": [
+    "get",
+    "set"
+   ]
+  },
   "HintId": {
-   "at": "src/client/UI/Kit/Base.luau:51",
-   "n": 6,
+   "at": "src/client/App/Hints.luau:88",
+   "n": 29,
+   "ops": [
+    "get",
+    "set"
+   ]
+  },
+  "IsLocal": {
+   "at": "src/client/World/RanchRenderer.luau:278",
+   "n": 4,
    "ops": [
     "set"
    ]
@@ -65,10 +146,18 @@
     "set"
    ]
   },
-  "OpenScreen": {
-   "at": "src/server/World/Parts.luau:195",
-   "n": 1,
+  "Level": {
+   "at": "src/client/World/RanchRenderer.luau:515",
+   "n": 2,
    "ops": [
+    "set"
+   ]
+  },
+  "OpenScreen": {
+   "at": "src/client/World/Interactions.luau:244",
+   "n": 3,
+   "ops": [
+    "get",
     "set"
    ]
   },
@@ -93,10 +182,19 @@
     "set"
    ]
   },
-  "OwnerName": {
-   "at": "src/server/Services/PlotService.luau:232",
-   "n": 4,
+  "Own": {
+   "at": "src/client/World/BuildingKit.luau:729",
+   "n": 5,
    "ops": [
+    "set",
+    "get"
+   ]
+  },
+  "OwnerName": {
+   "at": "src/client/World/PlotData.luau:143",
+   "n": 5,
+   "ops": [
+    "get",
     "set"
    ]
   },
@@ -108,9 +206,10 @@
    ]
   },
   "OwnerUserId": {
-   "at": "src/server/Services/PlotService.luau:231",
-   "n": 4,
+   "at": "src/client/World/PlotData.luau:133",
+   "n": 9,
    "ops": [
+    "get",
     "set"
    ]
   },
@@ -122,28 +221,28 @@
    ]
   },
   "PlazaRadius": {
-   "at": "src/server/World/Town.luau:729",
+   "at": "src/server/World/Town.luau:739",
    "n": 1,
    "ops": [
     "set"
    ]
   },
   "PlazaX": {
-   "at": "src/server/World/Town.luau:726",
+   "at": "src/server/World/Town.luau:736",
    "n": 1,
    "ops": [
     "set"
    ]
   },
   "PlazaY": {
-   "at": "src/server/World/Town.luau:727",
+   "at": "src/server/World/Town.luau:737",
    "n": 1,
    "ops": [
     "set"
    ]
   },
   "PlazaZ": {
-   "at": "src/server/World/Town.luau:728",
+   "at": "src/server/World/Town.luau:738",
    "n": 1,
    "ops": [
     "set"
@@ -157,9 +256,11 @@
    ]
   },
   "PlotIndex": {
-   "at": "src/server/Services/PlotService.luau:291",
-   "n": 3,
+   "at": "src/client/World/PlotData.luau:111",
+   "n": 6,
    "ops": [
+    "get",
+    "signal",
     "set"
    ]
   },
@@ -171,21 +272,37 @@
    ]
   },
   "PromptObject": {
-   "at": "src/server/World/Parts.luau:200",
-   "n": 1,
+   "at": "src/client/World/Interactions.luau:456",
+   "n": 2,
    "ops": [
+    "get",
     "set"
    ]
   },
   "PromptText": {
-   "at": "src/server/World/Parts.luau:197",
+   "at": "src/client/World/Interactions.luau:455",
+   "n": 2,
+   "ops": [
+    "get",
+    "set"
+   ]
+  },
+  "Radius": {
+   "at": "src/server/World/Town.luau:740",
    "n": 1,
    "ops": [
     "set"
    ]
   },
-  "Radius": {
-   "at": "src/server/World/Town.luau:730",
+  "Ready": {
+   "at": "src/client/World/RanchRenderer.luau:957",
+   "n": 2,
+   "ops": [
+    "set"
+   ]
+  },
+  "ScreenId": {
+   "at": "src/client/App/ScreenManager.luau:398",
    "n": 1,
    "ops": [
     "set"
@@ -205,9 +322,31 @@
     "set"
    ]
   },
+  "Stage": {
+   "at": "src/client/World/RanchRenderer.luau:358",
+   "n": 2,
+   "ops": [
+    "set"
+   ]
+  },
+  "Stars": {
+   "at": "src/client/World/CowModels.luau:343",
+   "n": 1,
+   "ops": [
+    "set"
+   ]
+  },
   "Summary": {
-   "at": "src/server/Services/PlotService.luau:211",
-   "n": 5,
+   "at": "src/client/World/PlotData.luau:145",
+   "n": 6,
+   "ops": [
+    "get",
+    "set"
+   ]
+  },
+  "Tier": {
+   "at": "src/client/World/BuildingKit.luau:727",
+   "n": 2,
    "ops": [
     "set"
    ]
@@ -220,46 +359,67 @@
    ]
   },
   "Version": {
-   "at": "src/server/World/WorldBuilder.luau:54",
-   "n": 1,
+   "at": "src/client/World/WorldCore.luau:165",
+   "n": 2,
    "ops": [
     "set"
    ]
   },
   "Vip": {
-   "at": "src/server/Services/LeaderboardService.luau:290",
+   "at": "src/server/Services/LeaderboardService.luau:311",
    "n": 1,
    "ops": [
     "set"
    ]
   },
   "WE_InputMode": {
-   "at": "src/client/UI/Kit/Env.luau:108",
-   "n": 1,
+   "at": "src/client/App/Input.luau:87",
+   "n": 3,
    "ops": [
+    "set",
     "get"
    ]
   },
   "WE_LowDetail": {
-   "at": "src/client/UI/Kit/Env.luau:70",
-   "n": 1,
+   "at": "src/client/App/Device.luau:106",
+   "n": 2,
    "ops": [
+    "set",
     "get"
    ]
   },
   "WE_ReducedMotion": {
-   "at": "src/client/UI/Kit/Env.luau:52",
-   "n": 1,
+   "at": "src/client/App/Fx.luau:399",
+   "n": 2,
    "ops": [
+    "set",
     "get"
    ]
   },
+  "WE_TutorialPaused": {
+   "at": "src/client/UI/Screens/Quests.luau:224",
+   "n": 6,
+   "ops": [
+    "get",
+    "set",
+    "signal"
+   ]
+  },
   "WE_UiScale": {
-   "at": "src/client/UI/Kit/Responsive.luau:54",
+   "at": "src/client/App/Device.luau:105",
+   "n": 3,
+   "ops": [
+    "set",
+    "get",
+    "signal"
+   ]
+  },
+  "WorldInteractTarget": {
+   "at": "src/client/World/Interactions.luau:258",
    "n": 2,
    "ops": [
     "get",
-    "signal"
+    "set"
    ]
   },
   "Yaw": {
@@ -276,87 +436,283 @@
    "n": 4
   },
   "AbsoluteSize": {
-   "at": "src/client/UI/Kit/Inputs.luau:91",
-   "n": 1
+   "at": "src/client/UI/Kit/Charts.luau:179",
+   "n": 6
+  },
+  "Ambience": {
+   "at": "src/client/World/Interactions.luau:27",
+   "n": 2
   },
   "AnalyticsService": {
    "at": "src/server/Services/MonetizationService.luau:26",
    "n": 1
   },
+  "App": {
+   "at": "src/client/UI/Screens/Achievements.luau:13",
+   "n": 13
+  },
+  "AppLogic": {
+   "at": "src/client/App/ClientState.luau:13",
+   "n": 9
+  },
   "Atmosphere": {
    "at": "src/server/World/WorldBuilder.luau:20",
+   "n": 1
+  },
+  "BMS": {
+   "at": "src/client/UI/Screens/GradeReveal.luau:635",
    "n": 1
   },
   "Base": {
    "at": "src/client/UI/Kit/Button.luau:10",
    "n": 10
   },
+  "BoostDefs": {
+   "at": "src/client/UI/Screens/Daily.luau:142",
+   "n": 6
+  },
+  "Breeds": {
+   "at": "src/client/UI/Screens/Breeding.luau:81",
+   "n": 16
+  },
+  "BuildingKit": {
+   "at": "src/client/World/CameraDirector.luau:22",
+   "n": 3
+  },
   "Button": {
    "at": "src/client/UI/Kit/Display.luau:5",
-   "n": 4
+   "n": 32
+  },
+  "Buyers": {
+   "at": "src/client/UI/Screens/Contracts.luau:154",
+   "n": 2
+  },
+  "CameraDirector": {
+   "at": "src/client/World/WorldApi.luau:27",
+   "n": 1
+  },
+  "Card": {
+   "at": "src/client/UI/Screens/Breeding.luau:431",
+   "n": 9
+  },
+  "CareActions": {
+   "at": "src/client/UI/Screens/CowDetail.luau:335",
+   "n": 9
+  },
+  "CattleTuning": {
+   "at": "src/client/UI/Screens/CowDetail.luau:943",
+   "n": 12
   },
   "Charts": {
    "at": "src/client/UI/Kit/Kit.luau:8",
    "n": 1
   },
+  "ClientState": {
+   "at": "src/client/App/App.luau:11",
+   "n": 1
+  },
+  "Color": {
+   "at": "src/client/App/Toasts.luau:52",
+   "n": 73
+  },
   "Config": {
-   "at": "src/server/Services/LeaderboardService.luau:18",
-   "n": 3
+   "at": "src/client/App/Settings.luau:27",
+   "n": 59
   },
   "Core": {
-   "at": "src/server/Services/GameService.luau:19",
-   "n": 8
+   "at": "src/client/UI/Screens/Achievements.luau:17",
+   "n": 26
+  },
+  "Countdown": {
+   "at": "src/client/UI/Screens/Breeding.luau:346",
+   "n": 2
+  },
+  "CowAnimator": {
+   "at": "src/client/World/Ambience.luau:22",
+   "n": 6
+  },
+  "CowModels": {
+   "at": "src/client/World/CowAnimator.luau:15",
+   "n": 3
+  },
+  "Cuts": {
+   "at": "src/client/UI/Screens/Retail.luau:82",
+   "n": 3
+  },
+  "DailyRewards": {
+   "at": "src/client/UI/Screens/Daily.luau:73",
+   "n": 1
   },
   "DataService": {
    "at": "src/server/Main.server.luau:42",
    "n": 2
   },
   "Device": {
-   "at": "src/client/UI/Kit/Env.luau:63",
-   "n": 8
+   "at": "src/client/App/App.luau:12",
+   "n": 32
+  },
+  "Direction": {
+   "at": "src/client/World/Interactions.luau:300",
+   "n": 1
   },
   "Display": {
    "at": "src/client/UI/Kit/Kit.luau:9",
    "n": 2
   },
+  "Dropdown": {
+   "at": "src/client/UI/Screens/Breeding.luau:230",
+   "n": 3
+  },
+  "EmptyState": {
+   "at": "src/client/UI/Screens/Breeding.luau:321",
+   "n": 3
+  },
   "Env": {
    "at": "src/client/UI/Kit/Base.luau:5",
    "n": 12
   },
-  "Fx": {
-   "at": "src/client/UI/Kit/Env.luau:45",
+  "Facilities": {
+   "at": "src/client/UI/Screens/Contracts.luau:86",
+   "n": 20
+  },
+  "Feeds": {
+   "at": "src/client/UI/Screens/CowDetail.luau:404",
+   "n": 3
+  },
+  "Font": {
+   "at": "src/client/App/Toasts.luau:60",
    "n": 2
+  },
+  "Format": {
+   "at": "src/client/App/App.luau:13",
+   "n": 165
+  },
+  "Fx": {
+   "at": "src/client/App/App.luau:14",
+   "n": 48
   },
   "GameService": {
    "at": "src/server/Main.server.luau:57",
    "n": 5
   },
+  "GeneChart": {
+   "at": "src/client/UI/Screens/Breeding.luau:312",
+   "n": 5
+  },
+  "GradeName": {
+   "at": "src/client/UI/Screens/Collection.luau:203",
+   "n": 1
+  },
+  "GradeStamp": {
+   "at": "src/client/UI/Screens/CowDetail.luau:463",
+   "n": 1
+  },
+  "Grades": {
+   "at": "src/client/UI/Screens/CowDetail.luau:487",
+   "n": 2
+  },
+  "Grid": {
+   "at": "src/client/UI/Screens/Breeding.luau:374",
+   "n": 3
+  },
   "Herd": {
    "at": "src/server/Services/SocialService.luau:57",
    "n": 1
   },
-  "Input": {
-   "at": "src/client/UI/Kit/Env.luau:101",
+  "Hints": {
+   "at": "src/client/App/App.luau:15",
+   "n": 4
+  },
+  "Hud": {
+   "at": "src/client/App/App.luau:16",
    "n": 6
+  },
+  "HudData": {
+   "at": "src/client/App/Hud.luau:13",
+   "n": 5
+  },
+  "HudQuestTracker": {
+   "at": "src/client/App/Hud.luau:14",
+   "n": 1
+  },
+  "HudRail": {
+   "at": "src/client/App/Hud.luau:15",
+   "n": 1
+  },
+  "HudTicker": {
+   "at": "src/client/App/Hud.luau:16",
+   "n": 1
+  },
+  "HudTopBar": {
+   "at": "src/client/App/Hud.luau:17",
+   "n": 1
+  },
+  "IconButton": {
+   "at": "src/client/UI/Screens/Herd.luau:453",
+   "n": 1
+  },
+  "Input": {
+   "at": "src/client/App/App.luau:17",
+   "n": 22
   },
   "Inputs": {
    "at": "src/client/UI/Kit/Kit.luau:11",
    "n": 1
   },
+  "Interactions": {
+   "at": "src/client/World/WorldApi.luau:26",
+   "n": 1
+  },
+  "Kit": {
+   "at": "src/client/App/HudTopBar.luau:50",
+   "n": 37
+  },
   "KitMath": {
    "at": "src/client/UI/Kit/Charts.luau:7",
    "n": 8
   },
+  "LIMITS": {
+   "at": "src/client/UI/Screens/CowDetail.luau:1010",
+   "n": 3
+  },
+  "Label": {
+   "at": "src/client/UI/Screens/Breeding.luau:160",
+   "n": 29
+  },
   "Layers": {
-   "at": "src/client/UI/Kit/Env.luau:199",
-   "n": 2
+   "at": "src/client/App/App.luau:18",
+   "n": 9
   },
   "LeaderboardService": {
    "at": "src/server/Main.server.luau:52",
    "n": 2
   },
+  "Lib": {
+   "at": "src/client/UI/Screens/Achievements.luau:17",
+   "n": 4
+  },
   "Lists": {
    "at": "src/client/UI/Kit/Kit.luau:13",
+   "n": 1
+  },
+  "Maid": {
+   "at": "src/client/UI/Screens/Breeding.luau:131",
+   "n": 5
+  },
+  "Max": {
+   "at": "src/client/UI/Screens/Tutorial.luau:433",
+   "n": 4
+  },
+  "Min": {
+   "at": "src/client/UI/Screens/Tutorial.luau:433",
+   "n": 4
+  },
+  "Modal": {
+   "at": "src/client/UI/Screens/Collection.luau:154",
+   "n": 1
+  },
+  "Mods": {
+   "at": "src/client/UI/Screens/OfflineSummary.luau:17",
    "n": 1
   },
   "Monetization": {
@@ -371,25 +727,41 @@
    "at": "src/client/UI/Kit/Env.luau:113",
    "n": 1
   },
+  "Nameplates": {
+   "at": "src/client/World/Interactions.luau:28",
+   "n": 2
+  },
   "Nature": {
    "at": "src/server/World/Ranch.luau:13",
    "n": 3
   },
   "Net": {
-   "at": "src/server/Main.server.luau:27",
-   "n": 2
+   "at": "src/client/App/App.luau:19",
+   "n": 98
   },
   "Overlay": {
    "at": "src/client/UI/Kit/Kit.luau:14",
    "n": 1
   },
+  "Panel": {
+   "at": "src/client/UI/Screens/Breeding.luau:204",
+   "n": 2
+  },
   "Parent": {
-   "at": "src/client/UI/Kit/Base.luau:6",
-   "n": 14
+   "at": "src/client/App/App.luau:44",
+   "n": 80
   },
   "Parts": {
    "at": "src/server/World/Atmosphere.luau:12",
    "n": 5
+  },
+  "Pill": {
+   "at": "src/client/UI/Screens/Breeding.luau:435",
+   "n": 13
+  },
+  "PlotData": {
+   "at": "src/client/World/Ambience.luau:21",
+   "n": 4
   },
   "PlotService": {
    "at": "src/server/Main.server.luau:37",
@@ -397,15 +769,31 @@
   },
   "Position": {
    "at": "src/client/UI/Kit/Inputs.luau:577",
+   "n": 5
+  },
+  "Prestige": {
+   "at": "src/client/UI/Screens/Prestige.luau:25",
+   "n": 1
+  },
+  "PrestigePerks": {
+   "at": "src/client/UI/Screens/Prestige.luau:87",
    "n": 1
   },
   "Products": {
-   "at": "src/server/Services/LeaderboardService.luau:18",
-   "n": 3
+   "at": "src/client/UI/Screens/OfflineSummary.luau:305",
+   "n": 7
+  },
+  "ProgressBar": {
+   "at": "src/client/UI/Screens/Breeding.luau:619",
+   "n": 8
   },
   "Ranch": {
    "at": "src/server/World/WorldBuilder.luau:19",
    "n": 1
+  },
+  "RanchRenderer": {
+   "at": "src/client/World/Ambience.luau:23",
+   "n": 5
   },
   "RateLimiter": {
    "at": "src/server/Services/GameService.luau:22",
@@ -416,48 +804,132 @@
    "n": 2
   },
   "Reputation": {
-   "at": "src/server/Services/LeaderboardService.luau:110",
+   "at": "src/server/Services/LeaderboardService.luau:131",
    "n": 1
+  },
+  "ReputationTiers": {
+   "at": "src/client/App/HudData.luau:92",
+   "n": 5
+  },
+  "Requirements": {
+   "at": "src/client/UI/Screens/Facilities.luau:18",
+   "n": 2
+  },
+  "ResearchTree": {
+   "at": "src/client/UI/Screens/Research.luau:67",
+   "n": 2
   },
   "Responsive": {
    "at": "src/client/UI/Kit/Kit.luau:15",
    "n": 1
   },
+  "Rewards": {
+   "at": "src/client/UI/Screens/Achievements.luau:17",
+   "n": 3
+  },
+  "SOCIAL": {
+   "at": "src/server/Services/SocialService.luau:236",
+   "n": 4
+  },
+  "SafeSignal": {
+   "at": "src/client/App/ClientState.luau:14",
+   "n": 7
+  },
+  "ScreenDefaults": {
+   "at": "src/client/App/Hud.luau:20",
+   "n": 2
+  },
+  "ScreenManager": {
+   "at": "src/client/App/App.luau:20",
+   "n": 1
+  },
+  "Screens": {
+   "at": "src/client/App/Hud.luau:187",
+   "n": 52
+  },
+  "ScrollList": {
+   "at": "src/client/UI/Screens/Breeding.luau:386",
+   "n": 6
+  },
   "Services": {
    "at": "src/server/Main.server.luau:37",
    "n": 5
+  },
+  "Settings": {
+   "at": "src/client/App/App.luau:21",
+   "n": 19
   },
   "Sim": {
    "at": "src/server/Services/GameService.luau:19",
    "n": 1
   },
   "Size": {
-   "at": "src/server/Services/PlotService.luau:85",
-   "n": 1
+   "at": "src/client/World/Ambience.luau:443",
+   "n": 5
   },
   "Sound": {
-   "at": "src/client/UI/Kit/Env.luau:79",
-   "n": 2
+   "at": "src/client/App/App.luau:22",
+   "n": 96
+  },
+  "SoundIds": {
+   "at": "src/client/App/Sound.luau:10",
+   "n": 1
+  },
+  "Space": {
+   "at": "src/client/UI/Screens/Breeding.luau:143",
+   "n": 34
+  },
+  "StarRating": {
+   "at": "src/client/UI/Screens/Breeding.luau:434",
+   "n": 4
+  },
+  "Stat": {
+   "at": "src/client/UI/Screens/CowDetail.luau:279",
+   "n": 1
   },
   "State": {
-   "at": "src/client/UI/Kit/Env.luau:89",
-   "n": 2
+   "at": "src/client/App/Hud.luau:201",
+   "n": 98
   },
   "StateDiff": {
    "at": "src/server/Services/GameService.luau:20",
    "n": 1
+  },
+  "Stats": {
+   "at": "src/client/UI/Screens/Facilities.luau:19",
+   "n": 4
   },
   "Surface": {
    "at": "src/client/UI/Kit/Inputs.luau:12",
    "n": 2
   },
   "Systems": {
-   "at": "src/server/Services/LeaderboardService.luau:17",
-   "n": 5
+   "at": "src/client/UI/Screens/OfflineSummary.luau:19",
+   "n": 7
+  },
+  "TIER_ICONS": {
+   "at": "src/client/UI/Screens/Achievements.luau:63",
+   "n": 1
+  },
+  "TIER_NAMES": {
+   "at": "src/client/UI/Screens/Achievements.luau:56",
+   "n": 4
+  },
+  "Tabs": {
+   "at": "src/client/UI/Screens/Breeding.luau:145",
+   "n": 3
   },
   "Theme": {
    "at": "src/client/UI/Kit/Base.luau:6",
-   "n": 13
+   "n": 31
+  },
+  "Toasts": {
+   "at": "src/client/App/App.luau:23",
+   "n": 86
+  },
+  "Toggle": {
+   "at": "src/client/UI/Screens/CowDetail.luau:250",
+   "n": 1
   },
   "Tooltip": {
    "at": "src/client/UI/Kit/Button.luau:12",
@@ -471,17 +943,49 @@
    "at": "src/client/UI/Kit/Button.luau:13",
    "n": 9
   },
+  "Types": {
+   "at": "src/client/App/App.luau:24",
+   "n": 14
+  },
+  "UNLOCK_TEXT": {
+   "at": "src/client/UI/Screens/Facilities.luau:204",
+   "n": 1
+  },
+  "UiBits": {
+   "at": "src/client/App/Hud.luau:21",
+   "n": 7
+  },
   "Unlocks": {
-   "at": "src/server/Services/MonetizationService.luau:23",
+   "at": "src/client/UI/Screens/OfflineSummary.luau:18",
+   "n": 2
+  },
+  "Wallet": {
+   "at": "src/client/UI/Screens/Facilities.luau:20",
+   "n": 4
+  },
+  "Window": {
+   "at": "src/client/App/ScreenManager.luau:23",
    "n": 1
   },
   "World": {
    "at": "src/server/Main.server.luau:32",
-   "n": 1
+   "n": 2
   },
   "WorldBuilder": {
    "at": "src/server/Main.server.luau:32",
-   "n": 1
+   "n": 2
+  },
+  "WorldCore": {
+   "at": "src/client/World/Ambience.luau:18",
+   "n": 10
+  },
+  "WorldMath": {
+   "at": "src/client/World/Ambience.luau:20",
+   "n": 9
+  },
+  "WorldTuning": {
+   "at": "src/client/World/Ambience.luau:19",
+   "n": 10
   }
  },
  "classes": {
@@ -529,6 +1033,35 @@
     "n": 1
    }
   },
+  "Attachment": {
+   "created": {
+    "at": "src/client/World/Ambience.luau:60",
+    "n": 1
+   },
+   "events": {},
+   "methods": {
+    "Destroy": {
+     "at": "src/client/World/Ambience.luau:267",
+     "n": 1
+    }
+   },
+   "props": {
+    "Parent": {
+     "at": "src/client/World/Ambience.luau:61",
+     "n": 1,
+     "w": 1
+    },
+    "WorldPosition": {
+     "at": "src/client/World/Ambience.luau:62",
+     "n": 1,
+     "w": 1
+    }
+   },
+   "queried": {
+    "at": "src/client/App/Hints.luau:129",
+    "n": 2
+   }
+  },
   "BasePart": {
    "created": {
     "at": "n/a",
@@ -538,8 +1071,77 @@
    "methods": {},
    "props": {},
    "queried": {
-    "at": "src/server/Services/PlotService.luau:70",
-    "n": 5
+    "at": "src/client/App/Hints.luau:125",
+    "n": 15
+   }
+  },
+  "BillboardGui": {
+   "created": {
+    "at": "src/client/World/Ambience.luau:123",
+    "n": 4
+   },
+   "events": {},
+   "methods": {
+    "SetAttribute": {
+     "at": "src/client/World/Nameplates.luau:72",
+     "n": 1
+    }
+   },
+   "props": {
+    "Active": {
+     "at": "src/client/World/Nameplates.luau:74",
+     "n": 1,
+     "w": 1
+    },
+    "AlwaysOnTop": {
+     "at": "src/client/World/Ambience.luau:125",
+     "n": 2,
+     "w": 2
+    },
+    "ClipsDescendants": {
+     "at": "src/client/World/Nameplates.luau:78",
+     "n": 1,
+     "w": 1
+    },
+    "LightInfluence": {
+     "at": "src/client/World/Ambience.luau:126",
+     "n": 4,
+     "w": 4
+    },
+    "MaxDistance": {
+     "at": "src/client/World/Ambience.luau:127",
+     "n": 3,
+     "w": 3
+    },
+    "Name": {
+     "at": "src/client/World/Ambience.luau:124",
+     "n": 3,
+     "w": 3
+    },
+    "Parent": {
+     "at": "src/client/World/Ambience.luau:141",
+     "n": 4,
+     "w": 4
+    },
+    "ResetOnSpawn": {
+     "at": "src/client/World/Ambience.luau:129",
+     "n": 3,
+     "w": 3
+    },
+    "Size": {
+     "at": "src/client/World/Ambience.luau:128",
+     "n": 4,
+     "w": 4
+    },
+    "StudsOffsetWorldSpace": {
+     "at": "src/client/World/Ambience.luau:378",
+     "n": 1,
+     "w": 1
+    }
+   },
+   "queried": {
+    "at": "n/a",
+    "n": 0
    }
   },
   "BindableEvent": {
@@ -600,20 +1202,61 @@
   },
   "Camera": {
    "created": {
-    "at": "n/a",
-    "n": 0
+    "at": "src/client/World/WorldApi.luau:395",
+    "n": 1
    },
    "events": {},
    "methods": {
+    "Destroy": {
+     "at": "src/client/World/WorldApi.luau:456",
+     "n": 2
+    },
     "GetPropertyChangedSignal": {
-     "at": "src/client/UI/Kit/Responsive.luau:137",
+     "at": "src/client/App/Device.luau:128",
+     "n": 2
+    },
+    "ScreenPointToRay": {
+     "at": "src/client/App/Input.luau:211",
      "n": 1
+    },
+    "ViewportPointToRay": {
+     "at": "src/client/World/Interactions.luau:564",
+     "n": 1
+    },
+    "WorldToScreenPoint": {
+     "at": "src/client/App/Fx.luau:71",
+     "n": 2
     }
    },
    "props": {
+    "CFrame": {
+     "at": "src/client/World/CameraDirector.luau:217",
+     "n": 8,
+     "w": 3
+    },
+    "CameraSubject": {
+     "at": "src/client/World/CameraDirector.luau:175",
+     "n": 1,
+     "w": 1
+    },
+    "CameraType": {
+     "at": "src/client/World/CameraDirector.luau:171",
+     "n": 4,
+     "w": 3
+    },
+    "FieldOfView": {
+     "at": "src/client/World/CameraDirector.luau:122",
+     "n": 2,
+     "w": 1
+    },
+    "Parent": {
+     "at": "src/client/World/WorldApi.luau:397",
+     "n": 1,
+     "w": 1
+    },
     "ViewportSize": {
-     "at": "src/client/UI/Kit/Responsive.luau:28",
-     "n": 2
+     "at": "src/client/App/Device.luau:31",
+     "n": 6
     }
    },
    "queried": {
@@ -623,21 +1266,31 @@
   },
   "CanvasGroup": {
    "created": {
-    "at": "src/client/UI/Kit/Tooltip.luau:62",
-    "n": 1
+    "at": "src/client/App/Loading.luau:57",
+    "n": 2
    },
    "events": {},
-   "methods": {},
+   "methods": {
+    "Destroy": {
+     "at": "src/client/App/Loading.luau:211",
+     "n": 1
+    }
+   },
    "props": {
+    "Active": {
+     "at": "src/client/App/Loading.luau:61",
+     "n": 1,
+     "w": 1
+    },
     "AutomaticSize": {
      "at": "src/client/UI/Kit/Tooltip.luau:67",
      "n": 1,
      "w": 1
     },
     "BackgroundColor3": {
-     "at": "src/client/UI/Kit/Tooltip.luau:64",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Loading.luau:59",
+     "n": 2,
+     "w": 2
     },
     "BorderSizePixel": {
      "at": "src/client/UI/Kit/Tooltip.luau:65",
@@ -645,24 +1298,24 @@
      "w": 1
     },
     "GroupTransparency": {
-     "at": "src/client/UI/Kit/Tooltip.luau:68",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Loading.luau:62",
+     "n": 3,
+     "w": 3
     },
     "Name": {
-     "at": "src/client/UI/Kit/Tooltip.luau:63",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Loading.luau:58",
+     "n": 2,
+     "w": 2
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Tooltip.luau:73",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Loading.luau:63",
+     "n": 2,
+     "w": 2
     },
     "Size": {
-     "at": "src/client/UI/Kit/Tooltip.luau:66",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Loading.luau:60",
+     "n": 2,
+     "w": 2
     },
     "ZIndex": {
      "at": "src/client/UI/Kit/Tooltip.luau:69",
@@ -709,172 +1362,177 @@
     "n": 0
    }
   },
+  "CornerWedgePart": {
+   "created": {
+    "at": "src/client/World/WorldCore.luau:210",
+    "n": 1
+   },
+   "events": {},
+   "methods": {},
+   "props": {},
+   "queried": {
+    "at": "n/a",
+    "n": 0
+   }
+  },
   "Folder": {
    "created": {
-    "at": "src/server/Services/LeaderboardService.luau:303",
-    "n": 4
+    "at": "src/client/World/Ambience.luau:556",
+    "n": 11
    },
    "events": {},
    "methods": {
     "SetAttribute": {
-     "at": "src/server/World/WorldBuilder.luau:54",
-     "n": 3
+     "at": "src/client/World/RanchRenderer.luau:276",
+     "n": 7
     }
    },
    "props": {
     "Name": {
-     "at": "src/server/Services/LeaderboardService.luau:304",
-     "n": 4,
-     "w": 4
+     "at": "src/client/World/RanchRenderer.luau:275",
+     "n": 7,
+     "w": 7
     },
     "Parent": {
-     "at": "src/server/Services/LeaderboardService.luau:311",
-     "n": 3,
-     "w": 3
+     "at": "src/client/World/RanchRenderer.luau:282",
+     "n": 6,
+     "w": 6
     }
    },
    "queried": {
-    "at": "src/server/World/WorldBuilder.luau:35",
-    "n": 2
+    "at": "src/client/World/WorldCore.luau:160",
+    "n": 4
    }
   },
   "Frame": {
    "created": {
-    "at": "src/client/UI/Kit/Base.luau:228",
-    "n": 39
+    "at": "src/client/App/Fx.luau:232",
+    "n": 181
    },
-   "events": {
-    "AncestryChanged": {
-     "at": "src/client/UI/Kit/Charts.luau:315",
-     "n": 1
-    },
-    "ChildAdded": {
-     "at": "src/client/UI/Kit/Surface.luau:546",
-     "n": 1
-    },
-    "ChildRemoved": {
-     "at": "src/client/UI/Kit/Surface.luau:547",
-     "n": 1
-    },
-    "Destroying": {
-     "at": "src/client/UI/Kit/Responsive.luau:249",
-     "n": 1
-    }
-   },
+   "events": {},
    "methods": {
     "Destroy": {
-     "at": "src/client/UI/Kit/Button.luau:537",
-     "n": 19
+     "at": "src/client/App/Fx.luau:244",
+     "n": 38
     },
     "FindFirstChild": {
-     "at": "src/client/UI/Kit/Display.luau:196",
-     "n": 2
+     "at": "src/client/App/Loading.luau:98",
+     "n": 1
     },
     "FindFirstChildOfClass": {
      "at": "src/client/UI/Kit/Button.luau:221",
      "n": 5
     },
-    "GetChildren": {
-     "at": "src/client/UI/Kit/Surface.luau:544",
-     "n": 1
-    },
     "GetPropertyChangedSignal": {
-     "at": "src/client/UI/Kit/Charts.luau:314",
+     "at": "src/client/UI/Kit/Inputs.luau:216",
      "n": 6
     },
     "SetAttribute": {
-     "at": "src/client/UI/Kit/Charts.luau:410",
-     "n": 4
+     "at": "src/client/App/HudRail.luau:156",
+     "n": 3
     }
    },
    "props": {
     "AbsolutePosition": {
      "at": "src/client/UI/Kit/Inputs.luau:96",
-     "n": 3
+     "n": 2
     },
     "AbsoluteSize": {
-     "at": "src/client/UI/Kit/Charts.luau:179",
-     "n": 11
+     "at": "src/client/UI/Kit/Inputs.luau:216",
+     "n": 15
     },
     "Active": {
-     "at": "src/client/UI/Kit/Inputs.luau:933",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/Fx.luau:239",
+     "n": 10,
+     "w": 10
     },
     "AnchorPoint": {
-     "at": "src/client/UI/Kit/Button.luau:36",
-     "n": 13,
-     "w": 13
+     "at": "src/client/App/Fx.luau:292",
+     "n": 33,
+     "w": 33
     },
     "AutomaticSize": {
-     "at": "src/client/UI/Kit/Button.luau:86",
-     "n": 27,
-     "w": 27
+     "at": "src/client/App/HudTopBar.luau:147",
+     "n": 18,
+     "w": 18
     },
     "BackgroundColor3": {
-     "at": "src/client/UI/Kit/Button.luau:94",
-     "n": 38,
-     "w": 38
+     "at": "src/client/App/Fx.luau:235",
+     "n": 68,
+     "w": 68
     },
     "BackgroundTransparency": {
-     "at": "src/client/UI/Kit/Base.luau:229",
-     "n": 22,
-     "w": 22
+     "at": "src/client/App/Fx.luau:236",
+     "n": 140,
+     "w": 140
     },
     "BorderSizePixel": {
-     "at": "src/client/UI/Kit/Base.luau:230",
-     "n": 32,
-     "w": 32
+     "at": "src/client/App/Fx.luau:234",
+     "n": 47,
+     "w": 47
     },
     "ClipsDescendants": {
-     "at": "src/client/UI/Kit/Charts.luau:108",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/HudTopBar.luau:161",
+     "n": 7,
+     "w": 7
     },
     "LayoutOrder": {
-     "at": "src/client/UI/Kit/Button.luau:148",
-     "n": 16,
-     "w": 16
+     "at": "src/client/App/HudTopBar.luau:149",
+     "n": 48,
+     "w": 48
     },
     "Name": {
-     "at": "src/client/UI/Kit/Button.luau:33",
-     "n": 69,
-     "w": 69
+     "at": "src/client/App/Fx.luau:233",
+     "n": 163,
+     "w": 163
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Button.luau:97",
-     "n": 54,
-     "w": 51
+     "at": "src/client/App/Fx.luau:241",
+     "n": 140,
+     "w": 140
     },
     "Position": {
-     "at": "src/client/UI/Kit/Button.luau:37",
-     "n": 27,
-     "w": 24
+     "at": "src/client/App/Fx.luau:237",
+     "n": 73,
+     "w": 67
     },
     "Rotation": {
-     "at": "src/client/UI/Kit/Button.luau:54",
-     "n": 6,
-     "w": 6
+     "at": "src/client/App/Loading.luau:78",
+     "n": 9,
+     "w": 9
     },
     "Size": {
-     "at": "src/client/UI/Kit/Base.luau:231",
-     "n": 82,
-     "w": 81
+     "at": "src/client/App/Fx.luau:238",
+     "n": 201,
+     "w": 200
     },
     "Visible": {
-     "at": "src/client/UI/Kit/Button.luau:38",
-     "n": 29,
-     "w": 27
+     "at": "src/client/App/Hud.luau:85",
+     "n": 53,
+     "w": 44
     },
     "ZIndex": {
-     "at": "src/client/UI/Kit/Button.luau:133",
-     "n": 22,
-     "w": 20
+     "at": "src/client/App/Fx.luau:240",
+     "n": 26,
+     "w": 24
     }
    },
    "queried": {
     "at": "n/a",
     "n": 0
+   }
+  },
+  "GuiButton": {
+   "created": {
+    "at": "n/a",
+    "n": 0
+   },
+   "events": {},
+   "methods": {},
+   "props": {},
+   "queried": {
+    "at": "src/client/UI/Screens/Tutorial.luau:100",
+    "n": 2
    }
   },
   "GuiObject": {
@@ -886,8 +1544,8 @@
    "methods": {},
    "props": {},
    "queried": {
-    "at": "src/client/UI/Kit/Display.luau:601",
-    "n": 4
+    "at": "src/client/App/Fx.luau:59",
+    "n": 21
    }
   },
   "Humanoid": {
@@ -904,8 +1562,8 @@
     }
    },
    "queried": {
-    "at": "src/server/Services/PlotService.luau:83",
-    "n": 1
+    "at": "src/client/World/CameraDirector.luau:173",
+    "n": 2
    }
   },
   "InputObject": {
@@ -916,17 +1574,21 @@
    "events": {},
    "methods": {},
    "props": {
-    "KeyCode": {
-     "at": "src/client/UI/Kit/Button.luau:430",
-     "n": 8
-    },
-    "Position": {
-     "at": "src/client/UI/Kit/Inputs.luau:587",
+    "Delta": {
+     "at": "src/client/World/CameraDirector.luau:374",
      "n": 1
     },
+    "KeyCode": {
+     "at": "src/client/App/Input.luau:223",
+     "n": 12
+    },
+    "Position": {
+     "at": "src/client/App/Input.luau:261",
+     "n": 8
+    },
     "UserInputType": {
-     "at": "src/client/UI/Kit/Button.luau:383",
-     "n": 7
+     "at": "src/client/App/Input.luau:221",
+     "n": 15
     }
    },
    "queried": {
@@ -943,8 +1605,8 @@
    "methods": {},
    "props": {},
    "queried": {
-    "at": "src/client/UI/Kit/Env.luau:237",
-    "n": 1
+    "at": "src/client/App/Hints.luau:24",
+    "n": 2
    }
   },
   "LuaSourceContainer": {
@@ -953,11 +1615,16 @@
     "n": 0
    },
    "events": {},
-   "methods": {},
+   "methods": {
+    "FindFirstAncestor": {
+     "at": "src/client/UI/Screens/CowDetail.luau:70",
+     "n": 2
+    }
+   },
    "props": {
     "Parent": {
-     "at": "src/client/UI/Kit/Base.luau:5",
-     "n": 86
+     "at": "src/client/App/App.luau:11",
+     "n": 251
     }
    },
    "queried": {
@@ -967,78 +1634,94 @@
   },
   "Model": {
    "created": {
-    "at": "src/server/World/Parts.luau:157",
-    "n": 1
+    "at": "src/client/World/Ambience.luau:481",
+    "n": 5
    },
    "events": {},
    "methods": {
     "FindFirstChild": {
-     "at": "src/server/World/Town.luau:740",
+     "at": "src/client/World/WorldCore.luau:334",
+     "n": 1
+    },
+    "FindFirstChildOfClass": {
+     "at": "src/client/World/CameraDirector.luau:173",
      "n": 1
     },
     "SetAttribute": {
-     "at": "src/server/World/Ranch.luau:378",
-     "n": 15
+     "at": "src/client/World/BuildingKit.luau:726",
+     "n": 9
     }
    },
    "props": {
-    "ModelStreamingMode": {
-     "at": "src/server/World/Ranch.luau:321",
-     "n": 2,
-     "w": 2
-    },
     "Name": {
-     "at": "src/server/World/Parts.luau:158",
-     "n": 1,
-     "w": 1
+     "at": "src/client/World/Ambience.luau:482",
+     "n": 5,
+     "w": 5
     },
     "Parent": {
-     "at": "src/server/World/Nature.luau:130",
-     "n": 18,
-     "w": 18
-    },
-    "PrimaryPart": {
-     "at": "src/server/World/Ranch.luau:388",
+     "at": "src/client/World/Ambience.luau:560",
      "n": 2,
      "w": 2
+    },
+    "PrimaryPart": {
+     "at": "src/client/World/BuildingKit.luau:725",
+     "n": 3,
+     "w": 3
     }
    },
    "queried": {
-    "at": "src/server/World/WorldBuilder.luau:87",
-    "n": 2
+    "at": "src/client/App/Hints.luau:127",
+    "n": 8
+   }
+  },
+  "ModuleScript": {
+   "created": {
+    "at": "n/a",
+    "n": 0
+   },
+   "events": {},
+   "methods": {},
+   "props": {},
+   "queried": {
+    "at": "src/client/App/App.luau:49",
+    "n": 7
    }
   },
   "NumberValue": {
    "created": {
-    "at": "src/server/Services/LeaderboardService.luau:305",
+    "at": "src/server/Services/LeaderboardService.luau:326",
     "n": 1
    },
    "events": {},
    "methods": {},
    "props": {
     "Name": {
-     "at": "src/server/Services/LeaderboardService.luau:306",
+     "at": "src/server/Services/LeaderboardService.luau:327",
      "n": 1,
      "w": 1
     },
     "Parent": {
-     "at": "src/server/Services/LeaderboardService.luau:307",
+     "at": "src/server/Services/LeaderboardService.luau:328",
      "n": 1,
      "w": 1
     }
    },
    "queried": {
-    "at": "src/server/Services/LeaderboardService.luau:277",
+    "at": "src/server/Services/LeaderboardService.luau:298",
     "n": 1
    }
   },
   "Part": {
    "created": {
-    "at": "src/server/World/Parts.luau:107",
-    "n": 3
+    "at": "src/client/World/WorldCore.luau:212",
+    "n": 4
    },
    "events": {},
    "methods": {
+    "IsA": {
+     "at": "src/client/World/WorldCore.luau:335",
+     "n": 1
+    },
     "SetAttribute": {
      "at": "src/server/World/Ranch.luau:342",
      "n": 9
@@ -1050,10 +1733,113 @@
      "n": 3,
      "w": 3
     },
+    "Position": {
+     "at": "src/client/World/CameraDirector.luau:214",
+     "n": 7
+    },
     "Shape": {
-     "at": "src/server/World/Parts.luau:124",
+     "at": "src/client/World/WorldCore.luau:214",
+     "n": 4,
+     "w": 4
+    }
+   },
+   "queried": {
+    "at": "n/a",
+    "n": 0
+   }
+  },
+  "ParticleEmitter": {
+   "created": {
+    "at": "src/client/World/Ambience.luau:250",
+    "n": 4
+   },
+   "events": {},
+   "methods": {
+    "Emit": {
+     "at": "src/client/World/Ambience.luau:265",
+     "n": 1
+    }
+   },
+   "props": {
+    "Acceleration": {
+     "at": "src/client/World/Ambience.luau:547",
+     "n": 1,
+     "w": 1
+    },
+    "Color": {
+     "at": "src/client/World/Ambience.luau:252",
+     "n": 4,
+     "w": 4
+    },
+    "Drag": {
+     "at": "src/client/World/Ambience.luau:259",
+     "n": 1,
+     "w": 1
+    },
+    "EmissionDirection": {
+     "at": "src/client/World/Ambience.luau:546",
      "n": 2,
      "w": 2
+    },
+    "Enabled": {
+     "at": "src/client/World/Ambience.luau:251",
+     "n": 1,
+     "w": 1
+    },
+    "Lifetime": {
+     "at": "src/client/World/Ambience.luau:256",
+     "n": 4,
+     "w": 4
+    },
+    "LightEmission": {
+     "at": "src/client/World/Ambience.luau:253",
+     "n": 3,
+     "w": 3
+    },
+    "Name": {
+     "at": "src/client/World/CowModels.luau:233",
+     "n": 2,
+     "w": 2
+    },
+    "Parent": {
+     "at": "src/client/World/Ambience.luau:260",
+     "n": 4,
+     "w": 4
+    },
+    "Rate": {
+     "at": "src/client/World/Ambience.luau:544",
+     "n": 3,
+     "w": 3
+    },
+    "RotSpeed": {
+     "at": "src/client/World/Ambience.luau:548",
+     "n": 1,
+     "w": 1
+    },
+    "Rotation": {
+     "at": "src/client/World/Ambience.luau:549",
+     "n": 1,
+     "w": 1
+    },
+    "Size": {
+     "at": "src/client/World/Ambience.luau:254",
+     "n": 4,
+     "w": 4
+    },
+    "Speed": {
+     "at": "src/client/World/Ambience.luau:257",
+     "n": 4,
+     "w": 4
+    },
+    "SpreadAngle": {
+     "at": "src/client/World/Ambience.luau:258",
+     "n": 3,
+     "w": 3
+    },
+    "Transparency": {
+     "at": "src/client/World/Ambience.luau:255",
+     "n": 3,
+     "w": 3
     }
    },
    "queried": {
@@ -1066,29 +1852,50 @@
     "at": "n/a",
     "n": 0
    },
-   "events": {},
+   "events": {
+    "CharacterAdded": {
+     "at": "src/client/World/CameraDirector.luau:383",
+     "n": 2
+    }
+   },
    "methods": {
     "FindFirstChildOfClass": {
      "at": "src/client/UI/Kit/Env.luau:206",
-     "n": 1
+     "n": 2
     },
     "GetAttribute": {
      "at": "src/client/UI/Kit/Env.luau:52",
-     "n": 4
+     "n": 5
     },
     "GetAttributeChangedSignal": {
      "at": "src/client/UI/Kit/Responsive.luau:147",
+     "n": 2
+    },
+    "SetAttribute": {
+     "at": "src/client/App/Device.luau:105",
+     "n": 5
+    },
+    "WaitForChild": {
+     "at": "src/client/App/Layers.luau:43",
      "n": 1
     }
    },
    "props": {
+    "Character": {
+     "at": "src/client/World/CameraDirector.luau:172",
+     "n": 2
+    },
+    "DisplayName": {
+     "at": "src/client/World/RanchRenderer.luau:623",
+     "n": 1
+    },
     "Parent": {
      "at": "src/server/Services/MonetizationService.luau:635",
      "n": 1
     },
     "UserId": {
-     "at": "src/server/Services/SocialService.luau:205",
-     "n": 4
+     "at": "src/client/World/PlotData.luau:103",
+     "n": 6
     }
    },
    "queried": {
@@ -1104,33 +1911,33 @@
    "events": {},
    "methods": {
     "FindFirstChild": {
-     "at": "src/client/UI/Kit/Env.luau:210",
-     "n": 1
+     "at": "src/client/App/Layers.luau:48",
+     "n": 2
     }
    },
    "props": {},
    "queried": {
     "at": "src/client/UI/Kit/Env.luau:206",
-    "n": 1
+    "n": 2
    }
   },
   "PointLight": {
    "created": {
-    "at": "src/server/World/Parts.luau:176",
-    "n": 1
+    "at": "src/client/World/Ambience.luau:498",
+    "n": 2
    },
    "events": {},
    "methods": {},
    "props": {
     "Brightness": {
-     "at": "src/server/World/Parts.luau:178",
-     "n": 1,
-     "w": 1
+     "at": "src/client/World/Ambience.luau:501",
+     "n": 2,
+     "w": 2
     },
     "Color": {
-     "at": "src/server/World/Parts.luau:179",
-     "n": 1,
-     "w": 1
+     "at": "src/client/World/Ambience.luau:499",
+     "n": 2,
+     "w": 2
     },
     "Enabled": {
      "at": "src/server/World/Parts.luau:181",
@@ -1138,14 +1945,14 @@
      "w": 1
     },
     "Parent": {
-     "at": "src/server/World/Parts.luau:182",
-     "n": 1,
-     "w": 1
+     "at": "src/client/World/Ambience.luau:502",
+     "n": 2,
+     "w": 2
     },
     "Range": {
-     "at": "src/server/World/Parts.luau:177",
-     "n": 1,
-     "w": 1
+     "at": "src/client/World/Ambience.luau:500",
+     "n": 2,
+     "w": 2
     },
     "Shadows": {
      "at": "src/server/World/Parts.luau:180",
@@ -1156,6 +1963,88 @@
    "queried": {
     "at": "n/a",
     "n": 0
+   }
+  },
+  "PostEffect": {
+   "created": {
+    "at": "n/a",
+    "n": 0
+   },
+   "events": {},
+   "methods": {},
+   "props": {},
+   "queried": {
+    "at": "src/client/App/Device.luau:84",
+    "n": 1
+   }
+  },
+  "ProximityPrompt": {
+   "created": {
+    "at": "src/client/World/Interactions.luau:327",
+    "n": 1
+   },
+   "events": {
+    "Triggered": {
+     "at": "src/client/World/Interactions.luau:435",
+     "n": 4
+    }
+   },
+   "methods": {},
+   "props": {
+    "ActionText": {
+     "at": "src/client/World/Interactions.luau:457",
+     "n": 3,
+     "w": 3
+    },
+    "GamepadKeyCode": {
+     "at": "src/client/World/Interactions.luau:330",
+     "n": 1,
+     "w": 1
+    },
+    "HoldDuration": {
+     "at": "src/client/World/Interactions.luau:331",
+     "n": 1,
+     "w": 1
+    },
+    "KeyboardKeyCode": {
+     "at": "src/client/World/Interactions.luau:329",
+     "n": 1,
+     "w": 1
+    },
+    "MaxActivationDistance": {
+     "at": "src/client/World/Interactions.luau:333",
+     "n": 1,
+     "w": 1
+    },
+    "Name": {
+     "at": "src/client/World/Interactions.luau:328",
+     "n": 1,
+     "w": 1
+    },
+    "ObjectText": {
+     "at": "src/client/World/Interactions.luau:458",
+     "n": 1,
+     "w": 1
+    },
+    "Parent": {
+     "at": "src/client/World/Interactions.luau:438",
+     "n": 2,
+     "w": 2
+    },
+    "RequiresLineOfSight": {
+     "at": "src/client/World/Interactions.luau:332",
+     "n": 1,
+     "w": 1
+    },
+    "Style": {
+     "at": "src/client/World/Interactions.luau:334",
+     "n": 1,
+     "w": 1
+    }
+   },
+   "queried": {
+    "at": "src/client/World/CowModels.luau:385",
+    "n": 1
    }
   },
   "RemoteEvent": {
@@ -1186,8 +2075,8 @@
   },
   "ScreenGui": {
    "created": {
-    "at": "src/client/UI/Kit/Env.luau:216",
-    "n": 1
+    "at": "src/client/App/Layers.luau:52",
+    "n": 2
    },
    "events": {},
    "methods": {
@@ -1198,48 +2087,72 @@
    },
    "props": {
     "DisplayOrder": {
-     "at": "src/client/UI/Kit/Env.luau:219",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Layers.luau:56",
+     "n": 2,
+     "w": 2
+    },
+    "Enabled": {
+     "at": "src/client/App/Layers.luau:64",
+     "n": 2,
+     "w": 2
+    },
+    "IgnoreGuiInset": {
+     "at": "src/client/App/Layers.luau:58",
+     "n": 2,
+     "w": 2
     },
     "Name": {
-     "at": "src/client/UI/Kit/Env.luau:217",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Layers.luau:53",
+     "n": 2,
+     "w": 2
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Env.luau:226",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Layers.luau:81",
+     "n": 2,
+     "w": 2
     },
     "ResetOnSpawn": {
-     "at": "src/client/UI/Kit/Env.luau:218",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Layers.luau:54",
+     "n": 2,
+     "w": 2
+    },
+    "ScreenInsets": {
+     "at": "src/client/App/Layers.luau:59",
+     "n": 2,
+     "w": 2
     },
     "ZIndexBehavior": {
-     "at": "src/client/UI/Kit/Env.luau:220",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Layers.luau:55",
+     "n": 2,
+     "w": 2
     }
    },
    "queried": {
-    "at": "n/a",
-    "n": 0
+    "at": "src/client/App/Loading.luau:55",
+    "n": 1
    }
   },
   "ScrollingFrame": {
    "created": {
-    "at": "src/client/UI/Kit/Inputs.luau:950",
-    "n": 3
+    "at": "src/client/App/HudRail.luau:200",
+    "n": 17
    },
    "events": {},
-   "methods": {},
+   "methods": {
+    "SetAttribute": {
+     "at": "src/client/UI/Screens/Breeding.luau:224",
+     "n": 1
+    }
+   },
    "props": {
+    "AbsoluteWindowSize": {
+     "at": "src/client/UI/Screens/Research.luau:817",
+     "n": 1
+    },
     "AutomaticCanvasSize": {
-     "at": "src/client/UI/Kit/Inputs.luau:957",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/HudRail.luau:206",
+     "n": 15,
+     "w": 15
     },
     "AutomaticSize": {
      "at": "src/client/UI/Kit/Overlay.luau:118",
@@ -1247,24 +2160,29 @@
      "w": 1
     },
     "BackgroundTransparency": {
-     "at": "src/client/UI/Kit/Inputs.luau:952",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/HudRail.luau:202",
+     "n": 16,
+     "w": 16
     },
     "BorderSizePixel": {
      "at": "src/client/UI/Kit/Inputs.luau:953",
-     "n": 3,
-     "w": 3
+     "n": 16,
+     "w": 16
+    },
+    "CanvasPosition": {
+     "at": "src/client/UI/Screens/CowDetail.luau:1173",
+     "n": 6,
+     "w": 6
     },
     "CanvasSize": {
-     "at": "src/client/UI/Kit/Inputs.luau:956",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/HudRail.luau:205",
+     "n": 17,
+     "w": 17
     },
     "ElasticBehavior": {
      "at": "src/client/UI/Kit/Lists.luau:169",
-     "n": 1,
-     "w": 1
+     "n": 2,
+     "w": 2
     },
     "HorizontalScrollBarInset": {
      "at": "src/client/UI/Kit/Lists.luau:168",
@@ -1273,28 +2191,28 @@
     },
     "LayoutOrder": {
      "at": "src/client/UI/Kit/Overlay.luau:124",
-     "n": 1,
-     "w": 1
+     "n": 3,
+     "w": 3
     },
     "Name": {
-     "at": "src/client/UI/Kit/Inputs.luau:951",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/HudRail.luau:201",
+     "n": 15,
+     "w": 15
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Inputs.luau:963",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/HudRail.luau:210",
+     "n": 15,
+     "w": 15
     },
     "Position": {
-     "at": "src/client/UI/Kit/Inputs.luau:955",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/HudRail.luau:203",
+     "n": 5,
+     "w": 5
     },
     "ScrollBarImageColor3": {
      "at": "src/client/UI/Kit/Inputs.luau:959",
-     "n": 3,
-     "w": 3
+     "n": 11,
+     "w": 11
     },
     "ScrollBarImageTransparency": {
      "at": "src/client/UI/Kit/Lists.luau:166",
@@ -1302,34 +2220,39 @@
      "w": 1
     },
     "ScrollBarThickness": {
-     "at": "src/client/UI/Kit/Inputs.luau:958",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/HudRail.luau:207",
+     "n": 17,
+     "w": 17
     },
     "ScrollingDirection": {
-     "at": "src/client/UI/Kit/Inputs.luau:960",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/HudRail.luau:208",
+     "n": 17,
+     "w": 17
     },
     "Selectable": {
      "at": "src/client/UI/Kit/Lists.luau:170",
-     "n": 2,
-     "w": 2
+     "n": 9,
+     "w": 9
     },
     "Size": {
-     "at": "src/client/UI/Kit/Inputs.luau:954",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/HudRail.luau:204",
+     "n": 18,
+     "w": 18
     },
     "VerticalScrollBarInset": {
      "at": "src/client/UI/Kit/Lists.luau:167",
      "n": 1,
      "w": 1
     },
+    "Visible": {
+     "at": "src/client/UI/Screens/CowDetail.luau:712",
+     "n": 4,
+     "w": 4
+    },
     "ZIndex": {
-     "at": "src/client/UI/Kit/Inputs.luau:961",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/HudRail.luau:209",
+     "n": 3,
+     "w": 3
     }
    },
    "queried": {
@@ -1337,76 +2260,168 @@
     "n": 3
    }
   },
+  "Sound": {
+   "created": {
+    "at": "src/client/App/Sound.luau:75",
+    "n": 2
+   },
+   "events": {
+    "Ended": {
+     "at": "src/client/App/Sound.luau:92",
+     "n": 1
+    }
+   },
+   "methods": {
+    "Destroy": {
+     "at": "src/client/App/Sound.luau:90",
+     "n": 1
+    },
+    "Play": {
+     "at": "src/client/App/Sound.luau:94",
+     "n": 2
+    }
+   },
+   "props": {
+    "Looped": {
+     "at": "src/client/App/Sound.luau:129",
+     "n": 1,
+     "w": 1
+    },
+    "Name": {
+     "at": "src/client/App/Sound.luau:76",
+     "n": 2,
+     "w": 2
+    },
+    "Parent": {
+     "at": "src/client/App/Sound.luau:81",
+     "n": 2,
+     "w": 2
+    },
+    "PlaybackSpeed": {
+     "at": "src/client/App/Sound.luau:79",
+     "n": 1,
+     "w": 1
+    },
+    "SoundGroup": {
+     "at": "src/client/App/Sound.luau:80",
+     "n": 2,
+     "w": 2
+    },
+    "SoundId": {
+     "at": "src/client/App/Sound.luau:77",
+     "n": 2,
+     "w": 2
+    },
+    "Volume": {
+     "at": "src/client/App/Sound.luau:78",
+     "n": 3,
+     "w": 3
+    }
+   },
+   "queried": {
+    "at": "n/a",
+    "n": 0
+   }
+  },
+  "SoundGroup": {
+   "created": {
+    "at": "src/client/App/Sound.luau:23",
+    "n": 1
+   },
+   "events": {},
+   "methods": {},
+   "props": {
+    "Name": {
+     "at": "src/client/App/Sound.luau:24",
+     "n": 1,
+     "w": 1
+    },
+    "Parent": {
+     "at": "src/client/App/Sound.luau:26",
+     "n": 1,
+     "w": 1
+    },
+    "Volume": {
+     "at": "src/client/App/Sound.luau:25",
+     "n": 1,
+     "w": 1
+    }
+   },
+   "queried": {
+    "at": "src/client/App/Sound.luau:20",
+    "n": 1
+   }
+  },
   "SpawnLocation": {
    "created": {
-    "at": "src/server/World/Town.luau:346",
+    "at": "src/server/World/Town.luau:356",
     "n": 1
    },
    "events": {},
    "methods": {},
    "props": {
     "Anchored": {
-     "at": "src/server/World/Town.luau:348",
-     "n": 1,
-     "w": 1
-    },
-    "BottomSurface": {
-     "at": "src/server/World/Town.luau:354",
-     "n": 1,
-     "w": 1
-    },
-    "CFrame": {
-     "at": "src/server/World/Town.luau:350",
-     "n": 1,
-     "w": 1
-    },
-    "CastShadow": {
      "at": "src/server/World/Town.luau:358",
      "n": 1,
      "w": 1
     },
+    "BottomSurface": {
+     "at": "src/server/World/Town.luau:364",
+     "n": 1,
+     "w": 1
+    },
+    "CFrame": {
+     "at": "src/server/World/Town.luau:360",
+     "n": 1,
+     "w": 1
+    },
+    "CastShadow": {
+     "at": "src/server/World/Town.luau:368",
+     "n": 1,
+     "w": 1
+    },
     "Color": {
-     "at": "src/server/World/Town.luau:351",
+     "at": "src/server/World/Town.luau:361",
      "n": 1,
      "w": 1
     },
     "Duration": {
-     "at": "src/server/World/Town.luau:357",
+     "at": "src/server/World/Town.luau:367",
      "n": 1,
      "w": 1
     },
     "Enabled": {
-     "at": "src/server/World/Town.luau:356",
+     "at": "src/server/World/Town.luau:366",
      "n": 1,
      "w": 1
     },
     "Material": {
-     "at": "src/server/World/Town.luau:352",
+     "at": "src/server/World/Town.luau:362",
      "n": 1,
      "w": 1
     },
     "Name": {
-     "at": "src/server/World/Town.luau:347",
+     "at": "src/server/World/Town.luau:357",
      "n": 1,
      "w": 1
     },
     "Neutral": {
-     "at": "src/server/World/Town.luau:355",
+     "at": "src/server/World/Town.luau:365",
      "n": 1,
      "w": 1
     },
     "Parent": {
-     "at": "src/server/World/Town.luau:359",
+     "at": "src/server/World/Town.luau:369",
      "n": 1,
      "w": 1
     },
     "Size": {
-     "at": "src/server/World/Town.luau:349",
+     "at": "src/server/World/Town.luau:359",
      "n": 1,
      "w": 1
     },
     "TopSurface": {
-     "at": "src/server/World/Town.luau:353",
+     "at": "src/server/World/Town.luau:363",
      "n": 1,
      "w": 1
     }
@@ -1418,25 +2433,25 @@
   },
   "StringValue": {
    "created": {
-    "at": "src/server/Services/LeaderboardService.luau:308",
+    "at": "src/server/Services/LeaderboardService.luau:329",
     "n": 1
    },
    "events": {},
    "methods": {},
    "props": {
     "Name": {
-     "at": "src/server/Services/LeaderboardService.luau:309",
+     "at": "src/server/Services/LeaderboardService.luau:330",
      "n": 1,
      "w": 1
     },
     "Parent": {
-     "at": "src/server/Services/LeaderboardService.luau:310",
+     "at": "src/server/Services/LeaderboardService.luau:331",
      "n": 1,
      "w": 1
     }
    },
    "queried": {
-    "at": "src/server/Services/LeaderboardService.luau:284",
+    "at": "src/server/Services/LeaderboardService.luau:305",
     "n": 1
    }
   },
@@ -1466,21 +2481,21 @@
   },
   "SurfaceGui": {
    "created": {
-    "at": "src/server/World/Parts.luau:224",
-    "n": 2
+    "at": "src/client/World/BuildingKit.luau:196",
+    "n": 4
    },
    "events": {},
    "methods": {},
    "props": {
     "Face": {
-     "at": "src/server/World/Parts.luau:226",
-     "n": 2,
-     "w": 2
+     "at": "src/client/World/BuildingKit.luau:197",
+     "n": 4,
+     "w": 4
     },
     "LightInfluence": {
-     "at": "src/server/World/Parts.luau:229",
-     "n": 2,
-     "w": 2
+     "at": "src/client/World/BuildingKit.luau:200",
+     "n": 3,
+     "w": 3
     },
     "MaxDistance": {
      "at": "src/server/World/Parts.luau:230",
@@ -1493,14 +2508,14 @@
      "w": 2
     },
     "Parent": {
-     "at": "src/server/World/Parts.luau:267",
-     "n": 2,
-     "w": 2
+     "at": "src/client/World/BuildingKit.luau:209",
+     "n": 4,
+     "w": 4
     },
     "PixelsPerStud": {
-     "at": "src/server/World/Parts.luau:228",
-     "n": 2,
-     "w": 2
+     "at": "src/client/World/BuildingKit.luau:199",
+     "n": 4,
+     "w": 4
     },
     "ResetOnSpawn": {
      "at": "src/server/World/Parts.luau:231",
@@ -1508,9 +2523,9 @@
      "w": 2
     },
     "SizingMode": {
-     "at": "src/server/World/Parts.luau:227",
-     "n": 2,
-     "w": 2
+     "at": "src/client/World/BuildingKit.luau:198",
+     "n": 4,
+     "w": 4
     }
    },
    "queried": {
@@ -1518,15 +2533,28 @@
     "n": 1
    }
   },
+  "TextBox": {
+   "created": {
+    "at": "n/a",
+    "n": 0
+   },
+   "events": {},
+   "methods": {},
+   "props": {},
+   "queried": {
+    "at": "src/client/UI/Screens/Tutorial.luau:100",
+    "n": 1
+   }
+  },
   "TextButton": {
    "created": {
-    "at": "src/client/UI/Kit/Button.luau:99",
-    "n": 10
+    "at": "src/client/App/HudQuestTracker.luau:22",
+    "n": 25
    },
    "events": {
     "Activated": {
-     "at": "src/client/UI/Kit/Button.luau:415",
-     "n": 7
+     "at": "src/client/App/HudQuestTracker.luau:125",
+     "n": 23
     },
     "AncestryChanged": {
      "at": "src/client/UI/Kit/Inputs.luau:1066",
@@ -1567,8 +2595,8 @@
      "n": 1
     },
     "SetAttribute": {
-     "at": "src/client/UI/Kit/Inputs.luau:176",
-     "n": 1
+     "at": "src/client/App/HudQuestTracker.luau:35",
+     "n": 9
     }
    },
    "props": {
@@ -1581,54 +2609,59 @@
      "n": 1
     },
     "Active": {
-     "at": "src/client/UI/Kit/Button.luau:270",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/ScreenManager.luau:167",
+     "n": 5,
+     "w": 5
     },
     "AnchorPoint": {
-     "at": "src/client/UI/Kit/Inputs.luau:493",
-     "n": 1,
-     "w": 1
-    },
-    "AutoButtonColor": {
-     "at": "src/client/UI/Kit/Button.luau:102",
-     "n": 11,
-     "w": 11
-    },
-    "AutomaticSize": {
-     "at": "src/client/UI/Kit/Button.luau:111",
-     "n": 2,
-     "w": 2
-    },
-    "BackgroundColor3": {
-     "at": "src/client/UI/Kit/Button.luau:104",
-     "n": 10,
-     "w": 10
-    },
-    "BackgroundTransparency": {
-     "at": "src/client/UI/Kit/Button.luau:105",
-     "n": 12,
-     "w": 12
-    },
-    "BorderSizePixel": {
-     "at": "src/client/UI/Kit/Button.luau:103",
+     "at": "src/client/App/HudQuestTracker.luau:28",
      "n": 4,
      "w": 4
     },
+    "AutoButtonColor": {
+     "at": "src/client/App/HudQuestTracker.luau:25",
+     "n": 26,
+     "w": 26
+    },
+    "AutomaticSize": {
+     "at": "src/client/App/Toasts.luau:121",
+     "n": 3,
+     "w": 3
+    },
+    "BackgroundColor3": {
+     "at": "src/client/App/HudQuestTracker.luau:26",
+     "n": 23,
+     "w": 23
+    },
+    "BackgroundTransparency": {
+     "at": "src/client/App/HudQuestTracker.luau:27",
+     "n": 24,
+     "w": 24
+    },
+    "BorderSizePixel": {
+     "at": "src/client/App/Toasts.luau:124",
+     "n": 7,
+     "w": 7
+    },
     "ClipsDescendants": {
-     "at": "src/client/UI/Kit/Button.luau:106",
+     "at": "src/client/App/HudTicker.luau:35",
+     "n": 2,
+     "w": 2
+    },
+    "Font": {
+     "at": "src/client/App/Window.luau:120",
      "n": 1,
      "w": 1
     },
     "LayoutOrder": {
-     "at": "src/client/UI/Kit/Inputs.luau:165",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/HudTopBar.luau:38",
+     "n": 4,
+     "w": 4
     },
     "Name": {
-     "at": "src/client/UI/Kit/Button.luau:100",
-     "n": 9,
-     "w": 9
+     "at": "src/client/App/HudQuestTracker.luau:23",
+     "n": 24,
+     "w": 24
     },
     "NextSelectionLeft": {
      "at": "src/client/UI/Kit/Inputs.luau:500",
@@ -1641,34 +2674,49 @@
      "w": 1
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Button.luau:120",
-     "n": 7,
-     "w": 7
+     "at": "src/client/App/HudQuestTracker.luau:33",
+     "n": 22,
+     "w": 22
     },
     "Position": {
-     "at": "src/client/UI/Kit/Button.luau:333",
-     "n": 4,
-     "w": 3
+     "at": "src/client/App/HudQuestTracker.luau:29",
+     "n": 13,
+     "w": 12
     },
     "Selectable": {
-     "at": "src/client/UI/Kit/Inputs.luau:467",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/HudQuestTracker.luau:32",
+     "n": 16,
+     "w": 16
     },
     "Size": {
-     "at": "src/client/UI/Kit/Button.luau:108",
-     "n": 11,
-     "w": 11
+     "at": "src/client/App/HudQuestTracker.luau:30",
+     "n": 34,
+     "w": 34
     },
     "Text": {
-     "at": "src/client/UI/Kit/Button.luau:101",
-     "n": 10,
-     "w": 10
+     "at": "src/client/App/HudQuestTracker.luau:24",
+     "n": 25,
+     "w": 25
+    },
+    "TextColor3": {
+     "at": "src/client/App/Window.luau:122",
+     "n": 1,
+     "w": 1
+    },
+    "TextSize": {
+     "at": "src/client/App/Window.luau:121",
+     "n": 1,
+     "w": 1
+    },
+    "Visible": {
+     "at": "src/client/App/HudQuestTracker.luau:31",
+     "n": 17,
+     "w": 16
     },
     "ZIndex": {
-     "at": "src/client/UI/Kit/Button.luau:133",
-     "n": 6,
-     "w": 5
+     "at": "src/client/App/HudRail.luau:174",
+     "n": 12,
+     "w": 11
     }
    },
    "queried": {
@@ -1678,26 +2726,41 @@
   },
   "TextLabel": {
    "created": {
-    "at": "src/client/UI/Kit/Base.luau:249",
-    "n": 5
+    "at": "src/client/App/Fx.luau:85",
+    "n": 24
    },
    "events": {},
-   "methods": {},
+   "methods": {
+    "Destroy": {
+     "at": "src/client/App/Fx.luau:117",
+     "n": 2
+    }
+   },
    "props": {
-    "AnchorPoint": {
-     "at": "src/server/World/Parts.luau:245",
+    "Active": {
+     "at": "src/client/App/Fx.luau:95",
      "n": 2,
      "w": 2
     },
+    "AnchorPoint": {
+     "at": "src/client/App/Fx.luau:87",
+     "n": 13,
+     "w": 13
+    },
     "AutomaticSize": {
-     "at": "src/client/UI/Kit/Base.luau:268",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/Toasts.luau:156",
+     "n": 4,
+     "w": 4
+    },
+    "BackgroundColor3": {
+     "at": "src/client/App/HudTopBar.luau:186",
+     "n": 4,
+     "w": 4
     },
     "BackgroundTransparency": {
-     "at": "src/client/UI/Kit/Base.luau:250",
-     "n": 5,
-     "w": 5
+     "at": "src/client/App/Fx.luau:86",
+     "n": 26,
+     "w": 26
     },
     "BorderSizePixel": {
      "at": "src/client/UI/Kit/Base.luau:251",
@@ -1705,84 +2768,114 @@
      "w": 1
     },
     "Font": {
-     "at": "src/client/UI/Kit/Base.luau:253",
-     "n": 5,
-     "w": 5
+     "at": "src/client/App/Fx.luau:89",
+     "n": 24,
+     "w": 24
+    },
+    "LayoutOrder": {
+     "at": "src/client/App/HudTopBar.luau:192",
+     "n": 1,
+     "w": 1
     },
     "Name": {
-     "at": "src/server/World/Parts.luau:243",
-     "n": 4,
-     "w": 4
+     "at": "src/client/App/HudTopBar.luau:185",
+     "n": 17,
+     "w": 17
     },
     "Parent": {
-     "at": "src/server/World/Parts.luau:252",
-     "n": 4,
-     "w": 4
+     "at": "src/client/App/Fx.luau:110",
+     "n": 24,
+     "w": 24
     },
     "Position": {
-     "at": "src/server/World/Parts.luau:246",
-     "n": 4,
-     "w": 4
+     "at": "src/client/App/Fx.luau:109",
+     "n": 18,
+     "w": 18
     },
     "RichText": {
-     "at": "src/client/UI/Kit/Base.luau:256",
+     "at": "src/client/App/Toasts.luau:158",
+     "n": 2,
+     "w": 2
+    },
+    "Rotation": {
+     "at": "src/client/UI/Screens/Tutorial.luau:494",
      "n": 1,
      "w": 1
     },
     "Size": {
-     "at": "src/client/UI/Kit/Base.luau:265",
-     "n": 7,
-     "w": 7
+     "at": "src/client/App/Fx.luau:88",
+     "n": 29,
+     "w": 29
     },
     "Text": {
-     "at": "src/client/UI/Kit/Base.luau:252",
-     "n": 5,
-     "w": 5
+     "at": "src/client/App/Fx.luau:94",
+     "n": 27,
+     "w": 27
     },
     "TextColor3": {
-     "at": "src/client/UI/Kit/Base.luau:255",
-     "n": 5,
-     "w": 5
+     "at": "src/client/App/Fx.luau:91",
+     "n": 24,
+     "w": 24
     },
     "TextScaled": {
-     "at": "src/client/UI/Kit/Base.luau:278",
+     "at": "src/client/App/Loading.luau:88",
+     "n": 13,
+     "w": 13
+    },
+    "TextSize": {
+     "at": "src/client/App/Fx.luau:90",
+     "n": 12,
+     "w": 12
+    },
+    "TextStrokeColor3": {
+     "at": "src/client/App/Fx.luau:92",
+     "n": 3,
+     "w": 3
+    },
+    "TextStrokeTransparency": {
+     "at": "src/client/App/Fx.luau:93",
      "n": 5,
      "w": 5
     },
-    "TextSize": {
-     "at": "src/client/UI/Kit/Base.luau:254",
-     "n": 1,
-     "w": 1
-    },
-    "TextTruncate": {
-     "at": "src/client/UI/Kit/Base.luau:283",
-     "n": 1,
-     "w": 1
-    },
-    "TextWrapped": {
-     "at": "src/client/UI/Kit/Base.luau:269",
-     "n": 4,
-     "w": 4
-    },
-    "TextXAlignment": {
-     "at": "src/client/UI/Kit/Base.luau:257",
+    "TextTransparency": {
+     "at": "src/client/UI/Screens/GradeReveal.luau:230",
      "n": 2,
      "w": 2
     },
+    "TextTruncate": {
+     "at": "src/client/UI/Kit/Base.luau:283",
+     "n": 2,
+     "w": 2
+    },
+    "TextWrapped": {
+     "at": "src/client/App/Loading.luau:169",
+     "n": 7,
+     "w": 7
+    },
+    "TextXAlignment": {
+     "at": "src/client/App/Toasts.luau:159",
+     "n": 6,
+     "w": 6
+    },
     "TextYAlignment": {
-     "at": "src/client/UI/Kit/Base.luau:261",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Toasts.luau:160",
+     "n": 2,
+     "w": 2
     },
     "Visible": {
-     "at": "src/server/World/Parts.luau:264",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/HudTopBar.luau:193",
+     "n": 7,
+     "w": 7
+    },
+    "ZIndex": {
+     "at": "src/client/App/Fx.luau:96",
+     "n": 3,
+     "w": 3
     }
    },
    "queried": {
-    "at": "src/client/UI/Kit/Display.luau:197",
-    "n": 5
+    "at": "src/client/App/Toasts.luau:233",
+    "n": 6
    }
   },
   "Tween": {
@@ -1790,15 +2883,20 @@
     "at": "n/a",
     "n": 0
    },
-   "events": {},
+   "events": {
+    "Completed": {
+     "at": "src/client/App/Fx.luau:116",
+     "n": 11
+    }
+   },
    "methods": {
     "Cancel": {
-     "at": "src/client/UI/Kit/Tween.luau:230",
-     "n": 1
+     "at": "src/client/App/UiBits.luau:149",
+     "n": 2
     },
     "Play": {
-     "at": "src/client/UI/Kit/Button.luau:58",
-     "n": 2
+     "at": "src/client/App/Fx.luau:119",
+     "n": 19
     }
    },
    "props": {},
@@ -1809,21 +2907,21 @@
   },
   "UICorner": {
    "created": {
-    "at": "src/client/UI/Kit/Base.luau:145",
-    "n": 3
+    "at": "src/client/App/Loading.luau:81",
+    "n": 15
    },
    "events": {},
    "methods": {},
    "props": {
     "CornerRadius": {
-     "at": "src/client/UI/Kit/Base.luau:146",
-     "n": 5,
-     "w": 5
+     "at": "src/client/App/HudTicker.luau:126",
+     "n": 18,
+     "w": 18
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Base.luau:147",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/Loading.luau:81",
+     "n": 15,
+     "w": 15
     }
    },
    "queried": {
@@ -1834,20 +2932,20 @@
   "UIFlexItem": {
    "created": {
     "at": "src/client/UI/Kit/Display.luau:153",
-    "n": 3
+    "n": 5
    },
    "events": {},
    "methods": {},
    "props": {
     "FlexMode": {
      "at": "src/client/UI/Kit/Display.luau:154",
-     "n": 3,
-     "w": 3
+     "n": 5,
+     "w": 5
     },
     "Parent": {
      "at": "src/client/UI/Kit/Display.luau:155",
-     "n": 3,
-     "w": 3
+     "n": 5,
+     "w": 5
     }
    },
    "queried": {
@@ -1857,16 +2955,16 @@
   },
   "UIGradient": {
    "created": {
-    "at": "src/client/UI/Kit/Base.luau:219",
-    "n": 4
+    "at": "src/client/App/Loading.luau:65",
+    "n": 5
    },
    "events": {},
    "methods": {},
    "props": {
     "Color": {
-     "at": "src/client/UI/Kit/Base.luau:220",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/Loading.luau:67",
+     "n": 3,
+     "w": 3
     },
     "Enabled": {
      "at": "src/client/UI/Kit/Display.luau:546",
@@ -1884,14 +2982,14 @@
      "w": 2
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Base.luau:222",
-     "n": 4,
-     "w": 4
+     "at": "src/client/App/Loading.luau:68",
+     "n": 5,
+     "w": 5
     },
     "Rotation": {
-     "at": "src/client/UI/Kit/Base.luau:221",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/Loading.luau:66",
+     "n": 4,
+     "w": 4
     },
     "Transparency": {
      "at": "src/client/UI/Kit/Button.luau:42",
@@ -1906,26 +3004,26 @@
   },
   "UIGridLayout": {
    "created": {
-    "at": "src/client/UI/Kit/Lists.luau:298",
-    "n": 1
+    "at": "src/client/App/HudRail.luau:212",
+    "n": 3
    },
    "events": {},
    "methods": {},
    "props": {
     "CellPadding": {
-     "at": "src/client/UI/Kit/Lists.luau:300",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/HudRail.luau:214",
+     "n": 3,
+     "w": 3
     },
     "CellSize": {
-     "at": "src/client/UI/Kit/Lists.luau:315",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/HudRail.luau:213",
+     "n": 4,
+     "w": 4
     },
     "FillDirection": {
      "at": "src/client/UI/Kit/Lists.luau:302",
-     "n": 1,
-     "w": 1
+     "n": 2,
+     "w": 2
     },
     "FillDirectionMaxCells": {
      "at": "src/client/UI/Kit/Lists.luau:316",
@@ -1938,14 +3036,14 @@
      "w": 1
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Lists.luau:303",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/HudRail.luau:216",
+     "n": 3,
+     "w": 3
     },
     "SortOrder": {
-     "at": "src/client/UI/Kit/Lists.luau:299",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/HudRail.luau:215",
+     "n": 3,
+     "w": 3
     }
    },
    "queried": {
@@ -1955,85 +3053,90 @@
   },
   "UIListLayout": {
    "created": {
-    "at": "src/client/UI/Kit/Base.luau:186",
-    "n": 1
+    "at": "src/client/App/Toasts.luau:80",
+    "n": 4
    },
    "events": {},
    "methods": {
     "Destroy": {
      "at": "src/client/UI/Kit/Display.luau:307",
-     "n": 1
+     "n": 2
     }
    },
    "props": {
     "FillDirection": {
-     "at": "src/client/UI/Kit/Base.luau:187",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Toasts.luau:81",
+     "n": 4,
+     "w": 4
     },
     "HorizontalAlignment": {
-     "at": "src/client/UI/Kit/Base.luau:190",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Toasts.luau:82",
+     "n": 5,
+     "w": 5
     },
     "Padding": {
-     "at": "src/client/UI/Kit/Base.luau:189",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Toasts.luau:84",
+     "n": 4,
+     "w": 4
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Base.luau:198",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Toasts.luau:85",
+     "n": 4,
+     "w": 4
     },
     "SortOrder": {
-     "at": "src/client/UI/Kit/Base.luau:188",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Toasts.luau:83",
+     "n": 4,
+     "w": 4
     },
     "VerticalAlignment": {
-     "at": "src/client/UI/Kit/Base.luau:194",
-     "n": 13,
-     "w": 13
+     "at": "src/client/App/UiBits.luau:93",
+     "n": 3,
+     "w": 3
+    },
+    "Wraps": {
+     "at": "src/client/UI/Screens/CowDetail.luau:204",
+     "n": 1,
+     "w": 1
     }
    },
    "queried": {
     "at": "src/client/UI/Kit/Display.luau:305",
-    "n": 1
+    "n": 2
    }
   },
   "UIPadding": {
    "created": {
-    "at": "src/client/UI/Kit/Base.luau:164",
-    "n": 1
+    "at": "src/client/App/Loading.luau:93",
+    "n": 4
    },
    "events": {},
    "methods": {},
    "props": {
     "PaddingBottom": {
-     "at": "src/client/UI/Kit/Base.luau:177",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/Loading.luau:95",
+     "n": 6,
+     "w": 6
     },
     "PaddingLeft": {
-     "at": "src/client/UI/Kit/Base.luau:178",
-     "n": 4,
-     "w": 4
+     "at": "src/client/App/Loading.luau:96",
+     "n": 8,
+     "w": 8
     },
     "PaddingRight": {
-     "at": "src/client/UI/Kit/Base.luau:179",
-     "n": 4,
-     "w": 4
+     "at": "src/client/App/Loading.luau:97",
+     "n": 8,
+     "w": 8
     },
     "PaddingTop": {
-     "at": "src/client/UI/Kit/Base.luau:176",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/Loading.luau:94",
+     "n": 6,
+     "w": 6
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Base.luau:180",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/Loading.luau:98",
+     "n": 4,
+     "w": 4
     }
    },
    "queried": {
@@ -2043,45 +3146,50 @@
   },
   "UIScale": {
    "created": {
-    "at": "src/client/UI/Kit/Responsive.luau:190",
-    "n": 2
+    "at": "src/client/App/Fx.luau:136",
+    "n": 7
    },
    "events": {},
-   "methods": {},
+   "methods": {
+    "Destroy": {
+     "at": "src/client/App/Fx.luau:147",
+     "n": 3
+    }
+   },
    "props": {
     "Name": {
-     "at": "src/client/UI/Kit/Responsive.luau:191",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/Fx.luau:137",
+     "n": 6,
+     "w": 6
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Responsive.luau:192",
-     "n": 2,
-     "w": 2
+     "at": "src/client/App/Fx.luau:138",
+     "n": 7,
+     "w": 7
     },
     "Scale": {
-     "at": "src/client/UI/Kit/Env.luau:240",
-     "n": 3,
-     "w": 2
+     "at": "src/client/App/Fx.luau:141",
+     "n": 18,
+     "w": 16
     }
    },
    "queried": {
-    "at": "src/client/UI/Kit/Env.luau:238",
-    "n": 2
+    "at": "src/client/App/Fx.luau:130",
+    "n": 3
    }
   },
   "UISizeConstraint": {
    "created": {
     "at": "src/client/UI/Kit/Base.luau:211",
-    "n": 1
+    "n": 3
    },
    "events": {},
    "methods": {},
    "props": {
     "MaxSize": {
      "at": "src/client/UI/Kit/Base.luau:213",
-     "n": 3,
-     "w": 3
+     "n": 5,
+     "w": 5
     },
     "MinSize": {
      "at": "src/client/UI/Kit/Base.luau:212",
@@ -2090,8 +3198,8 @@
     },
     "Parent": {
      "at": "src/client/UI/Kit/Base.luau:214",
-     "n": 1,
-     "w": 1
+     "n": 3,
+     "w": 3
     }
    },
    "queried": {
@@ -2101,21 +3209,21 @@
   },
   "UIStroke": {
    "created": {
-    "at": "src/client/UI/Kit/Base.luau:152",
-    "n": 3
+    "at": "src/client/App/Fx.luau:256",
+    "n": 11
    },
    "events": {},
    "methods": {},
    "props": {
     "ApplyStrokeMode": {
-     "at": "src/client/UI/Kit/Base.luau:156",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/Fx.luau:260",
+     "n": 10,
+     "w": 10
     },
     "Color": {
-     "at": "src/client/UI/Kit/Base.luau:153",
-     "n": 19,
-     "w": 19
+     "at": "src/client/App/Fx.luau:257",
+     "n": 29,
+     "w": 29
     },
     "Enabled": {
      "at": "src/client/UI/Kit/Button.luau:511",
@@ -2128,53 +3236,53 @@
      "w": 1
     },
     "Name": {
-     "at": "src/client/UI/Kit/Button.luau:504",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/HudRail.luau:62",
+     "n": 2,
+     "w": 2
     },
     "Parent": {
-     "at": "src/client/UI/Kit/Base.luau:158",
-     "n": 3,
-     "w": 3
+     "at": "src/client/App/Fx.luau:261",
+     "n": 11,
+     "w": 11
     },
     "Thickness": {
-     "at": "src/client/UI/Kit/Base.luau:154",
-     "n": 5,
-     "w": 5
+     "at": "src/client/App/Fx.luau:258",
+     "n": 15,
+     "w": 15
     },
     "Transparency": {
-     "at": "src/client/UI/Kit/Base.luau:155",
-     "n": 6,
-     "w": 6
+     "at": "src/client/App/Fx.luau:259",
+     "n": 14,
+     "w": 14
     }
    },
    "queried": {
-    "at": "src/client/UI/Kit/Button.luau:221",
-    "n": 1
+    "at": "src/client/App/Toasts.luau:235",
+    "n": 2
    }
   },
   "UITextSizeConstraint": {
    "created": {
-    "at": "src/client/UI/Kit/Base.luau:203",
-    "n": 1
+    "at": "src/client/App/HudTopBar.luau:86",
+    "n": 4
    },
    "events": {},
    "methods": {},
    "props": {
     "MaxTextSize": {
-     "at": "src/client/UI/Kit/Base.luau:204",
+     "at": "src/client/App/HudTopBar.luau:86",
+     "n": 9,
+     "w": 9
+    },
+    "MinTextSize": {
+     "at": "src/client/App/HudTopBar.luau:86",
      "n": 6,
      "w": 6
     },
-    "MinTextSize": {
-     "at": "src/client/UI/Kit/Base.luau:205",
-     "n": 3,
-     "w": 3
-    },
     "Parent": {
-     "at": "src/client/UI/Kit/Base.luau:206",
-     "n": 1,
-     "w": 1
+     "at": "src/client/App/HudTopBar.luau:86",
+     "n": 4,
+     "w": 4
     }
    },
    "queried": {
@@ -2184,8 +3292,8 @@
   },
   "WedgePart": {
    "created": {
-    "at": "src/server/World/Parts.luau:115",
-    "n": 1
+    "at": "src/client/World/WorldCore.luau:208",
+    "n": 2
    },
    "events": {},
    "methods": {},
@@ -2205,42 +3313,60 @@
  "datatypes": {
   "CFrame": {
    "fields": {
+    "LookVector": {
+     "at": "src/client/World/CameraDirector.luau:300",
+     "n": 1
+    },
     "Position": {
-     "at": "src/server/World/Ranch.luau:81",
-     "n": 7
+     "at": "src/client/World/PlotData.luau:81",
+     "n": 10
     }
    },
-   "methods": {},
+   "methods": {
+    "Lerp": {
+     "at": "src/client/World/CameraDirector.luau:237",
+     "n": 2
+    }
+   },
    "statics": {
     "Angles": {
-     "at": "src/server/World/Nature.luau:81",
-     "n": 22
+     "at": "src/client/World/Ambience.luau:406",
+     "n": 50
     },
-    "lookAt": {
-     "at": "src/server/World/Parts.luau:296",
+    "identity": {
+     "at": "src/client/World/CameraDirector.luau:60",
      "n": 4
     },
+    "lookAt": {
+     "at": "src/client/World/Ambience.luau:510",
+     "n": 7
+    },
     "new": {
-     "at": "src/server/Services/SocialService.luau:268",
-     "n": 90
+     "at": "src/client/World/Ambience.luau:53",
+     "n": 155
     }
    }
   },
   "Color3": {
    "fields": {},
-   "methods": {},
+   "methods": {
+    "Lerp": {
+     "at": "src/client/World/CowModels.luau:91",
+     "n": 4
+    }
+   },
    "statics": {
     "fromHex": {
-     "at": "src/client/UI/Theme.luau:10",
-     "n": 34
+     "at": "src/client/App/Fx.luau:18",
+     "n": 70
     },
     "fromRGB": {
-     "at": "src/server/World/Atmosphere.luau:24",
-     "n": 18
+     "at": "src/client/World/CowModels.luau:95",
+     "n": 24
     },
     "new": {
-     "at": "src/client/UI/Kit/Display.luau:286",
-     "n": 4
+     "at": "src/client/App/UiBits.luau:20",
+     "n": 13
     }
    }
   },
@@ -2249,8 +3375,8 @@
    "methods": {},
    "statics": {
     "new": {
-     "at": "src/client/UI/Kit/Base.luau:220",
-     "n": 2
+     "at": "src/client/App/Loading.luau:67",
+     "n": 7
     }
    }
   },
@@ -2269,13 +3395,23 @@
     }
    }
   },
+  "NumberRange": {
+   "fields": {},
+   "methods": {},
+   "statics": {
+    "new": {
+     "at": "src/client/World/Ambience.luau:256",
+     "n": 10
+    }
+   }
+  },
   "NumberSequence": {
    "fields": {},
    "methods": {},
    "statics": {
     "new": {
      "at": "src/client/UI/Kit/Button.luau:42",
-     "n": 2
+     "n": 9
     }
    }
   },
@@ -2285,7 +3421,7 @@
    "statics": {
     "new": {
      "at": "src/client/UI/Kit/Button.luau:43",
-     "n": 8
+     "n": 14
     }
    }
   },
@@ -2293,17 +3429,71 @@
    "fields": {},
    "methods": {
     "NextInteger": {
-     "at": "src/server/Services/GameService.luau:618",
-     "n": 1
+     "at": "src/client/App/Fx.luau:293",
+     "n": 2
     },
     "NextNumber": {
-     "at": "src/server/World/Nature.luau:309",
-     "n": 16
+     "at": "src/client/App/Fx.luau:294",
+     "n": 42
     }
    },
    "statics": {
     "new": {
-     "at": "src/server/Services/GameService.luau:618",
+     "at": "src/client/App/Fx.luau:287",
+     "n": 7
+    }
+   }
+  },
+  "RaycastParams": {
+   "fields": {
+    "FilterDescendantsInstances": {
+     "at": "src/client/World/CameraDirector.luau:155",
+     "n": 2,
+     "w": 2
+    },
+    "FilterType": {
+     "at": "src/client/World/CameraDirector.luau:154",
+     "n": 2,
+     "w": 2
+    }
+   },
+   "methods": {},
+   "statics": {
+    "new": {
+     "at": "src/client/World/CameraDirector.luau:153",
+     "n": 2
+    }
+   }
+  },
+  "RaycastResult": {
+   "fields": {
+    "Instance": {
+     "at": "src/client/World/Interactions.luau:311",
+     "n": 2
+    },
+    "Position": {
+     "at": "src/client/World/CameraDirector.luau:157",
+     "n": 1
+    }
+   },
+   "methods": {},
+   "statics": {}
+  },
+  "Rect": {
+   "fields": {
+    "Height": {
+     "at": "src/client/UI/Screens/Tutorial.luau:541",
+     "n": 1
+    },
+    "Width": {
+     "at": "src/client/UI/Screens/Tutorial.luau:541",
+     "n": 1
+    }
+   },
+   "methods": {},
+   "statics": {
+    "new": {
+     "at": "src/client/App/Hints.luau:122",
      "n": 2
     }
    }
@@ -2313,86 +3503,117 @@
    "methods": {},
    "statics": {
     "new": {
-     "at": "src/client/UI/Kit/Button.luau:56",
-     "n": 3
+     "at": "src/client/App/Fx.luau:115",
+     "n": 20
     }
    }
   },
   "UDim": {
-   "fields": {},
-   "methods": {},
-   "statics": {
-    "new": {
-     "at": "src/client/UI/Kit/Base.luau:146",
-     "n": 18
-    }
-   }
-  },
-  "UDim2": {
-   "fields": {},
-   "methods": {},
-   "statics": {
-    "fromOffset": {
-     "at": "src/client/UI/Kit/Button.luau:35",
-     "n": 69
-    },
-    "fromScale": {
-     "at": "src/client/UI/Kit/Base.luau:231",
-     "n": 58
-    },
-    "new": {
-     "at": "src/client/UI/Kit/Base.luau:265",
-     "n": 105
-    }
-   }
-  },
-  "Vector2": {
    "fields": {
-    "X": {
-     "at": "src/client/UI/Kit/Charts.luau:179",
-     "n": 12
-    },
-    "Y": {
-     "at": "src/client/UI/Kit/Charts.luau:180",
-     "n": 12
-    }
-   },
-   "methods": {},
-   "statics": {
-    "new": {
-     "at": "src/client/UI/Kit/Base.luau:213",
-     "n": 46
-    },
-    "zero": {
-     "at": "src/client/UI/Kit/Base.luau:212",
-     "n": 3
-    }
-   }
-  },
-  "Vector3": {
-   "fields": {
-    "X": {
-     "at": "src/client/UI/Kit/Inputs.luau:587",
-     "n": 1
-    },
-    "Y": {
-     "at": "src/server/World/Town.luau:368",
+    "Offset": {
+     "at": "src/client/App/HudRail.luau:241",
      "n": 2
     }
    },
    "methods": {},
    "statics": {
     "new": {
-     "at": "src/server/Services/PlotService.luau:87",
-     "n": 97
+     "at": "src/client/App/HudTicker.luau:126",
+     "n": 47
+    }
+   }
+  },
+  "UDim2": {
+   "fields": {
+    "X": {
+     "at": "src/client/App/HudRail.luau:241",
+     "n": 1
+    },
+    "Y": {
+     "at": "src/client/App/HudRail.luau:241",
+     "n": 1
+    }
+   },
+   "methods": {},
+   "statics": {
+    "fromOffset": {
+     "at": "src/client/App/Fx.luau:88",
+     "n": 247
+    },
+    "fromScale": {
+     "at": "src/client/App/Fx.luau:254",
+     "n": 168
+    },
+    "new": {
+     "at": "src/client/App/Fx.luau:238",
+     "n": 414
+    }
+   }
+  },
+  "Vector2": {
+   "fields": {
+    "Magnitude": {
+     "at": "src/client/App/Device.luau:98",
+     "n": 2
+    },
+    "X": {
+     "at": "src/client/App/Fx.luau:308",
+     "n": 28
+    },
+    "Y": {
+     "at": "src/client/App/Device.luau:71",
+     "n": 24
+    }
+   },
+   "methods": {
+    "Lerp": {
+     "at": "src/client/App/Fx.luau:382",
+     "n": 1
+    }
+   },
+   "statics": {
+    "new": {
+     "at": "src/client/App/Device.luau:67",
+     "n": 137
+    },
+    "zero": {
+     "at": "src/client/App/Device.luau:25",
+     "n": 12
+    }
+   }
+  },
+  "Vector3": {
+   "fields": {
+    "Magnitude": {
+     "at": "src/client/World/Ambience.luau:562",
+     "n": 11
+    },
+    "X": {
+     "at": "src/client/App/Input.luau:261",
+     "n": 7
+    },
+    "Y": {
+     "at": "src/client/App/Input.luau:261",
+     "n": 7
+    },
+    "Z": {
+     "at": "src/client/World/CameraDirector.luau:304",
+     "n": 3
+    }
+   },
+   "methods": {},
+   "statics": {
+    "new": {
+     "at": "src/client/World/Ambience.luau:53",
+     "n": 204
     },
     "one": {
      "at": "src/server/World/Nature.luau:107",
      "n": 4
     },
     "zero": {
-     "at": "src/server/Services/PlotService.luau:90",
-     "n": 1
+     "at": "src/client/World/Ambience.luau:122",
+     "n": 5
     }
    }
   }
@@ -2401,15 +3622,10 @@
   "attributes": {
    "<dynamic>": {
     "at": "src/client/UI/Kit/Base.luau:54",
-    "n": 1
-   }
-  },
-  "classes": {
-   "<dynamic>": {
-    "at": "src/client/UI/Kit/Lists.luau:51",
     "n": 2
    }
   },
+  "classes": {},
   "services": {},
   "tags": {}
  },
@@ -2446,8 +3662,8 @@
   },
   "ApplyStrokeMode": {
    "Border": {
-    "at": "src/client/UI/Kit/Base.luau:156",
-    "n": 3
+    "at": "src/client/App/Fx.luau:260",
+    "n": 10
    },
    "Contextual": {
     "at": "src/client/UI/Kit/Base.luau:156",
@@ -2460,54 +3676,84 @@
     "n": 7
    },
    "X": {
-    "at": "src/client/UI/Kit/Base.luau:271",
-    "n": 16
+    "at": "src/client/App/HudTopBar.luau:147",
+    "n": 23
    },
    "XY": {
     "at": "src/client/UI/Kit/Base.luau:274",
     "n": 5
    },
    "Y": {
-    "at": "src/client/UI/Kit/Base.luau:268",
-    "n": 19
+    "at": "src/client/App/HudRail.luau:206",
+    "n": 40
+   }
+  },
+  "BulkMoveMode": {
+   "FireCFrameChanged": {
+    "at": "src/client/World/Ambience.luau:611",
+    "n": 2
+   }
+  },
+  "CameraType": {
+   "Custom": {
+    "at": "src/client/World/CameraDirector.luau:171",
+    "n": 1
+   },
+   "Scriptable": {
+    "at": "src/client/World/CameraDirector.luau:246",
+    "n": 3
+   }
+  },
+  "CoreGuiType": {
+   "Backpack": {
+    "at": "src/client/Main.client.luau:40",
+    "n": 1
+   },
+   "Health": {
+    "at": "src/client/Main.client.luau:41",
+    "n": 1
+   },
+   "PlayerList": {
+    "at": "src/client/Main.client.luau:42",
+    "n": 1
    }
   },
   "DataStoreRequestType": {
    "GetSortedAsync": {
-    "at": "src/server/Services/LeaderboardService.luau:196",
+    "at": "src/server/Services/LeaderboardService.luau:217",
     "n": 1
    },
    "SetIncrementSortedAsync": {
-    "at": "src/server/Services/LeaderboardService.luau:226",
+    "at": "src/server/Services/LeaderboardService.luau:247",
     "n": 1
    }
   },
   "EasingDirection": {
    "In": {
-    "at": "src/client/UI/Kit/Display.luau:628",
-    "n": 2
+    "at": "src/client/App/Fx.luau:115",
+    "n": 4
    },
    "InOut": {
-    "at": "src/client/UI/Kit/Button.luau:56",
-    "n": 2
+    "at": "src/client/App/UiBits.luau:144",
+    "n": 3
    },
    "Out": {
-    "at": "src/client/UI/Kit/Tween.luau:118",
-    "n": 2
+    "at": "src/client/App/Fx.luau:142",
+    "n": 7
    }
   },
   "EasingStyle": {
    "Back": {
-    "at": "src/client/UI/Kit/Button.luau:406",
-    "n": 10
+    "at": "src/client/App/Fx.luau:144",
+    "n": 13
    },
    "Linear": {
     "at": "src/client/UI/Kit/Button.luau:56",
     "n": 3
    },
    "Quad": {
-    "at": "src/client/UI/Kit/Button.luau:231",
-    "n": 5
+    "at": "src/client/App/Fx.luau:115",
+    "n": 9
    },
    "Quart": {
     "at": "src/client/UI/Kit/Tween.luau:292",
@@ -2518,46 +3764,46 @@
     "n": 4
    },
    "Sine": {
-    "at": "src/client/UI/Kit/Display.luau:610",
-    "n": 6
+    "at": "src/client/App/Fx.luau:263",
+    "n": 11
    }
   },
   "ElasticBehavior": {
    "WhenScrollable": {
     "at": "src/client/UI/Kit/Lists.luau:169",
-    "n": 1
+    "n": 2
    }
   },
   "FillDirection": {
    "Horizontal": {
-    "at": "src/client/UI/Kit/Base.luau:187",
-    "n": 2
+    "at": "src/client/App/UiBits.luau:87",
+    "n": 5
    },
    "Vertical": {
-    "at": "src/client/UI/Kit/Base.luau:187",
-    "n": 1
+    "at": "src/client/App/Toasts.luau:81",
+    "n": 3
    }
   },
   "Font": {
    "Gotham": {
-    "at": "src/client/UI/Theme.luau:169",
-    "n": 4
+    "at": "src/client/App/Loading.luau:167",
+    "n": 8
    },
    "GothamBlack": {
-    "at": "src/client/UI/Theme.luau:172",
-    "n": 4
+    "at": "src/client/App/Fx.luau:89",
+    "n": 12
    },
    "GothamBold": {
-    "at": "src/client/UI/Theme.luau:171",
-    "n": 9
+    "at": "src/client/App/HudTopBar.luau:188",
+    "n": 21
    },
    "GothamMedium": {
-    "at": "src/client/UI/Theme.luau:170",
-    "n": 3
+    "at": "src/client/App/Loading.luau:119",
+    "n": 7
    },
    "Merriweather": {
-    "at": "src/client/UI/Theme.luau:173",
-    "n": 3
+    "at": "src/client/App/Loading.luau:107",
+    "n": 5
    },
    "PatrickHand": {
     "at": "src/client/UI/Theme.luau:175",
@@ -2570,16 +3816,16 @@
   },
   "HorizontalAlignment": {
    "Center": {
-    "at": "src/client/UI/Kit/Base.luau:191",
-    "n": 1
+    "at": "src/client/App/Toasts.luau:82",
+    "n": 4
    },
    "Left": {
     "at": "src/client/UI/Kit/Base.luau:193",
     "n": 2
    },
    "Right": {
-    "at": "src/client/UI/Kit/Base.luau:192",
-    "n": 1
+    "at": "src/client/App/UiBits.luau:97",
+    "n": 2
    }
   },
   "InfoType": {
@@ -2593,16 +3839,40 @@
    }
   },
   "KeyCode": {
-   "Backspace": {
-    "at": "src/client/UI/Kit/Env.luau:146",
+   "A": {
+    "at": "src/client/World/CameraDirector.luau:330",
     "n": 1
+   },
+   "Backspace": {
+    "at": "src/client/App/Input.luau:34",
+    "n": 2
    },
    "ButtonA": {
     "at": "src/client/UI/Kit/Button.luau:430",
-    "n": 2
+    "n": 3
    },
    "ButtonB": {
-    "at": "src/client/UI/Kit/Env.luau:146",
+    "at": "src/client/App/Input.luau:35",
+    "n": 2
+   },
+   "ButtonL1": {
+    "at": "src/client/App/ScreenManager.luau:1008",
+    "n": 1
+   },
+   "ButtonR1": {
+    "at": "src/client/App/ScreenManager.luau:1000",
+    "n": 1
+   },
+   "ButtonX": {
+    "at": "src/client/App/Input.luau:228",
+    "n": 4
+   },
+   "ButtonY": {
+    "at": "src/client/App/ScreenManager.luau:1016",
+    "n": 2
+   },
+   "D": {
+    "at": "src/client/World/CameraDirector.luau:332",
     "n": 1
    },
    "DPadLeft": {
@@ -2613,13 +3883,25 @@
     "at": "src/client/UI/Kit/Inputs.luau:610",
     "n": 1
    },
+   "Down": {
+    "at": "src/client/World/CameraDirector.luau:334",
+    "n": 1
+   },
+   "E": {
+    "at": "src/client/World/Interactions.luau:433",
+    "n": 3
+   },
    "Escape": {
-    "at": "src/client/UI/Kit/Tooltip.luau:238",
+    "at": "src/client/App/Input.luau:36",
+    "n": 2
+   },
+   "F": {
+    "at": "src/client/World/Interactions.luau:536",
     "n": 1
    },
    "Left": {
     "at": "src/client/UI/Kit/Inputs.luau:608",
-    "n": 1
+    "n": 2
    },
    "Return": {
     "at": "src/client/UI/Kit/Button.luau:430",
@@ -2627,6 +3909,34 @@
    },
    "Right": {
     "at": "src/client/UI/Kit/Inputs.luau:610",
+    "n": 2
+   },
+   "S": {
+    "at": "src/client/World/CameraDirector.luau:331",
+    "n": 1
+   },
+   "Space": {
+    "at": "src/client/World/CameraDirector.luau:337",
+    "n": 1
+   },
+   "Tab": {
+    "at": "src/client/App/ScreenManager.luau:1021",
+    "n": 1
+   },
+   "Thumbstick1": {
+    "at": "src/client/World/CameraDirector.luau:377",
+    "n": 1
+   },
+   "Thumbstick2": {
+    "at": "src/client/World/CameraDirector.luau:377",
+    "n": 1
+   },
+   "Up": {
+    "at": "src/client/World/CameraDirector.luau:333",
+    "n": 1
+   },
+   "W": {
+    "at": "src/client/World/CameraDirector.luau:329",
     "n": 1
    }
   },
@@ -2637,37 +3947,53 @@
    }
   },
   "Material": {
-   "Cobblestone": {
-    "at": "src/server/World/Town.luau:339",
-    "n": 1
+   "Brick": {
+    "at": "src/client/World/BuildingKit.luau:317",
+    "n": 5
    },
-   "Fabric": {
-    "at": "src/server/World/Ranch.luau:285",
+   "Cobblestone": {
+    "at": "src/client/World/BuildingKit.luau:225",
     "n": 4
    },
+   "Concrete": {
+    "at": "src/client/World/BuildingKit.luau:341",
+    "n": 7
+   },
+   "Fabric": {
+    "at": "src/client/World/Ambience.luau:513",
+    "n": 20
+   },
    "Glass": {
-    "at": "src/server/World/Town.luau:677",
-    "n": 1
+    "at": "src/client/World/BuildingKit.luau:142",
+    "n": 10
    },
    "Grass": {
-    "at": "src/server/World/Nature.luau:202",
-    "n": 6
+    "at": "src/client/World/BuildingKit.luau:169",
+    "n": 9
    },
    "Ground": {
     "at": "src/server/World/Nature.luau:222",
     "n": 4
    },
+   "Ice": {
+    "at": "src/client/World/BuildingKit.luau:377",
+    "n": 1
+   },
    "LeafyGrass": {
     "at": "src/server/World/Nature.luau:160",
     "n": 2
    },
-   "Metal": {
-    "at": "src/server/World/Ranch.luau:304",
+   "Marble": {
+    "at": "src/client/World/BuildingKit.luau:504",
     "n": 3
    },
+   "Metal": {
+    "at": "src/client/World/BuildingKit.luau:155",
+    "n": 20
+   },
    "Neon": {
-    "at": "src/server/World/Atmosphere.luau:118",
-    "n": 1
+    "at": "src/client/World/Ambience.luau:407",
+    "n": 8
    },
    "Pebble": {
     "at": "src/server/World/Ranch.luau:354",
@@ -2678,12 +4004,12 @@
     "n": 1
    },
    "Slate": {
-    "at": "src/server/World/Nature.luau:177",
-    "n": 28
+    "at": "src/client/World/BuildingKit.luau:107",
+    "n": 38
    },
    "SmoothPlastic": {
-    "at": "src/server/World/Atmosphere.luau:118",
-    "n": 10
+    "at": "src/client/World/BuildingKit.luau:58",
+    "n": 14
    },
    "Snow": {
     "at": "src/server/World/Nature.luau:287",
@@ -2694,8 +4020,8 @@
     "n": 30
    },
    "WoodPlanks": {
-    "at": "src/server/World/Town.luau:415",
-    "n": 5
+    "at": "src/client/World/BuildingKit.luau:126",
+    "n": 14
    }
   },
   "ModelStreamingMode": {
@@ -2709,19 +4035,27 @@
     "at": "src/server/World/Ranch.luau:200",
     "n": 2
    },
+   "Bottom": {
+    "at": "src/client/World/Ambience.luau:546",
+    "n": 1
+   },
    "Front": {
-    "at": "src/server/World/Ranch.luau:199",
-    "n": 8
+    "at": "src/client/World/BuildingKit.luau:197",
+    "n": 10
+   },
+   "Top": {
+    "at": "src/client/World/CowModels.luau:259",
+    "n": 1
    }
   },
   "PartType": {
    "Ball": {
-    "at": "src/server/World/Parts.luau:132",
-    "n": 1
+    "at": "src/client/World/WorldCore.luau:214",
+    "n": 2
    },
    "Cylinder": {
-    "at": "src/server/World/Parts.luau:124",
-    "n": 1
+    "at": "src/client/World/WorldCore.luau:216",
+    "n": 2
    }
   },
   "PlaybackState": {
@@ -2740,6 +4074,38 @@
     "n": 3
    }
   },
+  "ProximityPromptStyle": {
+   "Default": {
+    "at": "src/client/World/Interactions.luau:334",
+    "n": 1
+   }
+  },
+  "RaycastFilterType": {
+   "Exclude": {
+    "at": "src/client/World/CameraDirector.luau:154",
+    "n": 1
+   },
+   "Include": {
+    "at": "src/client/World/Interactions.luau:298",
+    "n": 1
+   }
+  },
+  "RenderPriority": {
+   "Camera": {
+    "at": "src/client/World/CameraDirector.luau:190",
+    "n": 1
+   }
+  },
+  "ScreenInsets": {
+   "DeviceSafeInsets": {
+    "at": "src/client/App/Layers.luau:62",
+    "n": 1
+   },
+   "None": {
+    "at": "src/client/App/Layers.luau:59",
+    "n": 1
+   }
+  },
   "ScrollBarInset": {
    "ScrollBar": {
     "at": "src/client/UI/Kit/Lists.luau:167",
@@ -2749,35 +4115,39 @@
   "ScrollingDirection": {
    "X": {
     "at": "src/client/UI/Kit/Lists.luau:163",
-    "n": 1
+    "n": 3
+   },
+   "XY": {
+    "at": "src/client/UI/Screens/Prestige.luau:535",
+    "n": 2
    },
    "Y": {
-    "at": "src/client/UI/Kit/Inputs.luau:960",
-    "n": 3
+    "at": "src/client/App/HudRail.luau:208",
+    "n": 13
    }
   },
   "SortOrder": {
    "LayoutOrder": {
-    "at": "src/client/UI/Kit/Base.luau:188",
-    "n": 2
+    "at": "src/client/App/HudRail.luau:215",
+    "n": 7
    }
   },
   "SurfaceGuiSizingMode": {
    "PixelsPerStud": {
-    "at": "src/server/World/Parts.luau:227",
-    "n": 2
+    "at": "src/client/World/BuildingKit.luau:198",
+    "n": 4
    }
   },
   "SurfaceType": {
    "Smooth": {
-    "at": "src/server/World/Parts.luau:76",
-    "n": 4
+    "at": "src/client/World/WorldCore.luau:227",
+    "n": 6
    }
   },
   "TextTruncate": {
    "AtEnd": {
-    "at": "src/client/UI/Kit/Base.luau:283",
-    "n": 1
+    "at": "src/client/App/HudQuestTracker.luau:54",
+    "n": 7
    }
   },
   "TextXAlignment": {
@@ -2786,12 +4156,12 @@
     "n": 1
    },
    "Left": {
-    "at": "src/client/UI/Kit/Base.luau:260",
-    "n": 2
+    "at": "src/client/App/HudQuestTracker.luau:53",
+    "n": 12
    },
    "Right": {
-    "at": "src/client/UI/Kit/Base.luau:259",
-    "n": 1
+    "at": "src/client/App/HudQuestTracker.luau:79",
+    "n": 4
    }
   },
   "TextYAlignment": {
@@ -2800,8 +4170,8 @@
     "n": 1
    },
    "Center": {
-    "at": "src/client/UI/Kit/Base.luau:264",
-    "n": 2
+    "at": "src/client/App/Toasts.luau:160",
+    "n": 3
    },
    "Top": {
     "at": "src/client/UI/Kit/Base.luau:262",
@@ -2811,21 +4181,37 @@
   "UIFlexMode": {
    "Fill": {
     "at": "src/client/UI/Kit/Display.luau:154",
-    "n": 3
+    "n": 5
    }
   },
   "UserInputType": {
+   "Gamepad1": {
+    "at": "src/client/World/CameraDirector.luau:358",
+    "n": 1
+   },
+   "Keyboard": {
+    "at": "src/client/App/Input.luau:47",
+    "n": 3
+   },
    "MouseButton1": {
-    "at": "src/client/UI/Kit/Button.luau:384",
-    "n": 5
+    "at": "src/client/App/Input.luau:255",
+    "n": 7
+   },
+   "MouseButton2": {
+    "at": "src/client/World/CameraDirector.luau:362",
+    "n": 2
    },
    "MouseMovement": {
     "at": "src/client/UI/Kit/Inputs.luau:586",
     "n": 1
    },
+   "MouseWheel": {
+    "at": "src/client/World/CameraDirector.luau:370",
+    "n": 1
+   },
    "Touch": {
-    "at": "src/client/UI/Kit/Button.luau:384",
-    "n": 9
+    "at": "src/client/App/Input.luau:40",
+    "n": 13
    }
   },
   "VerticalAlignment": {
@@ -2834,8 +4220,8 @@
     "n": 1
    },
    "Center": {
-    "at": "src/client/UI/Kit/Base.luau:195",
-    "n": 13
+    "at": "src/client/App/UiBits.luau:93",
+    "n": 15
    },
    "Top": {
     "at": "src/client/UI/Kit/Base.luau:197",
@@ -2844,27 +4230,53 @@
   },
   "ZIndexBehavior": {
    "Sibling": {
-    "at": "src/client/UI/Kit/Env.luau:220",
-    "n": 1
+    "at": "src/client/App/Layers.luau:55",
+    "n": 2
    }
   }
  },
  "factories": {
-  "create": {
-   "classArg": 1,
-   "defs": 2
-  },
   "findOrCreate": {
    "classArg": 1,
    "defs": 1
   }
  },
- "factoryCandidates": {},
+ "factoryCandidates": {
+  "create": {
+   "at": "src/client/UI/Screens/Achievements.luau:162",
+   "n": 93
+  },
+  "new": {
+   "at": "src/client/App/Hud.luau:81",
+   "n": 37
+  }
+ },
  "fieldReceiver": {
-  "events": {},
+  "events": {
+   "Activated": {
+    "at": "src/client/App/HudRail.luau:273",
+    "n": 1
+   }
+  },
   "methods": {
+   "Destroy": {
+    "at": "src/client/World/Ambience.luau:167",
+    "n": 9
+   },
+   "FindFirstChild": {
+    "at": "src/client/App/HudRail.luau:160",
+    "n": 3
+   },
+   "FindFirstChildOfClass": {
+    "at": "src/client/UI/Screens/OfflineSummary.luau:215",
+    "n": 1
+   },
    "GetAsync": {
     "at": "src/server/Services/DataService.luau:461",
+    "n": 1
+   },
+   "GetDescendants": {
+    "at": "src/client/World/RanchRenderer.luau:251",
     "n": 1
    },
    "Lerp": {
@@ -2875,152 +4287,271 @@
     "at": "src/server/Services/DataService.luau:486",
     "n": 2
    },
+   "SetAttribute": {
+    "at": "src/client/World/RanchRenderer.luau:620",
+    "n": 8
+   },
+   "ToHex": {
+    "at": "src/client/UI/Screens/Facilities.luau:192",
+    "n": 6
+   },
    "UpdateAsync": {
     "at": "src/server/Services/DataService.luau:518",
     "n": 2
    }
   }
  },
- "generatedFrom": 33,
+ "generatedFrom": 97,
  "globals": {
   "game": {
-   "at": "src/client/UI/Kit/Button.luau:6",
-   "n": 52
+   "at": "src/client/App/App.luau:5",
+   "n": 137
   },
   "os.clock": {
-   "at": "src/server/Main.server.luau:15",
-   "n": 60
+   "at": "src/client/App/ClientState.luau:50",
+   "n": 140
   },
   "os.time": {
    "at": "src/server/Services/DataService.luau:178",
    "n": 1
   },
   "script": {
-   "at": "src/client/UI/Kit/Base.luau:5",
-   "n": 86
+   "at": "src/client/App/App.luau:11",
+   "n": 253
+  },
+  "task.cancel": {
+   "at": "src/client/App/ClientState.luau:118",
+   "n": 1
   },
   "task.defer": {
-   "at": "src/client/UI/Kit/Charts.luau:307",
-   "n": 5
+   "at": "src/client/App/Hud.luau:161",
+   "n": 16
   },
   "task.delay": {
-   "at": "src/client/UI/Kit/Button.luau:273",
-   "n": 11
+   "at": "src/client/App/ClientState.luau:127",
+   "n": 28
   },
   "task.spawn": {
-   "at": "src/client/UI/Kit/Base.luau:368",
-   "n": 24
+   "at": "src/client/App/ClientState.luau:62",
+   "n": 56
   },
   "task.wait": {
-   "at": "src/client/UI/Kit/Inputs.luau:750",
-   "n": 17
+   "at": "src/client/App/Hud.luau:314",
+   "n": 26
   },
   "typeof": {
-   "at": "src/client/UI/Kit/Base.luau:25",
-   "n": 17
+   "at": "src/client/App/Fx.luau:58",
+   "n": 37
   },
   "warn": {
-   "at": "src/client/UI/Kit/Base.luau:63",
-   "n": 63
+   "at": "src/client/App/App.luau:54",
+   "n": 111
   },
   "workspace": {
-   "at": "src/client/UI/Kit/Env.luau:95",
-   "n": 9
+   "at": "src/client/App/ClientState.luau:27",
+   "n": 34
   }
  },
  "hard": {
   "camera": {
+   "CameraSubject": {
+    "at": "src/client/World/CameraDirector.luau:175",
+    "n": 1,
+    "recv": [
+     "Camera"
+    ],
+    "sites": [
+     "src/client/World/CameraDirector.luau:175"
+    ]
+   },
+   "CameraType": {
+    "at": "src/client/World/CameraDirector.luau:171",
+    "n": 4,
+    "recv": [
+     "Camera"
+    ],
+    "sites": [
+     "src/client/World/CameraDirector.luau:171",
+     "src/client/World/CameraDirector.luau:246",
+     "src/client/World/CameraDirector.luau:247",
+     "src/client/World/CameraDirector.luau:313"
+    ]
+   },
    "CurrentCamera": {
-    "at": "src/client/UI/Kit/Responsive.luau:26",
-    "n": 3,
+    "at": "src/client/App/Device.luau:30",
+    "n": 19,
     "recv": [
      "Workspace"
     ],
     "sites": [
-     "src/client/UI/Kit/Responsive.luau:26",
-     "src/client/UI/Kit/Responsive.luau:135",
-     "src/client/UI/Kit/Responsive.luau:141"
+     "src/client/App/Device.luau:30",
+     "src/client/App/Device.luau:126",
+     "src/client/App/Device.luau:132",
+     "src/client/App/Fx.luau:67",
+     "src/client/App/Hints.luau:132",
+     "src/client/App/Input.luau:207",
+     "src/client/App/Input.luau:229",
+     "src/client/UI/Kit/Responsive.luau:26"
+    ]
+   },
+   "FieldOfView": {
+    "at": "src/client/World/CameraDirector.luau:122",
+    "n": 3,
+    "recv": [
+     "Camera"
+    ],
+    "sites": [
+     "src/client/World/CameraDirector.luau:122",
+     "src/client/World/WorldApi.luau:361",
+     "src/client/World/WorldApi.luau:396"
+    ]
+   },
+   "ScreenPointToRay": {
+    "at": "src/client/App/Input.luau:211",
+    "n": 1,
+    "recv": [
+     "Camera"
+    ],
+    "sites": [
+     "src/client/App/Input.luau:211"
+    ]
+   },
+   "ViewportPointToRay": {
+    "at": "src/client/World/Interactions.luau:564",
+    "n": 1,
+    "recv": [
+     "Camera"
+    ],
+    "sites": [
+     "src/client/World/Interactions.luau:564"
+    ]
+   },
+   "WorldToScreenPoint": {
+    "at": "src/client/App/Fx.luau:71",
+    "n": 2,
+    "recv": [
+     "Camera"
+    ],
+    "sites": [
+     "src/client/App/Fx.luau:71",
+     "src/client/App/Hints.luau:136"
     ]
    }
   },
   "input": {
    "Activated": {
-    "at": "src/client/UI/Kit/Button.luau:415",
-    "n": 7,
+    "at": "src/client/App/HudQuestTracker.luau:125",
+    "n": 24,
     "recv": [
      "TextButton"
     ],
     "sites": [
-     "src/client/UI/Kit/Button.luau:415",
-     "src/client/UI/Kit/Inputs.luau:195",
-     "src/client/UI/Kit/Inputs.luau:367",
-     "src/client/UI/Kit/Inputs.luau:924",
-     "src/client/UI/Kit/Inputs.luau:1012",
-     "src/client/UI/Kit/Inputs.luau:1042",
-     "src/client/UI/Kit/Overlay.luau:243"
+     "src/client/App/HudQuestTracker.luau:125",
+     "src/client/App/HudRail.luau:272",
+     "src/client/App/HudRail.luau:313",
+     "src/client/App/HudTicker.luau:102",
+     "src/client/App/HudTopBar.luau:294",
+     "src/client/App/HudTopBar.luau:301",
+     "src/client/App/HudTopBar.luau:315",
+     "src/client/App/HudTopBar.luau:365"
     ]
    },
-   "GetFocusedTextBox": {
-    "at": "src/client/UI/Kit/Env.luau:143",
+   "GamepadEnabled": {
+    "at": "src/client/App/Input.luau:61",
     "n": 1,
     "recv": [
      "UserInputService"
     ],
     "sites": [
+     "src/client/App/Input.luau:61"
+    ]
+   },
+   "GetFocusedTextBox": {
+    "at": "src/client/App/Input.luau:218",
+    "n": 2,
+    "recv": [
+     "UserInputService"
+    ],
+    "sites": [
+     "src/client/App/Input.luau:218",
      "src/client/UI/Kit/Env.luau:143"
     ]
    },
    "GetLastInputType": {
-    "at": "src/client/UI/Kit/Env.luau:112",
-    "n": 1,
+    "at": "src/client/App/Input.luau:54",
+    "n": 2,
     "recv": [
      "UserInputService"
     ],
     "sites": [
+     "src/client/App/Input.luau:54",
      "src/client/UI/Kit/Env.luau:112"
     ]
    },
    "InputBegan": {
-    "at": "src/client/UI/Kit/Button.luau:382",
-    "n": 9,
+    "at": "src/client/App/Input.luau:217",
+    "n": 12,
     "recv": [
-     "TextButton",
-     "UserInputService"
+     "UserInputService",
+     "TextButton"
     ],
     "sites": [
+     "src/client/App/Input.luau:217",
      "src/client/UI/Kit/Button.luau:382",
      "src/client/UI/Kit/Button.luau:428",
      "src/client/UI/Kit/Env.luau:142",
      "src/client/UI/Kit/Inputs.luau:579",
      "src/client/UI/Kit/Inputs.luau:580",
      "src/client/UI/Kit/Inputs.luau:602",
-     "src/client/UI/Kit/Inputs.luau:741",
-     "src/client/UI/Kit/Tooltip.luau:201"
+     "src/client/UI/Kit/Inputs.luau:741"
     ]
    },
    "InputChanged": {
     "at": "src/client/UI/Kit/Inputs.luau:581",
-    "n": 1,
+    "n": 2,
     "recv": [
      "UserInputService"
     ],
     "sites": [
-     "src/client/UI/Kit/Inputs.luau:581"
+     "src/client/UI/Kit/Inputs.luau:581",
+     "src/client/World/CameraDirector.luau:366"
     ]
    },
    "InputEnded": {
-    "at": "src/client/UI/Kit/Button.luau:401",
-    "n": 5,
+    "at": "src/client/App/Input.luau:268",
+    "n": 6,
     "recv": [
-     "TextButton",
-     "UserInputService"
+     "UserInputService",
+     "TextButton"
     ],
     "sites": [
+     "src/client/App/Input.luau:268",
      "src/client/UI/Kit/Button.luau:401",
      "src/client/UI/Kit/Button.luau:435",
      "src/client/UI/Kit/Inputs.luau:590",
      "src/client/UI/Kit/Inputs.luau:763",
      "src/client/UI/Kit/Tooltip.luau:206"
+    ]
+   },
+   "KeyboardEnabled": {
+    "at": "src/client/App/Input.luau:58",
+    "n": 2,
+    "recv": [
+     "UserInputService"
+    ],
+    "sites": [
+     "src/client/App/Input.luau:58",
+     "src/client/App/Input.luau:61"
+    ]
+   },
+   "LastInputTypeChanged": {
+    "at": "src/client/App/Input.luau:96",
+    "n": 1,
+    "recv": [
+     "UserInputService"
+    ],
+    "sites": [
+     "src/client/App/Input.luau:96"
     ]
    },
    "MouseEnabled": {
@@ -3065,28 +4596,32 @@
     ]
    },
    "Selectable": {
-    "at": "src/client/UI/Kit/Base.luau:291",
-    "n": 6,
+    "at": "src/client/App/HudQuestTracker.luau:32",
+    "n": 27,
     "recv": [
      "TextButton",
      "ScrollingFrame"
     ],
     "sites": [
-     "src/client/UI/Kit/Base.luau:291",
-     "src/client/UI/Kit/Inputs.luau:467",
-     "src/client/UI/Kit/Inputs.luau:923",
-     "src/client/UI/Kit/Lists.luau:170",
-     "src/client/UI/Kit/Overlay.luau:48",
-     "src/client/UI/Kit/Overlay.luau:126"
+     "src/client/App/HudQuestTracker.luau:32",
+     "src/client/App/HudRail.luau:56",
+     "src/client/App/HudRail.luau:175",
+     "src/client/App/HudTicker.luau:36",
+     "src/client/App/HudTopBar.luau:39",
+     "src/client/App/HudTopBar.luau:346",
+     "src/client/App/ScreenManager.luau:168",
+     "src/client/App/ScreenManager.luau:368"
     ]
    },
    "SelectedObject": {
-    "at": "src/client/UI/Kit/Button.luau:429",
-    "n": 3,
+    "at": "src/client/App/Input.luau:163",
+    "n": 5,
     "recv": [
      "GuiService"
     ],
     "sites": [
+     "src/client/App/Input.luau:163",
+     "src/client/App/Input.luau:228",
      "src/client/UI/Kit/Button.luau:429",
      "src/client/UI/Kit/Env.luau:129",
      "src/client/UI/Kit/Inputs.luau:603"
@@ -3114,151 +4649,211 @@
      "src/client/UI/Kit/Tooltip.luau:200"
     ]
    },
-   "TouchEnabled": {
-    "at": "src/client/UI/Kit/Env.luau:118",
+   "SetCoreGuiEnabled": {
+    "at": "src/client/Main.client.luau:32",
     "n": 1,
+    "recv": [
+     "StarterGui"
+    ],
+    "sites": [
+     "src/client/Main.client.luau:32"
+    ]
+   },
+   "TouchEnabled": {
+    "at": "src/client/App/Input.luau:58",
+    "n": 2,
     "recv": [
      "UserInputService"
     ],
     "sites": [
+     "src/client/App/Input.luau:58",
      "src/client/UI/Kit/Env.luau:118"
     ]
    }
   },
   "layout": {
    "AbsolutePosition": {
-    "at": "src/client/UI/Kit/Env.luau:253",
-    "n": 10,
+    "at": "src/client/App/Fx.luau:63",
+    "n": 17,
     "recv": [
      "Frame",
      "TextButton"
     ],
     "sites": [
+     "src/client/App/Fx.luau:63",
+     "src/client/App/Hints.luau:114",
+     "src/client/App/Hints.luau:116",
+     "src/client/App/Layers.luau:122",
      "src/client/UI/Kit/Env.luau:253",
      "src/client/UI/Kit/Inputs.luau:96",
      "src/client/UI/Kit/Inputs.luau:219",
-     "src/client/UI/Kit/Inputs.luau:545",
-     "src/client/UI/Kit/Inputs.luau:909",
-     "src/client/UI/Kit/Tooltip.luau:24",
-     "src/client/UI/Kit/Tooltip.luau:107"
+     "src/client/UI/Kit/Inputs.luau:545"
     ]
    },
    "AbsoluteSize": {
-    "at": "src/client/UI/Kit/Charts.luau:179",
-    "n": 18,
+    "at": "src/client/App/Device.luau:31",
+    "n": 39,
     "recv": [
      "Frame",
      "TextButton"
     ],
     "sites": [
-     "src/client/UI/Kit/Charts.luau:179",
-     "src/client/UI/Kit/Charts.luau:180",
-     "src/client/UI/Kit/Charts.luau:314",
-     "src/client/UI/Kit/Charts.luau:502",
-     "src/client/UI/Kit/Charts.luau:503",
-     "src/client/UI/Kit/Charts.luau:613",
-     "src/client/UI/Kit/Inputs.luau:97",
-     "src/client/UI/Kit/Inputs.luau:216"
+     "src/client/App/Device.luau:31",
+     "src/client/App/Device.luau:34",
+     "src/client/App/Device.luau:65",
+     "src/client/App/Device.luau:93",
+     "src/client/App/Device.luau:118",
+     "src/client/App/Fx.luau:63",
+     "src/client/App/Fx.luau:81",
+     "src/client/App/Hints.luau:108"
     ]
    },
-   "AutomaticCanvasSize": {
-    "at": "src/client/UI/Kit/Inputs.luau:957",
-    "n": 3,
+   "AbsoluteWindowSize": {
+    "at": "src/client/UI/Screens/Research.luau:817",
+    "n": 1,
     "recv": [
      "ScrollingFrame"
     ],
     "sites": [
+     "src/client/UI/Screens/Research.luau:817"
+    ]
+   },
+   "AutomaticCanvasSize": {
+    "at": "src/client/App/HudRail.luau:206",
+    "n": 15,
+    "recv": [
+     "ScrollingFrame"
+    ],
+    "sites": [
+     "src/client/App/HudRail.luau:206",
      "src/client/UI/Kit/Inputs.luau:957",
      "src/client/UI/Kit/Lists.luau:162",
-     "src/client/UI/Kit/Overlay.luau:120"
+     "src/client/UI/Kit/Overlay.luau:120",
+     "src/client/UI/Screens/Breeding.luau:179",
+     "src/client/UI/Screens/Breeding.luau:220",
+     "src/client/UI/Screens/CalfShop.luau:63",
+     "src/client/UI/Screens/Contracts.luau:140"
     ]
    },
    "AutomaticSize": {
-    "at": "src/client/UI/Kit/Base.luau:268",
-    "n": 36,
+    "at": "src/client/App/HudTopBar.luau:147",
+    "n": 52,
     "recv": [
-     "TextLabel",
      "Frame",
      "TextButton",
+     "TextLabel",
      "ScrollingFrame",
      "CanvasGroup"
     ],
     "sites": [
+     "src/client/App/HudTopBar.luau:147",
+     "src/client/App/Toasts.luau:78",
+     "src/client/App/Toasts.luau:121",
+     "src/client/App/Toasts.luau:156",
      "src/client/UI/Kit/Base.luau:268",
      "src/client/UI/Kit/Base.luau:271",
      "src/client/UI/Kit/Base.luau:274",
-     "src/client/UI/Kit/Button.luau:86",
-     "src/client/UI/Kit/Button.luau:111",
-     "src/client/UI/Kit/Button.luau:147",
-     "src/client/UI/Kit/Charts.luau:145",
-     "src/client/UI/Kit/Charts.luau:398"
+     "src/client/UI/Kit/Button.luau:86"
     ]
    },
    "CanvasPosition": {
     "at": "src/client/UI/Kit/Lists.luau:193",
-    "n": 1,
+    "n": 7,
+    "recv": [
+     "ScrollingFrame"
+    ],
     "sites": [
-     "src/client/UI/Kit/Lists.luau:193"
+     "src/client/UI/Kit/Lists.luau:193",
+     "src/client/UI/Screens/CowDetail.luau:1173",
+     "src/client/UI/Screens/CowDetail.luau:1174",
+     "src/client/UI/Screens/GradeReveal.luau:925",
+     "src/client/UI/Screens/OfflineSummary.luau:348",
+     "src/client/UI/Screens/Research.luau:822",
+     "src/client/UI/Screens/Retail.luau:353"
     ]
    },
    "FillDirection": {
-    "at": "src/client/UI/Kit/Base.luau:187",
-    "n": 2,
+    "at": "src/client/App/Toasts.luau:81",
+    "n": 6,
     "recv": [
      "UIListLayout",
      "UIGridLayout"
     ],
     "sites": [
+     "src/client/App/Toasts.luau:81",
+     "src/client/App/UiBits.luau:87",
      "src/client/UI/Kit/Base.luau:187",
-     "src/client/UI/Kit/Lists.luau:302"
+     "src/client/UI/Kit/Lists.luau:302",
+     "src/client/UI/Screens/CowDetail.luau:203",
+     "src/client/UI/Screens/GradeReveal.luau:397"
     ]
    },
    "GetGuiInset": {
-    "at": "src/client/UI/Kit/Responsive.luau:36",
-    "n": 1,
+    "at": "src/client/App/Input.luau:231",
+    "n": 2,
     "recv": [
      "GuiService"
     ],
     "sites": [
+     "src/client/App/Input.luau:231",
      "src/client/UI/Kit/Responsive.luau:36"
     ]
    },
+   "ScreenInsets": {
+    "at": "src/client/App/Layers.luau:59",
+    "n": 2,
+    "recv": [
+     "ScreenGui"
+    ],
+    "sites": [
+     "src/client/App/Layers.luau:59",
+     "src/client/App/Layers.luau:62"
+    ]
+   },
    "TextScaled": {
-    "at": "src/client/UI/Kit/Base.luau:278",
-    "n": 5,
+    "at": "src/client/App/Loading.luau:88",
+    "n": 13,
     "recv": [
      "TextLabel"
     ],
     "sites": [
+     "src/client/App/Loading.luau:88",
      "src/client/UI/Kit/Base.luau:278",
-     "src/server/World/Parts.luau:249",
-     "src/server/World/Parts.luau:261",
-     "src/server/World/Town.luau:298",
-     "src/server/World/Town.luau:318"
+     "src/client/World/Ambience.luau:134",
+     "src/client/World/Ambience.luau:385",
+     "src/client/World/Ambience.luau:397",
+     "src/client/World/Ambience.luau:528",
+     "src/client/World/BuildingKit.luau:205",
+     "src/client/World/BuildingKit.luau:680"
     ]
    },
    "ViewportSize": {
-    "at": "src/client/UI/Kit/Responsive.luau:28",
-    "n": 2,
+    "at": "src/client/App/Device.luau:31",
+    "n": 6,
     "recv": [
      "Camera"
     ],
     "sites": [
+     "src/client/App/Device.luau:31",
+     "src/client/App/Device.luau:128",
+     "src/client/App/Input.luau:232",
      "src/client/UI/Kit/Responsive.luau:28",
-     "src/client/UI/Kit/Responsive.luau:137"
+     "src/client/UI/Kit/Responsive.luau:137",
+     "src/client/World/CameraDirector.luau:123"
     ]
    }
   },
   "physics": {
    "Anchored": {
-    "at": "src/server/World/Parts.luau:71",
-    "n": 2,
+    "at": "src/client/World/WorldCore.luau:221",
+    "n": 3,
     "recv": [
      "SpawnLocation"
     ],
     "sites": [
+     "src/client/World/WorldCore.luau:221",
      "src/server/World/Parts.luau:71",
-     "src/server/World/Town.luau:348"
+     "src/server/World/Town.luau:358"
     ]
    },
    "AssemblyLinearVelocity": {
@@ -3269,9 +4864,12 @@
     ]
    },
    "CanCollide": {
-    "at": "src/server/World/Parts.luau:80",
-    "n": 4,
+    "at": "src/client/World/RanchRenderer.luau:233",
+    "n": 7,
     "sites": [
+     "src/client/World/RanchRenderer.luau:233",
+     "src/client/World/RanchRenderer.luau:253",
+     "src/client/World/WorldCore.luau:222",
      "src/server/World/Parts.luau:80",
      "src/server/World/Parts.luau:84",
      "src/server/World/Parts.luau:88",
@@ -3279,10 +4877,27 @@
     ]
    },
    "CanTouch": {
-    "at": "src/server/World/Parts.luau:78",
+    "at": "src/client/World/WorldCore.luau:224",
+    "n": 2,
+    "sites": [
+     "src/client/World/WorldCore.luau:224",
+     "src/server/World/Parts.luau:78"
+    ]
+   },
+   "GetBoundingBox": {
+    "at": "src/client/World/WorldApi.luau:358",
     "n": 1,
     "sites": [
-     "src/server/World/Parts.luau:78"
+     "src/client/World/WorldApi.luau:358"
+    ]
+   },
+   "GetPivot": {
+    "at": "src/client/App/Hints.luau:128",
+    "n": 3,
+    "sites": [
+     "src/client/App/Hints.luau:128",
+     "src/client/World/RanchRenderer.luau:165",
+     "src/client/World/RanchRenderer.luau:562"
     ]
    },
    "PivotTo": {
@@ -3291,6 +4906,17 @@
     "sites": [
      "src/server/Services/PlotService.luau:87",
      "src/server/Services/SocialService.luau:276"
+    ]
+   },
+   "Raycast": {
+    "at": "src/client/World/CameraDirector.luau:156",
+    "n": 2,
+    "recv": [
+     "Workspace"
+    ],
+    "sites": [
+     "src/client/World/CameraDirector.luau:156",
+     "src/client/World/Interactions.luau:300"
     ]
    }
   },
@@ -3303,39 +4929,55 @@
     ],
     "sites": [
      "src/server/Services/DataService.luau:371",
-     "src/server/Services/GameService.luau:1054"
+     "src/server/Services/GameService.luau:1159"
     ]
    },
    "CharacterAdded": {
-    "at": "src/server/Services/PlotService.luau:293",
-    "n": 1,
-    "sites": [
-     "src/server/Services/PlotService.luau:293"
-    ]
-   },
-   "FireAllClients": {
-    "at": "src/server/Services/GameService.luau:982",
-    "n": 1,
-    "sites": [
-     "src/server/Services/GameService.luau:982"
-    ]
-   },
-   "FireClient": {
-    "at": "src/server/Services/GameService.luau:185",
-    "n": 2,
-    "sites": [
-     "src/server/Services/GameService.luau:185",
-     "src/server/Services/GameService.luau:214"
-    ]
-   },
-   "GetAttributeChangedSignal": {
-    "at": "src/client/UI/Kit/Responsive.luau:147",
-    "n": 1,
+    "at": "src/client/World/CameraDirector.luau:383",
+    "n": 3,
     "recv": [
      "Player"
     ],
     "sites": [
-     "src/client/UI/Kit/Responsive.luau:147"
+     "src/client/World/CameraDirector.luau:383",
+     "src/client/World/Interactions.luau:588",
+     "src/server/Services/PlotService.luau:293"
+    ]
+   },
+   "FireAllClients": {
+    "at": "src/server/Services/GameService.luau:1072",
+    "n": 1,
+    "sites": [
+     "src/server/Services/GameService.luau:1072"
+    ]
+   },
+   "FireClient": {
+    "at": "src/server/Services/GameService.luau:200",
+    "n": 2,
+    "sites": [
+     "src/server/Services/GameService.luau:200",
+     "src/server/Services/GameService.luau:229"
+    ]
+   },
+   "FireServer": {
+    "at": "src/client/Main.client.luau:64",
+    "n": 1,
+    "sites": [
+     "src/client/Main.client.luau:64"
+    ]
+   },
+   "GetAttributeChangedSignal": {
+    "at": "src/client/UI/Kit/Responsive.luau:147",
+    "n": 5,
+    "recv": [
+     "Player"
+    ],
+    "sites": [
+     "src/client/UI/Kit/Responsive.luau:147",
+     "src/client/UI/Screens/Quests.luau:974",
+     "src/client/UI/Screens/Tutorial.luau:558",
+     "src/client/World/PlotData.luau:162",
+     "src/client/World/PlotData.luau:226"
     ]
    },
    "Kick": {
@@ -3343,34 +4985,48 @@
     "n": 2,
     "sites": [
      "src/server/Main.server.luau:66",
-     "src/server/Services/GameService.luau:507"
+     "src/server/Services/GameService.luau:562"
     ]
    },
    "LocalPlayer": {
-    "at": "src/client/UI/Kit/Env.luau:32",
-    "n": 3,
+    "at": "src/client/App/App.luau:75",
+    "n": 18,
     "recv": [
      "Players"
     ],
     "sites": [
+     "src/client/App/App.luau:75",
+     "src/client/App/Device.luau:27",
+     "src/client/App/Fx.luau:44",
+     "src/client/App/Input.luau:77",
+     "src/client/App/Layers.luau:42",
      "src/client/UI/Kit/Env.luau:32",
      "src/client/UI/Kit/Responsive.luau:53",
      "src/client/UI/Kit/Responsive.luau:145"
     ]
    },
+   "OnClientEvent": {
+    "at": "src/client/Main.client.luau:71",
+    "n": 3,
+    "sites": [
+     "src/client/Main.client.luau:71",
+     "src/client/Main.client.luau:80",
+     "src/client/Main.client.luau:83"
+    ]
+   },
    "OnServerEvent": {
-    "at": "src/server/Services/GameService.luau:1025",
+    "at": "src/server/Services/GameService.luau:1130",
     "n": 2,
     "sites": [
-     "src/server/Services/GameService.luau:1025",
-     "src/server/Services/GameService.luau:1030"
+     "src/server/Services/GameService.luau:1130",
+     "src/server/Services/GameService.luau:1135"
     ]
    },
    "OnServerInvoke": {
-    "at": "src/server/Services/GameService.luau:1022",
+    "at": "src/server/Services/GameService.luau:1127",
     "n": 1,
     "sites": [
-     "src/server/Services/GameService.luau:1022"
+     "src/server/Services/GameService.luau:1127"
     ]
    },
    "PlayerAdded": {
@@ -3381,7 +5037,7 @@
     ],
     "sites": [
      "src/server/Main.server.luau:69",
-     "src/server/Services/GameService.luau:1048",
+     "src/server/Services/GameService.luau:1153",
      "src/server/Services/MonetizationService.luau:624"
     ]
    },
@@ -3393,7 +5049,7 @@
     ],
     "sites": [
      "src/server/Services/AnalyticsService.luau:297",
-     "src/server/Services/GameService.luau:1051",
+     "src/server/Services/GameService.luau:1156",
      "src/server/Services/MonetizationService.luau:628",
      "src/server/Services/PlotService.luau:239",
      "src/server/Services/SocialService.luau:426"
@@ -3401,6 +5057,16 @@
    }
   },
   "time": {
+   "BindToRenderStep": {
+    "at": "src/client/World/CameraDirector.luau:190",
+    "n": 1,
+    "recv": [
+     "RunService"
+    ],
+    "sites": [
+     "src/client/World/CameraDirector.luau:190"
+    ]
+   },
    "DateTime.now": {
     "at": "src/server/Services/DataService.luau:176",
     "n": 1,
@@ -3409,57 +5075,109 @@
     ]
    },
    "GetServerTimeNow": {
-    "at": "src/client/UI/Kit/Env.luau:95",
-    "n": 4,
+    "at": "src/client/App/ClientState.luau:27",
+    "n": 6,
     "recv": [
      "Workspace"
     ],
     "sites": [
+     "src/client/App/ClientState.luau:27",
      "src/client/UI/Kit/Env.luau:95",
-     "src/server/Services/GameService.luau:169",
+     "src/client/World/WorldCore.luau:76",
+     "src/server/Services/GameService.luau:184",
      "src/server/World/Atmosphere.luau:179",
      "src/server/World/Atmosphere.luau:191"
     ]
    },
    "Heartbeat": {
-    "at": "src/client/UI/Kit/Tween.luau:92",
-    "n": 3,
+    "at": "src/client/App/Device.luau:147",
+    "n": 14,
     "recv": [
      "RunService"
     ],
     "sites": [
+     "src/client/App/Device.luau:147",
+     "src/client/App/Fx.luau:193",
+     "src/client/App/HudTicker.luau:96",
+     "src/client/App/HudTopBar.luau:270",
+     "src/client/App/ScreenManager.luau:932",
+     "src/client/App/Toasts.luau:337",
      "src/client/UI/Kit/Tween.luau:92",
-     "src/server/Services/GameService.luau:1047",
-     "src/server/Services/MonetizationService.luau:641"
+     "src/client/World/Ambience.luau:843"
+    ]
+   },
+   "Lifetime": {
+    "at": "src/client/World/Ambience.luau:256",
+    "n": 4,
+    "recv": [
+     "ParticleEmitter"
+    ],
+    "sites": [
+     "src/client/World/Ambience.luau:256",
+     "src/client/World/Ambience.luau:543",
+     "src/client/World/CowModels.luau:238",
+     "src/client/World/CowModels.luau:256"
     ]
    },
    "Random.new": {
-    "at": "src/server/Services/GameService.luau:618",
-    "n": 2,
+    "at": "src/client/App/Fx.luau:287",
+    "n": 7,
     "sites": [
-     "src/server/Services/GameService.luau:618",
+     "src/client/App/Fx.luau:287",
+     "src/client/App/Fx.luau:360",
+     "src/client/World/Ambience.luau:220",
+     "src/client/World/Ambience.luau:313",
+     "src/client/World/CowAnimator.luau:448",
+     "src/server/Services/GameService.luau:708",
      "src/server/World/Nature.luau:297"
     ]
    },
-   "math.random": {
-    "at": "src/server/Services/DataService.luau:186",
-    "n": 1,
+   "RenderStepped": {
+    "at": "src/client/App/Fx.luau:167",
+    "n": 5,
+    "recv": [
+     "RunService"
+    ],
     "sites": [
+     "src/client/App/Fx.luau:167",
+     "src/client/App/Fx.luau:314",
+     "src/client/App/Fx.luau:375",
+     "src/client/App/Loading.luau:181",
+     "src/client/World/WorldApi.luau:370"
+    ]
+   },
+   "UnbindFromRenderStep": {
+    "at": "src/client/World/CameraDirector.luau:163",
+    "n": 1,
+    "recv": [
+     "RunService"
+    ],
+    "sites": [
+     "src/client/World/CameraDirector.luau:163"
+    ]
+   },
+   "math.random": {
+    "at": "src/client/App/Loading.luau:176",
+    "n": 4,
+    "sites": [
+     "src/client/App/Loading.luau:176",
+     "src/client/World/Ambience.luau:713",
+     "src/client/World/Ambience.luau:729",
      "src/server/Services/DataService.luau:186"
     ]
    },
    "os.clock": {
-    "at": "src/server/Main.server.luau:15",
-    "n": 60,
+    "at": "src/client/App/ClientState.luau:50",
+    "n": 140,
     "sites": [
-     "src/server/Main.server.luau:15",
-     "src/server/Main.server.luau:18",
-     "src/server/Services/AnalyticsService.luau:215",
-     "src/server/Services/AnalyticsService.luau:242",
-     "src/server/Services/GameService.luau:200",
-     "src/server/Services/GameService.luau:311",
-     "src/server/Services/GameService.luau:341",
-     "src/server/Services/GameService.luau:348"
+     "src/client/App/ClientState.luau:50",
+     "src/client/App/ClientState.luau:160",
+     "src/client/App/Fx.luau:217",
+     "src/client/App/Hud.luau:303",
+     "src/client/App/Hud.luau:317",
+     "src/client/App/HudTicker.luau:74",
+     "src/client/App/HudTicker.luau:97",
+     "src/client/App/HudTicker.luau:119"
     ]
    },
    "os.time": {
@@ -3470,65 +5188,78 @@
     ]
    },
    "task.defer": {
-    "at": "src/client/UI/Kit/Charts.luau:307",
-    "n": 5,
+    "at": "src/client/App/Hud.luau:161",
+    "n": 16,
     "sites": [
+     "src/client/App/Hud.luau:161",
+     "src/client/App/ScreenManager.luau:288",
+     "src/client/App/ScreenManager.luau:485",
+     "src/client/App/ScreenManager.luau:879",
+     "src/client/Main.client.luau:76",
      "src/client/UI/Kit/Charts.luau:307",
      "src/client/UI/Kit/Charts.luau:644",
-     "src/client/UI/Kit/Inputs.luau:213",
-     "src/client/UI/Kit/Lists.luau:368",
-     "src/server/Services/AnalyticsService.luau:298"
+     "src/client/UI/Kit/Inputs.luau:213"
     ]
    },
    "task.delay": {
-    "at": "src/client/UI/Kit/Button.luau:273",
-    "n": 11,
+    "at": "src/client/App/ClientState.luau:127",
+    "n": 28,
     "sites": [
+     "src/client/App/ClientState.luau:127",
+     "src/client/App/HudTopBar.luau:242",
+     "src/client/App/Net.luau:104",
+     "src/client/App/ScreenManager.luau:459",
+     "src/client/App/Settings.luau:167",
+     "src/client/App/Sound.luau:93",
      "src/client/UI/Kit/Button.luau:273",
-     "src/client/UI/Kit/Display.luau:450",
-     "src/client/UI/Kit/Display.luau:636",
-     "src/client/UI/Kit/Inputs.luau:620",
-     "src/client/UI/Kit/Overlay.luau:176",
-     "src/client/UI/Kit/Tooltip.luau:138",
-     "src/client/UI/Kit/Tooltip.luau:184",
-     "src/client/UI/Kit/Tooltip.luau:212"
+     "src/client/UI/Kit/Display.luau:450"
     ]
    },
    "task.spawn": {
-    "at": "src/client/UI/Kit/Base.luau:368",
-    "n": 24,
+    "at": "src/client/App/ClientState.luau:62",
+    "n": 56,
     "sites": [
-     "src/client/UI/Kit/Base.luau:368",
-     "src/client/UI/Kit/Button.luau:278",
-     "src/client/UI/Kit/Env.luau:80",
-     "src/client/UI/Kit/Inputs.luau:749",
-     "src/server/Services/AnalyticsService.luau:303",
-     "src/server/Services/DataService.luau:341",
-     "src/server/Services/GameService.luau:384",
-     "src/server/Services/GameService.luau:426"
+     "src/client/App/ClientState.luau:62",
+     "src/client/App/ClientState.luau:120",
+     "src/client/App/ClientState.luau:149",
+     "src/client/App/Hud.luau:312",
+     "src/client/App/HudRail.luau:397",
+     "src/client/App/Input.luau:213",
+     "src/client/App/Input.luau:248",
+     "src/client/App/Net.luau:96"
     ]
    },
    "task.wait": {
-    "at": "src/client/UI/Kit/Inputs.luau:750",
-    "n": 17,
+    "at": "src/client/App/Hud.luau:314",
+    "n": 26,
     "sites": [
+     "src/client/App/Hud.luau:314",
+     "src/client/App/ScreenManager.luau:1091",
+     "src/client/Main.client.luau:37",
+     "src/client/Main.client.luau:90",
+     "src/client/Main.client.luau:202",
      "src/client/UI/Kit/Inputs.luau:750",
      "src/client/UI/Kit/Inputs.luau:758",
-     "src/server/Services/AnalyticsService.luau:305",
-     "src/server/Services/DataService.luau:182",
-     "src/server/Services/GameService.luau:358",
-     "src/server/Services/GameService.luau:547",
-     "src/server/Services/GameService.luau:584",
-     "src/server/Services/GameService.luau:1004"
+     "src/client/UI/Screens/GradeReveal.luau:538"
     ]
    }
   },
   "yield": {
    "Completed": {
-    "at": "src/client/UI/Kit/Tween.luau:171",
-    "n": 1,
+    "at": "src/client/App/Fx.luau:116",
+    "n": 12,
+    "recv": [
+     "Tween"
+    ],
     "sites": [
-     "src/client/UI/Kit/Tween.luau:171"
+     "src/client/App/Fx.luau:116",
+     "src/client/App/Fx.luau:143",
+     "src/client/App/Fx.luau:145",
+     "src/client/App/Fx.luau:243",
+     "src/client/App/Fx.luau:264",
+     "src/client/App/HudTicker.luau:66",
+     "src/client/App/Loading.luau:209",
+     "src/client/App/Sound.luau:99"
     ]
    },
    "GetAsync": {
@@ -3561,13 +5292,20 @@
     ]
    },
    "GetUserInfosByUserIdsAsync": {
-    "at": "src/server/Services/LeaderboardService.luau:177",
+    "at": "src/server/Services/LeaderboardService.luau:198",
     "n": 1,
     "recv": [
      "UserService"
     ],
     "sites": [
-     "src/server/Services/LeaderboardService.luau:177"
+     "src/server/Services/LeaderboardService.luau:198"
+    ]
+   },
+   "InvokeServer": {
+    "at": "src/client/App/Net.luau:101",
+    "n": 1,
+    "sites": [
+     "src/client/App/Net.luau:101"
     ]
    },
    "ProcessReceipt": {
@@ -3628,162 +5366,210 @@
     ]
    },
    "Wait": {
-    "at": "src/client/UI/Kit/Overlay.luau:377",
-    "n": 1,
+    "at": "src/client/Main.client.luau:22",
+    "n": 2,
     "recv": [
+     "DataModel",
      "BindableEvent"
     ],
     "sites": [
+     "src/client/Main.client.luau:22",
      "src/client/UI/Kit/Overlay.luau:377"
     ]
    },
    "WaitForChild": {
-    "at": "src/server/Main.server.luau:11",
-    "n": 34,
+    "at": "src/client/App/App.luau:8",
+    "n": 198,
     "recv": [
-     "ReplicatedStorage"
+     "ReplicatedStorage",
+     "Player",
+     "Workspace"
     ],
     "sites": [
-     "src/server/Main.server.luau:11",
-     "src/server/Services/GameService.luau:16",
-     "src/server/Services/LeaderboardService.luau:14",
-     "src/server/Services/MonetizationService.luau:19",
-     "src/server/Services/PlotService.luau:19",
-     "src/server/Services/PlotService.luau:20",
-     "src/server/Services/PlotService.luau:21",
-     "src/server/Services/PlotService.luau:23"
+     "src/client/App/App.luau:8",
+     "src/client/App/App.luau:9",
+     "src/client/App/ClientState.luau:8",
+     "src/client/App/ClientState.luau:9",
+     "src/client/App/ClientState.luau:10",
+     "src/client/App/ClientState.luau:11",
+     "src/client/App/Format.luau:5",
+     "src/client/App/Format.luau:6"
     ]
    }
   }
  },
  "luauStdlib": {
+  "coroutine.running": {
+   "at": "src/client/App/ClientState.luau:105",
+   "n": 3
+  },
+  "coroutine.yield": {
+   "at": "src/client/App/ClientState.luau:130",
+   "n": 3
+  },
+  "debug.traceback": {
+   "at": "src/client/App/ClientState.luau:82",
+   "n": 9
+  },
   "math.abs": {
-   "at": "src/client/UI/Kit/KitMath.luau:126",
-   "n": 11
+   "at": "src/client/App/AppLogic.luau:283",
+   "n": 37
   },
   "math.atan2": {
    "at": "src/client/UI/Kit/KitMath.luau:192",
-   "n": 1
+   "n": 4
   },
   "math.ceil": {
-   "at": "src/client/UI/Kit/Base.luau:265",
-   "n": 10
+   "at": "src/client/App/HudRail.luau:237",
+   "n": 27
   },
   "math.clamp": {
-   "at": "src/client/UI/Kit/Charts.luau:231",
-   "n": 17
+   "at": "src/client/App/AppLogic.luau:318",
+   "n": 132
   },
   "math.cos": {
-   "at": "src/client/UI/Kit/KitMath.luau:200",
-   "n": 14
+   "at": "src/client/App/Fx.luau:306",
+   "n": 30
   },
   "math.deg": {
    "at": "src/client/UI/Kit/KitMath.luau:192",
+   "n": 2
+  },
+  "math.exp": {
+   "at": "src/client/UI/Screens/Tutorial.luau:469",
    "n": 1
   },
   "math.floor": {
-   "at": "src/client/UI/Kit/Base.luau:204",
-   "n": 75
+   "at": "src/client/App/AppLogic.luau:293",
+   "n": 215
   },
   "math.huge": {
-   "at": "src/client/UI/Kit/Base.luau:213",
-   "n": 32
+   "at": "src/client/App/AppLogic.luau:252",
+   "n": 78
   },
   "math.log10": {
    "at": "src/client/UI/Kit/KitMath.luau:130",
    "n": 1
   },
   "math.max": {
-   "at": "src/client/UI/Kit/Base.luau:204",
-   "n": 77
+   "at": "src/client/App/AppLogic.luau:154",
+   "n": 182
   },
   "math.min": {
-   "at": "src/client/UI/Kit/Base.luau:205",
-   "n": 17
+   "at": "src/client/App/AppLogic.luau:155",
+   "n": 59
   },
   "math.pi": {
-   "at": "src/client/UI/Kit/Tween.luau:248",
-   "n": 10
+   "at": "src/client/App/Fx.luau:304",
+   "n": 31
   },
   "math.rad": {
    "at": "src/client/UI/Kit/KitMath.luau:198",
-   "n": 19
+   "n": 45
   },
   "math.random": {
-   "at": "src/server/Services/DataService.luau:186",
-   "n": 1
+   "at": "src/client/App/Loading.luau:176",
+   "n": 4
+  },
+  "math.round": {
+   "at": "src/client/App/AppLogic.luau:394",
+   "n": 6
   },
   "math.sin": {
-   "at": "src/client/UI/Kit/KitMath.luau:200",
-   "n": 14
+   "at": "src/client/App/Fx.luau:176",
+   "n": 46
   },
   "math.sqrt": {
    "at": "src/client/UI/Kit/KitMath.luau:191",
-   "n": 3
+   "n": 9
+  },
+  "math.tan": {
+   "at": "src/client/World/CameraDirector.luau:125",
+   "n": 1
+  },
+  "string.byte": {
+   "at": "src/client/World/WorldMath.luau:27",
+   "n": 1
   },
   "string.find": {
    "at": "src/client/UI/Kit/KitMath.luau:312",
    "n": 1
   },
   "string.format": {
-   "at": "src/client/UI/Kit/Charts.luau:169",
-   "n": 23
+   "at": "src/client/App/App.luau:137",
+   "n": 75
   },
   "string.gsub": {
-   "at": "src/client/UI/Kit/KitMath.luau:269",
-   "n": 4
+   "at": "src/client/App/AppLogic.luau:357",
+   "n": 19
   },
   "string.match": {
-   "at": "src/server/Services/GameService.luau:931",
-   "n": 4
+   "at": "src/client/App/AppLogic.luau:175",
+   "n": 36
   },
-  "string.sub": {
-   "at": "src/server/Services/AnalyticsService.luau:109",
-   "n": 7
-  },
-  "table.clear": {
-   "at": "src/client/UI/Kit/Display.luau:303",
+  "string.rep": {
+   "at": "src/client/UI/Screens/Breeding.luau:38",
    "n": 11
   },
+  "string.reverse": {
+   "at": "src/client/App/AppLogic.luau:378",
+   "n": 2
+  },
+  "string.sub": {
+   "at": "src/client/App/AppLogic.luau:361",
+   "n": 35
+  },
+  "table.clear": {
+   "at": "src/client/App/HudRail.luau:337",
+   "n": 33
+  },
   "table.clone": {
-   "at": "src/client/UI/Kit/Button.luau:552",
-   "n": 15
+   "at": "src/client/App/Hud.luau:129",
+   "n": 50
   },
   "table.concat": {
-   "at": "src/client/UI/Kit/Lists.luau:65",
-   "n": 1
+   "at": "src/client/App/AppLogic.luau:142",
+   "n": 52
   },
   "table.create": {
    "at": "src/client/UI/Kit/Lists.luau:51",
-   "n": 2
+   "n": 4
   },
   "table.find": {
-   "at": "src/client/UI/Kit/Responsive.luau:237",
-   "n": 2
+   "at": "src/client/App/AppLogic.luau:425",
+   "n": 15
   },
   "table.freeze": {
    "at": "src/server/Services/DataService.luau:105",
    "n": 1
   },
   "table.insert": {
-   "at": "src/client/UI/Kit/Base.luau:339",
-   "n": 91
+   "at": "src/client/App/AppLogic.luau:107",
+   "n": 366
   },
   "table.pack": {
-   "at": "src/client/UI/Kit/Base.luau:367",
-   "n": 1
+   "at": "src/client/App/Net.luau:100",
+   "n": 3
   },
   "table.remove": {
-   "at": "src/client/UI/Kit/Responsive.luau:239",
-   "n": 9
+   "at": "src/client/App/AppLogic.luau:454",
+   "n": 36
   },
   "table.sort": {
-   "at": "src/client/UI/Kit/KitMath.luau:259",
-   "n": 9
+   "at": "src/client/App/AppLogic.luau:114",
+   "n": 51
   },
   "table.unpack": {
    "at": "src/client/UI/Kit/Base.luau:369",
    "n": 1
+  },
+  "utf8.len": {
+   "at": "src/client/App/AppLogic.luau:358",
+   "n": 7
+  },
+  "utf8.offset": {
+   "at": "src/client/App/AppLogic.luau:359",
+   "n": 3
   }
  },
  "parseErrors": [],
@@ -3820,24 +5606,45 @@
     "AddTag": {
      "at": "src/server/World/Parts.luau:206",
      "n": 1
+    },
+    "GetInstanceAddedSignal": {
+     "at": "src/client/World/Interactions.luau:586",
+     "n": 1
+    },
+    "GetInstanceRemovedSignal": {
+     "at": "src/client/World/Interactions.luau:587",
+     "n": 1
+    },
+    "GetTagged": {
+     "at": "src/client/World/Interactions.luau:583",
+     "n": 1
     }
    },
    "props": {},
    "uses": {
-    "at": "src/server/World/Parts.luau:11",
-    "n": 1
+    "at": "src/client/World/Interactions.luau:11",
+    "n": 2
    }
   },
   "DataModel": {
-   "events": {},
+   "events": {
+    "Loaded": {
+     "at": "src/client/Main.client.luau:22",
+     "n": 1
+    }
+   },
    "methods": {
     "BindToClose": {
      "at": "src/server/Services/DataService.luau:371",
      "n": 2
     },
     "GetService": {
-     "at": "src/client/UI/Kit/Button.luau:6",
-     "n": 47
+     "at": "src/client/App/App.luau:5",
+     "n": 127
+    },
+    "IsLoaded": {
+     "at": "src/client/Main.client.luau:21",
+     "n": 1
     }
    },
    "props": {
@@ -3859,7 +5666,7 @@
      "n": 1
     },
     "GetOrderedDataStore": {
-     "at": "src/server/Services/LeaderboardService.luau:391",
+     "at": "src/server/Services/LeaderboardService.luau:463",
      "n": 1
     },
     "GetRequestBudgetForRequestType": {
@@ -3877,24 +5684,33 @@
    "events": {},
    "methods": {
     "GetGuiInset": {
-     "at": "src/client/UI/Kit/Responsive.luau:36",
+     "at": "src/client/App/Input.luau:231",
+     "n": 2
+    },
+    "GetPropertyChangedSignal": {
+     "at": "src/client/App/Fx.luau:405",
      "n": 1
     }
    },
    "props": {
     "ReducedMotionEnabled": {
-     "at": "src/client/UI/Kit/Env.luau:56",
-     "n": 1
+     "at": "src/client/App/Fx.luau:36",
+     "n": 3
     },
     "SelectedObject": {
-     "at": "src/client/UI/Kit/Button.luau:429",
-     "n": 3,
+     "at": "src/client/App/Input.luau:163",
+     "n": 5,
+     "w": 2
+    },
+    "TouchControlsEnabled": {
+     "at": "src/client/App/ScreenManager.luau:333",
+     "n": 1,
      "w": 1
     }
    },
    "uses": {
-    "at": "src/client/UI/Kit/Button.luau:6",
-    "n": 4
+    "at": "src/client/App/Fx.luau:6",
+    "n": 7
    }
   },
   "HttpService": {
@@ -3915,8 +5731,8 @@
    "events": {},
    "methods": {
     "FindFirstChild": {
-     "at": "src/server/World/Atmosphere.luau:49",
-     "n": 1
+     "at": "src/client/App/Device.luau:83",
+     "n": 2
     },
     "FindFirstChildOfClass": {
      "at": "src/server/World/Atmosphere.luau:153",
@@ -3986,8 +5802,8 @@
     }
    },
    "uses": {
-    "at": "src/server/World/Atmosphere.luau:8",
-    "n": 1
+    "at": "src/client/App/Device.luau:6",
+    "n": 2
    }
   },
   "MarketplaceService": {
@@ -4044,7 +5860,7 @@
    },
    "methods": {
     "GetPlayerByUserId": {
-     "at": "src/server/Services/LeaderboardService.luau:159",
+     "at": "src/server/Services/LeaderboardService.luau:180",
      "n": 6
     },
     "GetPlayers": {
@@ -4054,13 +5870,13 @@
    },
    "props": {
     "LocalPlayer": {
-     "at": "src/client/UI/Kit/Env.luau:32",
-     "n": 3
+     "at": "src/client/App/App.luau:75",
+     "n": 18
     }
    },
    "uses": {
-    "at": "src/client/UI/Kit/Env.luau:6",
-    "n": 9
+    "at": "src/client/App/App.luau:5",
+    "n": 20
    }
   },
   "PolicyService": {
@@ -4085,45 +5901,89 @@
      "n": 1
     },
     "WaitForChild": {
-     "at": "src/server/Main.server.luau:11",
-     "n": 12
+     "at": "src/client/App/App.luau:8",
+     "n": 48
     }
    },
    "props": {},
    "uses": {
-    "at": "src/server/Main.server.luau:9",
-    "n": 12
+    "at": "src/client/App/App.luau:6",
+    "n": 48
    }
   },
   "RunService": {
    "events": {
     "Heartbeat": {
-     "at": "src/client/UI/Kit/Tween.luau:92",
-     "n": 3
+     "at": "src/client/App/Device.luau:147",
+     "n": 14
+    },
+    "RenderStepped": {
+     "at": "src/client/App/Fx.luau:167",
+     "n": 5
     }
    },
    "methods": {
+    "BindToRenderStep": {
+     "at": "src/client/World/CameraDirector.luau:190",
+     "n": 1
+    },
+    "IsClient": {
+     "at": "src/client/World/WorldCore.luau:382",
+     "n": 1
+    },
     "IsServer": {
      "at": "src/shared/Net/Remotes.luau:43",
      "n": 1
     },
     "IsStudio": {
-     "at": "src/server/Services/AnalyticsService.luau:59",
-     "n": 3
+     "at": "src/client/App/Sound.luau:38",
+     "n": 4
+    },
+    "UnbindFromRenderStep": {
+     "at": "src/client/World/CameraDirector.luau:163",
+     "n": 1
     }
    },
    "props": {},
    "uses": {
-    "at": "src/client/UI/Kit/Tween.luau:7",
-    "n": 6
+    "at": "src/client/App/Device.luau:8",
+    "n": 22
+   }
+  },
+  "SoundService": {
+   "events": {},
+   "methods": {
+    "FindFirstChild": {
+     "at": "src/client/App/Sound.luau:19",
+     "n": 1
+    }
+   },
+   "props": {},
+   "uses": {
+    "at": "src/client/App/Sound.luau:7",
+    "n": 1
+   }
+  },
+  "StarterGui": {
+   "events": {},
+   "methods": {
+    "SetCoreGuiEnabled": {
+     "at": "src/client/Main.client.luau:32",
+     "n": 1
+    }
+   },
+   "props": {},
+   "uses": {
+    "at": "src/client/Main.client.luau:9",
+    "n": 1
    }
   },
   "TweenService": {
    "events": {},
    "methods": {
     "Create": {
-     "at": "src/client/UI/Kit/Button.luau:57",
-     "n": 3
+     "at": "src/client/App/Fx.luau:115",
+     "n": 20
     },
     "GetValue": {
      "at": "src/client/UI/Kit/Tween.luau:57",
@@ -4132,55 +5992,67 @@
    },
    "props": {},
    "uses": {
-    "at": "src/client/UI/Kit/Button.luau:7",
-    "n": 2
+    "at": "src/client/App/Fx.luau:9",
+    "n": 9
    }
   },
   "UserInputService": {
    "events": {
     "InputBegan": {
-     "at": "src/client/UI/Kit/Button.luau:428",
-     "n": 4
+     "at": "src/client/App/Input.luau:217",
+     "n": 7
     },
     "InputChanged": {
      "at": "src/client/UI/Kit/Inputs.luau:581",
-     "n": 1
+     "n": 2
     },
     "InputEnded": {
-     "at": "src/client/UI/Kit/Button.luau:435",
-     "n": 2
+     "at": "src/client/App/Input.luau:268",
+     "n": 3
+    },
+    "LastInputTypeChanged": {
+     "at": "src/client/App/Input.luau:96",
+     "n": 1
     }
    },
    "methods": {
     "GetFocusedTextBox": {
-     "at": "src/client/UI/Kit/Env.luau:143",
-     "n": 1
+     "at": "src/client/App/Input.luau:218",
+     "n": 2
     },
     "GetLastInputType": {
-     "at": "src/client/UI/Kit/Env.luau:112",
-     "n": 1
+     "at": "src/client/App/Input.luau:54",
+     "n": 2
     }
    },
    "props": {
+    "GamepadEnabled": {
+     "at": "src/client/App/Input.luau:61",
+     "n": 1
+    },
+    "KeyboardEnabled": {
+     "at": "src/client/App/Input.luau:58",
+     "n": 2
+    },
     "MouseEnabled": {
      "at": "src/client/UI/Kit/Env.luau:118",
      "n": 1
     },
     "TouchEnabled": {
-     "at": "src/client/UI/Kit/Env.luau:118",
-     "n": 1
+     "at": "src/client/App/Input.luau:58",
+     "n": 2
     }
    },
    "uses": {
-    "at": "src/client/UI/Kit/Button.luau:8",
-    "n": 4
+    "at": "src/client/App/Input.luau:7",
+    "n": 7
    }
   },
   "UserService": {
    "events": {},
    "methods": {
     "GetUserInfosByUserIdsAsync": {
-     "at": "src/server/Services/LeaderboardService.luau:177",
+     "at": "src/server/Services/LeaderboardService.luau:198",
      "n": 1
     }
    },
@@ -4193,58 +6065,104 @@
   "Workspace": {
    "events": {},
    "methods": {
+    "BulkMoveTo": {
+     "at": "src/client/World/Ambience.luau:611",
+     "n": 2
+    },
     "FindFirstChild": {
-     "at": "src/server/World/WorldBuilder.luau:34",
-     "n": 1
+     "at": "src/client/World/WorldCore.luau:158",
+     "n": 2
     },
     "GetPropertyChangedSignal": {
-     "at": "src/client/UI/Kit/Responsive.luau:141",
-     "n": 1
+     "at": "src/client/App/Device.luau:132",
+     "n": 2
     },
     "GetServerTimeNow": {
-     "at": "src/client/UI/Kit/Env.luau:95",
-     "n": 4
+     "at": "src/client/App/ClientState.luau:27",
+     "n": 6
+    },
+    "Raycast": {
+     "at": "src/client/World/CameraDirector.luau:156",
+     "n": 2
+    },
+    "WaitForChild": {
+     "at": "src/client/World/PlotData.luau:228",
+     "n": 1
     }
    },
    "props": {
     "CurrentCamera": {
-     "at": "src/client/UI/Kit/Responsive.luau:26",
-     "n": 3
+     "at": "src/client/App/Device.luau:30",
+     "n": 18
     }
    },
    "uses": {
-    "at": "src/client/UI/Kit/Env.luau:95",
-    "n": 9
+    "at": "src/client/App/ClientState.luau:27",
+    "n": 34
    }
   }
  },
  "tags": {
   "WorldInteract": {
-   "at": "src/server/World/Parts.luau:206",
-   "n": 1,
+   "at": "src/client/World/Interactions.luau:583",
+   "n": 4,
    "ops": [
+    "get",
+    "signal",
     "add"
    ]
   }
  },
  "tweenGoals": {
+  "BackgroundTransparency": {
+   "at": "src/client/App/Fx.luau:242",
+   "n": 2
+  },
+  "GroupTransparency": {
+   "at": "src/client/App/Loading.luau:208",
+   "n": 1
+  },
   "Rotation": {
    "at": "src/client/UI/Kit/Button.luau:57",
    "n": 1
   },
   "Scale": {
-   "at": "src/client/UI/Kit/Tween.luau:227",
-   "n": 1
+   "at": "src/client/App/Fx.luau:142",
+   "n": 7
+  },
+  "TextTransparency": {
+   "at": "src/client/App/HudTicker.luau:65",
+   "n": 3
+  },
+  "Transparency": {
+   "at": "src/client/App/Fx.luau:263",
+   "n": 2
+  },
+  "Volume": {
+   "at": "src/client/App/Sound.luau:98",
+   "n": 2
   }
  },
  "unknownReceiver": {
   "events": {
-   "AncestryChanged": {
-    "at": "src/client/UI/Kit/Tooltip.luau:132",
+   "Activated": {
+    "at": "src/client/App/HudRail.luau:313",
     "n": 1
+   },
+   "AncestryChanged": {
+    "at": "src/client/UI/Kit/Charts.luau:315",
+    "n": 2
    },
    "CharacterAdded": {
     "at": "src/server/Services/PlotService.luau:293",
+    "n": 1
+   },
+   "ChildAdded": {
+    "at": "src/client/UI/Kit/Surface.luau:546",
+    "n": 1
+   },
+   "ChildRemoved": {
+    "at": "src/client/UI/Kit/Surface.luau:547",
     "n": 1
    },
    "Completed": {
@@ -4253,7 +6171,7 @@
    },
    "Destroying": {
     "at": "src/client/UI/Kit/Display.luau:711",
-    "n": 1
+    "n": 2
    },
    "InputBegan": {
     "at": "src/client/UI/Kit/Inputs.luau:741",
@@ -4271,8 +6189,12 @@
     "at": "src/client/UI/Kit/Inputs.luau:766",
     "n": 2
    },
+   "OnClientEvent": {
+    "at": "src/client/Main.client.luau:71",
+    "n": 3
+   },
    "OnServerEvent": {
-    "at": "src/server/Services/GameService.luau:1025",
+    "at": "src/server/Services/GameService.luau:1130",
     "n": 2
    },
    "SelectionGained": {
@@ -4290,72 +6212,100 @@
     "n": 1
    },
    "Connect": {
-    "at": "src/client/UI/Kit/Base.luau:61",
-    "n": 11
+    "at": "src/client/App/Device.luau:118",
+    "n": 26
    },
    "Destroy": {
-    "at": "src/client/UI/Kit/Base.luau:322",
-    "n": 15
+    "at": "src/client/App/Fx.luau:328",
+    "n": 60
    },
    "Disconnect": {
-    "at": "src/client/UI/Kit/Base.luau:320",
-    "n": 19
+    "at": "src/client/App/Device.luau:123",
+    "n": 26
+   },
+   "FindFirstAncestorOfClass": {
+    "at": "src/client/App/Loading.luau:55",
+    "n": 1
    },
    "FindFirstChild": {
-    "at": "src/client/UI/Kit/Env.luau:211",
-    "n": 20
+    "at": "src/client/App/App.luau:44",
+    "n": 46
    },
    "FindFirstChildOfClass": {
-    "at": "src/client/UI/Kit/Charts.luau:53",
-    "n": 9
+    "at": "src/client/App/Fx.luau:130",
+    "n": 10
    },
    "FireAllClients": {
-    "at": "src/server/Services/GameService.luau:982",
+    "at": "src/server/Services/GameService.luau:1072",
     "n": 1
    },
    "FireClient": {
-    "at": "src/server/Services/GameService.luau:185",
+    "at": "src/server/Services/GameService.luau:200",
     "n": 2
+   },
+   "FireServer": {
+    "at": "src/client/Main.client.luau:64",
+    "n": 1
    },
    "GetAsync": {
     "at": "src/server/Services/DataService.luau:295",
     "n": 1
    },
    "GetAttribute": {
-    "at": "src/client/UI/Kit/Tween.luau:240",
-    "n": 2
+    "at": "src/client/App/Hints.luau:88",
+    "n": 15
+   },
+   "GetAttributeChangedSignal": {
+    "at": "src/client/UI/Screens/Quests.luau:974",
+    "n": 3
+   },
+   "GetBoundingBox": {
+    "at": "src/client/World/WorldApi.luau:358",
+    "n": 1
    },
    "GetChildren": {
-    "at": "src/server/World/Parts.luau:273",
-    "n": 1
+    "at": "src/client/Main.client.luau:107",
+    "n": 5
    },
    "GetCurrentPage": {
-    "at": "src/server/Services/LeaderboardService.luau:201",
+    "at": "src/server/Services/LeaderboardService.luau:222",
     "n": 1
    },
+   "GetDescendants": {
+    "at": "src/client/App/Hints.luau:87",
+    "n": 6
+   },
+   "GetPivot": {
+    "at": "src/client/App/Hints.luau:128",
+    "n": 3
+   },
    "GetPropertyChangedSignal": {
-    "at": "src/client/UI/Kit/Tooltip.luau:107",
+    "at": "src/client/App/Device.luau:118",
+    "n": 7
+   },
+   "InvokeServer": {
+    "at": "src/client/App/Net.luau:101",
     "n": 1
    },
    "IsA": {
-    "at": "src/client/UI/Kit/Display.luau:197",
-    "n": 28
+    "at": "src/client/App/App.luau:49",
+    "n": 73
    },
    "IsDescendantOf": {
-    "at": "src/client/UI/Kit/Tooltip.luau:133",
-    "n": 1
+    "at": "src/client/App/Fx.luau:59",
+    "n": 5
    },
    "Kick": {
     "at": "src/server/Main.server.luau:66",
     "n": 2
    },
    "Lerp": {
-    "at": "src/client/UI/Theme.luau:285",
-    "n": 1
+    "at": "src/client/App/Fx.luau:382",
+    "n": 3
    },
    "NextNumber": {
-    "at": "src/server/World/Nature.luau:175",
-    "n": 7
+    "at": "src/client/World/CowAnimator.luau:111",
+    "n": 13
    },
    "PivotTo": {
     "at": "src/server/Services/PlotService.luau:87",
@@ -4365,33 +6315,73 @@
     "at": "src/client/UI/Kit/Tween.luau:177",
     "n": 1
    },
+   "PointToObjectSpace": {
+    "at": "src/client/World/CowAnimator.luau:81",
+    "n": 2
+   },
+   "PointToWorldSpace": {
+    "at": "src/client/World/CowAnimator.luau:86",
+    "n": 1
+   },
    "SetAttribute": {
-    "at": "src/client/UI/Kit/Base.luau:51",
-    "n": 25
+    "at": "src/client/App/ScreenManager.luau:398",
+    "n": 76
    },
    "WaitForChild": {
-    "at": "src/server/Services/PlotService.luau:20",
-    "n": 22
+    "at": "src/client/App/App.luau:9",
+    "n": 148
    }
   },
   "props": {
+   "AGING": {
+    "at": "src/client/UI/Screens/Processing.luau:265",
+    "n": 1
+   },
+   "AUTO_FEED_RESERVE_MINUTES": {
+    "at": "src/client/UI/Screens/CowDetail.luau:1057",
+    "n": 1
+   },
    "AbsolutePosition": {
-    "at": "src/client/UI/Kit/Env.luau:253",
-    "n": 6
+    "at": "src/client/App/Fx.luau:63",
+    "n": 14
    },
    "AbsoluteSize": {
-    "at": "src/client/UI/Kit/Inputs.luau:97",
-    "n": 6
+    "at": "src/client/App/Device.luau:31",
+    "n": 23
    },
-   "AnchorPoint": {
-    "at": "src/client/UI/Kit/Base.luau:121",
-    "n": 8,
-    "w": 8
+   "AchievementDefs": {
+    "at": "src/client/UI/Screens/Achievements.luau:68",
+    "n": 2
    },
-   "Anchored": {
-    "at": "src/server/World/Parts.luau:71",
+   "ActionText": {
+    "at": "src/client/World/Interactions.luau:380",
+    "n": 4,
+    "w": 4
+   },
+   "Active": {
+    "at": "src/client/App/Toasts.luau:230",
+    "n": 4,
+    "w": 4
+   },
+   "Adornee": {
+    "at": "src/client/World/Ambience.luau:344",
+    "n": 2,
+    "w": 1
+   },
+   "Ambient": {
+    "at": "src/client/World/WorldApi.luau:399",
     "n": 1,
     "w": 1
+   },
+   "AnchorPoint": {
+    "at": "src/client/App/ScreenManager.luau:395",
+    "n": 9,
+    "w": 9
+   },
+   "Anchored": {
+    "at": "src/client/World/WorldCore.luau:221",
+    "n": 2,
+    "w": 2
    },
    "ArePaidRandomItemsRestricted": {
     "at": "src/server/Services/MonetizationService.luau:331",
@@ -4403,62 +6393,98 @@
     "w": 1
    },
    "AutomaticSize": {
-    "at": "src/client/UI/Kit/Surface.luau:43",
-    "n": 2,
-    "w": 2
+    "at": "src/client/UI/Kit/Button.luau:86",
+    "n": 25,
+    "w": 25
    },
    "B": {
     "at": "src/client/UI/Theme.luau:279",
+    "n": 2
+   },
+   "BMS": {
+    "at": "src/client/UI/Screens/GradeReveal.luau:635",
     "n": 1
    },
    "BackgroundColor3": {
-    "at": "src/client/UI/Kit/Charts.luau:51",
-    "n": 4,
-    "w": 4
+    "at": "src/client/App/HudRail.luau:305",
+    "n": 18,
+    "w": 16
    },
    "BackgroundTransparency": {
-    "at": "src/client/UI/Kit/Charts.luau:52",
-    "n": 4,
-    "w": 4
+    "at": "src/client/App/Fx.luau:323",
+    "n": 8,
+    "w": 7
+   },
+   "Balance": {
+    "at": "src/client/UI/Screens/OfflineSummary.luau:104",
+    "n": 2
+   },
+   "BoostDefs": {
+    "at": "src/client/App/HudData.luau:130",
+    "n": 7
    },
    "BorderSizePixel": {
-    "at": "src/client/UI/Kit/Charts.luau:29",
+    "at": "src/client/App/Loading.luau:45",
+    "n": 5,
+    "w": 4
+   },
+   "BottomSurface": {
+    "at": "src/client/World/WorldCore.luau:228",
     "n": 2,
     "w": 2
    },
-   "BottomSurface": {
-    "at": "src/server/World/Parts.luau:77",
-    "n": 1,
-    "w": 1
+   "BreedingTuning": {
+    "at": "src/client/UI/Screens/Breeding.luau:128",
+    "n": 4
+   },
+   "Breeds": {
+    "at": "src/client/UI/Screens/Collection.luau:61",
+    "n": 5
+   },
+   "Buyers": {
+    "at": "src/client/UI/Screens/Contracts.luau:52",
+    "n": 3
+   },
+   "CARE_ALL_HINT": {
+    "at": "src/client/UI/Screens/Herd.luau:162",
+    "n": 2
+   },
+   "CATEGORIES": {
+    "at": "src/client/UI/Screens/Achievements.luau:180",
+    "n": 2
    },
    "CFrame": {
-    "at": "src/server/Services/PlotService.luau:71",
-    "n": 4,
-    "w": 1
+    "at": "src/client/World/Ambience.luau:448",
+    "n": 14,
+    "w": 10
    },
    "CanCollide": {
-    "at": "src/server/World/Parts.luau:80",
-    "n": 4,
-    "w": 4
+    "at": "src/client/World/RanchRenderer.luau:233",
+    "n": 7,
+    "w": 7
    },
    "CanQuery": {
-    "at": "src/server/World/Parts.luau:81",
-    "n": 5,
-    "w": 5
+    "at": "src/client/World/CowModels.luau:372",
+    "n": 8,
+    "w": 8
    },
    "CanTouch": {
-    "at": "src/server/World/Parts.luau:78",
-    "n": 1,
-    "w": 1
+    "at": "src/client/World/WorldCore.luau:224",
+    "n": 2,
+    "w": 2
    },
    "CanvasPosition": {
     "at": "src/client/UI/Kit/Lists.luau:193",
     "n": 1
    },
+   "CareActions": {
+    "at": "src/client/World/Interactions.luau:90",
+    "n": 3
+   },
    "CastShadow": {
-    "at": "src/server/World/Parts.luau:82",
-    "n": 4,
-    "w": 4
+    "at": "src/client/World/WorldCore.luau:225",
+    "n": 5,
+    "w": 5
    },
    "Character": {
     "at": "src/server/Services/PlotService.luau:104",
@@ -4469,18 +6495,43 @@
     "n": 2
    },
    "ClipsDescendants": {
-    "at": "src/client/UI/Kit/Surface.luau:42",
-    "n": 1,
-    "w": 1
-   },
-   "Color": {
-    "at": "src/server/World/Atmosphere.luau:133",
+    "at": "src/client/UI/Kit/Charts.luau:108",
     "n": 2,
     "w": 2
+   },
+   "Color": {
+    "at": "src/client/App/HudRail.luau:301",
+    "n": 15,
+    "w": 13
+   },
+   "Config": {
+    "at": "src/client/App/HudQuestTracker.luau:89",
+    "n": 52
    },
    "CurrencySpent": {
     "at": "src/server/Services/MonetizationService.luau:263",
     "n": 2
+   },
+   "CurrentCamera": {
+    "at": "src/client/World/WorldApi.luau:398",
+    "n": 1,
+    "w": 1
+   },
+   "Cuts": {
+    "at": "src/client/UI/Screens/Contracts.luau:57",
+    "n": 4
+   },
+   "DAILY_BONUS": {
+    "at": "src/client/UI/Screens/Quests.luau:877",
+    "n": 1
+   },
+   "DAILY_COUNT": {
+    "at": "src/client/UI/Screens/Quests.luau:820",
+    "n": 2
+   },
+   "DailyRewards": {
+    "at": "src/client/UI/Screens/Daily.luau:89",
+    "n": 1
    },
    "Decay": {
     "at": "src/server/World/Atmosphere.luau:134",
@@ -4500,22 +6551,50 @@
     "n": 1
    },
    "DisplayName": {
-    "at": "src/server/Services/LeaderboardService.luau:161",
+    "at": "src/server/Services/LeaderboardService.luau:182",
     "n": 6
    },
    "Enabled": {
-    "at": "src/server/World/Atmosphere.luau:113",
-    "n": 1,
-    "w": 1
+    "at": "src/client/App/Device.luau:85",
+    "n": 16,
+    "w": 12
+   },
+   "FEAT_ICON": {
+    "at": "src/client/UI/Screens/Achievements.luau:61",
+    "n": 1
+   },
+   "FEAT_NAME": {
+    "at": "src/client/UI/Screens/Achievements.luau:54",
+    "n": 1
+   },
+   "FEMALE_CHANCE": {
+    "at": "src/client/UI/Screens/Breeding.luau:890",
+    "n": 1
+   },
+   "FOUNDER_UNLOCK": {
+    "at": "src/server/Services/SocialService.luau:210",
+    "n": 1
+   },
+   "FULL_SECONDS": {
+    "at": "src/client/UI/Screens/Processing.luau:274",
+    "n": 1
+   },
+   "Facilities": {
+    "at": "src/client/UI/Screens/Contracts.luau:86",
+    "n": 10
+   },
+   "FieldOfView": {
+    "at": "src/client/World/WorldApi.luau:361",
+    "n": 1
    },
    "Font": {
-    "at": "src/client/UI/Kit/Base.luau:239",
-    "n": 7,
-    "w": 7
+    "at": "src/client/App/Toasts.luau:60",
+    "n": 11,
+    "w": 8
    },
    "Format": {
     "at": "src/client/UI/Kit/Env.luau:159",
-    "n": 1
+    "n": 15
    },
    "Fx": {
     "at": "src/client/UI/Kit/Env.luau:45",
@@ -4523,10 +6602,30 @@
    },
    "G": {
     "at": "src/client/UI/Theme.luau:279",
+    "n": 2
+   },
+   "GATE": {
+    "at": "src/client/World/PlotData.luau:57",
+    "n": 1
+   },
+   "Grades": {
+    "at": "src/client/UI/Screens/CowDetail.luau:487",
+    "n": 4
+   },
+   "HIGH_STRESS": {
+    "at": "src/client/UI/Screens/CowDetail.luau:943",
+    "n": 3
+   },
+   "Height": {
+    "at": "src/client/UI/Screens/Tutorial.luau:465",
+    "n": 2
+   },
+   "Hints": {
+    "at": "src/client/World/WorldCore.luau:259",
     "n": 1
    },
    "Id": {
-    "at": "src/server/Services/LeaderboardService.luau:181",
+    "at": "src/server/Services/LeaderboardService.luau:202",
     "n": 2
    },
    "Input": {
@@ -4537,58 +6636,184 @@
     "at": "src/server/Services/MonetizationService.luau:132",
     "n": 1
    },
+   "Kit": {
+    "at": "src/client/UI/Screens/Breeding.luau:124",
+    "n": 5
+   },
+   "LOW_COMFORT": {
+    "at": "src/client/UI/Screens/CowDetail.luau:954",
+    "n": 1
+   },
+   "LOW_HEALTH": {
+    "at": "src/client/UI/Screens/CowDetail.luau:950",
+    "n": 2
+   },
    "Layers": {
     "at": "src/client/UI/Kit/Env.luau:199",
     "n": 1
    },
    "LayoutOrder": {
-    "at": "src/client/UI/Kit/Base.luau:124",
-    "n": 25,
-    "w": 23
+    "at": "src/client/App/HudRail.luau:413",
+    "n": 82,
+    "w": 80
    },
-   "Material": {
-    "at": "src/server/World/Atmosphere.luau:118",
-    "n": 2,
-    "w": 2
-   },
-   "Name": {
-    "at": "src/client/UI/Kit/Base.luau:85",
-    "n": 46,
-    "w": 42
-   },
-   "OnServerInvoke": {
-    "at": "src/server/Services/GameService.luau:1022",
+   "LightColor": {
+    "at": "src/client/World/WorldApi.luau:400",
     "n": 1,
     "w": 1
    },
+   "LightDirection": {
+    "at": "src/client/World/WorldApi.luau:401",
+    "n": 1,
+    "w": 1
+   },
+   "MAX_LEVEL": {
+    "at": "src/client/UI/Screens/Staff.luau:242",
+    "n": 1
+   },
+   "MOD_LABELS": {
+    "at": "src/client/UI/Screens/Facilities.luau:106",
+    "n": 3
+   },
+   "Magnitude": {
+    "at": "src/client/World/WorldApi.luau:359",
+    "n": 2
+   },
+   "Material": {
+    "at": "src/client/World/Ambience.luau:407",
+    "n": 9,
+    "w": 9
+   },
+   "MaxDistance": {
+    "at": "src/client/World/Nameplates.luau:325",
+    "n": 1,
+    "w": 1
+   },
+   "ModelStreamingMode": {
+    "at": "src/server/World/Ranch.luau:321",
+    "n": 2,
+    "w": 2
+   },
+   "NURSERY_CAP": {
+    "at": "src/client/UI/Screens/Breeding.luau:964",
+    "n": 2
+   },
+   "Name": {
+    "at": "src/client/App/Input.luau:43",
+    "n": 98,
+    "w": 82
+   },
+   "OFFLINE_CAP_BASE": {
+    "at": "src/client/UI/Screens/OfflineSummary.luau:258",
+    "n": 1
+   },
+   "OFFLINE_EFFICIENCY_BASE": {
+    "at": "src/client/UI/Screens/OfflineSummary.luau:265",
+    "n": 1
+   },
+   "OWN_SIRE_USES_BASE": {
+    "at": "src/client/UI/Screens/Breeding.luau:570",
+    "n": 2
+   },
+   "OWN_SIRE_USES_PER_STAR": {
+    "at": "src/client/UI/Screens/Breeding.luau:570",
+    "n": 2
+   },
+   "ObjectText": {
+    "at": "src/client/World/Interactions.luau:377",
+    "n": 3,
+    "w": 3
+   },
+   "OnServerInvoke": {
+    "at": "src/server/Services/GameService.luau:1127",
+    "n": 1,
+    "w": 1
+   },
+   "Origin": {
+    "at": "src/client/World/Interactions.luau:300",
+    "n": 1
+   },
+   "PADS": {
+    "at": "src/client/World/PlotData.luau:66",
+    "n": 2
+   },
+   "PAD_TOP_Y": {
+    "at": "src/client/World/PlotData.luau:58",
+    "n": 1
+   },
+   "PASTURE": {
+    "at": "src/client/World/PlotData.luau:56",
+    "n": 1
+   },
+   "PROMPT_COOLDOWN": {
+    "at": "src/server/Services/MonetizationService.luau:465",
+    "n": 1
+   },
    "Parent": {
-    "at": "src/client/UI/Kit/Base.luau:87",
-    "n": 81,
-    "w": 56
+    "at": "src/client/App/Fx.luau:169",
+    "n": 246,
+    "w": 200
+   },
+   "Pasture": {
+    "at": "src/client/World/RanchRenderer.luau:594",
+    "n": 1
    },
    "PlayerId": {
     "at": "src/server/Services/MonetizationService.luau:242",
     "n": 1
    },
    "Position": {
-    "at": "src/client/UI/Kit/Base.luau:115",
-    "n": 28,
-    "w": 25
+    "at": "src/client/App/Fx.luau:163",
+    "n": 72,
+    "w": 54
+   },
+   "PrestigePerks": {
+    "at": "src/client/UI/Screens/Prestige.luau:165",
+    "n": 2
    },
    "PriceInRobux": {
     "at": "src/server/Services/MonetizationService.luau:129",
     "n": 2
    },
+   "PrimaryPart": {
+    "at": "src/client/World/RanchRenderer.luau:524",
+    "n": 4,
+    "w": 2
+   },
+   "ProcessingTuning": {
+    "at": "src/client/UI/Screens/Processing.luau:76",
+    "n": 1
+   },
    "ProductId": {
     "at": "src/server/Services/MonetizationService.luau:237",
     "n": 2
+   },
+   "Products": {
+    "at": "src/client/UI/Screens/OfflineSummary.luau:305",
+    "n": 6
    },
    "PurchaseId": {
     "at": "src/server/Services/MonetizationService.luau:253",
     "n": 1
    },
+   "QUOTE_TTL": {
+    "at": "src/server/Services/MonetizationService.luau:164",
+    "n": 1
+   },
+   "QuestDefs": {
+    "at": "src/client/UI/Screens/Quests.luau:132",
+    "n": 3
+   },
    "R": {
     "at": "src/client/UI/Theme.luau:279",
+    "n": 2
+   },
+   "RACK_MIN_KG": {
+    "at": "src/client/UI/Screens/Processing.luau:266",
+    "n": 1
+   },
+   "REWARD_MIN_INCOME_PER_MIN": {
+    "at": "src/client/UI/Screens/Store.luau:62",
     "n": 1
    },
    "Reflectance": {
@@ -4596,23 +6821,68 @@
     "n": 1,
     "w": 1
    },
+   "ReputationTiers": {
+    "at": "src/client/App/HudData.luau:92",
+    "n": 6
+   },
+   "ResearchTree": {
+    "at": "src/client/UI/Screens/Research.luau:171",
+    "n": 1
+   },
    "RespawnLocation": {
     "at": "src/server/Services/SocialService.luau:262",
     "n": 1
    },
+   "RichText": {
+    "at": "src/client/App/UiBits.luau:129",
+    "n": 2,
+    "w": 1
+   },
    "Rotation": {
-    "at": "src/client/UI/Kit/Charts.luau:50",
-    "n": 3,
-    "w": 3
+    "at": "src/client/App/Fx.luau:322",
+    "n": 6,
+    "w": 4
+   },
+   "SAVE_DEBOUNCE": {
+    "at": "src/client/App/Settings.luau:166",
+    "n": 2
+   },
+   "SESSION_GAP_SECONDS": {
+    "at": "src/client/UI/Screens/Daily.luau:491",
+    "n": 1
+   },
+   "SKIP_SLICE": {
+    "at": "src/server/Services/MonetizationService.luau:391",
+    "n": 1
+   },
+   "SOCIAL": {
+    "at": "src/server/Services/SocialService.luau:335",
+    "n": 1
+   },
+   "STORE_UNLOCK": {
+    "at": "src/server/Services/MonetizationService.luau:454",
+    "n": 3
+   },
+   "STRAW_LOT_CAP": {
+    "at": "src/client/UI/Screens/Breeding.luau:486",
+    "n": 4
+   },
+   "STRENGTH_BY_LEVEL": {
+    "at": "src/client/UI/Screens/Staff.luau:357",
+    "n": 2
    },
    "Scale": {
-    "at": "src/client/UI/Kit/Display.luau:589",
-    "n": 6,
-    "w": 6
+    "at": "src/client/App/Layers.luau:109",
+    "n": 7,
+    "w": 7
+   },
+   "Screens": {
+    "at": "src/client/App/Hud.luau:187",
+    "n": 2
    },
    "Selectable": {
-    "at": "src/client/UI/Kit/Base.luau:291",
-    "n": 1,
+    "at": "src/client/App/ScreenManager.luau:419",
+    "n": 2,
     "w": 1
    },
    "SelectionGroup": {
@@ -4625,33 +6895,62 @@
     "n": 1,
     "w": 1
    },
+   "SettingsDefs": {
+    "at": "src/client/App/Settings.luau:27",
+    "n": 2
+   },
    "Size": {
-    "at": "src/client/UI/Kit/Base.luau:118",
-    "n": 52,
-    "w": 52
+    "at": "src/client/App/HudRail.luau:134",
+    "n": 155,
+    "w": 151
    },
    "Sound": {
     "at": "src/client/UI/Kit/Env.luau:79",
     "n": 1
    },
+   "StaffRoles": {
+    "at": "src/client/UI/Screens/Facilities.luau:241",
+    "n": 2
+   },
    "State": {
     "at": "src/client/UI/Kit/Env.luau:89",
     "n": 1
    },
+   "StudsOffsetWorldSpace": {
+    "at": "src/client/World/Ambience.luau:443",
+    "n": 2,
+    "w": 2
+   },
+   "TIER_ICONS": {
+    "at": "src/client/UI/Screens/Achievements.luau:63",
+    "n": 1
+   },
+   "TIER_NAMES": {
+    "at": "src/client/UI/Screens/Achievements.luau:56",
+    "n": 4
+   },
+   "TOWN": {
+    "at": "src/client/World/PlotData.luau:93",
+    "n": 1
+   },
+   "TRAIT_INFO": {
+    "at": "src/client/UI/Screens/Breeding.luau:129",
+    "n": 3
+   },
    "Text": {
-    "at": "src/client/UI/Kit/Button.luau:244",
-    "n": 56,
-    "w": 50
+    "at": "src/client/App/Fx.luau:186",
+    "n": 156,
+    "w": 148
    },
    "TextColor3": {
-    "at": "src/client/UI/Kit/Base.luau:241",
-    "n": 38,
-    "w": 38
+    "at": "src/client/App/HudQuestTracker.luau:102",
+    "n": 51,
+    "w": 50
    },
    "TextSize": {
-    "at": "src/client/UI/Kit/Base.luau:240",
-    "n": 16,
-    "w": 16
+    "at": "src/client/App/HudQuestTracker.luau:137",
+    "n": 23,
+    "w": 22
    },
    "TextStrokeColor3": {
     "at": "src/client/UI/Kit/Display.luau:268",
@@ -4678,55 +6977,118 @@
     "n": 1,
     "w": 1
    },
+   "Theme": {
+    "at": "src/client/App/HudQuestTracker.luau:19",
+    "n": 12
+   },
+   "Thickness": {
+    "at": "src/client/App/HudRail.luau:302",
+    "n": 4,
+    "w": 4
+   },
    "TintColor": {
     "at": "src/server/World/Atmosphere.luau:138",
     "n": 1,
     "w": 1
    },
    "TopSurface": {
-    "at": "src/server/World/Parts.luau:76",
-    "n": 1,
-    "w": 1
-   },
-   "Transparency": {
-    "at": "src/server/World/Parts.luau:91",
+    "at": "src/client/World/WorldCore.luau:227",
     "n": 2,
     "w": 2
    },
+   "Traits": {
+    "at": "src/client/UI/Screens/Breeding.luau:50",
+    "n": 3
+   },
+   "Transparency": {
+    "at": "src/client/App/HudRail.luau:303",
+    "n": 10,
+    "w": 10
+   },
+   "UNLOCK_TEXT": {
+    "at": "src/client/UI/Screens/Facilities.luau:204",
+    "n": 1
+   },
+   "Unit": {
+    "at": "src/client/World/Interactions.luau:300",
+    "n": 1
+   },
    "UserId": {
-    "at": "src/server/Services/GameService.luau:475",
-    "n": 38
+    "at": "src/client/UI/Screens/Leaderboard.luau:242",
+    "n": 39
    },
    "UserInputType": {
     "at": "src/client/UI/Kit/Inputs.luau:566",
     "n": 1
    },
    "Username": {
-    "at": "src/server/Services/LeaderboardService.luau:182",
+    "at": "src/server/Services/LeaderboardService.luau:203",
+    "n": 1
+   },
+   "VIP_DAILY_YEN_MINUTES": {
+    "at": "src/client/UI/Screens/Store.luau:422",
+    "n": 1
+   },
+   "VIP_PASS": {
+    "at": "src/server/Services/SocialService.luau:209",
     "n": 1
    },
    "Value": {
-    "at": "src/server/Services/LeaderboardService.luau:278",
+    "at": "src/server/Services/LeaderboardService.luau:299",
     "n": 2,
     "w": 2
    },
+   "VerticalAlignment": {
+    "at": "src/client/UI/Kit/Button.luau:118",
+    "n": 12,
+    "w": 12
+   },
    "Visible": {
-    "at": "src/client/UI/Kit/Base.luau:130",
-    "n": 45,
-    "w": 36
+    "at": "src/client/App/Hints.luau:21",
+    "n": 171,
+    "w": 155
+   },
+   "Volume": {
+    "at": "src/client/App/Sound.luau:140",
+    "n": 2,
+    "w": 2
+   },
+   "WAGE_BY_LEVEL": {
+    "at": "src/client/UI/Screens/Staff.luau:359",
+    "n": 2
+   },
+   "WEIGHT_LOSS": {
+    "at": "src/client/UI/Screens/Processing.luau:275",
+    "n": 1
+   },
+   "Width": {
+    "at": "src/client/UI/Screens/Tutorial.luau:464",
+    "n": 1
+   },
+   "WorldLayout": {
+    "at": "src/client/World/PlotData.luau:219",
+    "n": 1
+   },
+   "WorldPosition": {
+    "at": "src/client/App/Hints.luau:130",
+    "n": 1
    },
    "X": {
-    "at": "src/client/UI/Kit/Inputs.luau:91",
-    "n": 19
+    "at": "src/client/App/Device.luau:32",
+    "n": 75
    },
    "Y": {
-    "at": "src/client/UI/Kit/Inputs.luau:105",
-    "n": 21
+    "at": "src/client/App/Device.luau:32",
+    "n": 78
+   },
+   "Z": {
+    "at": "src/client/App/Fx.luau:72",
+    "n": 12
    },
    "ZIndex": {
-    "at": "src/client/UI/Kit/Base.luau:127",
-    "n": 17,
-    "w": 17
+    "at": "src/client/App/ScreenManager.luau:550",
+    "n": 29,
+    "w": 29
    }
   }
  }

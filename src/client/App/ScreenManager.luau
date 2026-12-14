@@ -164,6 +164,7 @@ function ScreenManager.new(app: any, layers: Layers.LayerSet, hud: any, input: a
 		BackgroundTransparency = MAIN_SCRIM,
 		Size = UDim2.fromScale(1, 1),
 		Visible = false,
+		Active = true, -- sinks world taps behind a main screen (G13b)
 		Selectable = false,
 		Parent = layers.scrim,
 	}) :: TextButton
@@ -363,6 +364,7 @@ function ScreenManager.new(app: any, layers: Layers.LayerSet, hud: any, input: a
 					BackgroundTransparency = OVERLAY_SCRIM,
 					Position = UDim2.fromOffset(-600, -600),
 					Size = UDim2.new(1, 1200, 1, 1200),
+					Active = true, -- sinks world taps behind a modal overlay (G13b)
 					Selectable = false,
 					Parent = container,
 				}) :: TextButton
@@ -589,11 +591,10 @@ function ScreenManager.new(app: any, layers: Layers.LayerSet, hud: any, input: a
 			app.Sound.play("ui.error")
 			return
 		end
-		if ceremoniesHeld or (ceremonyCurrent ~= nil and ceremonyCurrent ~= id) then
-			table.insert(ceremonyQueue, { id = id, params = params })
-			while #ceremonyQueue > CEREMONY_CAP do
-				table.remove(ceremonyQueue, 1)
-			end
+		-- one ceremony at a time, FIFO; a second entry for the open ceremony waits too, so every dequeued entry
+		-- gets its own onOpen (GradeReveal: one controller, many reveals). Exact duplicates are queued once.
+		if AppLogic.ceremonyMustWait(ceremoniesHeld, ceremonyCurrent) then
+			AppLogic.ceremonyPush(ceremonyQueue, id, params, CEREMONY_CAP)
 			return
 		end
 		ceremonyCurrent = id
@@ -619,8 +620,8 @@ function ScreenManager.new(app: any, layers: Layers.LayerSet, hud: any, input: a
 			app.Sound.play("ui.error")
 			return
 		end
-		if e.layer == "overlay" and e.queue and not e.open then
-			enqueue(id, params)
+		if e.layer == "overlay" and e.queue then
+			enqueue(id, params) -- also while it is open: the new entry waits for the current one to close
 			return
 		end
 		if e.hasButton then
@@ -640,12 +641,13 @@ function ScreenManager.new(app: any, layers: Layers.LayerSet, hud: any, input: a
 			if e == nil then
 				return
 			end
-			for i = #ceremonyQueue, 1, -1 do
-				if ceremonyQueue[i].id == id then
-					table.remove(ceremonyQueue, i)
-				end
+			if e.open then
+				-- closes the shown entry only; the next queued ceremony (same id included) starts after it
+				closeEntry(e, true)
+			else
+				-- not shown: cancels its waiting entries
+				AppLogic.ceremonyDrop(ceremonyQueue, id)
 			end
-			closeEntry(e, true)
 			return
 		end
 		local topId = overlayStack[#overlayStack]

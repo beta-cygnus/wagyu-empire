@@ -53,7 +53,24 @@ The owner's master prompt attachment **never arrived**. The game is built from a
 
 | Balance bots + analysis + four red-team lenses (RT_Money, RT_Time, RT_Gates, RT_Saves specs under `tests/specs`), launched 20:19 | `tools/workflows/balance-v1.js` | `wf_5c6e1be1-951` | `wgujbxkz8` |
 
+| Reconciliation round B (all 18 teams; 133 routed requests, boot check, analyzers), launched 20:41 | `tools/workflows/reconcile-v1.js` | `wf_990da3d4-337` | `w759erser` |
+| Headless boot lane: MI (wire class DB + services into `Mock.new`, standard boot check, `tools/rbxmock/E2EKit.luau`) then E1–E4 end-to-end writers (`tests/e2e/`), launched 20:41 | `tools/workflows/boot-v1.js` | `wf_140c3f01-7a4` | `wuqts2073` |
+
+Marketing workflow finished 20:41: 26 / 26 agents, 65 min, result in `design/reports/marketing-v2.result.txt`.
+Outputs: `marketing/STRATEGY.md`, `GAME_HOOKS.md` (to fold into the game: route as requests), 24 storyboards in
+`marketing/content/storyboards`, kits (`marketing/kits/{store_listing,community}`), `marketing/calendar/
+{launch_calendar.json,RUNBOOK.md}`, pipeline CLI `node marketing/pipeline/render.mjs <storyboard|folder> [--draft] [--out dir]`.
+Two final videos existed at 20:41 (`marketing/out/final/play_002_guess_grade.mp4`, `play_004_calm_cows.mp4`, 1080x1920@30,
+captions + AAC audio, labelled "Animated concept, not gameplay"). Batch render of all 24 started 20:47 as background
+task (log `marketing/out/batch_render.log`). NOTHING POSTED; posting needs explicit owner approval per batch, and the
+research says the owner must first confirm the connector's TikTok app can post publicly and decide brand vs dedicated accounts.
+Build workflow finished 20:29: 18 / 18 agents, 53 min, result in `design/reports/build-v2.result.txt`.
+Mock part 2 finished 20:28: 4 / 4 agents, result in `design/reports/mocks.result.txt`.
 Round A finished 20:15 (12 / 12 agents, 10 min, result saved in `design/reports/reconcile-A.result.txt`).
+NEXT: round C after boot lane + balance/red-team lane report: route `design/requests/{BOOT,E1..E4,RT1..RT4,BAL}.md`
+with `node tools/route-requests.mjs --mark`, launch `reconcile-v1.js` for the teams that have NEW lines, then
+re-run product specs (pass spec names, RT_ files are slow), `tests/e2e/run.luau`, smoke-boot, analyzers.
+Loop until the e2e and red-team suites are green. Then: review loop on the weakest part, release prep.
 Wave 1 finished 20:02 (26 min). Wave 2 started 20:03. Cross-team requests: `node tools/route-requests.mjs`
 routes `design/requests/*.md` into `design/inbox/<Team>.md` (delete `design/inbox/*.seen.txt` to mark all NEW).
 Round B (all 18 teams) is due after wave 2 + round A + mock integration: new requests, analyzer findings,
@@ -112,4 +129,10 @@ mechanical (`tools/luau-node`, `tools/analyze`) followed by targeted fix agents.
 | 20:16 | Unit specs after round A, `run.mjs --co tests/run.luau` | `RESULT passed=798 failed=0 files=40 brokenFiles=0`; same with `--shuffle=7`; sync mode 797 / 1 (the one spec that needs coroutines) |
 | 20:16 | check-names / check-contracts / check-syntax | names `files=196 problems=0`; contracts `problems=15` (11 hint ids awaiting wave-2 screens, 2 false positives in negative tests); syntax `parsed=639 failed=1` (intentional fixture) |
 | 20:19 | Checkpoint 4 | `61e9db0`, 1,100 tracked files |
+| 20:30 | Mock specs, `run.mjs --co tools/rbxmock/tests/run.luau` | `RESULT passed=166 failed=0 files=15` |
+| 20:35 | Product specs after wave 2 (43 files, RT_ files excluded by passing names) | `RESULT passed=876 failed=0 files=43 brokenFiles=0` |
+| 20:35 | First full boot (server + clients on the mock) | client failed to load: syntax error `src/client/App/ScreenManager.luau:510` (unescaped `{` in a backtick string), also reported by check-names as PARSE |
+| 20:38 | Smoke boot after the one-line fix, `run.mjs --co tools/rbxmock/tests/smoke-boot.luau` | `SMOKE scripts=1 localScripts=1 modules=162 errors=0 unknown=2 unimplemented=0 marshal=0 warnings=0` (the 2 unknowns: mock lacks `Enum.BulkMoveMode`); permissive mock, class DB and services not wired yet |
+| 20:38 | check-names over 214 files | `problems=0` |
+| 20:41 | Checkpoint 5 | `da265d1`, 1,333 tracked files; `src/` = 164 files, 60,893 lines |
 | — | Real Luau VM (Lune), type analysis, lint, Rojo place build | NOT RUN (download not approved) |

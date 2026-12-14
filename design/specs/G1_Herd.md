@@ -37,7 +37,7 @@ Any non-nil lock blocks `Herd.Release`. `keep` is only stored; Market / Processi
 
 | Command | Args | Result on success | Error codes |
 |---|---|---|---|
-| `Herd.BuyCalf` | `{ offerId }` | `{ cowId, price }` | BadArgs, NotFound, Full, InsufficientFunds |
+| `Herd.BuyCalf` | `{ offerId }` | `{ cowId, price }` | BadArgs, NotFound, Full, InsufficientFunds, Invalid (cow id collision; nothing changes) |
 | `Herd.RerollOffers` | `{}` | `{ cost }` | Locked (no breed available), InsufficientFunds |
 | `Herd.SetFeed` | `{ feedId, cowId }` or `{ feedId, all = true }`; `feedId = "auto"` unpins and picks the best affordable feed | `{ count }` | BadArgs, NotFound (feed / cow / empty herd), Locked (feed flag missing), Busy (cow at butchery) |
 | `Herd.Care` | `{ cowId, actionId }` | `{ cowId, actionId, readyAt }` | BadArgs, NotFound (cow / action), Busy, Locked (action requirement), Cooldown |
@@ -47,7 +47,8 @@ Any non-nil lock blocks `Herd.Release`. `keep` is only stored; Market / Processi
 | `Herd.SetKeep` | `{ cowId, keep: boolean }` | `{ keep }` | BadArgs, NotFound |
 
 Ids must match `^[%w_%-:%.]+$`, length 1..64. Starter rescue: the starter offer costs ¥0 while the
-herd is empty and the wallet is below its price (`Herd.offerPrice`).
+pen AND Breeding's nursery are empty and wallet + yen parked in the research queue (`Herd.parkedYen`) is
+below its price (`Herd.rescueActive`, `Herd.offerPrice`). A free rescue calf does not bump `cows.bought`.
 
 ## 3. Events emitted
 
@@ -90,7 +91,8 @@ Herd.setLock(state, cowId, lock?): boolean
 Herd.createCalf(state, { breedId, genes, sex?, gen?, sireName?, damName?, name? }, ctx): Cow?   -- does NOT bump cows.born (Breeding does)
 Herd.mult(state, key, config): number   -- multiplier mod (base 1) floored at CattleTuning.MOD_FLOORS[key]
 Herd.bestFeed(state, cow, config, checkWallet): Feed   Herd.feedUnlocked(state, feed, config): boolean
-Herd.offerPrice(state, offer): number  Herd.rerollCost(state, config): number  Herd.offerSlots(state, config): number
+Herd.offerPrice(state, offer): number  Herd.rescueActive(state, offer): boolean  Herd.parkedYen(state): number
+Herd.rerollCost(state, config): number  Herd.offerSlots(state, config): number
 Herd.calfPrice(state, breed, genes, stars, starter, config): number   Herd.availableBreeds(state, config): {Breed}
 Herd.careCooldown(state, action, config): number   Herd.careUnlocked(state, action): boolean
 Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): Env   Herd.checkUnlocks(state, ctx)
@@ -150,7 +152,7 @@ Checked: `feed.<id>`, `herd.careAll`, `breed.<id>` (calf market; breeds with no 
 Care action `checkup` requires run `facility.barn` ≥ 2 (checked directly, no flag).
 Calf quality centre by run stat `rep.tier`: 0.15 / 0.27 / 0.39 / 0.51 / 0.63 / 0.75 (± 0.15).
 
-Stats bumped: `cows.bought`, `cows.finished`, `best.stars` (max), `care.actions`,
+Stats bumped: `cows.bought` (paid purchases only, price > 0), `cows.finished`, `best.stars` (max), `care.actions`,
 `care.<actionId>` (manual + CareAll only), `feed.yen`. `cows.born` is bumped by Breeding (G2), not by createCalf.
 
 ## 9. Content shipped

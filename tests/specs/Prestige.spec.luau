@@ -60,6 +60,8 @@ return function(T: TestKit.T)
 				end
 				for _, flag in def.flags do
 					T.expect(string.sub(flag, 1, 5)).toBe("perm.")
+					-- the paid starter-pack tag (Products.FOUNDER_UNLOCK) must never be earnable with Legacy Points
+					T.expect(flag).never.toBe("perm.founder")
 				end
 			end
 		end)

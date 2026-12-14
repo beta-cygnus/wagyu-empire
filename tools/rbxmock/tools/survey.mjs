@@ -341,7 +341,7 @@ class Walker {
     return this.evQuiet(e, sc);
   }
   evQuiet(e, sc) { // evaluate for type only without recording: used when an expression was already recorded
-    const saved = R; R = newResult(); const savedNext = this.next; this.next = { defs: {}, fac: {}, ret: {} };
+    const saved = R; R = newResult(); const savedNext = this.next; this.next = { defs: D(), fac: D(), ret: D() };
     try { return this.ev(e, sc); } finally { R = saved; this.next = savedNext; }
   }
   local(s, sc) {
@@ -789,7 +789,7 @@ const sortObj = (o) => { if (Array.isArray(o) || o === null || typeof o !== 'obj
 
 function runPass(files, asts, reg) {
   R = newResult();
-  const next = { defs: {}, fac: {}, ret: {} };
+  const next = { defs: D(), fac: D(), ret: D() };
   for (const f of files) {
     const ast = asts.get(f);
     if (!ast) continue;
@@ -807,7 +807,7 @@ function main() {
     try { asts.set(f, parse(fs.readFileSync(path.join(ROOT, f)).toString('latin1'), f)); }
     catch (err) { errors.push(`${f}: ${String(err.message || err)}`); }
   }
-  let reg = { defs: {}, fac: {}, ret: {} };
+  let reg = { defs: D(), fac: D(), ret: D() };
   for (let pass = 0; pass < 4; pass++) reg = runPass(files, asts, reg);
   R.parseErrors = errors;
   // factories discovered (informational)

@@ -252,6 +252,56 @@ return function(T: TestKit.T)
 				T.expect(ok3).toBe(false)
 				T.expect(code3).toBe("InsufficientFunds")
 			end)
+
+			T.it("does not count free rescue calves as purchases (no stat farming by buy + release)", function()
+				local game = Helpers.newGame({ yen = 0 })
+				for _ = 1, 5 do
+					local ok, result = game:cmd("Herd.BuyCalf", { offerId = starterId(game) })
+					T.expect(ok).toBe(true)
+					T.expect(result.price).toBe(0)
+					local okR = game:cmd("Herd.Release", { cowId = result.cowId })
+					T.expect(okR).toBe(true)
+				end
+				T.expect(game.state.stats["cows.bought"] or 0).toBe(0)
+				T.expect(game.state.wallet.yen).toBe(0)
+			end)
+
+			T.it("keeps the rescue for the really broke: refundable research yen and nursery calves count", function()
+				local game = Helpers.newGame({ yen = 50 })
+				local offer = game.state.herd.offers[starterId(game)]
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
+				local s: any = game.state
+				local hadResearch = s.research
+				s.research = { queue = { { id = "parked", progress = 0, paid = 120000 } } }
+				T.expect(Herd.parkedYen(game.state)).toBe(120000)
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
+				local ok, code = game:cmd("Herd.BuyCalf", { offerId = offer.id })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("InsufficientFunds")
+				s.research = hadResearch
+				local hadBreeding = s.breeding
+				s.breeding = { nursery = { n1 = { breedId = breedId(game) } } }
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
+				s.breeding = hadBreeding
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
+			end)
+
+			T.it("never overwrites an existing cow when the new id collides", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				local cowId = buyStarter(game)
+				local n = tonumber(string.match(cowId, "%d+"))
+				T.expect(n).toBeTruthy()
+				local before = game.state.herd.cows[cowId]
+				local name0 = before.name
+				game.state.meta.nextId = n
+				local yen0 = game.state.wallet.yen
+				local ok, code = game:cmd("Herd.BuyCalf", { offerId = offerIds(game, false)[1] })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Invalid")
+				T.expect(game.state.wallet.yen).toBe(yen0)
+				T.expect(Herd.count(game.state)).toBe(1)
+				T.expect(game.state.herd.cows[cowId].name).toBe(name0)
+			end)
 		end)
 
 		T.describe("offers", function()

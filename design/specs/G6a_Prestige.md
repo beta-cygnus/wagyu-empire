@@ -219,7 +219,7 @@ Perks (`PrestigePerks.list`: `id name icon desc branch row col maxRank baseCost 
 | e_wages | staff.wageMult −8% | 3 | 2 (+1) | e_research 1 |
 | e_bunkhouse | flag `perm.start.bunkhouse` | 1 | 5 | e_office 1 |
 | e_lab | flag `perm.start.genetics_lab` | 1 | 6 | e_bunkhouse 1 |
-| x_founder | growth +15%, sellPrice +10%, legacy.gain +15%, flag `perm.founder` | 1 | 20 | h_grading 2, c_legacy 2, e_lab 1 |
+| x_founder | growth +15%, sellPrice +10%, legacy.gain +15%, flag `perm.empire_founder` (not `perm.founder`, which is the paid starter-pack tag) | 1 | 20 | h_grading 2, c_legacy 2, e_lab 1 |
 
 PrestigePerks constants: `LEGACY_SCALE 10`, `LEGACY_REF 1e9`, `LEGACY_EXP 0.2386`, `MIN_EARNINGS 1e8`,
 `POINTS_CAP 1e9`, `HISTORY_MAX 10`, `RESET_REQUIREMENT { run = { ["rep.tier"] = 4 } }`, `LEGACY_FLAG "perm.legacy"`,
@@ -228,7 +228,7 @@ PrestigePerks constants: `LEGACY_SCALE 10`, `LEGACY_REF 1e9`, `LEGACY_EXP 0.2386
 ## 8. Unlock flags
 
 Granted: `sys.prestige` (Reputation at tier ≥ 4; Prestige whenever `perm.legacy`), `perm.legacy` (first LP),
-`perm.start.butchery`, `perm.start.sales_office`, `perm.start.bunkhouse`, `perm.start.genetics_lab`, `perm.founder`
+`perm.start.butchery`, `perm.start.sales_office`, `perm.start.bunkhouse`, `perm.start.genetics_lab`, `perm.empire_founder`
 (perks), any `reward.unlock` passed to `Rewards.grant`. Checked: `sys.prestige` (Reset).
 `perm.start.<facilityId>` must be honoured by Facilities (G5): the facility starts at level 1 for free in every run.
 

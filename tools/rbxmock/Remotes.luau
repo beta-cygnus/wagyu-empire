@@ -16,12 +16,12 @@ end
 
 local function hasListener(sig, realm)
 	for _, c in ipairs(sig._conns) do
-		if c._realm == realm and c.Connected then
+		if c._realm == realm and Signal.connLive(c) then
 			return true
 		end
 	end
 	for _, w in ipairs(sig._waiters) do
-		if w.realm == realm then
+		if w.realm == realm and not sig._sched.cancelled[w.co] then
 			return true
 		end
 	end

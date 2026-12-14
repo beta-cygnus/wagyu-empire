@@ -392,6 +392,58 @@ return function(T: TestKit.T)
 				T.expect(again).toBe(false)
 				T.expect(code).toBe("NotFound")
 			end)
+
+			T.it("cancel takes back the breeding.started count (a Start / Cancel loop counts nothing)", function()
+				local game, ctx = newGame()
+				local dam = addCow(game, ctx, "F", "grower")
+				local lot = addLot(game, "lotS", nil, nil, 2)
+				local before = Stats.get(game.state, "breeding.started")
+				for _ = 1, 5 do
+					local _, res = game:cmd("Breeding.Start", { damId = dam, lotId = lot })
+					T.expect(Stats.get(game.state, "breeding.started")).toBe(before + 1)
+					T.expect((game:cmd("Breeding.Cancel", { jobId = res.jobId }))).toBe(true)
+				end
+				T.expect(Stats.get(game.state, "breeding.started")).toBe(before)
+				T.expect(Stats.getRun(game.state, "breeding.started")).toBe(0)
+				T.expect(game.state.breeding.straws[lot].uses).toBe(2)
+			end)
+
+			T.it("cancel never grows a full straw bank: bought / reward uses pay out, own-sire uses refuse", function()
+				local game, ctx = newGame()
+				local TT = game.sim.config.BreedingTuning
+				local damA = addCow(game, ctx, "F", "grower")
+				local damB = addCow(game, ctx, "F", "grower")
+				-- bought / reward use: the lot is used up, the bank fills to the cap, Cancel pays the use out
+				local reward = addLot(game, "lotR", nil, nil, 1)
+				local _, resR = game:cmd("Breeding.Start", { damId = damA, lotId = reward })
+				T.expect(resR).never.toBeNil()
+				for i = 1, TT.STRAW_LOT_CAP do
+					addLot(game, "fill" .. i, nil, nil, 1)
+				end
+				local yen0 = game.state.wallet.yen
+				local okR, out = game:cmd("Breeding.Cancel", { jobId = resR.jobId })
+				T.expect(okR).toBe(true)
+				local expected = math.floor(Breeding.strawPrice(game.sim.config, "mizuho_black", uniform(60), 1) * TT.OVERFLOW_REFUND_FRACTION)
+				T.expect(out.refundYen).toBe(expected)
+				T.expect(game.state.wallet.yen - yen0).toBe(expected)
+				T.expect(game.state.breeding.straws[reward]).toBeNil()
+				T.expect(count(game.state.breeding.straws)).toBe(TT.STRAW_LOT_CAP)
+				T.expect(game.state.herd.cows[damA].lock).toBeNil()
+				-- own-sire use: refused while the bank is full
+				game.state.breeding.straws["fill1"] = nil
+				local own = addLot(game, "lotO", nil, nil, 1)
+				game.state.breeding.straws[own].source = "own"
+				local _, resO = game:cmd("Breeding.Start", { damId = damB, lotId = own })
+				T.expect(resO).never.toBeNil()
+				addLot(game, "fill1", nil, nil, 1)
+				local okO, code = game:cmd("Breeding.Cancel", { jobId = resO.jobId })
+				T.expect(okO).toBe(false)
+				T.expect(code).toBe("Full")
+				T.expect(game.state.herd.cows[damB].lock).toBe("pregnant")
+				game.state.breeding.straws["fill1"] = nil
+				T.expect((game:cmd("Breeding.Cancel", { jobId = resO.jobId }))).toBe(true)
+				T.expect(game.state.breeding.straws[own].source).toBe("own")
+			end)
 		end)
 
 		T.describe("straws and catalogue", function()

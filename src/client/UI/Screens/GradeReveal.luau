@@ -776,7 +776,13 @@ function Screen.build(app: any): any
 					table.insert(info, F.yen(tonumber(p.pricePerKg) :: number) .. "/kg")
 				end
 				if tonumber(p.rep) and (tonumber(p.rep) :: number) > 0 then
-					table.insert(info, "+" .. F.number(tonumber(p.rep) :: number) .. " reputation")
+					local repText = "+" .. F.number(tonumber(p.rep) :: number) .. " reputation"
+					-- G3 repMult: market-event reputation multiplier already included in rep (1 = none).
+					local rm = tonumber(p.repMult)
+					if rm and rm > 0 and math.abs(rm - 1) > 0.001 then
+						repText ..= " (×" .. string.format("%.2f", rm) .. " event)"
+					end
+					table.insert(info, repText)
 				end
 				if type(p.events) == "table" and #p.events > 0 then
 					table.insert(info, "event: " .. table.concat(p.events, ", "))

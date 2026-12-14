@@ -49,8 +49,9 @@ export type MonetizationState = {
 	robuxSpent: number,
 	pendingSkip: number,
 	skipTotal: number,
-	income: { ref: number, best: number, last: number },
+	income: { ref: number, best: number, last: number, win: { number }, pos: number, fill: number, tracked: number, v: number },
 	vipDay: number,
+	vipBase: number,
 	policy: { paidRandomRestricted: boolean },
 	praise: { day: number, given: { [string]: boolean }, givenCount: number, receivedCount: number },
 }
@@ -67,10 +68,13 @@ export type MonetizationState = {
 | `robuxSpent` | Robux spent on developer products (from receipts) | integer ≥ 0 | 0 | kept |
 | `pendingSkip` | purchased fast-forward not yet simulated, seconds | 0 … 2 592 000 (`PENDING_SKIP_CAP`) | 0 | kept |
 | `skipTotal` | size of the skip batch being run, seconds (progress denominator) | 0 … 2 592 000; 0 whenever `pendingSkip == 0` | 0 | kept |
-| `income.ref` | yen / min — slow average of organic income, online steps only (§5.2) | ≥ 0 | 0 | **reset to 0** |
-| `income.best` | yen / min — highest `ref` of this run | ≥ 0 | 0 | **reset to 0** |
-| `income.last` | whole yen — organic lifetime earnings seen by the last step | ≥ 0 | current organic value | kept |
-| `vipDay` | `Util.dayIndex` of the last VIP gift claim | integer ≥ 0 | 0 | kept |
+| `income.ref` | yen / min — 30-minute windowed average of sales income, online steps only (§5.2) | ≥ 0 | 0 | **reset to 0** |
+| `income.best` | yen / min — highest `ref` of this run (display only, sizes nothing) | ≥ 0 | 0 | **reset to 0** |
+| `income.last` | whole yen — organic (sales) lifetime earnings seen by the last step | ≥ 0 | current organic value | kept |
+| `income.win` / `pos` / `fill` / `tracked` | 6 × 300 s ring of online sales yen; current bucket; seconds into it; online seconds seen (≤ 1800) | array of 6 numbers ≥ 0 | zeros / 1 / 0 / 0 | **cleared** |
+| `income.v` | layout version (2); anything else is migrated to an empty window | 2 | 2 | kept |
+| `vipDay` | `Util.dayIndex` of the last VIP gift claim; a value more than 1 day in the future (fast server clock) counts as claimable | integer ≥ 0 | 0 | kept |
+| `vipBase` | organic earnings at the last VIP gift claim (caps the next gift, §5.2) | ≥ 0 | current organic value | kept |
 | `policy.paidRandomRestricted` | last `PolicyService` answer for this player | boolean | `true` (restricted until proven otherwise) | kept |
 | `praise.day` | `Util.dayIndex` the three fields below belong to | integer ≥ 0 | 0 | kept |
 | `praise.given[tostring(userId)]` | players praised that day | ≤ 20 entries | `{}` | kept |
@@ -154,8 +158,11 @@ Products.BOOST_IDS = { growth = "growth", marbling = "marbling", sell = "sell", 
 Products.RECEIPT_CAP = 200
 Products.PENDING_SKIP_CAP = 2592000        -- s (30 days)
 Products.SKIP_SLICE = 30                   -- s simulated per fastForward call
-Products.INCOME_HALFLIFE = 300             -- s
-Products.INCOME_BEST_SHARE = 0.5
+Products.INCOME_WINDOW_BUCKETS = 6         -- income window: 6 x 300 s of online play (§5.2)
+Products.INCOME_BUCKET_SECONDS = 300
+Products.INCOME_MIN_MINUTES = 20           -- minimum divisor: a lump sale sizes at most 1/20 of itself per minute
+Products.INCOME_HALFLIFE = 300             -- retired (v1), unused
+Products.INCOME_BEST_SHARE = 0             -- latched best no longer floors packs
 Products.MAX_YEN_PER_GRANT = 1e15
 Products.QUOTE_MAX_FACTOR = 2              -- a server quote is honoured up to 2x the current computation
 Products.VIP_PASS = "vip"
@@ -239,8 +246,8 @@ Error codes G8 returns (all from `Core/Errors`): `RateLimited NotReady BadArgs U
 | | |
 |---|---|
 | Args | none (ignored) |
-| Validation | 1. owns pass `vip` else `Locked` · 2. `Util.dayIndex(ctx.now) > vipDay` else `Cooldown` |
-| Effects | `yen = VIP_DAILY_YEN_MINUTES * yenPerMin(state)`; `Wallet.earn(state, yen, "gift:vip_daily", ctx)`; `yenGranted += added`; `vipDay = today`; stat `vip.dailyClaims` +1; emits `Monetization.VipDailyClaimed` |
+| Validation | 1. owns pass `vip` else `Locked` · 2. `today > vipDay` (or `vipDay > today + 1`, a fast-clock stamp) else `Cooldown` |
+| Effects | `yen = Monetization.vipGiftYen(state)` (§5.2: 15 × yenPerMin, at most the sales since the last gift, at least 15 × floor); `Wallet.earn(state, yen, "gift:vip_daily", ctx)`; `yenGranted += added`; `vipDay = today`; `vipBase = organic`; stat `vip.dailyClaims` +1; emits `Monetization.VipDailyClaimed` |
 | Result | `{ yen: number }` |
 | Errors | `Locked`, `Cooldown` |
 
@@ -370,7 +377,7 @@ export type SocialResult = {
 
 | board | title | icon | value | format |
 |---|---|---|---|---|
-| `earnings` | Lifetime Earnings | 💴 | `Monetization.organicEarned(state)` — purchased and gifted yen excluded | yen |
+| `earnings` | Lifetime Earnings | 💴 | `Monetization.organicEarned(state)` — sales income only (auction + cuts + retail + contracts); rewards, gifts and purchases excluded | yen |
 | `bestSale` | Best Single Sale | 🏆 | `stats["best.sale"]` | yen |
 | `legacy` | Legacy Generations | 🏯 | `stats["prestige.count"]` | number |
 | `a5` | A5 Champions | 🥇 | `stats["cows.graded.A5"]` | number |
@@ -415,21 +422,28 @@ export type SocialResult = {
 
 ### 5.2 Income reference — what "minutes of income" means
 
+Round B (RT1 exploits): v2 = a windowed average of SALES income over the last 30 minutes of online play.
+
 ```
-organic = max(0, Stats.get(state, "yen.earned") - m.yenGranted)
-delta   = max(0, organic - m.income.last);   m.income.last = organic
-if not ctx.offline then                      -- offline catch-up and time skips never move the reference
-    k             = 0.5 ^ (dt / INCOME_HALFLIFE)                     -- 300 s
-    m.income.ref  = m.income.ref * k + (delta / dt * 60) * (1 - k)   -- yen per minute
-    m.income.best = max(m.income.best, m.income.ref)
+organic = Stats.get("sales.auction.yen") + Stats.get("sales.cuts.yen")
+        + Stats.get("sales.retail.yen") + Stats.get("sales.contracts.yen")      -- lifetime; rewards / gifts / packs / refunds never bump these
+delta   = max(0, organic - income.last);   income.last = organic
+if not ctx.offline then                    -- offline catch-up and time skips are consumed, never counted
+    win[pos] += delta; fill += dt; tracked = min(1800, tracked + dt)
+    while fill >= 300 do fill -= 300; pos = pos % 6 + 1; win[pos] = 0 end   -- 6 buckets x 300 s ring
+    covered    = min(tracked, 5 * 300 + fill)
+    income.ref = sum(win) / max(INCOME_MIN_MINUTES (20), covered / 60)       -- yen per minute
+    income.best = max(best, ref)                                             -- display only
 end
-yenPerMin(state, config) = max(Balance.REWARD_MIN_INCOME_PER_MIN, round(max(ref, INCOME_BEST_SHARE * best)))   -- integer
+yenPerMin(state, config) = max(Balance.REWARD_MIN_INCOME_PER_MIN, round(max(ref, INCOME_BEST_SHARE (0) * best)))   -- integer
 ```
 
-* Exact for any partition of time at a constant income; a lump of L yen moves `ref` by L × 0.1385 (dt = 1) vs L × 0.1370 (dt = 10) — within 1.1 %, so `advance(600, 1) ≈ advance(600, 10)`.
-* Why not `Wallet.incomePerMin`: `Wallet.earn` feeds that EMA (half-life 120 s), so a 60-minute pack would raise it ≈ 21× and the next pack would be 21× larger. `ref` excludes everything this system grants, cannot compound, and a hoard-then-dump of one full herd moves it by at most ≈ 1.4–1.9×.
-* `0.5 × best` keeps a pack meaningful after an idle stretch; both reset on Legacy so packs are sized for the new run.
-* Tracking: against an income doubling every D minutes `ref ≈ D / (D + 5)` of the instantaneous value (0.61 at 10–30 min, 0.72 at 30–60 min, 0.81 at 1–2 h, 0.87 at 2–4 h). The store always shows the resulting yen, never a promise in minutes of instantaneous income.
+* Exact for a constant income and any partition of time (`advance(3600, 1) == advance(3600, 10)`).
+* A single lump sale L sizes at most L / 20 per minute and leaves the window after 30 minutes of online play; quest / daily / achievement / collection rewards, the VIP gift and yen packs never enter it (RT_Money).
+* No latched `best` (INCOME_BEST_SHARE = 0); everything resets on Legacy so packs are sized for the new run.
+* v1 saves (`income` without `v = 2`) restart from an empty window (packs at the floor until the player sells again).
+* Tracking: the window lags a growing income (≈ the 15-minute-ago rate); the store always shows the resulting yen, never a promise in minutes of instantaneous income.
+* VIP gift (`Monetization.vipGiftYen`): `min(15 × yenPerMin, max(15 × floor, organic − vipBase))` — never more than what was sold since the previous gift, so a day away (or a month of daily claims) after one lump pays only the floor.
 
 ### 5.3 Yen packs against GAME_FRAME §9 (nominal = minutes × anchor income)
 
@@ -444,7 +458,7 @@ yenPerMin(state, config) = max(Balance.REWARD_MIN_INCOME_PER_MIN, round(max(ref,
 
 * §9 says a sensible purchase pays back in 3–8 minutes of income, so Coin Pouch ≈ the next 3–6 upgrades at every stage — never flat, never trivial, never game-breaking.
 * Because income keeps growing, a pack is worth *less* real time than its label: with the 2–4 h doubling time of ≈ 33 min, earning M minutes of today's income takes `33 × log2(1 + M × 0.693 / 33)` minutes = 17 / 39 / 74 / 114 min for the four packs. The largest pack therefore moves a 4-hour player about 1.9 h ahead (to the edge of the 5–6 h first Legacy), not 8 h.
-* Purchased and gifted yen are excluded from the earnings leaderboard (`organicEarned`).
+* Purchased, gifted and reward yen are excluded from the earnings leaderboard (`organicEarned` = sales stats).
 * Time skips are exactly their label in simulated time at full efficiency: 1,800 s and 7,200 s (the same progress as staying online without touching anything).
 
 ### 5.4 Passes against §9
@@ -474,7 +488,7 @@ A new key starts full. `capacity = 30`, `refillPerSecond = 12`. Sustained 12 com
 | 3 | | `DataService.load(userId)` | `(false, code)` → friendly kick with the code; no session, nothing saved |
 | 4 | | new player: `sim:createState(now, seed)` · returning: `sim:prepare(state, now)` | throws → `DataService.release(userId, nil)` (unlock, **no write**) + kick |
 | 5 | | `Monetization.GrantPass { source = "join" }` for every pass Roblox reports owned (waits ≤ 3 s for the lookups; later answers are applied when they arrive), `Monetization.SetPolicy` | |
-| 6 | | returning: `sim:catchUp(state, now)`; the summary is kept for the client | throws → as 4 |
+| 6 | | returning: `sim:catchUp(state, now, { yield = task.wait })` — yields one frame per 250 sub-steps; `catchingUp` keeps the session out of `getState`, `runServerCommand`, stepping, commands and autosave until it returns; a leave during it releases without a write; the summary is kept for the client | throws → as 4 |
 | 7 | | `PlotService.assign(player)` (nil tolerated), leaderstats + attributes, `PlotService.publish`; session is **loaded**: stepping, autosave, receipts, server commands | |
 | 8 | client fires `Ready` | `State:FireClient("full", state, now)`; session is **ready**; then the buffered `Offline.Summary` (if any) as the first `Events` batch | |
 | 9 | every Heartbeat | §5.7 | |
@@ -655,7 +669,7 @@ GameService.saveNow(player: Player): boolean                                    
 Rules for other server code:
 
 * **Require order.** `GameService` requires `RateLimiter`, `DataService` and `PlotService` at load time and requires `AnalyticsService` / `SocialService` lazily inside `start()`. Monetization / Leaderboard / Social / Analytics services require GameService at load. `DataService`, `PlotService` and `src/server/World/*` must never `require` GameService at module load.
-* Session states: `loading` (DataService.load) → `preparing` (create/prepare, join hooks, catchUp, plot) → `loaded` → `ready` (after `Ready`) → `closing`. `getState` returns the state in `preparing`/`loaded`/`ready`; `runServerCommand` works in those three; client commands only in `ready`.
+* Session states: `loading` (DataService.load) → `preparing` (create/prepare, join hooks, catchUp, plot) → `loaded` → `ready` (after `Ready`) → `closing`. `getState` returns the state in `preparing`/`loaded`/`ready`; `runServerCommand` works in those three; both refuse (nil / `NotReady`) while a yielding catch-up is suspended; client commands only in `ready`.
 * `registerCommand`: `name` must match `^Server%.%a[%w_]*$` and be unused (reserved by G8: `GetStore PromptPass PromptProduct GetLeaderboard GetSocial Visit Praise GetOfflineSummary`). The handler receives shape-checked args (never nil), runs in pcall, may yield but must then re-check `GameService.getState(player)`, and changes state only through `runServerCommand`.
 * Observers (`onEvent`, `onSessionLoaded`, `onSessionEnding`) run in pcall, must not yield and must not mutate the state. Each returns a disconnect function.
 * The state table returned by `getState` is the live simulation state: never write to it, never keep it past `onSessionEnding`.
@@ -673,7 +687,8 @@ Monetization.canClaimVipDaily(state, now: number): boolean
 Monetization.pendingSkip(state): number
 Monetization.hasReceipt(state, purchaseId: string): boolean
 Monetization.receiptKey(purchaseId: string): string     -- [%w_%-] kept, every other byte -> ":" .. two upper-case hex digits (injective, no "/")
-Monetization.organicEarned(state): number               -- stats["yen.earned"] - yenGranted, >= 0
+Monetization.organicEarned(state): number               -- sum of sales.{auction,cuts,retail,contracts}.yen, >= 0
+Monetization.vipGiftYen(state, config: any): number     -- exactly what ClaimVipDaily pays now (§5.2)
 Monetization.canPraise(state, userId: number, now: number, config: any): boolean
 Monetization.praisesGivenToday(state, now: number): number
 ```
@@ -795,6 +810,7 @@ Unknown kinds must be ignored by clients.
 state.derived.monetization = {
 	yenPerMin: number,        -- whole yen per minute behind every yenMinutes effect right now (>= Balance.REWARD_MIN_INCOME_PER_MIN)
 	vipDailyReady: boolean,   -- owns vip and today's gift is unclaimed (resets 00:00 UTC)
+	vipGiftYen: number,       -- exactly what Monetization.ClaimVipDaily pays now; 0 while not claimable (round B)
 }
 ```
 

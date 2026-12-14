@@ -421,13 +421,18 @@ return function(T: TestKit.T)
 			expect(c.state.counter.rolls).never.toEqual(a.state.counter.rolls)
 		end)
 
-		T.it("decays the income average with simulated time", function()
+		T.it("feeds earnings into the income average with simulated time and decays it", function()
 			local game = newGame()
 			game:cmd("Counter.Earn", {})
-			local e0 = Wallet.incomePerMin(game.state)
-			expect(e0).toBeGreaterThan(0)
-			game:advance(Balance.INCOME_EMA_HALFLIFE, 1)
-			expect(Wallet.incomePerMin(game.state)).toBeCloseTo(e0 / 2, 1e-6)
+			expect(Wallet.incomePerMin(game.state)).toBe(0)
+			expect(game.state.wallet.incomePending).toBe(1000)
+			game:advance(600, 1)
+			local e = Wallet.incomePerMin(game.state)
+			expect(e).toBeGreaterThan(0)
+			expect(e).toBeLessThan(1000 / 29)
+			game:fastForward(86400)
+			expect(game.state.wallet.incomePending).toBe(0)
+			expect(Wallet.incomePerMin(game.state)).toBe(0)
 		end)
 
 		T.it("strict mode propagates hook errors", function()
@@ -735,6 +740,24 @@ return function(T: TestKit.T)
 			expect(saved["a/b"]).toBeNil()
 			expect(Mods.get(saved, "evil", 1)).toBe(1)
 			expect(Validate.check(saved)).toBe(true)
+		end)
+
+		T.it("lifts a stale id counter above every id the save still holds (RT3)", function()
+			local game = newGame()
+			local saved: any = game:copy()
+			saved.zoo = { animals = { c5 = { id = "c5" }, c12 = { id = "c12", parent = "c40" } }, list = { { id = "lot9" } } }
+			saved.meta.nextId = 5
+			expect(Ids.highestInUse(saved)).toBe(40)
+			game.sim:prepare(saved, game.now)
+			expect(saved.meta.nextId).toBe(41)
+			expect(Ids.next(saved, "c")).toBe("c41")
+			-- a counter already ahead is kept; absurd digit runs and non-id strings are ignored
+			local ahead: any = game:copy()
+			ahead.meta.nextId = 500
+			ahead.zoo = { c7 = true, name = "x123456789012345678", grade = "A5", tech = "hus_gentle_handling" }
+			expect(Ids.highestInUse(ahead)).toBe(7)
+			game.sim:prepare(ahead, game.now)
+			expect(ahead.meta.nextId).toBe(500)
 		end)
 
 		T.it("upgrades an unversioned save and keeps a newer-version save", function()

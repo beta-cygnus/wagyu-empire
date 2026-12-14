@@ -31,6 +31,7 @@ type Session = {
 	userId: number,
 	status: SessionStatus,
 	cancelled: boolean,
+	catchingUp: boolean, -- true while a yielding sim:catchUp is suspended (state is half-simulated)
 	state: any?,
 	lastSent: any?,
 	lastStepAt: number, -- server clock (sim time) the state has been stepped to
@@ -527,6 +528,7 @@ local function newSession(player: Player): Session
 		userId = player.UserId,
 		status = "loading",
 		cancelled = false,
+		catchingUp = false,
 		state = nil,
 		lastSent = nil,
 		lastStepAt = 0,
@@ -725,7 +727,20 @@ local function beginSession(player: Player)
 	end
 
 	if data ~= nil then
-		local okCatch, summary = pcall(sim.catchUp, sim, s.state, GameService.now())
+		-- Cooperative catch-up (K): yields one frame every CATCHUP_YIELD_EVERY sub-steps so a 9 h catch-up
+		-- never hitches the server. While suspended the state is half-simulated: `catchingUp` keeps it out
+		-- of getState, runServerCommand, the step loop, command routing and autosave until it returns.
+		s.catchingUp = true
+		local okCatch, summary = pcall(sim.catchUp, sim, s.state, GameService.now(), {
+			yield = function()
+				task.wait()
+			end,
+		})
+		s.catchingUp = false
+		if s.cancelled or player.Parent == nil then
+			abandon(s, nil)
+			return
+		end
 		if not okCatch then
 			warn(`[GameService] catchUp failed for {userId}: {tostring(summary)}`)
 			abandon(s, "CatchUpFailed")
@@ -929,7 +944,7 @@ end
 
 function GameService.getState(player: Player): any?
 	local s = sessions[player]
-	if s == nil or s.status == "closing" or s.status == "loading" then
+	if s == nil or s.status == "closing" or s.status == "loading" or s.catchingUp then
 		return nil
 	end
 	return s.state
@@ -971,7 +986,7 @@ end
 -- Trusted server-side command (ctx.server = true). Never yields.
 function GameService.runServerCommand(player: Player, name: string, args: any): (boolean, any)
 	local s = sessions[player]
-	if s == nil or s.state == nil or s.status == "closing" or s.status == "loading" then
+	if s == nil or s.state == nil or s.status == "closing" or s.status == "loading" or s.catchingUp then
 		return false, "NotReady"
 	end
 	local okCall, ok, result, detail =

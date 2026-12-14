@@ -68,8 +68,14 @@ Products.BOOST_IDS = {
 Products.RECEIPT_CAP = 200
 Products.PENDING_SKIP_CAP = 2592000 -- seconds (30 days)
 Products.SKIP_SLICE = 30 -- seconds simulated per fastForward call by the server pump
-Products.INCOME_HALFLIFE = 300 -- seconds, half-life of the organic income reference
-Products.INCOME_BEST_SHARE = 0.5 -- packs are never sized below half of this run's best reference
+-- Organic income reference (Monetization.yenPerMin): average of sales income over the last
+-- INCOME_WINDOW_BUCKETS x INCOME_BUCKET_SECONDS of ONLINE play (30 min), divided by at least
+-- INCOME_MIN_MINUTES so a single lump sale can size at most 1/20 of itself per minute.
+Products.INCOME_WINDOW_BUCKETS = 6
+Products.INCOME_BUCKET_SECONDS = 300
+Products.INCOME_MIN_MINUTES = 20
+Products.INCOME_HALFLIFE = 300 -- retired (v1 EMA reference); kept for config compatibility, unused
+Products.INCOME_BEST_SHARE = 0 -- share of the run's best reference that floors packs (0 = off; a latched best was exploitable)
 Products.MAX_YEN_PER_GRANT = 1e15
 Products.QUOTE_MAX_FACTOR = 2 -- a server-made quote is honoured up to 2x the current computation
 Products.VIP_PASS = "vip"
@@ -98,7 +104,7 @@ local passes: { PassDef } = {
 		perks = {
 			"+15% sell price on everything you sell",
 			"Gold name on your ranch",
-			"Daily VIP gift: 15 minutes of income",
+			"Daily VIP gift: 15 minutes of income (at most what you sold since the last gift)",
 		},
 		mods = { { key = "market.sellPrice", kind = "pct", value = 0.15 } },
 		robux = 399,

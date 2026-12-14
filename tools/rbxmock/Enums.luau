@@ -187,5 +187,23 @@ Enums.HttpCompression = { None = 0, Gzip = 1 }
 Enums.TextFilterContext = { PublicChat = 1, PrivateChat = 2 }
 Enums.MessageType = { MessageOutput = 0, MessageInfo = 1, MessageWarning = 2, MessageError = 3 }
 Enums.TriStateBoolean = { Unknown = 0, True = 1, False = 2 }
+Enums.CurrencyType = { Default = 0, Robux = 1, Tix = 2 }
+-- GUESSED values (documented order)
+Enums.TextChatMessageStatus = seq({
+	"Unknown", "Success", "Sending", "TextFilterFailed", "Floodchecked", "InvalidPrivacySettings",
+	"InvalidTextChannelPermissions", "MessageTooLong",
+}, 1)
+Enums.TeleportResult = seq({ "Success", "Failure", "GameNotFound", "GameEnded", "GameFull", "Unauthorized", "Flooded", "IsTeleporting" })
+Enums.GroupMembershipStatus = { None = 0, Joined = 1, JoinRequestPending = 2, AlreadyMember = 3 }
+
+---------------------------------------------------------------- integration additions (MI)
+Enums.LightingStyle = { Realistic = 0, Soft = 1 }
+Enums.RtlTextSupport = { Default = 0, Disabled = 1, Enabled = 2 }
+Enums.ReverbType = seq({
+	"NoReverb", "GenericReverb", "PaddedCell", "Room", "Bathroom", "LivingRoom", "StoneRoom", "Auditorium",
+	"ConcertHall", "Cave", "Arena", "Hangar", "CarpettedHallway", "Hallway", "StoneCorridor", "Alley", "Forest",
+	"City", "Mountains", "Quarry", "Plain", "ParkingLot", "SewerPipe", "UnderWater",
+})
+Enums.BulkMoveMode = { FireAllEvents = 0, FireCFrameChanged = 1 }
 
 return Enums

@@ -315,10 +315,20 @@ local function newBoardGui(part: BasePart, title: string): Board
 		row.Position = UDim2.fromScale(0, (i - 1) / Town.BOARD_ROWS)
 		row.Size = UDim2.fromScale(1, 0.9 / Town.BOARD_ROWS)
 		row.Font = if i == 1 then Enum.Font.GothamBold else Enum.Font.Gotham
+		-- Rows from LeaderboardService are "<rank>. <name>  <value>" up to ~32 characters. The board face is
+		-- 13 x 9 studs at 32 px/stud, so a row is ~374 x 24 px. Every row is capped at the same 20 px (a
+		-- 32-character Gotham row fits at that size), so short and long rows read at one even size; anything
+		-- longer scales down to 8 px instead of clipping, and only past that is it ellipsised.
 		row.TextScaled = true
+		row.TextWrapped = false
+		row.TextTruncate = Enum.TextTruncate.AtEnd
 		row.TextXAlignment = Enum.TextXAlignment.Left
 		row.TextColor3 = C.sumi
 		row.Text = ""
+		local sizeCap = Instance.new("UITextSizeConstraint")
+		sizeCap.MaxTextSize = 20
+		sizeCap.MinTextSize = 8
+		sizeCap.Parent = row
 		row.Parent = list
 		table.insert(rows, row)
 	end

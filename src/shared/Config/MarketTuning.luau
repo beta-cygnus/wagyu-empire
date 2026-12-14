@@ -150,13 +150,16 @@ local MarketTuning = {
 	SEED = 20261213, -- global market seed (identical on every server)
 
 	-- Auction price per kg of CARCASS at quality 1, yield B, BMS premium 1, breed ×1, index 1.
-	-- Anchor: a first 1★ animal of ≈ 300 kg live (≈ 186 kg carcass) at B2–B3 sells for ≈ ¥2.4k–3.9k
-	-- (GAME_FRAME §9 "first sale ≈ ¥2,500–4,000").
-	BASE_PRICE_PER_KG = 8,
+	-- Anchor (G1 weights): a tier-1 1★ animal finishes at 0.95 × (380 + 3.2 × frame) × sizeMult ≈ 400–485 kg live
+	-- (≈ 270 kg carcass). At index 1: C2 ≈ ¥2.1k, B2 ≈ ¥2.4k, C3 ≈ ¥3.3k, B3 ≈ ¥4.0k
+	-- (GAME_FRAME §9 "first sale ≈ ¥2,500–4,000, grade around B2–B3"; the live index swings it ±30 %).
+	BASE_PRICE_PER_KG = 5.6,
 
-	-- Pedigree premium by the animal's stars (1..5): buyers pay for proven genetics on top of the breed's
-	-- own priceMult. Modest on purpose; the breed priceMult (G2) carries most of the rarity ladder.
-	STAR_PREMIUM = { 1.0, 1.35, 1.8, 2.4, 3.2 },
+	-- Pedigree premium by the animal's stars (1..5): the rarity value ladder (G2/G1 agreement: calf prices sit on
+	-- the same ladder, Breeds.priceMult stays 1.0..2.6 in-tier flavour). With the heavier frames, better grades
+	-- and breed priceMult of higher tiers this reaches GAME_FRAME §9: 1★ ≈ ¥3k, 2★ ≈ ¥15k, 3★ ≈ ¥100k,
+	-- 4★ ≈ ¥700k, 5★ ≈ ¥6M for a well-raised animal. Market.pedigreeMult = breed priceMult × this.
+	STAR_PREMIUM = { 1, 3, 10, 30, 65 },
 
 	-- Wholesale cuts (Market.quoteCuts): carcass-kg base × CUTS_VALUE_ADD × cut priceMult × quality mult.
 	-- GAME_FRAME §9: wholesale cuts ≈ ×1.25 over auction.

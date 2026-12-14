@@ -40,6 +40,7 @@ processing = {
   auto   = { enabled = true, minBms = 0 },   -- player policy for auto-queue (survives prestige)
   autoTimer = number, seq = number,
   history = { { jobId, name, label, kg, storedKg, at } },   -- <= 10, oldest first
+  till = number,                             -- fractional yen owed from partial-lot sales (0 <= till < 1)
 }
 Job = { id, seq, cow = { id, name, breedId, stars, sex, gen }, label, quality, bms, carcassKg,
         work, progress, started, yields = { [cutId] = kg }, kg, auto }
@@ -66,7 +67,7 @@ Prestige: inventory, processing queue/output/history, contracts (all), retail ti
 | Command | Args | Result | Errors |
 |---|---|---|---|
 | `Processing.Send` | `{ cowId }` | `{ jobId, label, quality, kg, value }` | BadArgs, Locked, NotFound, NotReady (not `finished`), Busy (`lock`), Full (queue or output ≥ 2000 kg) |
-| `Processing.SellCuts` | `{ cutId, quality, kg? }` (nil = whole lot) | `{ kg, yen }` | BadArgs, Locked, NotFound, Invalid (kg > stock) |
+| `Processing.SellCuts` | `{ cutId, quality, kg? }` (nil = whole lot) | `{ kg, yen }` | BadArgs, Locked, NotFound, Invalid (kg > stock, or a partial slice < 0.1 kg) |
 | `Processing.SellAll` | `{ keepReserved: boolean? = true }` | `{ kg, yen, lots }` | BadArgs, Locked, NotFound (nothing sellable) |
 | `Processing.SellAged` | `{ rackId }` | `{ kg, yen, valueMult }` | BadArgs, Locked, NotFound |
 | `Processing.SellOutput` | `{}` | `{ kg, yen }` | BadArgs, NotFound |
@@ -95,7 +96,10 @@ No serverCommands.
 * **Dry-aging** (requires `run facility.cold_storage >= 1`). Racks `aging.racks` (flat, base 2, ≤ 12),
   max kg/rack `40 × aging.rackKg`. progress += dt × `aging.speed` / 1200. kg = start × (1 − 0.1 × progress).
   Value per kg × (1 + 0.6 × `aging.bonus` × progress) → net ≈ ×1.44 at full maturity (20 min at speed 1).
-* **Wholesale** pays `Market.quoteCuts` (rounded), calls `Market.recordSale(state, "cuts", kg)`.
+* **Wholesale** pays `Market.quoteCuts` (rounded), calls `Market.recordSale(state, "cuts", kg)`. Part of a
+  lot (SellCuts with kg, SellAll of a partly reserved lot) is valued exactly at `quoteCuts(1000 kg)/1000` per kg
+  and paid from `processing.till` (floor; fraction carried), so slicing never beats selling whole; partial
+  slices below `MIN_PARTIAL_SELL_KG` (0.1 kg) are refused unless they empty the lot.
 * **Contracts.** Board of 4 offers; filled at once when contracts open, then 1 per `75 / contracts.refreshMult`
   s while not full; offers live 600 s; when expiry empties the whole board one offer is posted at once
   (declining never triggers this, so it is not a free re-roll). Buyer weighted by `weight × (1 + 0.25 × (tier − 1))`, preferring
@@ -109,8 +113,8 @@ No serverCommands.
   Deliver takes the lowest qualifying quality first. Payout = base yen × `contracts.rewardMult` × streak,
   rep × streak; streak = 1 + 0.1 × min(buyer streak, 5). Yen via `Wallet.earn(…, "contract")`, rep via
   `Rewards.grant({ rep })`. Failure (deadline or abandon): pays `yen × deliveredFraction × 0.6`, rep penalty
-  `ceil(rep × 0.25)` via `Reputation.penalize(state, x, reason, ctx)` when G6a exports it, else
-  `Reputation.add(-x)` (a no-op in G6a until one of the two lands — see requests), streak → 0.
+  `ceil(rep × 0.25)` via `Reputation.penalize(state, x, "contract_failed", ctx)` (exported by G6a; falls back to
+  `Reputation.add(-x)`), streak → 0.
   Auto-deliver every 3 s when `auto.deliver > 0` (before deadlines are checked).
 * **Timers and time skips.** Every G4 timer is sim time counted down by `dt` in `step`, so `sim:fastForward`
   and offline catch-up progress all of them: butchery work, output flush, auto-queue (2 s), dry-aging,

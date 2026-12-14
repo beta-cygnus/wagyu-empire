@@ -70,7 +70,7 @@ return function(world, Instance, D, Enum)
 		GlobalShadows = { "boolean", true },
 		ShadowSoftness = { "number", 0.2, min = 0, max = 1 },
 		Technology = { "Enum.Technology", Enum.Technology.Future },
-		LightingStyle = { "Enum.LightingStyle" }, -- no default: enum absent from the class database
+		LightingStyle = { "Enum.LightingStyle", Enum.LightingStyle.Realistic },
 		PrioritizeLightingQuality = { "boolean", true },
 	}, changed)
 

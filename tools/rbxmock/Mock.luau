@@ -26,6 +26,19 @@ local PRECREATE = {
 
 local SERVICE_DISPLAY_NAMES = { RunService = "Run Service" }
 
+-- The class database (M2) is built once per process and shared by every world (it is read-only).
+local defaultDB, defaultEnums = nil, nil
+function Mock.defaultClasses()
+	if defaultDB == nil then
+		local Classes = require("./Classes")
+		defaultDB = Classes.build(DataTypes, DataTypes.Enum)
+		defaultEnums = Classes.enums
+	end
+	return defaultDB, defaultEnums
+end
+
+-- opts.classes: nil / true = the default class database (validation per opts.strict, default "warn"),
+-- false = permissive (no database), or a ClassDB table. opts.enums: enum data (defaults with the database).
 function Mock.new(opts)
 	opts = opts or {}
 	local self = setmetatable({}, World)
@@ -33,7 +46,17 @@ function Mock.new(opts)
 	self.root = opts.root or "."
 	self.projectFile = opts.projectFile or "default.project.json"
 	self.strict = opts.strict or "warn"
-	self.classes = opts.classes
+	if opts.classes == nil or opts.classes == true then
+		local db, enums = Mock.defaultClasses()
+		self.classes = db
+		if opts.enums == nil then
+			DataTypes.setEnums(enums)
+		end
+	elseif opts.classes == false then
+		self.classes = nil
+	else
+		self.classes = opts.classes
+	end
 	self.studio = opts.studio == true
 	self.storage = opts.storage or {}
 	self.viewport = opts.viewport or { 1280, 720 }
@@ -117,21 +140,20 @@ function Mock.new(opts)
 
 	self.envBase = Env.base(self)
 
-	-- M3 service modules: function(world, Instance, D, Enum)
-	if opts.loadServices ~= false then
-		for _, file in ipairs(Host.readDir("tools/rbxmock/Services")) do
-			local stem = string.match(file, "^(.+)%.luau$")
-			if stem then
-				local ok, mod = pcall(function()
-					return require("./Services/" .. stem)
-				end)
-				if ok and type(mod) == "function" then
-					self:use(mod)
-				elseif not ok then
-					self:_error("rbxmock: failed to load Services/" .. file .. ": " .. tostring(mod), "", "mock")
-				end
-			end
-		end
+	-- Service modules: InstallPlatform (M3a) and InstallVisual (M3b), each function(world, Instance, D, Enum).
+	-- loadServices = false leaves both out (the core's own unit tests); platform / visual = false leave one out.
+	local platform, visual = opts.platform, opts.visual
+	if platform == nil then
+		platform = opts.loadServices ~= false
+	end
+	if visual == nil then
+		visual = opts.loadServices ~= false
+	end
+	if platform then
+		self:use(require("./Services/InstallPlatform"))
+	end
+	if visual then
+		self:use(require("./Services/InstallVisual"))
 	end
 	if opts.services then
 		for _, fn in ipairs(opts.services) do
@@ -273,7 +295,8 @@ function World:startClient(player)
 		return
 	end
 	local realm = "client:" .. tostring(uid)
-	self.scheduler.dead[realm] = nil
+	self.scheduler:reviveRealm(realm)
+	self.realmGlobals[realm] = nil
 	self.clients[uid] = realm
 	table.insert(self.clientOrder, player)
 	local lib = self.lib
@@ -372,6 +395,9 @@ function World:shutdown()
 	return pending == 0
 end
 
+-- Input helpers: the interaction services (Gui, UserInputService, ProximityPromptService) install
+-- world.input.click / type / key / trigger; the fallbacks below serve worlds built without them.
+
 -- Call fn tagged as `realm`. From the main (test) thread it runs in a new scheduler thread and the world
 -- is stepped (up to 60 virtual seconds) until fn returns, so fn may yield (InvokeServer, task.wait, ...).
 function World:inRealm(realm, fn, ...)
@@ -449,7 +475,10 @@ local function inputObject(self, props)
 	return io
 end
 
-function World:click(button)
+function World:click(button, opts)
+	if self.input and self.input.click then
+		return self.input.click(button, opts)
+	end
 	if not guiVisible(self, button) then
 		self:_warn("click ignored: " .. self.lib.fullName(button) .. " is not visible")
 		return false
@@ -465,7 +494,10 @@ function World:click(button)
 	return true
 end
 
-function World:type(textBox, text)
+function World:type(textBox, text, opts)
+	if self.input and self.input.type then
+		return self.input.type(textBox, text, opts)
+	end
 	local lib = self.lib
 	lib.fire(textBox, "Focused")
 	textBox.Text = text
@@ -474,6 +506,9 @@ function World:type(textBox, text)
 end
 
 function World:key(player, keyCode, down)
+	if self.input and self.input.key then
+		return self.input.key(player, keyCode, down)
+	end
 	local E = DataTypes.Enum
 	local uis = self.game:GetService("UserInputService")
 	local realm = "client:" .. tostring(player.UserId)
@@ -488,6 +523,9 @@ function World:key(player, keyCode, down)
 end
 
 function World:trigger(prompt, player)
+	if self.input and self.input.trigger then
+		return self.input.trigger(prompt, player)
+	end
 	local lib = self.lib
 	if lib.rawGet(prompt, "Enabled") == false then
 		return false

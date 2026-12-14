@@ -33,6 +33,53 @@ function Ids.peek(state: any): number
 	return n
 end
 
+-- Largest id number a save already holds: every string key or string value anywhere in the state that looks
+-- like an issued id (letters followed by digits, e.g. "c12", "lot7") counts. Used by sim:prepare to lift a
+-- stale meta.nextId (restored / migrated / hand-repaired save) above every live id, so Ids.next can never
+-- re-issue one. Over-matching (a grade "A5", a key "day7") only makes the counter skip numbers, which is
+-- harmless. Numbers of 15+ digits are ignored (they could not have come from the counter). Returns 0 when
+-- nothing matches.
+local MAX_ID_DIGITS = 14
+
+local function idNumber(s: string): number?
+	local digits = string.match(s, "^%a+(%d+)$")
+	if digits == nil or #digits > MAX_ID_DIGITS then
+		return nil
+	end
+	return tonumber(digits)
+end
+
+function Ids.highestInUse(state: any): number
+	local best = 0
+	local seen: { [any]: boolean } = {}
+	local function visit(t: any)
+		if seen[t] then
+			return
+		end
+		seen[t] = true
+		for k, v in t do
+			if type(k) == "string" then
+				local n = idNumber(k)
+				if n ~= nil and n > best then
+					best = n
+				end
+			end
+			if type(v) == "string" then
+				local n = idNumber(v)
+				if n ~= nil and n > best then
+					best = n
+				end
+			elseif type(v) == "table" then
+				visit(v)
+			end
+		end
+	end
+	if type(state) == "table" then
+		visit(state)
+	end
+	return best
+end
+
 Ids.CORRUPT_RESTART = CORRUPT_RESTART
 
 return Ids

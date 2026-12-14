@@ -5,6 +5,10 @@
 -- driven only through sim:command (client entry point, server = false), the kernel's public clock calls
 -- (step / catchUp / fastForward / prepare, which the server calls with ITS clock) and persisted state.
 -- Server-only helpers (game:give, sim:mutate, server commands) are used only to set up a scenario.
+-- Failing invariants are real defects routed in design/requests/RT2.md (7 at the time of writing: EMA burst
+-- rewards (K), calf-offer refresh on rejoin + reload nondeterminism (G1), login double claim and daily-quest
+-- redraw on a backwards clock (G6b), VIP daily lock (G8), care lock on a fast clock (G1)).
+-- Output is identical with --shuffle=3 and --shuffle=11 (fingerprint lines included).
 local TestKit = require("../TestKit")
 local Helpers = require("../Helpers")
 local Util = require("../../src/shared/Core/Util")

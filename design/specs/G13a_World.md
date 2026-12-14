@@ -16,6 +16,8 @@ WorldBuilder.getPlotModel(index: number): Model?        -- workspace.World.Plots
 WorldBuilder.getTown(): Model?
 WorldBuilder.setBoard(boardId: string, rows: {string}, title: string?): boolean
     -- boardId "valley" (owned by PlotService) | "earnings" | "grades" (free for G8 LeaderboardService); max 8 rows
+    -- rows render at one even size (TextScaled, capped at 20 px, a ~32-char "<rank>. <name>  <value>" row fits);
+    -- longer rows scale down to 8 px rather than clip, and are ellipsised only beyond that
 WorldBuilder.clockAt(serverTime: number): number        -- hour 0..24 the day cycle shows
 
 -- ServerScriptService.Server.Services.PlotService   (never requires GameService)

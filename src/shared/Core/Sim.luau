@@ -426,6 +426,11 @@ local function ensureKernel(self: any, state: any, now: number)
 	elseif not Util.isInt(meta.nextId, 1) then
 		meta.nextId = Ids.CORRUPT_RESTART
 	end
+	-- a valid but stale counter must never re-issue an id the save still holds
+	local highest = Ids.highestInUse(state)
+	if highest >= meta.nextId then
+		meta.nextId = highest + 1
+	end
 	if type(meta.rng) ~= "table" then
 		meta.rng = {}
 	end
@@ -435,6 +440,7 @@ local function ensureKernel(self: any, state: any, now: number)
 	local w = state.wallet
 	w.yen = if finite(w.yen) and w.yen > 0 then math.min(math.round(w.yen), self._b.YEN_MAX) else 0
 	w.incomeEma = if finite(w.incomeEma) and w.incomeEma > 0 then w.incomeEma else 0
+	w.incomePending = if finite(w.incomePending) and w.incomePending > 0 then w.incomePending else 0
 	for _, key in { "stats", "runStats" } do
 		local t = state[key]
 		for k, v in t do
@@ -460,7 +466,7 @@ function Sim.createState(self: any, now: number, seed: number?): State
 	local state: any = {
 		v = Migrations.CURRENT,
 		meta = { createdAt = t, lastSeen = t, playTime = 0, seed = s, nextId = 1, rng = { s = Rng.seedState(s) } },
-		wallet = { yen = b.START_YEN, incomeEma = 0 },
+		wallet = { yen = b.START_YEN, incomeEma = 0, incomePending = 0 },
 		stats = {},
 		runStats = {},
 		unlocks = {},

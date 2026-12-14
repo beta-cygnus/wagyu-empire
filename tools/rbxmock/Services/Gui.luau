@@ -108,6 +108,14 @@ return function(world, Instance, D, Enum)
 	table.insert(lib.parentHooks, function()
 		bump()
 	end)
+	-- Renames re-sort UIListLayout / UIGridLayout with SortOrder = Name (Name writes bypass registered setters).
+	if lib.propHooks then
+		table.insert(lib.propHooks, function(_inst, key)
+			if key == "Name" then
+				bump()
+			end
+		end)
+	end
 
 	---------------------------------------------------------------- viewport
 	local function viewportOf(inst)

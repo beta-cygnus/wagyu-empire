@@ -22,6 +22,7 @@ export type Tech = {
 	requirement: Requirement?,
 	mods: { ModEntry },
 	unlocks: { string }, -- extra flags granted on completion (tech.<id> is always granted)
+	unlockText: { [string]: string }, -- readable line per entry of `unlocks` (always present for each flag)
 }
 
 local TIER_COST = { 120000, 300000, 750000, 2000000, 5000000, 12000000, 30000000, 75000000 }
@@ -44,7 +45,44 @@ type Raw = {
 	extraPrereqs: { string }?,
 	mods: { ModEntry },
 	unlocks: { string }?,
+	unlockText: { [string]: string }?, -- optional per-flag text; falls back to UNLOCK_TEXT / unlockTextFor
 }
+
+-- Readable text for unlock flags a tech may grant (G12a prints these instead of raw flag ids).
+local UNLOCK_TEXT: { [string]: string } = {
+	["sys.processing"] = "Unlocks the Butchery",
+	["sys.contracts"] = "Unlocks restaurant contracts",
+	["sys.staff"] = "Unlocks hiring staff",
+	["sys.breeding"] = "Unlocks breeding",
+	["sys.research"] = "Unlocks research",
+	["sys.retail"] = "Unlocks the Farm Shop",
+	["sys.facilities"] = "Unlocks building facilities",
+	["sys.prestige"] = "Unlocks Legacy (prestige)",
+}
+
+local function titleCase(word: string): string
+	local spaced = string.gsub(string.gsub(word, "[_%-]", " "), "(%l)(%u)", "%1 %2")
+	return (string.gsub(spaced, "^%l", string.upper))
+end
+
+-- Readable line for any unlock flag: the explicit table first, then a phrase built from the flag's prefix.
+local function unlockTextFor(flag: string): string
+	local known = UNLOCK_TEXT[flag]
+	if known then
+		return known
+	end
+	local prefix, rest = string.match(flag, "^([%w_]+)%.(.+)$")
+	if prefix == "feed" and rest then
+		return `Unlocks the {titleCase(rest)} feed`
+	elseif prefix == "sys" and rest then
+		return `Unlocks {titleCase(rest)}`
+	elseif prefix == "tech" and rest then
+		return `Counts as researched: {titleCase(rest)}`
+	elseif rest then
+		return `New unlock: {titleCase(rest)}`
+	end
+	return `New unlock: {titleCase(flag)}`
+end
 
 local function m(key: string, kind: string, value: number): ModEntry
 	return { key = key, kind = kind, value = value }
@@ -186,7 +224,11 @@ for _, raw in RAW do
 		requirement = { run = { ["facility.research_institute"] = math.ceil(raw.tier / 2) } },
 		mods = raw.mods,
 		unlocks = if raw.unlocks then raw.unlocks else {},
+		unlockText = {},
 	}
+	for _, flag in tech.unlocks do
+		tech.unlockText[flag] = (raw.unlockText and raw.unlockText[flag]) or unlockTextFor(flag)
+	end
 	table.insert(list, tech)
 	byId[tech.id] = tech
 	lastInBranch[raw.branch] = raw.id
@@ -202,6 +244,8 @@ return {
 	byId = byId,
 	branches = branches,
 	branchById = branchById,
+	UNLOCK_TEXT = UNLOCK_TEXT,
+	unlockTextFor = unlockTextFor,
 	TIER_COST = TIER_COST,
 	TIER_DURATION = TIER_DURATION,
 	QUEUE_MAX = 5, -- queued + in-progress technologies

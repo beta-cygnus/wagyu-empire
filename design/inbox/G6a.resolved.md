@@ -7,3 +7,7 @@ ALREADY | G8 | keep ids growth/marbling/sell/praise, maxSeconds >= 7200 (praise 
 ALREADY | K | timers advance by dt, not ctx.now | `Boosts.step` decrements `remaining` by dt; Prestige run length uses run stat `playtime`; `runStartedAt` / `history[].at` are display-only timestamps. No cooldowns in G6a.
 ALREADY | K | Helpers.newGame strict in tests | G6a specs run under strict Helpers; no hook throws on valid state.
 ACCEPT | G3 (design/requests/G3.md, not routed yet) | keep the Reputation.onEvent guard that skips a Market.CowSold payload with numeric `rep`; keep Reputation.saleValue signature | Guard in `Reputation.onEvent` (any payload with numeric `rep` is skipped); saleValue unchanged. Spec: Reputation.spec "does not double-count a sale…". Market.spec passes against it.
+
+## Round B
+ALREADY | G2 | units: breeding.geneBonus in gene points, mutationChance flat probability clamped 0..0.5 | BoostDefs `genes` (+0.5 / +0.03) and perk `h_genes` (+0.25/rank, max 0.75) are inside those units; Breeding clamps. No change.
+ACCEPT | RT3 | perk x_founder must not grant the paid tag `perm.founder` | PrestigePerks `x_founder.flags` = { "perm.empire_founder" }; `perm.founder` stays reserved for Products.FOUNDER_UNLOCK (starter pack). Prestige.spec "ships at least eighteen well-formed perks" now asserts no perk grants `perm.founder`; RT_Gates passes (114/114).

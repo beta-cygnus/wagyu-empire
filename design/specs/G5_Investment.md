@@ -161,7 +161,8 @@ position, cost }`, `Research.Cancelled { techId, name, cancelled, refund }`. `on
 **Config** (`Config.ResearchTree`): `list`, `byId`, `branches {id,name,icon,desc,order}`, `branchById`,
 `TIER_COST {120k,300k,750k,2M,5M,12M,30M,75M}`, `TIER_DURATION {90,150,240,360,540,780,1080,1500}` s,
 `QUEUE_MAX 5`, `MAX_SLOTS 4`, `BASE_SLOTS 1`, `MIN_SPEED 0.1`, `CANCEL_REFUND_UNSTARTED 1`, `CANCEL_REFUND_STARTED 0.5`.
-Tech `{ id, name, icon, desc, branch, tier, cost, duration, prereqs: {id}, requirement, mods: {ModEntry}, unlocks }`.
+Tech `{ id, name, icon, desc, branch, tier, cost, duration, prereqs: {id}, requirement, mods: {ModEntry}, unlocks,
+unlockText: {[flag]: string} }` (a readable line for every `unlocks` flag; `unlockTextFor(flag)` and `UNLOCK_TEXT` are exported).
 Tier t: prereq = previous tier of the branch; requirement `run facility.research_institute >= ceil(t/2)`.
 
 | tier | husbandry | nutrition | craft | commerce |
@@ -180,7 +181,8 @@ All pct entries are kind `pct`; capacities/slots/bonuses are `flat`.
 **derived** `state.derived.research = { unlocked, speed, slots, queueMax, queueFull, completed, total,
 branches: {branchId}, activeEffects: {string}, queue, techs }`; `queue[i] = { id, name, icon, position, progress,
 duration, pct 0..1, active, blocked, refund, [eta seconds when active] }`; `techs[id] = { id, status:
-"done"|"queued"|"available"|"locked", cost, duration, effDuration, effects: {string}, missing: {string},
+"done"|"queued"|"available"|"locked", cost, duration, effDuration, effects: {string}, unlockEffects: {string}
+(readable unlock lines, empty when the tech grants only `tech.<id>`), missing: {string},
 canStart, [canAfford] }` ("available" = could be queued now, ignoring money).
 
 ## 4. Cross-group summary

@@ -415,6 +415,26 @@ end
 
 -- ── pricing ─────────────────────────────────────────────────────────────────────────────────────
 
+-- Pedigree value multiplier of an animal: Breeds.byId[breedId].priceMult (G2) × STAR_PREMIUM[stars].
+-- The auction applies both factors (as separate breakdown lines in priceCow); other channels that sell an
+-- animal's meat (butchery lots) can carry this product so a 5★ carcass is not priced like a 1★ one.
+-- Unknown breed counts ×1; stars are clamped to 1..5.
+function Market.pedigreeMult(cow: any, config: any): number
+	local tuning = tuningOf(config)
+	local breedMult = 1
+	local breeds = if type(config) == "table" then config.Breeds else nil
+	local breedId = if type(cow) == "table" then cow.breedId else nil
+	local breed = if type(breeds) == "table" and type(breeds.byId) == "table" and type(breedId) == "string"
+		then breeds.byId[breedId]
+		else nil
+	if type(breed) == "table" then
+		breedMult = math.max(0, finite(breed.priceMult, 1))
+	end
+	local stars = clamp(math.floor(finite(if type(cow) == "table" then cow.stars else nil, 1)), 1, 5)
+	local starMult = math.max(0, finite(tuning.STAR_PREMIUM and tuning.STAR_PREMIUM[stars], 1))
+	return breedMult * starMult
+end
+
 -- Price a whole animal for a given grade at the current market (no rng). Lines explain every factor.
 function Market.priceCow(state: State, cow: any, grade: GradeResult, ctx: Ctx): Price
 	local config = ctxConfig(ctx)

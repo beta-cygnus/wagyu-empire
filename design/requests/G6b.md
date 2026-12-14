@@ -7,3 +7,4 @@
 -> G5 | src/shared/Config/Facilities.luau | Stats contract assumed by quests: facilities.levels += 1 per level bought, facilities.built += 1 per facility first built, facility.<id> = Stats.max(level); pens start at level 1 (tutorial step "Upgrade the Pens to level 2"); research tree has >= 25 techs (achievement "scholar" gold)
 -> G2 | src/shared/Config/Breeds.luau | Ship >= 7 discoverable breeds and bump collection.breeds (achievement "collector" gold = 7)
 -> G1 | src/shared/Core/Systems/Herd.luau | Bump care.actions per care action, feed.yen with yen spent on feed, cows.bought, cows.finished, best.stars (tutorial steps 1-5 depend on them)
+-> G5 | src/shared/Config/Facilities.luau | Correction to my earlier line: I now assume Pens start unbuilt (level 0) as you said; tut.more_pens (facility.pens >= 2) is worded "Build the Pens and expand them to level 2". Keep facilities.levels += 1 on the 0 -> 1 build (tut.first_upgrade relies on it).

@@ -15,6 +15,45 @@ function Players.realmOf(player): string
 	return "client:" .. tostring(player.UserId)
 end
 
+-- Respawn GUI reset (Roblox): LayerCollectors in PlayerGui with ResetOnSpawn = true are destroyed, then the
+-- StarterGui children with ResetOnSpawn = true are cloned in again and their LocalScripts run. Gated by
+-- StarterGui.ResetPlayerGuiOnSpawn. Called only on a respawn while the player's client runs.
+function Players.resetGui(world, player, realm)
+	local lib = world.lib
+	local sg = world.services.StarterGui
+	local pg = lib.findChild(player, "PlayerGui")
+	if pg == nil or (sg and sg.ResetPlayerGuiOnSpawn == false) then
+		return
+	end
+	local function resets(inst)
+		if not lib.isA(lib.rec(inst).class, "LayerCollector") then
+			return false
+		end
+		return inst.ResetOnSpawn ~= false
+	end
+	for _, c in ipairs(pg:GetChildren()) do
+		if resets(c) then
+			c:Destroy()
+		end
+	end
+	if sg == nil then
+		return
+	end
+	for _, c in ipairs(sg:GetChildren()) do
+		if resets(c) then
+			local cl = c:Clone()
+			if cl then
+				Instance.setParent(cl, pg)
+				for _, s in ipairs(world:_scriptsIn(cl, true)) do
+					if lib.rec(s).class == "LocalScript" then
+						world:_runScriptIn(s, realm)
+					end
+				end
+			end
+		end
+	end
+end
+
 -- Builds a minimal R15-ish character (Model + HumanoidRootPart + Head + Humanoid) and parents it to Workspace.
 function Players.loadCharacter(world, player)
 	local lib = world.lib
@@ -61,8 +100,11 @@ function Players.loadCharacter(world, player)
 	end
 	Instance.setParent(char, world.workspace)
 	Instance.rawSet(player, "Character", char)
-	lib.fire(player, "CharacterAdded", char)
 	local realm = world.clients[player.UserId]
+	if old and realm then
+		Players.resetGui(world, player, realm)
+	end
+	lib.fire(player, "CharacterAdded", char)
 	for _, s in ipairs(toRun) do
 		for _, inst in ipairs(world:_scriptsIn(s, true)) do
 			local cls = lib.rec(inst).class
@@ -245,6 +287,17 @@ function Players.remove(world, player)
 			end
 		end
 		world.moduleCache[realm] = nil
+		world.realmGlobals[realm] = nil
+		if world.renderBinds then
+			world.renderBinds[realm] = nil
+		end
+		-- remote events queued for the departed client are dropped (a rejoin is a new client)
+		for _, d in ipairs(lib.descendants(world.game)) do
+			local q = lib.rec(d).internal.queues
+			if q then
+				q[realm] = nil
+			end
+		end
 	end
 	local char = lib.rawGet(player, "Character")
 	if char then

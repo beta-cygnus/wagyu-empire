@@ -413,6 +413,8 @@ function Screen.build(app: any): any
 			end
 			if cow.keep == true then
 				table.insert(noteParts, "📌 Kept: auto-sell skips it")
+			elseif item.butchery == true then
+				table.insert(noteParts, "🔪 Your butcher will take it: auto-sell leaves it")
 			end
 			if cow.stage ~= "finished" then
 				table.insert(noteParts, "Still finishing: waiting usually grades higher")
@@ -697,9 +699,23 @@ function Screen.build(app: any): any
 		local dm = derivedMarket(state)
 		local quotes = (dm and dm.quotes) or {}
 		local items = {}
+		-- G3: auto-sell leaves cows the butchery auto-queue claims (autoSellEligible reason "butchery").
+		-- Market.butcheryClaims is pure given a display ctx (G9b State.ctx), so the row can say so.
+		local claimCtx: any = nil
+		if Unlocks.has(state, "sys.processing") and type(app.State.ctx) == "function" then
+			local okC, c = pcall(app.State.ctx)
+			if okC then
+				claimCtx = c
+			end
+		end
 		for id, cow in cowsOf(state) do
 			if type(cow) == "table" and (cow.stage == "finished" or cow.stage == "finisher") then
-				table.insert(items, { id = id, cow = cow, quote = quotes[id] })
+				local claimed = false
+				if claimCtx ~= nil and cow.stage == "finished" and cow.lock == nil then
+					local okB, b = pcall(Market.butcheryClaims, state, cow, claimCtx)
+					claimed = okB and b == true
+				end
+				table.insert(items, { id = id, cow = cow, quote = quotes[id], butchery = claimed })
 			end
 		end
 		table.sort(items, function(a, b)

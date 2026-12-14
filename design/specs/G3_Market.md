@@ -38,7 +38,7 @@ export type Estimate = { bmsMin, bmsMax, label, labelMin, labelMax, qualityMin, 
 | Estimate window | `bmsMin = floor(v - 0.5)`, `bmsMax = ceil(v + 0.5) - 1`, central = `floor(v)`; evaluate = `floor(v + rng:range(-0.5, 0.5))` clamped to the window |
 | Marbling score | real map: BMS 1→1, 2→2, 3–4→3, 5–7→4, 8–12→5 |
 | Colour points | `health*0.55 + calm*0.45 - stress*0.3` |
-| Firmness points | `(0.75*window(age/idealAge) + 0.25*(0.6*frame + 0.4*temperament)) * (0.6 + 0.4*finishProgress)`; window: ≤0.5 → 10, ramps to 100 at 0.95, 100 until 2.0, falls to 55 at 4.0. `finishProgress` = 1 when stage "finished", else `Cattle.finishProgress` |
+| Firmness points | `(0.75*window(age/idealAge) + 0.25*(0.6*frame + 0.4*temperament)) * (0.6 + 0.4*finishProgress)`; window: ≤0.35 → 10, ramps to 100 at 0.7 (fast growers finish at ≈ 0.72 × idealAge), 100 until 2.0, falls to 55 at 4.0. `finishProgress` = 1 when stage "finished", else `Cattle.finishProgress` |
 | Fat points | `cow.fat` |
 | Points → score | thresholds 0 / 25 / 45 / 65 / 82 → 1..5 |
 | Quality | `min(scores)` |
@@ -103,12 +103,12 @@ Herd emits its own events from `Herd.removeCow`; Wallet / Reputation emit theirs
 ## 5. Prices
 
 ```
-auction total = carcassKg × BASE_PRICE_PER_KG (¥8)
+auction total = carcassKg × BASE_PRICE_PER_KG (¥5.6; tier-1 1★ ≈ 400–485 kg live → first sale ≈ ¥2.1k–4k)
   × QUALITY_MULT[q] {1, 1.6, 2.6, 4.5, 8} × YIELD_MULT {C .85, B 1, A 1.15}
   × BMS[min(bms, MAX_BMS_FOR_QUALITY[q])].priceMult      (q5 ladder BMS 8..12 = 1, 1.2, 1.45, 1.7, 2; MAX = {1,2,4,7,12})
-  × Breeds.byId[breedId].priceMult (G2) × STAR_PREMIUM[stars] {1, 1.35, 1.8, 2.4, 3.2}
+  × Breeds.byId[breedId].priceMult (G2) × STAR_PREMIUM[stars] {1, 3, 10, 30, 65}  (= Market.pedigreeMult(cow, config))
   × Market.index("auction") × Mods market.sellPrice × Mods market.auctionPrice × saturation("auction")
-cuts (quoteCuts) = kg × ¥8 × CUTS_VALUE_ADD 1.25 × Cuts.byId[cutId].priceMult × QUALITY_MULT[q]
+cuts (quoteCuts) = kg × ¥5.6 × CUTS_VALUE_ADD 1.25 × Cuts.byId[cutId].priceMult × QUALITY_MULT[q]
   × index("cuts") × market.sellPrice × market.cutPrice × saturation("cuts")       -- whole yen; 0 for unknown cut / kg ≤ 0
 saturation = max(0.65, 1 - 0.35 × load / (load + softKg)), softKg = 400 + 120 × Herd.capacity(state)
 load decays with half-life 300 s; recordSale adds kg × Mods market.saturationMult
@@ -135,6 +135,7 @@ Market.load(state, channel, now, config): number     -- decayed kg-equivalent lo
 Market.softKg(state, config): number
 Market.saturation(state, channel, ctx): number       -- 0.65..1
 Market.priceCow(state, cow, grade, ctx): { total, pricePerKg, carcassKg, lines, index, saturation }
+Market.pedigreeMult(cow, config): number             -- Breeds priceMult × STAR_PREMIUM[stars] (unknown breed ×1, stars clamp 1..5)
 Market.autoSellEligible(state, cow, ctx): (boolean, "ok"|"notFinished"|"locked"|"keep"|"belowMinQuality"|"butchery")
 Market.butcheryClaims(state, cow, ctx): boolean      -- the butchery auto-queue would take this cow (auto-sell leaves it)
 

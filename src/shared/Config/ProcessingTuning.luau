@@ -20,6 +20,11 @@ local PROCESSING = {
 	AUTO_INTERVAL = 2, -- seconds between auto-queue scans (auto.process > 0)
 	HISTORY_MAX = 10, -- recent butchery results kept for the UI
 	REVEAL_LINES = 4, -- top cuts listed individually in the grade-reveal payload
+	-- Wholesale of part of a lot (Processing.SellCuts with kg): selling a slice must never pay more than its
+	-- share of the lot, so slices are valued exactly (per-kg price from a PRICE_REF_KG quote) and paid from a
+	-- fractional-yen till (floor), and slices below MIN_PARTIAL_SELL_KG are refused unless they empty the lot.
+	MIN_PARTIAL_SELL_KG = 0.1,
+	PRICE_REF_KG = 1000,
 }
 
 -- Cold storage (Systems/Inventory) ---------------------------------------------------------------------

@@ -45,6 +45,8 @@ local BUILTIN_SUPER = {
 	Tool = "BackpackItem", BackpackItem = "Instance", Tween = "TweenBase", TweenBase = "Instance",
 	PlayerGui = "BasePlayerGui", StarterGui = "BasePlayerGui", BasePlayerGui = "Instance",
 	DataModel = "ServiceProvider", ServiceProvider = "Instance", PlayerMouse = "Mouse", Mouse = "Instance",
+	DataStore = "GlobalDataStore", OrderedDataStore = "GlobalDataStore", GlobalDataStore = "Instance",
+	DataStorePages = "Pages", FriendPages = "Pages", StandardPages = "Pages", Pages = "Instance",
 }
 
 local SERVICE_NAMES = {}
@@ -56,6 +58,7 @@ for _, n in ipairs({
 	"SocialService", "GroupService", "TextChatService", "TweenService", "UserInputService", "GuiService",
 	"ContextActionService", "CollectionService", "Debris", "ProximityPromptService", "PhysicsService",
 	"PathfindingService", "ContentProvider", "VRService", "HapticService", "StarterPlayerScripts",
+	"UserService",
 }) do
 	SERVICE_NAMES[n] = true
 end
@@ -249,6 +252,7 @@ function Instance.lib(world)
 		version = 0,
 		seenVersion = -1,
 		parentHooks = {},
+		propHooks = {}, -- fn(inst, key, old, new) after every property write that changed a value (Name included)
 		destroyHooks = {},
 		cloneHooks = {},
 		TagAdded = Signal.new(world.scheduler, "TagAdded"),
@@ -523,7 +527,13 @@ function Instance.lib(world)
 end
 
 ---------------------------------------------------------------- property storage + change signals
-local function propChanged(rec, key, value)
+local function propChanged(rec, key, value, old)
+	local hooks = rec.lib.propHooks
+	if hooks and #hooks > 0 then
+		for _, hook in ipairs(hooks) do
+			hook(rec.proxy, key, old, value)
+		end
+	end
 	if rec.lib.isA(rec.class, "ValueBase") then
 		if key == "Value" then
 			fire(rec, "Changed", value)
@@ -549,7 +559,7 @@ function Instance.rawSet(inst, key, value)
 		rec.props[key] = value
 	end
 	if old ~= value or raw == nil and value ~= old then
-		propChanged(rec, key, value)
+		propChanged(rec, key, value, old)
 	end
 end
 
@@ -618,7 +628,7 @@ local function setParent(rec, newParent, level)
 	if newParent then
 		table.insert(REC[newParent].children, p)
 	end
-	propChanged(rec, "Parent", newParent)
+	propChanged(rec, "Parent", newParent, old)
 	fire(rec, "AncestryChanged", p, newParent)
 	for _, d in ipairs(getDescs()) do
 		fire(REC[d], "AncestryChanged", p, newParent)
@@ -1145,8 +1155,9 @@ function Instance._newindex(p, key, value)
 			error("Unable to assign property Name. string expected, got " .. DataTypes.typeof(value), 2)
 		end
 		if rec.name ~= value then
+			local oldName = rec.name
 			rec.name = value
-			propChanged(rec, "Name", value)
+			propChanged(rec, "Name", value, oldName)
 		end
 		return
 	elseif key == "ClassName" then
@@ -1155,7 +1166,7 @@ function Instance._newindex(p, key, value)
 		local v = value and true or false
 		if rec.archivable ~= v then
 			rec.archivable = v
-			propChanged(rec, "Archivable", v)
+			propChanged(rec, "Archivable", v, not v)
 		end
 		return
 	end

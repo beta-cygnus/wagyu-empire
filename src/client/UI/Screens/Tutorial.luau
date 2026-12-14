@@ -41,6 +41,26 @@ local REACHED_VIA: { [string]: { screen: string, hintId: string } } = {
 	GradeReveal = { screen = "Market", hintId = "Market.Sell" },
 }
 
+-- In-screen targets that only exist on one tab or while a matching item exists (G11 as-built): when the hint's own
+-- element is not found while its screen is open, point at these instead (first visible wins).
+local FALLBACKS: { [string]: { string } } = {
+	["Processing.Sell"] = { "Processing.TabStorage" }, -- Sell lives on Processing › Storage
+	["Processing.Queue"] = { "Processing.Ready" }, -- only while a finished cow exists
+	["Contracts.Deliver"] = { "Contracts.TabActive" }, -- Deliver lives on Contracts › Active
+	["Market.Sell"] = { "Market.List" }, -- only while a finisher / finished cow is in the herd
+}
+
+local function withFallbacks(hintId: string): { string }
+	local list = { hintId }
+	local extra = FALLBACKS[hintId]
+	if extra then
+		for _, id in extra do
+			table.insert(list, id)
+		end
+	end
+	return list
+end
+
 local Screen = {
 	id = "Tutorial",
 	title = "Guide",
@@ -311,7 +331,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			return { hint.hintId }, world
 		end
 		if app.Screens.isOpen(screen) then
-			return { hint.hintId }, nil
+			return withFallbacks(hint.hintId), nil
 		end
 		local info = app.Screens.info(screen)
 		if info and info.hasButton then
@@ -323,7 +343,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local via = REACHED_VIA[screen]
 		if via then
 			if app.Screens.isOpen(via.screen) then
-				return { via.hintId }, nil
+				return withFallbacks(via.hintId), nil
 			end
 			if world then
 				return {}, world

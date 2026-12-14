@@ -299,7 +299,12 @@ end
 local function lookupFinished(player: Player, entry: Lookup)
 	entry.pending -= 1
 	if entry.hookDone and lookups[player] == entry then
-		applyLookup(player, entry)
+		-- A late answer (after the join hook timed out) may arrive while GameService is still catching
+		-- up offline time, when server commands are refused: wait until the session is playable.
+		-- This runs on the lookup's own spawned thread, so waiting is safe.
+		if waitLoaded(player, LOAD_WAIT) and lookups[player] == entry then
+			applyLookup(player, entry)
+		end
 	end
 end
 

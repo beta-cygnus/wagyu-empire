@@ -167,6 +167,18 @@ local function creditRefund(state: State, amount: number, ctx: Ctx)
 	Wallet.refund(state, amount, "research.refund", ctx)
 end
 
+-- Readable lines for a tech's extra unlock flags (tech.unlockText, else the config's phrase builder).
+local function unlockLines(cfg: any, tech: any): { string }
+	local out: { string } = {}
+	for _, flag in tech.unlocks or {} do
+		local text = (type(tech.unlockText) == "table" and tech.unlockText[flag])
+			or (type(cfg.unlockTextFor) == "function" and cfg.unlockTextFor(flag))
+			or flag
+		table.insert(out, text)
+	end
+	return out
+end
+
 local function grantTechFlags(state: State, tech: any, ctx: Ctx)
 	local flag = "tech." .. tech.id
 	if not Unlocks.has(state, flag) then
@@ -379,6 +391,7 @@ function Research.derive(state: State, ctx: Ctx)
 			duration = tech.duration,
 			effDuration = math.ceil(tech.duration / speed),
 			effects = describe(ctx, tech.mods),
+			unlockEffects = unlockLines(cfg, tech),
 		}
 		if slice.done[tech.id] then
 			status = "done"

@@ -13,6 +13,7 @@
 --   auto      { enabled: boolean, minBms: int 0..12 }   player policy for auto-queue (auto.process > 0)
 --   autoTimer number                      seconds until the next auto-queue scan
 --   history   { HistoryEntry }            last HISTORY_MAX finished batches, oldest first
+--   till      number                      fractional yen owed from partial-lot sales, 0 <= till < 1
 
 local Util = require("../Util")
 local Mods = require("../Mods")
@@ -55,6 +56,7 @@ export type ProcessingState = {
 	autoTimer: number,
 	history: { HistoryEntry },
 	seq: number,
+	till: number,
 }
 
 local Processing: any = {
@@ -327,9 +329,24 @@ end
 -- Wholesale --------------------------------------------------------------------------------------------------------------
 
 -- Sells `kg` of a lot at Market.quoteCuts. Assumes the caller validated the amount. Returns yen paid.
+-- A whole lot pays its rounded quote (exactly what derived.processing.wholesale shows). Part of a lot is valued
+-- exactly (per-kg price of a PRICE_REF_KG quote, so the whole-yen rounding inside quoteCuts cannot be farmed)
+-- and paid from the fractional till: slicing a lot never pays more than selling it whole (RT1 exploit).
 local function sellLot(state: any, cutId: string, quality: number, kg: number, ctx: any, reason: string): number
-	local quote = safeQuote(state, cutId, quality, kg, ctx)
-	local yen = math.floor(quote + 0.5)
+	local have = Inventory.amount(state, cutId, quality)
+	local whole = kg >= have - tuning(ctx).INVENTORY.KG_EPSILON
+	local yen
+	if whole then
+		yen = math.floor(safeQuote(state, cutId, quality, kg, ctx) + 0.5)
+	else
+		local refKg = tuning(ctx).PROCESSING.PRICE_REF_KG or 1000
+		local exact = safeQuote(state, cutId, quality, refKg, ctx) / refKg * kg
+		local p = slice(state)
+		local till = if Util.isFiniteNumber(p.till) and p.till >= 0 and p.till < 1 then p.till else 0
+		till += exact
+		yen = math.floor(till)
+		p.till = math.clamp(till - yen, 0, 0.999999)
+	end
 	if not Inventory.remove(state, cutId, quality, kg) then
 		return 0
 	end
@@ -551,6 +568,9 @@ function Processing.init(state: any, ctx: any)
 	if not Util.isFiniteNumber(p.seq) then
 		p.seq = 0
 	end
+	if not Util.isFiniteNumber(p.till) or p.till < 0 or p.till >= 1 then
+		p.till = 0
+	end
 	-- sanitize jobs: drop malformed entries, rebuild order (dense, unique, only existing jobs, by seq)
 	local cfgCuts = cutsCfg(ctx)
 	for id, job in p.jobs do
@@ -620,6 +640,7 @@ function Processing.onPrestige(state: any, ctx: any)
 	p.output = {}
 	p.history = {}
 	p.autoTimer = 0
+	p.till = 0
 	-- p.auto (player policy) is a preference and survives the reset
 end
 
@@ -672,6 +693,10 @@ commands.SellCuts = function(state: any, args: any, ctx: any): (boolean, any, an
 	amount = math.min(amount, have)
 	if amount <= 0 then
 		return false, "BadArgs"
+	end
+	local minKg = tuning(ctx).PROCESSING.MIN_PARTIAL_SELL_KG or 0.1
+	if amount < have - tuning(ctx).INVENTORY.KG_EPSILON and amount < minKg - 1e-9 then
+		return false, "Invalid", "Sell at least 0.1 kg, or the whole lot."
 	end
 	local yen = sellLot(state, cutId, quality, amount, ctx, "cuts")
 	ctx.emit("Processing.CutsSold", { kg = roundTo(amount, 1), yen = yen, lots = 1 })

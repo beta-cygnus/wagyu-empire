@@ -27,7 +27,7 @@ All are `layer = "main"` with G9b chrome (defaults). Each `lockedText` names wha
 | Research | `{ techId: string }` | selects the tech (detail panel) and scrolls the tree to it |
 | Prestige | `{ tab: "legacy" \| "perks" \| "history" }` or `{ perkId: string }` | selects the tab / selects the perk on the Heirlooms tab. No params: forces the Legacy tab while `prestige.count == 0` |
 | Store | – | fetches `Server.GetStore` if the cache is dirty or older than 30 s |
-| Leaderboard | `{ board: "earnings" \| "bestSale" \| "legacy" }` | selects that board, fetches it when stale |
+| Leaderboard | `{ board: string }` (any id from the server's `boards`, e.g. `"a5"`) | selects that board, fetches it when stale; before the first reply the id is remembered and applied once the board list arrives (unknown ids are dropped) |
 
 ```lua
 app.Screens.open("Facilities", { facilityId = "pens" })
@@ -68,7 +68,7 @@ Window ✕ is `<ScreenId>.Close` (G9b). G6b tutorial targets `Facilities.Upgrade
 | Store | `Server.GetStore` | `{}` | silent; cached 30 s; dirty after a grant event |
 | Store | `Server.PromptPass` / `Server.PromptProduct` | `{ passId }` / `{ productId }` | only from a Buy tap; `quoteYen` shown as "at least ¥…" |
 | Store | `Monetization.ClaimVipDaily` | nil | |
-| Leaderboard | `Server.GetLeaderboard` | `{ board }` | silent unless manual refresh |
+| Leaderboard | `Server.GetLeaderboard` | `{ board? }` | first request without `board` (server default); silent unless manual refresh |
 
 Every call passes `opts.errors` with a reason for the codes the owner documents (Locked, Requirements,
 InsufficientFunds, Full, Limit, Invalid, Busy, Cooldown, Forbidden, NotFound as applicable). Buttons are disabled
@@ -115,7 +115,8 @@ Bunkhouse", "The queue is full (5/5)", …).
   `monetization.policy.paidRandomRestricted` (default restricted) — not rendered at all. Header: honest sizing
   note, running time-skip progress (`pendingSkip / skipTotal`), VIP gift button with its yen. Footer: nothing is
   random, everything can be earned by playing.
-* **Leaderboard** — tabs from `result.boards` (defaults to the three G8 boards until the first reply), rows
+* **Leaderboard** — tabs are exactly `result.boards` of the latest reply (no hardcoded list; no tabs and a
+  "Loading the rankings…" state until the first reply, whose `board` becomes the selected tab), rows
   `🥇/🥈/🥉/#n · name (you) · value` (`format` yen / number), "In this server" subtitle for `here`, own row
   highlighted; pinned "You" card (rank or 50+, value); status "Global top 50 · refreshed 2m ago" or "Showing this
   server only…" when `updatedAt == 0`. Throttle: per-board cache 30 s; fetch on open / tab change when stale and

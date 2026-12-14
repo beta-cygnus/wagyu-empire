@@ -54,6 +54,7 @@ local function connect(self, fn, once)
 		_once = once,
 		_realm = self._sched:currentRealm(),
 	}, ConnMT)
+	conn._gen = self._sched.gen and (self._sched.gen[conn._realm] or 0) or 0
 	table.insert(self._conns, conn)
 	if self._onConnect then
 		self._onConnect(self, conn)
@@ -89,7 +90,10 @@ function Signal.fireFiltered(self, pred, ...)
 	if #conns > 0 then
 		local snapshot = table.clone(conns)
 		for _, c in ipairs(snapshot) do
-			if rawget(c, "Connected") and not sched.dead[c._realm] and (pred == nil or pred(c._realm)) then
+			local stale = sched.gen ~= nil and (sched.gen[c._realm] or 0) ~= c._gen
+			if stale and rawget(c, "Connected") then
+				c:Disconnect() -- made by a client session that has ended
+			elseif rawget(c, "Connected") and not sched.dead[c._realm] and (pred == nil or pred(c._realm)) then
 				if c._once then
 					c:Disconnect()
 				end
@@ -127,6 +131,15 @@ function Signal.fireRealm(self, realm: string, ...)
 	Signal.fireFiltered(self, function(r)
 		return r == realm
 	end, ...)
+end
+
+-- A connection is live while connected and made by the current session of its realm.
+function Signal.connLive(c): boolean
+	if not rawget(c, "Connected") then
+		return false
+	end
+	local sched = rawget(c, "_sig")._sched
+	return sched.gen == nil or (sched.gen[c._realm] or 0) == c._gen
 end
 
 -- Number of live connections (optionally only those of one realm).

@@ -1,11 +1,12 @@
 --!strict
--- Leaderboard screen (G12a). Three global boards from Server.GetLeaderboard (Lifetime Earnings, Best
--- Single Sale, Legacy Generations; tab list taken from the server's `boards`), top 50 with medals,
--- your row highlighted, players in this server tagged, and a pinned "You" row (rank or "50+").
+-- Leaderboard screen (G12a). Global boards from Server.GetLeaderboard, top 50 with medals, your row
+-- highlighted, players in this server tagged, and a pinned "You" row (rank or "50+").
+-- The tab list is never hardcoded: it is exactly the `boards` array of the latest reply (G8 §4.3). The
+-- first request goes out without a board id (the server's default board) and its reply supplies the tabs.
 -- Refresh throttle: each board is cached for 30 s; it is fetched on open, on tab change (when stale) and
 -- every 30 s while the screen is open; the manual Refresh button is disabled for 10 s after any fetch.
 -- "Showing this server only" when updatedAt == 0 (Studio / DataStore outage).
--- Command: Server.GetLeaderboard { board }. HintIds: "Leaderboard.Tabs", "Leaderboard.List",
+-- Command: Server.GetLeaderboard { board? }. HintIds: "Leaderboard.Tabs", "Leaderboard.List",
 -- "Leaderboard.You", "Leaderboard.Refresh".
 
 local AppTypes = require(script.Parent.Parent.Parent.App.Types)
@@ -17,13 +18,10 @@ type App = AppTypes.App
 local C = Theme.Color
 local CACHE_SECONDS = 30
 local MANUAL_COOLDOWN = 10
+local DEFAULT_KEY = "" -- fetch key of a request without a board id (server default board)
 
--- shown before the server answers (same ids, titles and formats as G8 §4.3)
-local DEFAULT_BOARDS = {
-	{ id = "earnings", title = "Lifetime Earnings", icon = "💴", format = "yen" },
-	{ id = "bestSale", title = "Best Single Sale", icon = "🏆", format = "yen" },
-	{ id = "legacy", title = "Legacy Generations", icon = "🏯", format = "number" },
-}
+-- used only to label a board the reply did not describe
+local UNKNOWN_BOARD = { id = "", title = "Leaderboard", icon = "🏆", format = "number" }
 
 local MEDALS = { "🥇", "🥈", "🥉" }
 
@@ -40,8 +38,9 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local maid = Kit.Maid.new()
 	local alive = true
 	local isOpen = false
-	local boards: { any } = table.clone(DEFAULT_BOARDS)
-	local boardId = "earnings"
+	local boards: { any } = {}
+	local boardId: string? = nil -- nil until the first reply names the server's default board
+	local wanted: string? = nil -- board asked for by onOpen params before the board list was known
 	local cache: { [string]: { result: any, at: number } } = {}
 	local fetching: { [string]: boolean } = {}
 	local lastFetchAt = -math.huge
@@ -53,29 +52,35 @@ function Screen.build(app: App): AppTypes.ScreenController
 	root.BackgroundTransparency = 1
 	root.Size = UDim2.fromScale(1, 1)
 
-	local function boardInfo(id: string): any
+	local function findBoard(id: string?): any?
+		if id == nil then
+			return nil
+		end
 		for _, b in boards do
 			if b.id == id then
 				return b
 			end
 		end
-		return DEFAULT_BOARDS[1]
+		return nil
+	end
+
+	local function boardInfo(id: string?): any
+		return findBoard(id) or UNKNOWN_BOARD
 	end
 
 	local function tabItems(): { any }
 		local items = {}
 		for _, b in boards do
-			table.insert(items, { id = b.id, text = b.title, icon = b.icon })
+			table.insert(items, { id = tostring(b.id), text = tostring(b.title or b.id), icon = b.icon })
 		end
 		return items
 	end
 
 	local render: () -> ()
-	local fetch: (id: string, force: boolean) -> ()
+	local fetch: (id: string?, force: boolean) -> ()
 
 	local tabs = Kit.Tabs({
-		items = tabItems(),
-		selected = boardId,
+		items = {},
 		hint = "Leaderboard.Tabs",
 		size = UDim2.new(1, 0, 0, 46),
 		parent = root,
@@ -126,9 +131,43 @@ function Screen.build(app: App): AppTypes.ScreenController
 		return app.Format.duration(seconds) .. " ago"
 	end
 
-	fetch = function(id: string, force: boolean)
-		local entry = cache[id]
-		if fetching[id] then
+	-- adopts the reply's board list as the tab list (only rebuilds the tabs when it changed)
+	local function adoptBoards(list: any)
+		if type(list) ~= "table" or #list == 0 then
+			return
+		end
+		local clean = {}
+		for _, b in list do
+			if type(b) == "table" and type(b.id) == "string" then
+				table.insert(clean, b)
+			end
+		end
+		if #clean == 0 then
+			return
+		end
+		local changed = #clean ~= #boards
+		if not changed then
+			for i, b in clean do
+				local old = boards[i]
+				if old.id ~= b.id or old.title ~= b.title or old.icon ~= b.icon or old.format ~= b.format then
+					changed = true
+					break
+				end
+			end
+		end
+		if changed then
+			boards = clean
+			tabs.setItems(tabItems())
+			if boardId and findBoard(boardId) == nil then
+				boardId = nil -- the board we showed no longer exists: fall back to the reply's board
+			end
+		end
+	end
+
+	fetch = function(id: string?, force: boolean)
+		local key = id or DEFAULT_KEY
+		local entry = if id then cache[id] else nil
+		if fetching[key] then
 			return
 		end
 		if not force and entry and os.clock() - entry.at < CACHE_SECONDS then
@@ -137,7 +176,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		if force and os.clock() - lastFetchAt < MANUAL_COOLDOWN then
 			return
 		end
-		fetching[id] = true
+		fetching[key] = true
 		lastFetchAt = os.clock()
 		render()
 		task.spawn(function()
@@ -145,25 +184,30 @@ function Screen.build(app: App): AppTypes.ScreenController
 				silent = not force,
 				errors = { NotFound = "That leaderboard does not exist." },
 			})
-			fetching[id] = nil
+			fetching[key] = nil
 			if not alive then
 				return
 			end
 			if ok and type(result) == "table" and type(result.entries) == "table" then
-				cache[id] = { result = result, at = os.clock() }
-				if type(result.boards) == "table" and #result.boards > 0 then
-					local changed = #result.boards ~= #boards
-					if not changed then
-						for i, b in result.boards do
-							if boards[i].id ~= b.id or boards[i].title ~= b.title then
-								changed = true
-							end
-						end
-					end
-					if changed then
-						boards = result.boards
-						tabs.setItems(tabItems())
-						tabs.setSelected(boardId, true)
+				local got = if type(result.board) == "string" then result.board else id
+				adoptBoards(result.boards)
+				if got then
+					cache[got] = { result = result, at = os.clock() }
+				end
+				if boardId == nil then
+					boardId = got
+				end
+				if wanted and findBoard(wanted) then
+					-- a board requested through onOpen params before the list was known
+					boardId = wanted
+					wanted = nil
+				elseif wanted and #boards > 0 then
+					wanted = nil -- unknown board id: stay on the default
+				end
+				if boardId then
+					tabs.setSelected(boardId, true)
+					if boardId ~= got and isOpen then
+						fetch(boardId, false)
 					end
 				end
 			end
@@ -210,9 +254,10 @@ function Screen.build(app: App): AppTypes.ScreenController
 			return
 		end
 		local info = boardInfo(boardId)
-		currentFormat = info.format or "yen"
-		local entry = cache[boardId]
+		currentFormat = info.format or "number"
+		local entry = if boardId then cache[boardId] else nil
 		local result = if entry then entry.result else nil
+		local loading = fetching[boardId or DEFAULT_KEY] == true
 		if result then
 			list.setItems(result.entries, keyOf, createRow, updateRow)
 			local yv = if type(result.you) == "table" then result.you else { value = 0 }
@@ -227,17 +272,17 @@ function Screen.build(app: App): AppTypes.ScreenController
 			statusText.Text = `{scope} · refreshed {timeAgo(age)}`
 		else
 			list.setItems({}, keyOf, createRow, updateRow)
-			list.setEmpty({ icon = info.icon or "🏆", title = if fetching[boardId] then "Loading the rankings…" else "No rankings yet",
-				body = info.title or "", compact = true })
-			you.setSubtitle(if fetching[boardId] then "Loading…" else "")
+			list.setEmpty({ icon = info.icon or "🏆", title = if loading then "Loading the rankings…" else "No rankings yet",
+				body = if boardId then (info.title or "") else "Top ranches appear here.", compact = true })
+			you.setSubtitle(if loading then "Loading…" else "")
 			youValue.Text = ""
-			statusText.Text = if fetching[boardId] then "Loading…" else "Rankings unavailable — try Refresh."
+			statusText.Text = if loading then "Loading…" else "Rankings unavailable — try Refresh."
 		end
 	end
 
 	local function updateCooldown()
 		local left = math.max(0, math.ceil(MANUAL_COOLDOWN - (os.clock() - lastFetchAt)))
-		if fetching[boardId] then
+		if fetching[boardId or DEFAULT_KEY] then
 			left = MANUAL_COOLDOWN
 		end
 		if left ~= cooldownShown then
@@ -261,12 +306,13 @@ function Screen.build(app: App): AppTypes.ScreenController
 		onOpen = function(params: any)
 			isOpen = true
 			autoTimer = 0
+			-- other params (e.g. { source = "world" } from the town boards) are ignored
 			if type(params) == "table" and type(params.board) == "string" then
-				for _, b in boards do
-					if b.id == params.board then
-						boardId = b.id
-						tabs.setSelected(b.id, true)
-					end
+				if findBoard(params.board) then
+					boardId = params.board
+					tabs.setSelected(params.board, true)
+				elseif #boards == 0 then
+					wanted = params.board -- resolved when the first reply brings the board list
 				end
 			end
 			fetch(boardId, false)

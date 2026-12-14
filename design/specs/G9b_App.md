@@ -563,6 +563,8 @@ open(id, params)   unknown id → warn, return            locked → toast(locke
 while open         update(state, changedSlices)  at most every 0.2 s, only if (relevant) slices changed
                    tick(dt) every Heartbeat
 open(id, p2)       already open → onOpen(p2) → update(state, nil)            (retarget, no animation)
+                   ceremony (queue = true) already open → p2 waits in the FIFO; after close(id) the same
+                   controller gets onOpen(p2) — one controller, many entries; exact duplicates queue once
 close(id)          onClose() → hide (0.10 s) → ui.close → Screens.changed("closed", id) → next queued ceremony
 discard            3 consecutive errors in update / onOpen / tick, or App shutdown → close → destroy();
                    the next open builds a fresh controller
@@ -664,7 +666,7 @@ On open in gamepad mode the selection moves to `defaultFocus()`; on close it ret
 |---|---|
 | `open(id, params?)` | §6.2. For a `queue` overlay it is `enqueue`. Returns immediately; `isOpen(id)` is true on return if it opened. |
 | `enqueue(id, params?)` ⊕ | Overlay: opens now if no ceremony is open, else waits in the FIFO. Main: same as `open`. |
-| `close(id?)` | With `id`: closes that screen if open, and drops its queued entries. Without: closes the top-most `closable` thing — top modal overlay, else the More drawer, else the main screen. |
+| `close(id?)` | With `id`: if that screen is open, closes it — for a ceremony only the shown entry closes and the next queued ceremony (same id included) starts; if it is not open, drops its queued entries. Without: closes the top-most `closable` thing — top modal overlay, else the More drawer, else the main screen. |
 | `toggle(id, params?)` | `isOpen(id)` → `close(id)`, otherwise `open(id, params)` |
 | `isOpen(id)` | true from `open` until `close` (animations do not count) |
 | `closeAll()` ⊕ | closes the main screen and every overlay except pass-through ones; clears the ceremony queue |
@@ -816,6 +818,7 @@ The same key is played at most once per 50 ms; at most 12 effects sound at once.
 | Grade reveal | `grade.tick` · `grade.fill` · `grade.stamp` · `grade.fanfare` · `grade.a5` |
 | Business | `sale.auction` · `processing.start` · `processing.done` · `contract.accept` · `contract.deliver` · `contract.complete` · `contract.fail` · `retail.sale` · `build.start` · `build.done` · `staff.hire` · `research.start` · `research.done` · `breeding.start` · `breeding.mutation` · `collection.new` |
 | Effects | `fx.confetti` (Fx) · `fx.whoosh` · `fx.sparkle` |
+| World ambience | `world.festival` · `world.birds` (G13b) |
 | Music | `music.ranch` (Main) · `music.town` · `music.ceremony` |
 
 Need another key? Ask through `design/requests`; until then an unknown key just stays silent.
@@ -1090,6 +1093,9 @@ Every signature, field and behaviour of §2–§12 is implemented as written. De
 | Callbacks | run through a fresh thread; an error is printed with traceback (`[App] <callback> <id> failed`), a yield prints a warning. 3 consecutive errors → close + `destroy` + rebuild on next open. |
 | Daily auto-open | only when the module has no `autoOpen` field: `Daily.canClaim(state, serverNow)` and `Stats.get(state, "logins") > 1`. The main auto-open check waits at most 180 s for ceremonies / windows to clear, then gives up for the session. |
 | Ceremony hold | ceremonies enqueued before boot step 12 (e.g. `Offline.Summary`, a GradeReveal from a buffered event) wait and start in FIFO order at step 12. |
+| Ceremony queue (round B) | `open`/`enqueue` of a ceremony that is already shown queues the new entry (it used to retarget); `close(id)` of the shown ceremony keeps its other queued entries, so each one later gets its own `onOpen` (G11 GradeReveal). A ceremony closing itself from `onOpen` is fine. Entries with the same id and value-equal params are queued once (OfflineSummary safety net). Pure logic: `AppLogic.ceremonyMustWait/ceremonyPush/ceremonyDrop`. |
+| Scrims | the main scrim and every modal-overlay scrim are `Active = true` TextButtons, so world taps never fall through while `isBlocking()` (CowDetail included). App code never writes `workspace.CurrentCamera.CameraType`. |
+| Slices `{}` | `slices = {}` → no slice-driven `update`; `update(state, nil)` only on open / retarget / full resync (Leaderboard). |
 | Low detail | also disables the Lighting PostEffects `WorldBloom`, `WorldGrade`, `WorldSunRays` locally (G13a names); fps watchdog ignores the first 20 s after join. |
 | Sounds | `music = true` keys only play through `setMusic`; effects are one-shot `Sound` instances in SoundService (group `WE_Sfx`), destroyed on end. |
 | Toast stack | under the HUD top bar; text 15 pt, kind icon (ℹ️ ✅ 🎁 ⚠️ ⛔) and kind-coloured outline; persistent toasts (save status, shutdown) are internal only. |

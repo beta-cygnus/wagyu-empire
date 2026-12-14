@@ -95,7 +95,8 @@ Optional world hooks (G13b `WorldApi`, resolved lazily with `pcall` from `Client
   strength / flaw, Buy with price ("Take for free" for the starter rescue) and full/afford reasons.
 * **Breeding** — status strip (slots, speed, mutation %, gene bonus, straws, nursery). Pair: dam / straw dropdowns
   (best score first, auto-selected), exact preview (breed, generation, star range incl. mutated max, score range,
-  chart = range midpoints + bands + dam ghost, per-trait "dam · sire → min–max", mutation % and +min..+max, sex odds,
+  chart = range midpoints + bands + dam ghost, per-trait "dam · sire → min–max" (trait names / icons from
+  `BreedingTuning.TRAIT_INFO`, order from `Theme.Traits`), mutation % and +min..+max, sex odds,
   gestation at current speed, slots). Sires: catalogue grid with countdown and reroll, straw bank (use / discard),
   finished bulls to register. Pregnancies: jobs with progress / time left / waiting, cancel; nursery with claim / release.
 * **Collection** — raised x/15 bar, discovered count, herdbook gene bonus. Bloodlines grid by tier: discovered = icon,

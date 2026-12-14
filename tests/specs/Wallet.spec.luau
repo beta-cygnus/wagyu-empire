@@ -8,7 +8,6 @@ local Balance = require("../../src/shared/Config/Balance")
 return function(T: TestKit.T)
 	local expect = T.expect
 	local CTX: any = { config = {} }
-	local LN2 = math.log(2)
 
 	local function walletState(yen: number): any
 		return { wallet = { yen = yen, incomeEma = 0 }, stats = {}, runStats = {} }
@@ -89,15 +88,49 @@ return function(T: TestKit.T)
 	end)
 
 	T.describe("Wallet income average", function()
-		T.it("each earn adds an impulse that halves every half-life", function()
+		T.it("an earn goes to the pending pool first and reaches the average tick by tick", function()
 			local s = walletState(0)
 			Wallet.earn(s, 1200, "sale", CTX)
-			local h = Balance.INCOME_EMA_HALFLIFE
-			local expected = 1200 * LN2 / h * 60
-			expect(Wallet.incomePerMin(s)).toBeCloseTo(expected, 1e-6)
-			Wallet.tick(s, h, CTX)
-			expect(Wallet.incomePerMin(s)).toBeCloseTo(expected / 2, 1e-6)
-			Wallet.tick(s, h * 40, CTX)
+			expect(Wallet.incomePerMin(s)).toBe(0)
+			expect(s.wallet.incomePending).toBe(1200)
+			Wallet.tick(s, 1, CTX)
+			local drained = 1200 * (1 - 0.5 ^ (1 / Balance.INCOME_SPREAD_HALFLIFE))
+			local expected = drained * 60 * (1 - 0.5 ^ (1 / Balance.INCOME_EMA_HALFLIFE))
+			expect(s.wallet.incomePending).toBeCloseTo(1200 - drained, 1e-9)
+			expect(Wallet.incomePerMin(s)).toBeCloseTo(expected, 1e-9)
+			Wallet.tick(s, Balance.INCOME_SPREAD_HALFLIFE, CTX)
+			expect(s.wallet.incomePending).toBeCloseTo((1200 - drained) / 2, 1e-6)
+			Wallet.tick(s, Balance.INCOME_SPREAD_HALFLIFE * 40, CTX)
+			Wallet.tick(s, Balance.INCOME_EMA_HALFLIFE * 40, CTX)
+			expect(s.wallet.incomePending).toBe(0)
+			expect(Wallet.incomePerMin(s)).toBe(0)
+		end)
+
+		T.it("one lump sale never reads as more than a small share of itself per minute (RT1)", function()
+			local s = walletState(0)
+			local lump = 319251
+			Wallet.earn(s, lump, "market:sell", CTX)
+			expect(Wallet.incomePerMin(s)).toBe(0)
+			local peak, peakAt = 0, 0
+			for t = 1, 3600 do
+				Wallet.tick(s, 1, CTX)
+				local v = Wallet.incomePerMin(s)
+				if v > peak then
+					peak, peakAt = v, t
+				end
+			end
+			expect(peak).toBeGreaterThan(0)
+			-- 29 reward-minutes at the very peak still pay less than the sale itself
+			expect(peak * 29).toBeLessThan(lump)
+			expect(peakAt).toBeGreaterThan(60)
+		end)
+
+		T.it("with no income the average decays by half every half-life", function()
+			local s = walletState(0)
+			s.wallet.incomeEma = 800
+			Wallet.tick(s, Balance.INCOME_EMA_HALFLIFE, CTX)
+			expect(Wallet.incomePerMin(s)).toBeCloseTo(400, 1e-6)
+			Wallet.tick(s, Balance.INCOME_EMA_HALFLIFE * 40, CTX)
 			expect(Wallet.incomePerMin(s)).toBe(0)
 		end)
 
@@ -110,10 +143,13 @@ return function(T: TestKit.T)
 			expect(Wallet.incomePerMin(s)).toBe(0)
 		end)
 
-		T.it("uses the injected Balance half-life", function()
+		T.it("uses the injected Balance half-lives", function()
 			local s = walletState(0)
-			Wallet.earn(s, 600, "sale", { config = { Balance = { INCOME_EMA_HALFLIFE = 60 } } })
-			expect(Wallet.incomePerMin(s)).toBeCloseTo(600 * LN2 / 60 * 60, 1e-6)
+			local ctx = { config = { Balance = { INCOME_EMA_HALFLIFE = 60, INCOME_SPREAD_HALFLIFE = 30 } } }
+			Wallet.earn(s, 600, "sale", ctx)
+			Wallet.tick(s, 30, ctx)
+			expect(s.wallet.incomePending).toBeCloseTo(300, 1e-9)
+			expect(Wallet.incomePerMin(s)).toBeCloseTo(300 / 30 * 60 * (1 - 0.5 ^ 0.5), 1e-9)
 		end)
 
 		T.it("tick ignores bad dt and incomePerMin is never negative", function()
@@ -132,14 +168,16 @@ return function(T: TestKit.T)
 				Wallet.earn(state, 10 * dt, "test", ctx)
 			end
 			local game = Helpers.newGame({ systems = { earner }, config = {} })
-			game:advance(1200, 1)
-			expect(Wallet.incomePerMin(game.state)).toBeCloseTo(600, 5)
+			game:advance(14400, 1)
+			expect(Wallet.incomePerMin(game.state)).toBeCloseTo(600, 1)
 		end)
 
 		T.it("reset sets the balance and clears the average", function()
 			local s = walletState(50)
 			s.wallet.incomeEma = 99
+			s.wallet.incomePending = 5000
 			Wallet.reset(s, 3000.4)
+			expect(s.wallet.incomePending).toBe(0)
 			expect(Wallet.balance(s)).toBe(3000)
 			expect(Wallet.incomePerMin(s)).toBe(0)
 			Wallet.reset(s, 0 / 0)
@@ -154,8 +192,11 @@ return function(T: TestKit.T)
 			Wallet.earn(s, 1000, "collection.akaushi", CTX)
 			expect(Wallet.balance(s)).toBe(4000)
 			expect(Stats.get(s, "yen.earned")).toBe(4000)
+			Wallet.tick(s, 60, CTX)
 			expect(Wallet.incomePerMin(s)).toBe(0)
 			Wallet.earn(s, 100, "questline", CTX)
+			expect(s.wallet.incomePending).toBe(100)
+			Wallet.tick(s, 60, CTX)
 			expect(Wallet.incomePerMin(s)).toBeGreaterThan(0)
 		end)
 	end)

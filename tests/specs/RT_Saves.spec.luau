@@ -36,7 +36,7 @@ local MUTANTS_PER_TEST = 2
 local GAIN_REL = 0.10
 local GAIN_ABS = 5000
 
-local DEBUG = true
+local DEBUG = false
 local SIM = Sim.new()-- the production configuration: non-strict, hook errors are isolated and recorded
 
 local HUGE = math.huge

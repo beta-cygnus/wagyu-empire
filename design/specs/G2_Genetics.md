@@ -79,7 +79,7 @@ offering unlocked breeds weighted 5/3/2/1 by tier gap below the best unlocked ti
 |---|---|---|---|
 | `Breeding.Preview` | `{damId, lotId}` | `{damId, lotId, breedId, damName, sireName, gen, ranges, mutationChance, mutationMin, mutationMax, scoreMin, scoreMax, starsMin, starsMax, starsMaxMutated, femaleChance, seconds, etaSeconds, slots, slotsUsed, canStart}` | Locked, BadArgs, NotFound (dam), Invalid (not F), NotReady (calf), Busy (locked), NotFound (lot) |
 | `Breeding.Start` | `{damId, lotId}` | `{jobId, preview}` | as Preview + Full (slots) |
-| `Breeding.Cancel` | `{jobId}` | `{jobId}` | BadArgs, NotFound — refunds 1 use (re-creates the lot if gone), unlocks dam; not gated |
+| `Breeding.Cancel` | `{jobId}` | `{jobId, refundYen?}` | BadArgs, NotFound, Full — refunds 1 use (re-creates the lot if gone; if gone and the bank holds 12 lots: catalogue/reward use paid out at 50 % of its 1-use price + `Breeding.StrawRefunded`, own-sire use refused `Full`), unlocks dam, takes back `breeding.started` (−1, floored at 0); not gated |
 | `Breeding.ClaimCalf` | `{nurseryId}` | `{cowId}` | BadArgs, NotFound, Full |
 | `Breeding.ReleaseCalf` | `{nurseryId}` | `{nurseryId}` | BadArgs, NotFound |
 | `Breeding.BuyStraw` | `{offerId}` | `{lotId, price}` | Locked, BadArgs, NotFound, Full (12 lots), InsufficientFunds |
@@ -100,7 +100,7 @@ Prices are server-derived: `Breeding.strawPrice` (tier base × quality factor ×
 | `Breeding.Cancelled` | `{jobId, damId}` |
 | `Breeding.CalfClaimed` | `{nurseryId, cowId, breedId, stars}` · `Breeding.CalfReleased {nurseryId, breedId}` |
 | `Breeding.StrawBought` | `{lotId, breedId, name, stars, uses, price}` |
-| `Breeding.StrawReceived` | `{lotId, breedId, name, stars, uses, source = "reward"}` · `Breeding.StrawRefunded {breedId, yen}` (over hard cap) |
+| `Breeding.StrawReceived` | `{lotId, breedId, name, stars, uses, source = "reward"}` · `Breeding.StrawRefunded {breedId, yen}` (reward over hard cap, or Cancel into a full bank) |
 | `Breeding.SireRegistered` | `{lotId, cowId, name, breedId, stars, uses}` · `Breeding.StrawDiscarded {lotId, breedId}` |
 | `Breeding.CatalogueRefreshed` | `{count, nextRefreshAt}` |
 
@@ -124,7 +124,7 @@ Collection's `scanIn` throttle also counts down by dt. `acquiredAt` / `startedAt
 **Flags**: checks `sys.breeding`; grants `breed.<id>` for every breed whose `unlock` is met — in `init`, then at most once
 per second in `step` (independent of `sys.breeding`, so G1 calf offers see them early).
 
-**Stats**: `breeding.started`, `cows.born` (at birth, nursery or herd — Herd.createCalf must not also bump it),
+**Stats**: `breeding.started` (+1 at Start, −1 at Cancel: counts pregnancies not cancelled), `cows.born` (at birth, nursery or herd — Herd.createCalf must not also bump it),
 `breeding.mutations`, `best.stars` (max), `breeding.strawsBought`, `breeding.siresRegistered`.
 
 **Derived** `state.derived.breeding = { unlocked, slots, slotsUsed, speed, mutationChance, geneBonus, rerollCost,

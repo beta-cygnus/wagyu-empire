@@ -235,7 +235,7 @@ return function(world, Instance, D, Enum)
 		end,
 	})
 	U.defineProps("SoundService", {
-		AmbientReverb = { "Enum.ReverbType" }, -- no default: enum absent from the class database
+		AmbientReverb = { "Enum.ReverbType", Enum.ReverbType.NoReverb },
 		DistanceFactor = { "number", 3.33 },
 		DopplerScale = { "number", 1 },
 		RolloffScale = { "number", 1 },

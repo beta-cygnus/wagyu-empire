@@ -99,6 +99,7 @@ return function(C, D, Enum)
 	class("Frame", "GuiObject", nil, { Style = En("FrameStyle", "Custom") }, {}, {})
 
 	class("GuiButton", "GuiObject", ABSTRACT, {
+		Active = { "boolean", true }, -- Roblox: Instance.new("TextButton").Active == true
 		AutoButtonColor = { "boolean", true },
 		Modal = { "boolean", false },
 		Selectable = { "boolean", true },
@@ -123,6 +124,7 @@ return function(C, D, Enum)
 	}), {}, {})
 	class("ImageLabel", "GuiObject", nil, IMAGE, {}, {})
 	class("TextBox", "GuiObject", nil, merge(TEXT, TEXT_SIZE, {
+		Active = { "boolean", true },
 		BackgroundColor3 = { "Color3" },
 		ClearTextOnFocus = { "boolean", true },
 		CursorPosition = { "number", 1 },

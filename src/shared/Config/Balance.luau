@@ -21,6 +21,7 @@ local Balance = {
 
 	-- wallet
 	INCOME_EMA_HALFLIFE = 120, -- half-life (s) of the income moving average behind Wallet.incomePerMin
+	INCOME_SPREAD_HALFLIFE = 900, -- half-life (s) at which earned yen flows from the pending pool into that average
 	YEN_MAX = 1e15, -- hard ceiling of the wallet (keeps yen an exact integer in doubles)
 
 	-- events
