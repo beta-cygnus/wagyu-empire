@@ -26,11 +26,15 @@ export type ProductRecord = { count: number, last: number }
 -- last 30 minutes of online play. win = 6 buckets of 300 s (ring, pos = current bucket, fill = seconds
 -- into it), tracked = online seconds seen (<= 1800). ref = window sum / max(20, covered minutes);
 -- best = highest ref of this run (display only, never sizes anything). v = 2 marks the v2 layout.
+-- Round G (RT_Money, reward budget): paid = yen of minute-priced rewards (Rewards yenMinutes and the VIP
+-- gift) paid in each bucket of the same ring. The rewards claimed in the window may never total more than
+-- the organic income earned in it: budget = max(0, sum(win) - sum(paid)) (Monetization.rewardBudget).
 export type IncomeRef = {
 	ref: number,
 	best: number,
 	last: number,
 	win: { number },
+	paid: { number },
 	pos: number,
 	fill: number,
 	tracked: number,
@@ -200,6 +204,28 @@ local function windowRef(inc: any, P: any): number
 	return ref
 end
 
+local function arraySum(arr: { number }, n: number): number
+	local sum = 0
+	for i = 1, n do
+		sum += arr[i]
+	end
+	return sum
+end
+
+-- A readable ring of `buckets` finite, non-negative numbers.
+local function ringOk(arr: any, buckets: number): boolean
+	if type(arr) ~= "table" or #arr ~= buckets then
+		return false
+	end
+	for i = 1, buckets do
+		local v = arr[i]
+		if not isFinite(v) or v < 0 then
+			return false
+		end
+	end
+	return true
+end
+
 local function sliceOf(state: State): MonetizationState?
 	local m = state.monetization
 	if type(m) == "table" then
@@ -238,15 +264,106 @@ function Monetization.organicEarned(state: State): number
 	return total
 end
 
--- The VIP gift: 15 minutes of income, but never more than the organic income earned since the previous
--- claim (always at least 15 minutes of the reward floor). Pure; `ClaimVipDaily` pays exactly this.
+-- Organic yen per minute over the FULL income window: sum(win) / (INCOME_WINDOW_BUCKETS x
+-- INCOME_BUCKET_SECONDS / 60) = 30 min. A lump sale sizes at most 1/30 of itself per minute; steady income r
+-- reads r once the window is full. Exactly the slow reference Rewards.incomeRate (G6a) prices rewards off.
+-- nil when the slice or the window cannot be read.
+function Monetization.windowRate(state: State, config: any): number?
+	local m = sliceOf(state)
+	if not m or type(m.income) ~= "table" then
+		return nil
+	end
+	local P = productsOf(config)
+	local buckets = incomeBuckets(P)
+	if not ringOk(m.income.win, buckets) then
+		return nil
+	end
+	local rate = arraySum(m.income.win, buckets) / (buckets * incomeBucketSeconds(P) / 60)
+	return if isFinite(rate) and rate >= 0 then rate else nil
+end
+
+-- Round G: the rate every minute-priced REWARD is paid at (the VIP gift here, yenMinutes rewards in
+-- Rewards.incomeRate): max(REWARD_MIN_INCOME_PER_MIN, min(Wallet.incomePerMin, windowRate)). Yen packs are
+-- bought, not rewards, and keep Monetization.yenPerMin.
+function Monetization.rewardRate(state: State, config: any): number
+	local floor = minIncomeOf(config)
+	local fast = Wallet.incomePerMin(state)
+	if not isFinite(fast) or fast < 0 then
+		fast = 0
+	end
+	local slow = Monetization.windowRate(state, config)
+	if slow == nil then
+		local m = sliceOf(state)
+		slow = if m and type(m.income) == "table" then nonNeg(m.income.ref, 0) else 0
+	end
+	return math.max(floor, math.min(fast, slow :: number))
+end
+
+-- Round G (RT_Money, the reward budget): yen of minute-priced rewards that may still be paid in the current
+-- income window = max(0, organic income in the window - minute-priced rewards already paid in it).
+-- nil when the slice or its window cannot be read (then nothing caps, e.g. a bare state without the system).
+function Monetization.rewardBudget(state: State, config: any): number?
+	local m = sliceOf(state)
+	if not m or type(m.income) ~= "table" then
+		return nil
+	end
+	local buckets = incomeBuckets(productsOf(config))
+	local inc = m.income
+	if not ringOk(inc.win, buckets) then
+		return nil
+	end
+	local paid = if ringOk(inc.paid, buckets) then arraySum(inc.paid, buckets) else 0
+	return math.max(0, arraySum(inc.win, buckets) - paid)
+end
+
+-- Pure: what a minute-priced reward worth `yen` (for `minutes` reward-minutes) may pay right now:
+-- min(yen, max(minutes x REWARD_MIN_INCOME_PER_MIN, rewardBudget)), whole yen. The floor part is always
+-- payable (GAME_FRAME section 5: yenMinutes are floored at a config minimum), everything above it only while
+-- the window's organic income covers it. Callers then record what they paid with Monetization.notePaid.
+function Monetization.rewardCap(state: State, yen: number, minutes: number, config: any): number
+	if not isFinite(yen) or yen <= 0 then
+		return 0
+	end
+	local budget = Monetization.rewardBudget(state, config)
+	if budget == nil then
+		return math.round(yen)
+	end
+	local floorYen = if isFinite(minutes) and minutes > 0 then minutes * minIncomeOf(config) else 0
+	return math.round(math.min(yen, math.max(floorYen, budget)))
+end
+
+-- Records `yen` of minute-priced reward paid now in the current bucket of the window (only Monetization
+-- writes its slice; Rewards.grant calls this for the yenMinutes part it paid, ClaimVipDaily for the gift).
+-- Ignores anything that is not a finite positive amount or a state without the slice. Returns yen recorded.
+function Monetization.notePaid(state: State, yen: number, config: any): number
+	local m = sliceOf(state)
+	if not m or type(m.income) ~= "table" or not isFinite(yen) or yen <= 0 then
+		return 0
+	end
+	local P = productsOf(config)
+	local buckets = incomeBuckets(P)
+	local inc = m.income
+	if not ringOk(inc.paid, buckets) then
+		inc.paid = table.create(buckets, 0)
+	end
+	local pos = if isInt(inc.pos) and inc.pos >= 1 and inc.pos <= buckets then inc.pos else 1
+	local amount = math.min(yen, P.MAX_YEN_PER_GRANT)
+	inc.paid[pos] = math.min(P.MAX_YEN_PER_GRANT, inc.paid[pos] + amount)
+	return amount
+end
+
+-- The VIP gift: 15 reward-minutes at Monetization.rewardRate (the bounded rate of every reward), never more
+-- than the organic income earned since the previous claim nor than the window's reward budget (always at
+-- least 15 minutes of the reward floor). Pure; `ClaimVipDaily` pays exactly this.
 function Monetization.vipGiftYen(state: State, config: any): number
 	local P = productsOf(config)
 	local minutes = P.VIP_DAILY_YEN_MINUTES
-	local full = minutes * Monetization.yenPerMin(state, config)
+	local full = minutes * Monetization.rewardRate(state, config)
 	local m = sliceOf(state)
 	local since = Monetization.organicEarned(state) - (if m then nonNeg(m.vipBase, 0) else 0)
-	local cap = math.max(minutes * minIncomeOf(config), since)
+	local budget = Monetization.rewardBudget(state, config)
+	local bounded = if budget == nil then since else math.min(since, budget)
+	local cap = math.max(minutes * minIncomeOf(config), bounded)
 	return math.min(P.MAX_YEN_PER_GRANT, math.round(math.min(full, cap)))
 end
 
@@ -552,6 +669,7 @@ function Monetization.init(state: State, ctx: Ctx)
 	if not winOk then
 		-- v1 saves (reference fed by yen.earned) and corrupt windows restart from an empty window.
 		inc.win = table.create(buckets, 0)
+		inc.paid = table.create(buckets, 0)
 		inc.pos = 1
 		inc.fill = 0
 		inc.tracked = 0
@@ -559,6 +677,17 @@ function Monetization.init(state: State, ctx: Ctx)
 		inc.best = 0
 		inc.last = organic
 		inc.v = INCOME_VERSION
+	end
+	-- Reward ledger (round G). Missing (every save written before round G) = nothing paid yet in the window.
+	-- Present but unreadable = fails closed: the whole window counts as already paid out (budget 0), so a
+	-- corrupted save never re-opens rewards; the budget comes back as the window rolls on.
+	if inc.paid == nil then
+		inc.paid = table.create(buckets, 0)
+	elseif not ringOk(inc.paid, buckets) then
+		inc.paid = table.clone(inc.win)
+	end
+	for i = 1, buckets do
+		inc.paid[i] = math.min(inc.paid[i], P.MAX_YEN_PER_GRANT)
 	end
 	inc.pos = if isInt(inc.pos) and inc.pos >= 1 and inc.pos <= buckets then inc.pos else 1
 	inc.fill = math.min(nonNeg(inc.fill, 0), incomeBucketSeconds(P))
@@ -693,6 +822,10 @@ function Monetization.step(state: State, dt: number, ctx: Ctx)
 		local buckets = incomeBuckets(P)
 		local bucketSeconds = incomeBucketSeconds(P)
 		local win = inc.win
+		if type(inc.paid) ~= "table" or #inc.paid ~= buckets then
+			inc.paid = table.create(buckets, 0)
+		end
+		local paid = inc.paid
 		win[inc.pos] += delta
 		inc.fill += dt
 		inc.tracked = math.min(buckets * bucketSeconds, inc.tracked + dt)
@@ -700,6 +833,7 @@ function Monetization.step(state: State, dt: number, ctx: Ctx)
 			inc.fill -= bucketSeconds
 			inc.pos = inc.pos % buckets + 1
 			win[inc.pos] = 0
+			paid[inc.pos] = 0 -- rewards paid in a bucket leave the budget together with its income
 		end
 		local ref = windowRef(inc, P)
 		inc.ref = ref
@@ -721,6 +855,7 @@ function Monetization.onPrestige(state: State, ctx: Ctx)
 	inc.ref = 0
 	inc.best = 0
 	inc.win = table.create(incomeBuckets(productsOf(ctx.config)), 0)
+	inc.paid = table.create(incomeBuckets(productsOf(ctx.config)), 0)
 	inc.pos = 1
 	inc.fill = 0
 	inc.tracked = 0
@@ -745,6 +880,7 @@ local function claimVipDaily(state: State, _args: any, ctx: Ctx): (boolean, any)
 	local yen = Monetization.vipGiftYen(state, ctx.config)
 	local added = Wallet.earn(state, yen, "gift:vip_daily", ctx)
 	m.yenGranted += added
+	Monetization.notePaid(state, added, ctx.config)
 	-- The previous claim day moves into the ledger (it may belong to another server's clock).
 	if m.vipDay > 0 then
 		local days: { number } = { m.vipDay }

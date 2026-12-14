@@ -398,4 +398,28 @@ return function(T: TestKit.T)
 			T.expect(Stats.get(game.state, "daily.gifts")).toBe(1)
 		end)
 	end)
+
+	T.describe("First-ten-minutes claim staging (round G, decision E)", function()
+		T.it("never holds the login gift and holds a playtime gift while three claims are offered", function()
+			local game = newGame()
+			Stats.inc(game.state, "cows.bought", 3) -- tutorial step 1 and the side quest ranch.1
+			Stats.inc(game.state, "care.actions", 30) -- the side quest care.1
+			game:advance(DailyRewards.playtime.list[1].seconds + 2, 1)
+			local d = game.state.derived.daily
+			T.expect(d.canClaim).toBe(true)
+			local gift = d.gifts[DailyRewards.playtime.list[1].id]
+			T.expect(gift.held).toBe(true)
+			T.expect(gift.ready).toBe(false)
+			T.expect(d.giftsReady).toBe(0)
+			-- claiming the offered login gift and the side quests lets the gift through on the next tick
+			T.expect((game:cmd("Daily.Claim", {}))).toBe(true)
+			T.expect((game:cmd("Quests.Claim", { questId = "ranch.1" }))).toBe(true)
+			T.expect((game:cmd("Quests.Claim", { questId = "care.1" }))).toBe(true)
+			game:advance(1)
+			game:advance(1)
+			local d2 = game.state.derived.daily
+			T.expect(d2.gifts[DailyRewards.playtime.list[1].id].ready).toBe(true)
+			T.expect(d2.giftsReady).toBe(1)
+		end)
+	end)
 end

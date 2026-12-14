@@ -92,7 +92,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 	root.BackgroundTransparency = 1
 	root.Size = UDim2.fromScale(1, 1)
 
-	local top = Kit.create("Frame", { Name = "Top", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46), Parent = root })
+	-- Round G (G9a, E2): the sm "Go home" button is 46 dp (44-dp face + 2-dp lip); the row holds it with 1 dp to spare.
+	local top = Kit.create("Frame", { Name = "Top", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 48), Parent = root })
 	local heading = Kit.Label({
 		text = "Ranches in this server",
 		style = "title",
@@ -107,7 +108,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		variant = "secondary",
 		sizeName = "sm",
 		hint = "Social.Home",
-		size = UDim2.new(0, 140, 0, 44),
+		size = UDim2.new(0, 140, 0, 46),
 		position = UDim2.new(1, 0, 0, 1),
 		anchorPoint = Vector2.new(1, 0),
 		parent = top,

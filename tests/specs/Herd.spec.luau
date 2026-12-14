@@ -1063,6 +1063,237 @@ return function(T: TestKit.T)
 			end)
 		end)
 
+		T.describe("offline restock and care preview (round G)", function()
+			-- A ranch: `pens` pens, `yen` in the wallet, one fresh calf per `stock` entry { breedId, star row },
+			-- every feed and breed unlocked. `attentive` adds ideal care (auto.care 1 = ideal manual care) and
+			-- stage-by-stage feeding (auto.feed), what an attentive player does by hand.
+			-- The calves arrive spread over one reference cycle of the slowest row (a running ranch: animals at
+			-- every age when the player steps away), nothing is sold online while it is set up.
+			local function ranch(pens: number, yen: number, stock: { { any } }, attentive: boolean?): any
+				local systems = table.clone(Registry)
+				table.insert(systems, {
+					name = "TestRanch",
+					contribute = function(_state: any, add: any, _ctx: any)
+						add("herd.capacity", "flat", pens - 2)
+						if attentive then
+							add("auto.care", "flat", 1) -- ideal care
+							add("auto.feed", "flat", 1) -- the right feed for every stage
+						end
+					end,
+				} :: any)
+				local game = Helpers.newGame({ yen = yen, unlockAll = true, systems = systems })
+				game.testSystems = systems
+				game:advance(2, 1)
+				local cfg = game.sim.config
+				local slowest = 0
+				for _, entry in stock do
+					slowest = math.max(slowest, Cattle.starRow(entry[2], cfg).cycleSeconds)
+				end
+				local spacing = if #stock > 0 then slowest / #stock else 0
+				-- calves bought at list price with genes rolled like market offers (Herd.restock, unlimited budget)
+				for _, entry in stock do
+					game.sim:mutate(game.state, game.now, function(state: any, ctx: any)
+						state.wallet.yen += 1e8
+						local cow = Herd.restock(state, entry[1], entry[2], 1e12, ctx)
+						state.wallet.yen = math.max(0, state.wallet.yen - 1e8)
+						assert(cow ~= nil and cow.breedId == entry[1], "ranch: calf not bought")
+					end)
+					game:advance(spacing, 1)
+				end
+				game.state.wallet.yen = yen
+				game:events()
+				return game
+			end
+			local function many(breed: string, row: number, n: number, into: { { any } }?): { { any } }
+				local out = into or {}
+				for _ = 1, n do
+					table.insert(out, { breed, row })
+				end
+				return out
+			end
+			local EARLY = many("mizuho_black", 1, 2)
+			local MID = many("akane_ridge", 3, 5, many("kasumi_red", 2, 5))
+			local LATE = many("kinsei_imperial", 5, 4, many("ginrei_silver", 4, 6))
+			local STAGES = {
+				{ name = "early", pens = 2, yen = 3000, stock = EARLY },
+				{ name = "mid", pens = 10, yen = 60000, stock = MID },
+				{ name = "late", pens = 10, yen = 5000000, stock = LATE },
+			}
+			local function earned(game: any): number
+				return game.state.stats["yen.earned"] or 0
+			end
+
+			T.it("Herd.restock buys the same breed and row at list price, else an affordable lower row, else nothing", function()
+				local game = ranch(4, 1e7, {})
+				local cfg = game.sim.config
+				local breed = cfg.Breeds.byId.akane_ridge
+				local got: any = {}
+				local wallet0 = game.state.wallet.yen
+				local bought0 = game.state.stats["cows.bought"] or 0
+				game.sim:mutate(game.state, game.now, function(state: any, ctx: any)
+					got.same = Herd.restock(state, "akane_ridge", 3, math.huge, ctx)
+					got.afterSame = state.wallet.yen
+					-- the wallet does not cover a 3-star calf of this breed (about 35k): best affordable lower row
+					state.wallet.yen = 20000
+					got.lower = Herd.restock(state, "akane_ridge", 3, math.huge, ctx)
+					-- an animal that sold for 50 yen cannot pay for a calf and its feed: nothing is bought
+					state.wallet.yen = 1e7
+					got.none = Herd.restock(state, "akane_ridge", 3, 50, ctx)
+				end)
+				T.expect(got.same ~= nil).toBe(true)
+				T.expect(got.same.stars).toBe(3)
+				T.expect(got.same.breedId).toBe("akane_ridge")
+				local list = Herd.calfPrice(game.state, breed, got.same.genes, 3, false, cfg)
+				T.expect(got.same.price).toBe(list)
+				T.expect(got.afterSame).toBe(wallet0 - list)
+				T.expect(got.lower ~= nil).toBe(true)
+				T.expect(got.lower.stars).toBeLessThan(3)
+				T.expect(got.lower.price <= 20000).toBe(true)
+				T.expect(got.none).toBeNil()
+				T.expect(Herd.count(game.state)).toBe(2)
+				T.expect((game.state.stats["cows.bought"] or 0) - bought0).toBe(2)
+				local restocked = Helpers.eventsNamed(game:events(), "Herd.CalfBought")
+				T.expect(#restocked).toBe(2)
+				T.expect(restocked[1].restock).toBe(true)
+				-- a full ranch is never overfilled
+				local full = ranch(2, 1e7, EARLY)
+				full.sim:mutate(full.state, full.now, function(state: any, ctx: any)
+					got.full = Herd.restock(state, "mizuho_black", 1, 1e12, ctx)
+				end)
+				T.expect(got.full).toBeNil()
+				T.expect(Herd.count(full.state)).toBe(2)
+			end)
+
+			T.it("after a 2 hour gap the pens of a mid-game ranch are not empty", function()
+				local game = ranch(10, 60000, MID)
+				local summary = game:offline(7200)
+				T.expect(summary ~= nil).toBe(true)
+				T.expect((summary :: any).stats["cows.sold"] or 0).toBeGreaterThan(10)
+				T.expect(Herd.count(game.state)).toBeGreaterThanOrEqual(5) -- at least half the pens hold an animal
+				T.expect((summary :: any).stats["cows.bought"] or 0).toBeGreaterThan(10)
+			end)
+
+			T.it("offline net yen over a gap is never negative (early, mid and late ranches)", function()
+				for _, stage in STAGES do
+					for _, gap in { 1800, 7200, 14400 } do
+						local game = ranch(stage.pens, stage.yen, stage.stock)
+						local before = game.state.wallet.yen
+						game:offline(gap)
+						if game.state.wallet.yen < before then
+							error(`{stage.name} ranch lost yen over a {gap} s gap: {before} -> {game.state.wallet.yen}`)
+						end
+					end
+				end
+			end)
+
+			T.it("a time skip restocks like time away and never leaves the wallet lower (early, mid and late)", function()
+				for _, stage in STAGES do
+					local game = ranch(stage.pens, stage.yen, stage.stock)
+					local before = game.state.wallet.yen
+					game:fastForward(1800)
+					if game.state.wallet.yen < before then
+						error(`{stage.name} ranch lost yen over a 30 min skip: {before} -> {game.state.wallet.yen}`)
+					end
+					if stage.name ~= "late" and Herd.count(game.state) == 0 then
+						error(`{stage.name} ranch: the skip left every pen empty`)
+					end
+				end
+			end)
+
+			T.it("an idle ranch earns 0.3 to 0.6 of an attentive hour per hour away, bounded by the offline cap", function()
+				local cfg = Helpers.newGame().sim.config
+				local share = cfg.CalfOffers.RESTOCK_MAX_SHARE
+				-- attentive: ideal care, every finished animal sold at once and replaced by the same breed and row
+				local online = ranch(10, 60000, MID, true)
+				local e0 = earned(online)
+				for _ = 1, 1800 do
+					online:advance(2, 1)
+					local sold: { [string]: any } = {}
+					for id, cow in online.state.herd.cows do
+						if cow.stage == "finished" and cow.lock == nil then
+							sold[id] = { breedId = cow.breedId, stars = cow.stars }
+						end
+					end
+					if next(sold) ~= nil then
+						local ok, res = online:cmd("Market.SellAllFinished", {})
+						T.expect(ok).toBe(true)
+						online.sim:mutate(online.state, online.now, function(state: any, ctx: any)
+							for _, sale in res.sales do
+								local was = sold[sale.cowId]
+								if was ~= nil then
+									Herd.restock(state, was.breedId, was.stars, sale.total * share, ctx)
+								end
+							end
+						end)
+					end
+				end
+				local perHourOnline = earned(online) - e0
+				T.expect(perHourOnline).toBeGreaterThan(0)
+				local idle = ranch(10, 60000, MID)
+				local i0 = earned(idle)
+				idle:offline(7200)
+				local idleGap = earned(idle) - i0
+				local ratio = (idleGap / 2) / perHourOnline
+				if ratio < 0.3 or ratio > 0.6 then
+					error(`idle / attentive per hour = {ratio} (idle 2 h gap {idleGap}, attentive hour {perHourOnline})`)
+				end
+				-- the offline cap (Balance.OFFLINE_CAP_BASE = 2 h) bounds it: 4 h away pays about what 2 h pays
+				local long = ranch(10, 60000, MID)
+				local l0 = earned(long)
+				long:offline(14400)
+				-- (the market prices each offline step at the moment of the absence it stands for, so not exactly equal)
+				T.expect(earned(long) - l0).toBeLessThanOrEqual(idleGap * 1.3)
+			end)
+
+			T.it("is the player's choice: offlineRestock off leaves sold pens empty, offlineSell off sells nothing", function()
+				local game = ranch(10, 60000, MID)
+				T.expect((game:cmd("Market.SetPolicy", { offlineRestock = false }))).toBe(true)
+				local summary = game:offline(7200) :: any
+				T.expect(summary.stats["cows.sold"] or 0).toBe(10)
+				T.expect(summary.stats["cows.bought"] or 0).toBe(0)
+				T.expect(Herd.count(game.state)).toBe(0)
+				local keep = ranch(10, 60000, MID)
+				T.expect((keep:cmd("Market.SetPolicy", { offlineSell = false }))).toBe(true)
+				local kept = keep:offline(7200) :: any
+				T.expect(Herd.count(keep.state)).toBe(10)
+				T.expect(kept.stats["cows.sold"] or 0).toBe(0)
+				T.expect(kept.stats["cows.bought"] or 0).toBe(0)
+			end)
+
+			T.it("restocks after loading a save written before offlineRestock existed", function()
+				local game = ranch(10, 60000, MID)
+				local saved = Util.deepCopy(game.state)
+				saved.market.policy.offlineRestock = nil -- schema-1 save from before round G
+				local sim2 = Sim.new({ strict = true, systems = game.testSystems })
+				sim2:prepare(saved, game.now)
+				saved.meta.lastSeen = game.now
+				local summary = sim2:catchUp(saved, game.now + 7200) :: any
+				T.expect(summary.stats["cows.bought"] or 0).toBeGreaterThan(10)
+				T.expect(Herd.count(saved)).toBeGreaterThanOrEqual(5)
+			end)
+
+			T.it("previews a care action's effect on this calf as numbers and changes nothing", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				local cowId = buyStarter(game)
+				game:advance(30, 1)
+				local cfg = game.sim.config
+				local before = Util.deepCopy(game.state.herd.cows[cowId])
+				local effect = Herd.careEffect(game.state, cowId, "massage", cfg) :: any
+				T.expect(effect ~= nil).toBe(true)
+				T.expect(Util.deepEqual(before, game.state.herd.cows[cowId])).toBe(true)
+				T.expect(effect.comfort).toBeGreaterThan(0)
+				T.expect(effect.stressTarget).toBeLessThan(0)
+				T.expect(effect.etaSeconds).toBeGreaterThanOrEqual(0)
+				T.expect(effect.seconds).toBe(cfg.CareActions.PREVIEW_SECONDS)
+				T.expect(Herd.careEffect(game.state, "nope", "brush", cfg)).toBeNil()
+				T.expect(Herd.careEffect(game.state, cowId, "nope", cfg)).toBeNil()
+				-- the number shown is what the care then does
+				local comfort0 = game.state.herd.cows[cowId].comfort
+				T.expect((game:cmd("Herd.Care", { cowId = cowId, actionId = "massage" }))).toBe(true)
+				T.expect(game.state.herd.cows[cowId].comfort - comfort0).toBeCloseTo(effect.comfort, 0.11)
+			end)
+		end)
+
 		T.it("resets the herd on prestige", function()
 			local game = Helpers.newGame({ yen = 1e7 })
 			buyStarter(game)

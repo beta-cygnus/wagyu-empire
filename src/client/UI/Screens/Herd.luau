@@ -272,6 +272,10 @@ function Screen.build(app: any): any
 			refresh()
 		end,
 	}))
+	-- Round G (G9a touch targets): Kit.Tabs never renders shorter than tabs.minHeight (50 dp segmented), so the
+	-- filter row is laid out at that height and the list below reserves it.
+	local filterRowHeight = math.max(46, tonumber(tabs.minHeight) or 50)
+	row2.Size = UDim2.new(1, 0, 0, filterRowHeight)
 	filterDrop = maid:add(Kit.Dropdown({
 		parent = row2,
 		name = "FilterPicker",
@@ -363,7 +367,7 @@ function Screen.build(app: any): any
 	local list = maid:add(Kit.ScrollList({
 		parent = root,
 		layoutOrder = 3,
-		size = UDim2.new(1, 0, 1, -(48 + 46 + 2 * Theme.Space.sm)),
+		size = UDim2.new(1, 0, 1, -(48 + filterRowHeight + 2 * Theme.Space.sm)),
 		hint = "Herd.List",
 		gap = Theme.Space.sm,
 		empty = {
@@ -377,7 +381,7 @@ function Screen.build(app: any): any
 	local emptyHerd = maid:add(Kit.EmptyState({
 		parent = root,
 		layoutOrder = 4,
-		size = UDim2.new(1, 0, 1, -(48 + 46 + 2 * Theme.Space.sm)),
+		size = UDim2.new(1, 0, 1, -(48 + filterRowHeight + 2 * Theme.Space.sm)),
 		visible = false,
 		hint = "Herd.Empty",
 		icon = "🌾",

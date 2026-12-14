@@ -20,6 +20,23 @@ Common rules
   session gap (`ctx.now - playtime.lastAt`). **Counted by `dt` in `step`**: playtime gift seconds, online steps
   only (a skip or offline catch-up never fills gifts, and never breaks the session). Quest / achievement
   progress is stat-driven and is evaluated in every step, offline included, so gains made during a skip count.
+* **Early game (round G, orchestrator decisions D/E/F, BAL).**
+  * *Daily-quest gate* `QuestDefs.DAILY_GATE = { sold = 2, seconds = 360, openFlags = { "sys.processing" } }`:
+    daily quests open at the later of the 2nd lifetime sale and ranch age 360 s (age = max(stat `playtime`,
+    `now - meta.createdAt`)); always open with a `openFlags` flag or `prestige.count >= 1`. While closed the set
+    is still drawn in `init`/new day exactly as before (same `ctx.rng` use), unclaimed slots are rebased every
+    step (zero progress), and Claim/bonus/RerollDaily return `Locked`. `Quests.dailyOpen(state, config, now)`.
+  * *First-ten-minutes claim staging* `QuestDefs.EARLY_OFFERS = { seconds = 600, max = 3 }` (same age and
+    veteran rule): `Quests.offers` orders every ready claim — tutorial step, the side quest the current tutorial
+    step asks for (`quests.side`), login gift, side quests, playtime gifts, dailies, bonus, achievements — and
+    offers only the first 3; the rest are `held` in derived (ready = false, held = true; counts exclude them).
+    The login gift is always within the first 3, so `Daily.canClaim` / `derived.daily.canClaim` are unchanged.
+    Presentation only: a claim command for a held item is still accepted (same reward, no gain).
+  * *Lesson steps* (`QuestDef.ack = true`): acknowledged by `Quests.Claim` while current (overlay "Got it");
+    objective = gain of `playtime` >= `ACK_FALLBACK_SECONDS` (20) as the online fallback; reward rep only.
+  * *Yen*: `TUTORIAL_EARLY_YEN_SCALE = 0.4` on the first-session tutorial steps (`tut.first_calf` ..
+    `tut.sell_cuts`, on top of LINE_YEN_SCALE); `DAILY_YEN_SCALE = 0.4` on every daily `minutes` (stored
+    scaled); `DAILY_BONUS.yenMinutes = 5`.
 
 ## 1. State slices
 
@@ -34,6 +51,7 @@ state.quests = {                       -- system "Quests"
             slots = { ["1".."3"] = { id: string, target: int, base: number, done: boolean, claimed: boolean } },
             bonusClaimed: boolean, rerolls: int,
             aheadDays: { int } },      -- round F: future draw days bounded back on load; never redrawn (old saves: {})
+  tutorialVersion: int,                -- round G: QuestDefs.TUTORIAL_VERSION (2) the tutorial idx refers to
 }
 state.achievements = { unlocked = { [id] = tiersReached }, claimed = { [id] = tiersClaimed }, claimedTiers: int }
 state.daily = {
@@ -64,6 +82,10 @@ Claim ledgers FAIL CLOSED (round C, RT2/RT4): on a ranch with history, an unread
   clamped day is added to `login.aheadDays`; `Daily.canClaim`, `preview` and derived treat a listed day as claimed
   (round F, RT2: one login reward per clock). aheadDays (both slices): ints only, unique, >= today - 30, max 16.
 * playtime: unreadable `claimed` table -> every gift already reached this session counts as claimed.
+* tutorial order (round G): a save without `tutorialVersion` is on the 30-step version-1 order
+  (`QuestDefs.TUTORIAL_V1_ORDER`). Its step = v1 id at `max(idx, quests.tutorial + 1)` mapped to its current
+  index (version 2 only inserts steps); the inserted steps before it are credited to stat `quests.tutorial`
+  (no reward, no `quests.completed`); a finished v1 tutorial stays finished (Graduate reachable). Runs once.
 `onPrestige`: Quests deletes `lines[id]` (and `started[id]`) of every line with `scope == "run"` (they
 re-activate from quest 1 with a fresh base); tutorial, `legacy` line, daily, achievements and the daily slice
 are lifetime.
@@ -79,7 +101,9 @@ are lifetime.
 | `Daily.ClaimPlaytime` | `{ giftId: string }` | `{ giftId, reward, yen, rep }` | `BadArgs` · `NotFound` · `Invalid` (claimed this session) · `NotReady` |
 
 A claim whose objective is met but not yet latched succeeds (it latches and emits the Completed/Unlocked event
-itself). Claiming a line quest immediately evaluates the next quest.
+itself). Claiming a line quest immediately evaluates the next quest. Round G: a lesson step (`ack`) is
+claimable whenever it is the current step (that claim is the acknowledgement); daily slots, the bonus and
+RerollDaily return `Locked` while the daily gate is closed. No new command was added.
 
 ## 3. Events
 
@@ -107,6 +131,9 @@ Quests.progress(state, config, questId): (value: number, target: number, ready: 
 Quests.dailyReward(config, dailyId, stage): Reward?         -- unscaled by quests.rewardMult
 Quests.dailyText(config, dailyId, target): string           -- desc with "{n}" formatted (Format.yen / kg / number)
 Quests.scaleReward(reward, mult, capMinutes?): Reward       -- yen / yenMinutes × mult; yenMinutes ≤ capMinutes if given
+Quests.dailyOpen(state, config, now): boolean               -- round G: daily quests can progress / be claimed
+Quests.offers(state, config, now): { early, limit, offered: {key}, held: {[key]=true} }   -- round G staging
+   -- keys "quest:<questId>", "daily.<N>", "daily.bonus", "login", "gift:<giftId>", "ach:<id>"
 Achievements.value(state, def): number                      -- Σ lifetime stats of the def
 Achievements.claimable(state, config): number               -- unclaimed tiers incl. not-yet-latched
 Achievements.bonusFor(config, claimedTiers): number         -- quests.rewardMult pct bonus
@@ -120,13 +147,16 @@ Daily.preview(state, config, now): { day, streak, continues, weekMult, reward } 
 state.derived.quests = {
   tutorial = LineEntry?, tutorialDone: boolean, lines = { [lineId] = LineEntry },
   claimable: int (line + daily + bonus), rewardMult: number, stage: int,
-  daily = { day, stage, resetsAt (= (day+1)*86400), bonusReady, bonusClaimed, rerollsLeft,
-            slots = { ["N"] = { id, questId = "daily.N", title, icon, text, progress, target, ready, claimed, reward } } },
-}  -- LineEntry = { questId, lineId, index, count, progress (capped), target, ready }
+  daily = { day, stage, resetsAt (= (day+1)*86400), bonusReady, bonusHeld, bonusClaimed, rerollsLeft,
+            locked: boolean, unlock = { sold, soldNeeded, secondsLeft }?,   -- round G daily gate
+            slots = { ["N"] = { id, questId = "daily.N", title, icon, text, progress, target, ready, held, claimed, reward } } },
+  offers = { early: boolean, limit: int, offered: { key }, held: { key } },   -- round G staging (sorted keys)
+}  -- LineEntry = { questId, lineId, index, count, progress (capped), target, ready, held, ack }
+-- round G: `ready` is false for a held claim (held = true); `claimable` counts offered claims only.
 state.derived.achievements = { unlockedTiers, claimedTiers, totalTiers, claimable, bonusPct,
-  list = { [id] = { tier, claimed, value (capped), target (next tier, or last), ready, complete } } }
+  list = { [id] = { tier, claimed, value (capped), target (next tier, or last), ready, held, complete } } }
 state.derived.daily = { today, canClaim, claimedToday, streak, best, streakAlive, next = Daily.preview(...),
-  sessionSeconds, giftsReady, gifts = { [giftId] = { claimed, ready, remaining } } }
+  sessionSeconds, giftsReady, gifts = { [giftId] = { claimed, ready, held, remaining } } }
 ```
 
 ## 6. Modifiers, flags, stats
@@ -144,18 +174,24 @@ state.derived.daily = { today, canClaim, claimedToday, streak, best, streakAlive
 
 ## 7. Content shipped
 
-**Tutorial** (`QuestDefs.tutorial`, line id `tutorial`, 30 steps, objectives = run values unless noted):
-`tut.first_calf` cows.bought≥1 · `tut.first_care` care.actions≥3 · `tut.second_calf` cows.bought≥2 ·
-`tut.better_feed` feed.changes≥1 (life; round F: calves start on the best affordable feed, so feed.yen completed itself) · `tut.first_finish` cows.finished≥1 · `tut.first_sale` cows.sold≥1 ·
-`tut.first_upgrade` facilities.levels≥1 · `tut.more_pens` facility.pens≥2 (Pens start unbuilt: build + one expansion; Pens L2 needs 2 finished this run, so the desc says "raise a second animal to finishing") · `tut.quest_board` quests.side≥1 ·
+**Tutorial** (`QuestDefs.tutorial`, line id `tutorial`, 35 steps, version 2; objectives = run values unless noted;
+[L] = lesson step, `ack`, hint in brackets): `tut.first_calf` cows.bought≥1 · `tut.first_care` care.actions≥3 ·
+`tut.second_calf` cows.bought≥2 · `tut.inspect_calf` [L, CowDetail.Genes.marbling] · `tut.better_feed`
+feed.changes≥1 (life; round F) · `tut.care_effect` care.actions gain 5 [CowDetail.Care] · `tut.market_prices`
+[L, Market.TabPrices] · `tut.grade_check` [L, CowDetail.Grade] · `tut.first_finish` cows.finished≥1 ·
+`tut.first_sale` cows.sold≥1 · `tut.first_upgrade` facility.pens≥1 (round G: only the Pens called out,
+hint Facilities.pens) · `tut.second_sale` cows.sold≥2 · `tut.more_pens` facility.pens≥2 (Pens L2 needs 2
+finished this run, guaranteed by the step before) · `tut.quest_board` quests.side≥1 ·
 `tut.daily_gift` daily.streak≥1 (life) · `tut.five_sold` cows.sold≥5 · `tut.quality_three` Q3+ graded≥1 ·
 `tut.butchery` facility.butchery≥1 · `tut.first_process` cows.processed≥1 · `tut.sell_cuts` sales.cuts.kg≥20 ·
 `tut.sales_office` · `tut.first_contract` · `tut.rep_local` rep.tier≥2 · `tut.bunkhouse` · `tut.first_hire` ·
 `tut.first_a4` Q4+≥1 · `tut.genetics_lab` · `tut.first_breeding` · `tut.first_born` · `tut.research_institute` ·
 `tut.first_research` · `tut.farm_shop` · `tut.first_retail` sales.retail.yen≥5000 · `tut.rep_national`
 rep.tier≥4 · `tut.first_legacy` prestige.count≥1 (life). Rewards authored 1→60 and stored × `LINE_YEN_SCALE`
-(0.25, round D BH) = 0.25→15 yenMinutes + rep; step 6 and 30 add a `growth` boost. Side-line yenMinutes are
-scaled the same way (authored 3→60, stored 0.75→15).
+(0.25, round D BH); round G: `tut.first_calf`..`tut.sell_cuts` also × `TUTORIAL_EARLY_YEN_SCALE` 0.4 (0.1→0.8
+yenMinutes), later steps 2.5→15; the five round-G steps pay rep 2-3 and no yen; `tut.first_sale` and
+`tut.first_legacy` add a `growth` boost. Side-line yenMinutes are scaled by LINE_YEN_SCALE only (authored 3→60,
+stored 0.75→15).
 
 **Side lines** (51 quests; id `<line>.<n>`): `ranch`(4, none) `care`(4, none) `auction`(5) `quality`(6)
 `builder`(4) [sys.facilities] · `butchery`(4) [sys.processing] · `contracts`(4) `brand`(3) [sys.contracts] ·
@@ -166,13 +202,15 @@ scaled the same way (authored 3→60, stored 0.75→15).
 d_finish d_earn d_auction d_invest d_feed`; sys.facilities — `d_upgrade d_quality`; sys.staff — `d_premium`;
 sys.processing — `d_process d_cuts_kg d_cuts_yen`; sys.contracts — `d_contract d_rep`; sys.breeding —
 `d_breed d_born`; sys.research — `d_research`; sys.retail — `d_retail`. Reward = `minutes`/`rep` ×
-(1 + 0.12 × (stage − 1)). Bonus for all three: 12 yenMinutes, 25 rep, `growth` boost 900 s (late-stage dailies hit the 15-minute cap). 1 reroll/day.
+(1 + 0.12 × (stage − 1)); `minutes` are stored × `DAILY_YEN_SCALE` 0.4 (round G BAL: authored 6→14, stored
+2.4→5.6). Bonus for all three: 5 yenMinutes (round G, was 12), 25 rep, `growth` boost 900 s. 1 reroll/day.
+Daily quests open by the round-G gate (2nd sale and minute 6, or past the first session).
 
-**Achievements** (49; 42 Bronze/Silver/Gold + 7 single "feats"; 133 tiers; round F added `gift_unwrapper` daily.gifts 10/50/200). Tier rewards (round D): 2 yenMinutes + 10 rep /
+**Achievements** (51; 44 Bronze/Silver/Gold + 7 single "feats"; 139 tiers; round F added `gift_unwrapper` daily.gifts 10/50/200; round G added `mentor` staff.trained 5/25/100 and `legacy_builder` prestige.perks 1/10/30). Tier rewards (round D): 2 yenMinutes + 10 rep /
 5 + 40 / 12 + 150 + 1800 s boost; feats 5 + 30. Ids: `cattle_buyer finishing_school going_once star_gazer
 gentle_hands fine_dining solid_stock premium_line a5_club marbling_master top_yield headline_sale auction_house
-rising_fortune big_spender architect renovator butcher wholesaler cut_above kitchen_partner team_builder matchmaker
-nursery happy_accident collector scholar shopkeeper word_of_mouth household_name dynasty heritage quest_runner
+rising_fortune big_spender architect renovator butcher wholesaler cut_above kitchen_partner team_builder mentor matchmaker
+nursery happy_accident collector scholar shopkeeper word_of_mouth household_name dynasty heritage legacy_builder quest_runner
 side_hustle daily_devotion clean_sweep faithful regular gift_unwrapper old_hand boosted achiever` + feats `feat_butchery
 feat_sales_office feat_genetics_lab feat_research feat_farm_shop feat_ranch_house feat_graduate`.
 
@@ -195,11 +233,11 @@ present) is a G13b `World.*` hint to beacon at the same time.
 | Screen (owner) | HintIds |
 |---|---|
 | CalfShop (G10) | `CalfShop.Buy` (buy button of the first/cheapest offer) |
-| CowDetail (G10) | `CowDetail.Care` (a care action button), `CowDetail.Feed` (feed plan selector), `CowDetail.Grade` (grade estimate panel) |
+| CowDetail (G10) | `CowDetail.Care` (a care action button), `CowDetail.Feed` (feed plan selector), `CowDetail.Grade` (grade estimate panel), `CowDetail.Genes.marbling` (round G; set by the gene chart) |
 | Herd (G10) | `Herd.List` |
 | Breeding (G10) | `Breeding.Start`, `Breeding.Pairs` |
 | Collection (G10) | `Collection.List` |
-| Market (G11) | `Market.Sell` |
+| Market (G11) | `Market.Sell`, `Market.TabPrices` (round G) |
 | Processing (G11) | `Processing.Queue`, `Processing.Sell` |
 | Contracts (G11) | `Contracts.Deliver`, `Contracts.List` |
 | Retail (G11) | `Retail.Stock` |

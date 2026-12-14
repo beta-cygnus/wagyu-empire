@@ -525,15 +525,22 @@ return function(T: TestKit.T)
 			local game = Helpers.newGame()
 			local ok, p = game:cmd("Market.SetPolicy", { minQuality = 4 })
 			T.expect(ok).toBe(true)
-			T.expect(p).toEqual({ enabled = true, minQuality = 4, holdForEvent = false, offlineSell = true })
+			T.expect(p).toEqual({ enabled = true, minQuality = 4, holdForEvent = false, offlineSell = true, offlineRestock = true })
 			local ok2, p2 = game:cmd("Market.SetPolicy", { enabled = false, holdForEvent = true })
 			T.expect(ok2).toBe(true)
-			T.expect(p2).toEqual({ enabled = false, minQuality = 4, holdForEvent = true, offlineSell = true })
+			T.expect(p2).toEqual({ enabled = false, minQuality = 4, holdForEvent = true, offlineSell = true, offlineRestock = true })
 			T.expect(game.state.market.policy).toEqual(p2)
 			local ok3, p3 = game:cmd("Market.SetPolicy", { offlineSell = false })
 			T.expect(ok3).toBe(true)
 			T.expect(p3.offlineSell).toBe(false)
 			T.expect(game.state.market.policy.offlineSell).toBe(false)
+			local ok4, p4 = game:cmd("Market.SetPolicy", { offlineRestock = false })
+			T.expect(ok4).toBe(true)
+			T.expect(p4.offlineRestock).toBe(false)
+			T.expect(p4.offlineSell).toBe(false)
+			T.expect(game.state.market.policy.offlineRestock).toBe(false)
+			game:advance(1, 1)
+			T.expect(game.state.derived.market.autoSell.offlineRestock).toBe(false)
 		end)
 
 		T.it("rejects hostile args without changing the policy", function()
@@ -555,8 +562,10 @@ return function(T: TestKit.T)
 				{ enabled = true, minQuality = 9 },
 				{ offlineSell = "no" },
 				{ offlineSell = 0, enabled = true },
+				{ offlineRestock = "yes" },
+				{ offlineRestock = 1, offlineSell = true },
 			}
-			for i = 1, 15 do
+			for i = 1, 17 do
 				local ok, code = game:cmd("Market.SetPolicy", bad[i])
 				T.expect(ok).toBe(false)
 				T.expect(code).toBe("BadArgs")
@@ -745,6 +754,64 @@ return function(T: TestKit.T)
 			T.expect(remaining()).toBe(0)
 		end)
 
+		T.it("an offline auto-sale asks the herd to restock its pen unless policy.offlineRestock is off (ORCH round G)", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			T.expect(game.state.market.policy.offlineRestock).toBe(true)
+			addCow(game.state, game.sim.config, game.now, { id = "rs1" })
+			game:events()
+			game:offline(600)
+			T.expect(Herd.getCow(game.state, "rs1")).toBeNil()
+			local sold: any = findEvent(game:events(), "Market.CowSold")
+			T.expect(sold).never.toBeNil()
+			T.expect(sold.payload.offline).toBe(true)
+			T.expect(sold.payload.restock).toBe(true)
+			-- the replacement is described by the payload: same breed and star row
+			T.expect(sold.payload.cow.breedId).toBe(game.sim.config.Breeds.list[1].id)
+			T.expect(sold.payload.cow.stars).toBe(1)
+
+			-- the player's switch off: still sold while away, but no restock asked
+			T.expect((game:cmd("Market.SetPolicy", { offlineRestock = false }))).toBe(true)
+			addCow(game.state, game.sim.config, game.now, { id = "rs2" })
+			game:events()
+			game:fastForward(30)
+			T.expect(Herd.getCow(game.state, "rs2")).toBeNil()
+			local sold2: any = findEvent(game:events(), "Market.CowSold")
+			T.expect(sold2).never.toBeNil()
+			T.expect(sold2.payload.offline).toBe(true)
+			T.expect(sold2.payload.restock).toBe(false)
+
+			-- a sale the player makes while playing never restocks
+			T.expect((game:cmd("Market.SetPolicy", { offlineRestock = true }))).toBe(true)
+			addCow(game.state, game.sim.config, game.now, { id = "rs3" })
+			local ok, payload = game:cmd("Market.SellCow", { cowId = "rs3" })
+			T.expect(ok).toBe(true)
+			T.expect(payload.offline).toBe(false)
+			T.expect(payload.restock).toBe(false)
+		end)
+
+		T.it("loads a schema-1 save written before offlineRestock existed (restock on, other choices kept)", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			T.expect((game:cmd("Market.SetPolicy", { offlineSell = false, minQuality = 3 }))).toBe(true)
+			local saved: any = game:copy()
+			saved.market.policy.offlineRestock = nil -- the round-F save shape
+			saved.derived = nil
+			local loaded: any = game.sim:prepare(saved, game.now + 60)
+			T.expect(loaded.market.policy).toEqual({
+				enabled = true,
+				minQuality = 3,
+				holdForEvent = false,
+				offlineSell = false,
+				offlineRestock = true,
+			})
+			-- a hostile stored value falls back to the default as well
+			local saved2: any = game:copy()
+			saved2.market.policy.offlineRestock = "no"
+			saved2.derived = nil
+			local loaded2: any = game.sim:prepare(saved2, game.now + 60)
+			T.expect(loaded2.market.policy.offlineRestock).toBe(true)
+			T.expect(#game:errors()).toBe(0)
+		end)
+
 		T.it("publishes an expected sale value for each calf offer (G1 round D)", function()
 			local game = Helpers.newGame({ now = T0 + 1800 })
 			game:advance(1, 1)
@@ -811,7 +878,7 @@ return function(T: TestKit.T)
 			}
 			Market.init(game.state, ctx)
 			local m = game.state.market
-			T.expect(m.policy).toEqual({ enabled = true, minQuality = 5, holdForEvent = false, offlineSell = true })
+			T.expect(m.policy).toEqual({ enabled = true, minQuality = 5, holdForEvent = false, offlineSell = true, offlineRestock = true })
 			T.expect(m.sat.auction.load).toBe(50)
 			T.expect(m.sat.bogus).toBeNil()
 			T.expect(m.sat.cuts).toBeNil()

@@ -415,11 +415,14 @@ function L.cheapestOffer(state)
 	return best
 end
 
--- A returning player's save (set up through the DataStore, like a late-game save): `stepsDone` tutorial steps
--- claimed, `yen` in the bank, Facilities open, pens level 2, an empty herd. Returns the joined player.
-function L.scenarioJoin(t, g, yen, stepsDone, extra)
+-- A returning player's save (set up through the DataStore, like a late-game save): every tutorial step before
+-- `atQuestId` claimed, `yen` in the bank, Facilities open, pens level 2, an empty herd. Returns the joined player.
+function L.scenarioJoin(t, g, yen, atQuestId, extra)
 	local p0 = g:join()
 	local uid = p0.UserId
+	local q = g:app(p0).Config.QuestDefs.quests[atQuestId]
+	assert(q, "no tutorial step " .. tostring(atQuestId))
+	local stepsDone = q.index - 1
 	g:leave(p0)
 	L.waitFor(g, function()
 		local r = g:saved(uid)
@@ -444,7 +447,7 @@ function L.scenarioJoin(t, g, yen, stepsDone, extra)
 	d.stats["quests.tutorial"] = stepsDone
 	d.unlocks["sys.facilities"] = true
 	d.facilities.levels = d.facilities.levels or {}
-	d.facilities.levels.pens = 2
+	d.facilities.levels.pens = life["facility.pens"]
 	d.quests.lines = d.quests.lines or {}
 	d.quests.lines.tutorial = nil
 	g.world.datastore:set(t.E2E.STORE, t.E2E.KEY_PREFIX .. tostring(uid), rec)

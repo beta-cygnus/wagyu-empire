@@ -7,6 +7,7 @@
 --   * Leaderboard: the fixed 150 / 140 px value column left the card titles 0 px wide, and the rank line
 --     wrapped at 0 px inside the fixed 64 px "You" card. Values now size to their text (capped per
 --     breakpoint) and the "You" card grows with its content (the screen is a vertical stack).
+-- Round G (G9a): the Leaderboard and Prestige tab rows are laid out at tabs.minHeight (50 dp), content below.
 -- The spec boots the real game headlessly (tools/rbxmock E2EKit) with a well-funded ranch, opens both screens
 -- on a phone and checks the geometry; then widens the window and checks again. Where the headless engine is
 -- not available (the Studio unit suite mirrors only src/shared) it declares one passing note instead.
@@ -182,6 +183,36 @@ return function(T: TestKit.T)
 			g:advance(1)
 			local wide = leaderboardProblems(g, root)
 			T.expect(table.concat(wide, "; ")).toBe("")
+
+			g:expectNoErrors()
+		end)
+
+		-- Round G (G9a): Kit.Tabs never renders shorter than tabs.minHeight; screens lay the tab row out at
+		-- that height (not 46 dp raised by the TouchMin constraint) and start their content below it.
+		T.it("phone: Leaderboard and Prestige lay their tab rows out at the Kit touch minimum", function()
+			local g = E2E.world({ viewport = { 390, 844 }, touch = true })
+			local p = g:join()
+			fundRanch(g, p)
+
+			for _, case in { { screen = "Leaderboard", hint = "Leaderboard.Tabs" }, { screen = "Prestige", hint = "Prestige.Tabs" } } do
+				T.expect(g:openScreenDirect(p, case.screen)).toBe(true)
+				g:advance(2)
+				local root = g:screenRoot(p, case.screen)
+				T.expect(root ~= nil).toBe(true)
+				local tabs = g:findHint(p, case.hint)
+				T.expect(tabs ~= nil).toBe(true)
+				if root and tabs then
+					T.expect(tabs.Size.Y.Offset).toBeGreaterThanOrEqual(50)
+					T.expect(tabs.AbsoluteSize.Y).toBeGreaterThanOrEqual(50)
+					local tabsBottom = tabs.AbsolutePosition.Y + tabs.AbsoluteSize.Y
+					-- every visible page / row that follows the tab row starts below it
+					for _, child in root:GetChildren() do
+						if isGui(child) and child ~= tabs and g:visible(child) and child.AbsolutePosition.Y > tabs.AbsolutePosition.Y then
+							T.expect(child.AbsolutePosition.Y).toBeGreaterThanOrEqual(tabsBottom - 1)
+						end
+					end
+				end
+			end
 
 			g:expectNoErrors()
 		end)

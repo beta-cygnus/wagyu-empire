@@ -66,7 +66,10 @@ Tabs `sell` / `prices` / `auto` (badges: finished count; dot while a market even
   to `Market.eventsAt` / `Market.upcomingEvents(now, 21600)` when derived is missing. Recent sales from `state.market.history`.
 * **Auto-sell**: status panel (Sales Agent needed / paused / on, strength from `derived.market.autoSell`), Toggle
   `enabled`, Dropdown `minQuality` 1..5 (Grades names), Toggle `holdForEvent`, live hold reason, Toggle `offlineSell`
-  "Also sell while I'm away" (round E; disabled while `enabled` is off; status text says offline sales run without staff). Each change →
+  "Also sell while I'm away" (round E; disabled while `enabled` is off; status text says offline sales run without staff),
+  Toggle `offlineRestock` "Restock pens while I'm away" (round G, ORCH B; HintId `Market.RestockToggle`; disabled while
+  `enabled` or `offlineSell` is off). Main tab rows of Market / Processing / Contracts reserve `tabs.minHeight` (+6 dp) above
+  the body, and the Prices channel/range row grows to the tabs' `minHeight` (round G, G9a). Each change →
   `Market.SetPolicy { <field> = value }`; the control is not re-synced from state until the patch confirms (≤ 2 s).
 
 ## 3. GradeReveal (ceremony)
@@ -162,7 +165,7 @@ and `kg/min at ¥/kg · ~time of stock · sold kg` from `derived.retail.items[cu
 | HintId | Element | Visible when |
 |---|---|---|
 | `Market.Sell` (G6b) | Sell button of every cow row | Market › Sell tab (default) with a finisher/finished cow |
-| `Market.SellAll`, `Market.List`, `Market.Cow`, `Market.Chart`, `Market.AutoToggle`, `Market.MinQuality`, `Market.OfflineToggle` (round E), `Market.TabSell`, `Market.TabPrices`, `Market.TabAuto` | as named | |
+| `Market.SellAll`, `Market.List`, `Market.Cow`, `Market.Chart`, `Market.AutoToggle`, `Market.MinQuality`, `Market.OfflineToggle` (round E), `Market.RestockToggle` (round G), `Market.TabSell`, `Market.TabPrices`, `Market.TabAuto` | as named | |
 | `GradeReveal.Panel`, `GradeReveal.Stamp`, `GradeReveal.Total`, `GradeReveal.Continue` | ceremony card / stamp / total / Skip-Continue button | during a reveal |
 | `Processing.Queue` (G6b) | **Send** button of each finished cow | Butchery tab (default when a finished cow exists) |
 | `Processing.Sell` (G6b) | **Sell all** button | Storage tab (default when only cuts are waiting) |

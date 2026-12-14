@@ -57,7 +57,7 @@ Works on a frame-minimum GradeResult (extras optional).
 ```lua
 state.market = {
   policy = { enabled: boolean (default true), minQuality: 1..5 (default 1), holdForEvent: boolean (default false),
-             offlineSell: boolean (default true; round D) },
+             offlineSell: boolean (default true; round D), offlineRestock: boolean (default true; round G) },
   sat = { [channel] = { load: number (kg-equiv), t: number (unix) } },   -- decays lazily by the clock; step also decays time skips; pruned in step
   history = { SaleRecord },          -- newest first, cap 20: { cowId, name, breedId, stars, label, bms, total, at, auto }
   autoTimer = number,
@@ -67,7 +67,8 @@ state.market = {
 `init` repairs any missing / invalid field and treats loaded values as untrusted: clamps minQuality, drops unknown
 channels and unreadable `sat` entries, clamps `sat.load` to `SATURATION.MAX_LOAD` (500,000) and a future `sat.t` to
 ctx.now (penalty decays from now), keeps only table entries of `history` (trimmed to HISTORY_CAP), clamps `autoTimer`
-to [0, AUTO_INTERVAL] (a corrupted timer cannot buy a burst of auto-sale checks).
+to [0, AUTO_INTERVAL] (a corrupted timer cannot buy a burst of auto-sale checks). A save written before round G
+(schema 1, no `offlineRestock`) or holding a non-boolean value loads with `offlineRestock = true`; other choices are kept.
 `onPrestige` clears `sat`, `history`, `autoTimer`; **policy survives** (player preference).
 
 ## 3. Commands
@@ -76,7 +77,7 @@ to [0, AUTO_INTERVAL] (a corrupted timer cannot buy a burst of auto-sale checks)
 |---|---|---|---|
 | `Market.SellCow` | `{ cowId: string }` (1..64 chars) | the `Market.CowSold` payload (§4) | `BadArgs`, `NotFound`, `Busy` (cow.lock set), `NotReady` (stage not in grower/finisher/finished) |
 | `Market.SellAllFinished` | `{}` or nil | `{ count, total, sales = { { cowId, name, label, total } } }` | `BadArgs` (non-table), `NotReady` (nothing to sell) |
-| `Market.SetPolicy` | `{ enabled: boolean?, minQuality: int 1..5?, holdForEvent: boolean?, offlineSell: boolean? }` (≥ 1 field) | `{ enabled, minQuality, holdForEvent, offlineSell }` | `BadArgs` |
+| `Market.SetPolicy` | `{ enabled: boolean?, minQuality: int 1..5?, holdForEvent: boolean?, offlineSell: boolean?, offlineRestock: boolean? }` (≥ 1 field) | `{ enabled, minQuality, holdForEvent, offlineSell, offlineRestock }` | `BadArgs` |
 
 SellAllFinished sells stage `finished`, unlocked, `keep ~= true` cows in id order (each sale saturates the next).
 Selling one animal: `Grading.evaluate` → price (§5) → `Herd.removeCow(state, id, "sold", ctx)` → `Wallet.earn(total, "auction")`
@@ -99,6 +100,13 @@ amount of real time away (no extra field from G8 needed: the kernel's offline su
 skip: the present market, frozen, so a skip never reaches future festival prices). Abuse limits: G8's daily skip cap and
 this price rule. Staff sell during skips as before. Online play still needs Sales Agents. Payload `auto = true`, `offline = true`.
 
+**Offline restock** (round G, ORCH decision B; owner of the purchase: G1 Herd): `policy.offlineRestock` (default true) is
+the player's switch, next to `offlineSell`. Every auto-sale made while `ctx.offline` (catch-up or time skip, staff or not)
+carries `restock = true` in its `Market.CowSold` payload while the switch is on (false otherwise, and always false for
+online / manual sales). The sale is paid before the event is emitted, so the wallet already holds the proceeds when
+Herd.onEvent buys the replacement (same `cow.breedId` and `cow.stars` row at list price if affordable, else the best
+affordable lower row, else nothing).
+
 ## 4. Events emitted
 
 `Market.CowSold` (GAME_FRAME §12 payload plus G3 extras):
@@ -107,6 +115,7 @@ this price rule. Staff sell during skips as before. Online play still needs Sale
   lines = { { label, value } },     -- values sum exactly to total; first line = carcass base
   personalBest = boolean,           -- total > previous lifetime best.sale
   channel = "auction", auto = boolean, offline = boolean (sold during catch-up / a time skip),
+  restock = boolean (round G: offline auto-sale with policy.offlineRestock on: G1 refills the pen),
   pricePerKg, rep (points credited by Market incl. reputation.gain and event bonus; always numeric = already credited),
   repMult (market-event rep multiplier, 1 = none), index (auction index used), saturation (factor used),
   events = { eventName }, bestBms = boolean, firstOfLabel = boolean,
@@ -201,7 +210,7 @@ marbling 🌸, colour 🎨, firmness 💪, fat 🥓 (`subScoreById[id].icon`). P
 { now, index = { auction, cuts }, baseIndex = { auction, cuts }, trend = { auction = -1|0|1, cuts },   -- vs 60 s ago
   events = { MarketEvent }, upcoming = { MarketEvent } (≤ 5, next 6 h),
   saturation = { auction, cuts } (factor), load = { auction, cuts } (kg), softKg,
-  autoSell = { active (auto.sell > 0), strength, enabled, minQuality, holdForEvent, offlineSell, holding, holdReason ("" when not holding) },
+  autoSell = { active (auto.sell > 0), strength, enabled, minQuality, holdForEvent, offlineSell, offlineRestock, holding, holdReason ("" when not holding) },
   quotes = { [cowId] = { total, pricePerKg, label, labelMin, labelMax, bmsMin, bmsMax, quality, limiting } },  -- finisher + finished cows, ≤ 40
   offerQuotes = { [offerId] = { <same fields as quotes>, finishes: boolean } } }   -- round E (G1/BH): expected auction value
 ```

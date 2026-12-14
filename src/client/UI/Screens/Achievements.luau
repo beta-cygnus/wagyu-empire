@@ -33,12 +33,16 @@ local CLAIM_ALL_LIMIT = 40 -- commands per "Claim all" tap (client bucket is 24 
 local FilterLayout = {
 	MIN_TAB = 76, -- dp: "In progress" at the tab text size stays readable without shrinking
 	TABS = 4,
-	ROW = 46, -- tab row / dropdown row pitch is ROW + GAP
+	-- Round G (G9a, E2 touch targets): Kit.Tabs is never shorter than tabs.minHeight (50 dp segmented: 44-dp tabs
+	-- + 6) and an explicitly sized sm Button never shorter than 44 + its 2-dp lip, so the rows reserve those heights.
+	ROW = 50, -- tab row / dropdown row pitch is ROW + GAP
 	GAP = 6,
 	DROPDOWN_WIDTH = 178,
+	DROPDOWN_HEIGHT = 44,
 	CLAIM_WIDTH = 178,
 	CLAIM_WIDTH_COMPACT = 124,
-	SUMMARY_HEIGHT = 44,
+	CLAIM_HEIGHT = 46, -- sm gold Button: 44-dp face + 2-dp lip
+	SUMMARY_HEIGHT = 46, -- holds the Claim all button
 }
 
 export type FilterPlan = {
@@ -67,7 +71,7 @@ function FilterLayout.plan(width: number): FilterPlan
 			tabWidth = w / L.TABS,
 			dropdownFull = true,
 			dropdownY = pitch,
-			headerHeight = pitch + 44,
+			headerHeight = pitch + L.DROPDOWN_HEIGHT,
 			summaryY = 2 * pitch,
 			gridY = 2 * pitch + L.SUMMARY_HEIGHT + L.GAP,
 			claimWidth = L.CLAIM_WIDTH_COMPACT,
@@ -79,7 +83,7 @@ function FilterLayout.plan(width: number): FilterPlan
 		tabsReserve = reserve,
 		tabWidth = (w - reserve) / L.TABS,
 		dropdownFull = false,
-		dropdownY = 1,
+		dropdownY = math.floor((L.ROW - L.DROPDOWN_HEIGHT) / 2), -- centred beside the tab bar
 		headerHeight = L.ROW,
 		summaryY = pitch,
 		gridY = pitch + L.SUMMARY_HEIGHT + L.GAP,
@@ -306,8 +310,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local dropdown = Kit.Dropdown({
 		options = categoryOptions,
 		selected = category,
-		size = UDim2.new(0, 178, 0, 44),
-		position = UDim2.new(1, 0, 0, 1),
+		size = UDim2.new(0, FilterLayout.DROPDOWN_WIDTH, 0, FilterLayout.DROPDOWN_HEIGHT),
+		position = UDim2.new(1, 0, 0, regularPlan.dropdownY),
 		anchorPoint = Vector2.new(1, 0),
 		onChanged = function(id: string)
 			category = id
@@ -320,8 +324,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local summary = Kit.create("Frame", {
 		Name = "Summary",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 52),
-		Size = UDim2.new(1, 0, 0, 44),
+		Position = UDim2.fromOffset(0, regularPlan.summaryY),
+		Size = UDim2.new(1, 0, 0, FilterLayout.SUMMARY_HEIGHT),
 		Parent = root,
 	})
 	local totalBar = Kit.ProgressBar({
@@ -350,7 +354,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		variant = "gold",
 		sizeName = "sm",
 		hint = "Achievements.ClaimAll",
-		size = UDim2.new(0, 178, 0, 44),
+		size = UDim2.new(0, FilterLayout.CLAIM_WIDTH, 0, FilterLayout.CLAIM_HEIGHT),
 		position = UDim2.new(1, 0, 0, 0),
 		anchorPoint = Vector2.new(1, 0),
 		parent = summary,
@@ -419,8 +423,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 
 	local grid = Kit.Grid({
 		parent = root,
-		position = UDim2.fromOffset(0, 102),
-		size = UDim2.new(1, 0, 1, -102),
+		position = UDim2.fromOffset(0, regularPlan.gridY),
+		size = UDim2.new(1, 0, 1, -regularPlan.gridY),
 		minCellWidth = 230,
 		cellHeight = 214,
 		gap = Theme.Space.sm,
@@ -452,16 +456,16 @@ function Screen.build(app: App): AppTypes.ScreenController
 		if plan.dropdownFull then
 			dropdown.instance.AnchorPoint = Vector2.new(0, 0)
 			dropdown.instance.Position = UDim2.fromOffset(0, plan.dropdownY)
-			dropdown.instance.Size = UDim2.new(1, 0, 0, 44)
+			dropdown.instance.Size = UDim2.new(1, 0, 0, FilterLayout.DROPDOWN_HEIGHT)
 		else
 			dropdown.instance.AnchorPoint = Vector2.new(1, 0)
 			dropdown.instance.Position = UDim2.new(1, 0, 0, plan.dropdownY)
-			dropdown.instance.Size = UDim2.new(0, FilterLayout.DROPDOWN_WIDTH, 0, 44)
+			dropdown.instance.Size = UDim2.new(0, FilterLayout.DROPDOWN_WIDTH, 0, FilterLayout.DROPDOWN_HEIGHT)
 		end
 		summary.Position = UDim2.fromOffset(0, plan.summaryY)
 		totalBar.instance.Size = UDim2.new(1, -(plan.claimWidth + 12), 0, 30)
 		bonusLabel.instance.Size = UDim2.new(1, -(plan.claimWidth + 12), 0, 14)
-		claimAll.instance.Size = UDim2.new(0, plan.claimWidth, 0, 44)
+		claimAll.instance.Size = UDim2.new(0, plan.claimWidth, 0, FilterLayout.CLAIM_HEIGHT)
 		grid.instance.Position = UDim2.fromOffset(0, plan.gridY)
 		grid.instance.Size = UDim2.new(1, 0, 1, -plan.gridY)
 		refresh() -- Tabs.setItems rebuilt the tab buttons: repaint the Ready badge

@@ -631,7 +631,9 @@ return function(T: TestKit.T)
 			save.monetization.pendingSkip = 1e12
 			local st = load(save)
 			local BoostDefs = SIM.config.BoostDefs
-			T.expect(st.boosts.active.growth.remaining).toBeLessThanOrEqual(BoostDefs.byId.growth.maxSeconds or 28800)
+			-- the record may be dropped entirely (an impossible timer loads spent or absent)
+			local growth = if type(st.boosts) == "table" and type(st.boosts.active) == "table" then st.boosts.active.growth else nil
+			T.expect((growth or { remaining = 0 }).remaining).toBeLessThanOrEqual(BoostDefs.byId.growth.maxSeconds or 28800)
 			T.expect(st.reputation.points).toBeLessThanOrEqual(1e9)
 			for _, id in keysOf(st.staff.roles) do
 				T.expect(st.staff.roles[id].count).toBeLessThanOrEqual(SIM.config.StaffRoles.byId[id].maxCount)

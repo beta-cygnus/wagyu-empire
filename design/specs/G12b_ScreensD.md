@@ -94,8 +94,10 @@ line, a Gold / Feat achievement tier and the Day 7 gift.
   (`State.stamp() + remaining`) and "Open gift".
 * **OfflineSummary** — centred panel as tall as its content (pure `PanelFit.height`, round F; ≤ 500 × 600 dp and the room
   below the top bar, longer content scrolls): time away, yen earned ticking up from 0
-  (`Kit.NumberTicker`, `yen.big`, coin burst to the HUD), up to 8 stat lines from `stats` deltas (finished, sold,
-  processed, born, contracts, research, auction yen, cuts kg, retail yen, reputation, staff care, running costs),
+  (`Kit.NumberTicker`, `yen.big`, coin burst to the HUD; when `yen.spent` > 0 and the net is not negative the
+  caption adds "¥X kept after calves and running costs"), up to 8 stat lines from `stats` deltas (pure `StatRows`,
+  round G: finished, sold, calves bought to restock (`cows.bought`), processed, born, contracts, research, auction
+  yen, cuts kg, retail yen, reputation, staff care, spending on calves / feed / wages / running costs),
   cap note (worked `min(away, cap)` at `efficiency`), how to raise it: build / upgrade the 🏡 Ranch House
   ("+30m per level", from `Facilities.byId.ranch_house.levels[1].mods`) or, when maxed, Legacy perks; one muted
   line naming the `offline_plus` pass (only when not owned; never a button). Buttons: "Ranch House" (only when
@@ -186,3 +188,8 @@ app.player:SetAttribute("WE_TutorialPaused", nil)           -- resume the guide 
 * Round F: tutorial targets below the fold are scrolled into view, the welcome-back card fits its content and the
   Daily day-tile icons are 28 dp: `tests/specs/ScreensDRoundF.spec.luau` (also checks every `DailyRewards` icon
   against a reviewed list of single-codepoint Unicode 6 emoji). No HintId, screen id, command or derived field changed.
+* Round G: tab rows reserve the Kit's 50-dp tab bar and fixed sm buttons their 46 dp (Achievements `FilterLayout`
+  ROW 50 / SUMMARY_HEIGHT 46 / CLAIM_HEIGHT 46, Quests pages below `tabs.minHeight` + 8, Settings choice tabs 50,
+  Social top row 48 with a 46-dp "Go home"); the welcome-back summary shows offline restocks (decision B); before
+  the second sale an empty Daily quest board says it opens after the second sale (decision E):
+  `tests/specs/ScreensDRoundG.spec.luau`. No HintId, screen id, command or derived field changed.

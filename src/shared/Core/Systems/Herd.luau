@@ -10,6 +10,7 @@ local Unlocks = require("../Unlocks")
 local Stats = require("../Stats")
 local Ids = require("../Ids")
 local Requirements = require("../Requirements")
+local Util = require("../Util")
 local Genetics = require("../Lib/Genetics")
 local Cattle = require("../Lib/Cattle")
 local Balance = require("../../Config/Balance")
@@ -761,6 +762,123 @@ function Herd.createCalf(
 	return cow
 end
 
+-- offline restock (round G, ORCH decision B) --------------------------------------------------------
+
+--- Rolls genes of `breed` aiming at star row `row`: starts at the rep-tier offer quality and bisects the
+--- quality (0..1) for up to CalfOffers.RESTOCK_ROLLS draws. Returns the first roll in that row, else the
+--- best roll below it (nil when every roll landed above the row), and its stars.
+local function rollGenesForRow(state: State, ctx: Ctx, breed: any, row: number): (Genes?, number)
+	local config = ctx.config
+	local cfg = config.CalfOffers
+	local tierRow = cfg.list[repTier(state, config)]
+	local q = clamp(if tierRow ~= nil then tierRow.quality else 0.5, 0, 1)
+	local lo, hi = 0, 1
+	local rolls = math.max(1, math.floor(if finite(cfg.RESTOCK_ROLLS) then cfg.RESTOCK_ROLLS else 6))
+	local best: Genes? = nil
+	local bestStars = 0
+	for _ = 1, rolls do
+		local g = Genetics.random(breed, q, ctx.rng, config.BreedingTuning)
+		local s = Cattle.clampStars(Genetics.stars(g, config.BreedingTuning))
+		if s == row then
+			return copyGenes(g), s
+		elseif s < row then
+			if s > bestStars then
+				best, bestStars = copyGenes(g), s
+			end
+			lo = q
+		else
+			hi = q
+		end
+		q = (lo + hi) / 2
+	end
+	return best, bestStars
+end
+
+--- Refills one pen while the player is away (Herd.onEvent "Market.CowSold" with payload.restock): a calf of
+--- `breedId` in star row `stars` at the normal list price (Herd.calfPrice, not the starter rescue), else the
+--- best lower row that fits, else nothing. A calf fits when the wallet covers its price AND its price plus
+--- its projected feed bill (Herd.projectOffer) is at most the expected sale of its row: `budget` (the caller
+--- passes CalfOffers.RESTOCK_MAX_SHARE x the sale that freed the pen) scaled by the rows' CattleTuning
+--- calfPrice. So a restock never buys a calf that would not pay for itself; math.huge = no value check.
+--- Needs a free pen and a breed the calf market may offer (Herd.availableBreeds rule). Bumps cows.bought
+--- (a paid purchase) and best.stars, emits Herd.CalfBought with restock = true. Returns the animal or nil.
+function Herd.restock(state: State, breedId: string, stars: number, budget: number, ctx: Ctx): Cow?
+	local config = ctx.config
+	local herd = state.herd
+	if type(herd) ~= "table" or type(breedId) ~= "string" or not Herd.hasSpace(state, 1) then
+		return nil
+	end
+	local breeds = config.Breeds
+	local breed = breeds and breeds.byId and breeds.byId[breedId]
+	if breed == nil or (breed.unlock ~= nil and not Unlocks.has(state, "breed." .. breed.id)) then
+		return nil
+	end
+	local wallet = Wallet.balance(state)
+	if wallet < config.CalfOffers.MIN_PRICE or (finite(budget) and budget <= 0) then
+		return nil
+	end
+	local row = Cattle.clampStars(stars)
+	local soldRowPrice = math.max(1, Cattle.starRow(row, config).calfPrice)
+	while row >= 1 do
+		local genes, got = rollGenesForRow(state, ctx, breed, row)
+		if genes ~= nil then
+			local price = Herd.calfPrice(state, breed, genes, got, false, config)
+			local sex: "F" | "M" = if ctx.rng:chance(config.CalfOffers.FEMALE_CHANCE) then "F" else "M"
+			-- expected sale of this row: the sale that freed the pen, scaled by the rows' list prices
+			local value = math.huge
+			local bill = 0
+			if finite(budget) then
+				value = budget * Cattle.starRow(got, config).calfPrice / soldRowPrice
+				local projection = Herd.projectOffer(state, {
+					id = "restock",
+					breedId = breed.id,
+					sex = sex,
+					genes = genes,
+					stars = got,
+					price = price,
+					name = config.Names.FALLBACK,
+				}, config)
+				bill = if projection ~= nil then projection.feedBill else 0
+			end
+			if price <= wallet and price + bill <= value then
+				local cow = Cattle.newCow({
+					id = Ids.next(state, "c"),
+					name = pickName(state, ctx, nil),
+					breedId = breed.id,
+					sex = sex,
+					genes = genes,
+					gen = 0,
+				}, config)
+				cow.price = price
+				-- add first (refuses a taken id or a full pen), then pay; a failed payment takes the calf back
+				if not Herd.addCow(state, cow, ctx) then
+					return nil
+				end
+				if not Wallet.spend(state, price, "calf", ctx) then
+					slice(state).cows[cow.id] = nil
+					return nil
+				end
+				cow.feedId = Herd.bestFeed(state, cow, config, true).id
+				Stats.inc(state, "cows.bought", 1)
+				Stats.max(state, "best.stars", cow.stars)
+				ctx.emit("Herd.CalfBought", {
+					cowId = cow.id,
+					name = cow.name,
+					breedId = cow.breedId,
+					stars = cow.stars,
+					price = price,
+					restock = true,
+				})
+				return cow
+			end
+			row = math.min(row, got) - 1
+		else
+			row -= 1
+		end
+	end
+	return nil
+end
+
 -- care ----------------------------------------------------------------------------------------------
 
 local function carePower(state: State, config: any): number
@@ -782,6 +900,68 @@ local function careCow(state: State, cow: Cow, now: number, power: number, grace
 		end
 	end
 	return done
+end
+
+export type CareEffect = {
+	comfort: number, -- comfort points added now (1 dp)
+	stress: number, -- stress change now (negative = calmer, 1 dp)
+	health: number, -- health change now (1 dp)
+	calm: number, -- calm change now (1 dp)
+	stressTarget: number, -- change of the stress level it settles towards right after the care (1 dp)
+	etaSeconds: number, -- seconds sooner it finishes, measured after CareActions.PREVIEW_SECONDS (whole s, >= 0)
+	marbling: number, -- marbling points gained over that window (2 dp)
+	seconds: number, -- the preview window (CareActions.PREVIEW_SECONDS)
+}
+
+--- What one care action does for THIS animal right now, as numbers for the tutorial and cow screens (round G,
+--- ORCH decision D). Raises two private copies (one cared for now at today's care.power, one not) on its
+--- current feed and pen for CareActions.PREVIEW_SECONDS and returns the difference. Reads only; ignores the
+--- cooldown (a preview of the effect, not of availability). nil for an unknown animal / action, or an animal
+--- at the butchery.
+function Herd.careEffect(state: State, cowId: string, actionId: string, config: any): CareEffect?
+	local cow = Herd.getCow(state, cowId)
+	local actions = config.CareActions
+	local action = if type(actionId) == "string" then actions.byId[actionId] else nil
+	if cow == nil or action == nil or cow.lock == PROCESSING then
+		return nil
+	end
+	local feeds = config.Feeds
+	local env = Herd.environment(state, config)
+	env.feed = if cow.unfed then feeds.byId[feeds.FREE_ID] else plannedFeed(state, cow, config)
+	env.maintenance = Herd.onMaintenance(cow)
+	local plain = Util.deepCopy(cow) :: Cow
+	local cared = Util.deepCopy(cow) :: Cow
+	Cattle.applyCare(cared, action, carePower(state, config))
+	local function r1(x: number): number
+		return math.floor(x * 10 + 0.5) / 10
+	end
+	local effect: CareEffect = {
+		comfort = r1(cared.comfort - plain.comfort),
+		stress = r1(cared.stress - plain.stress),
+		health = r1(cared.health - plain.health),
+		calm = r1(cared.calm - plain.calm),
+		stressTarget = r1(Cattle.stressEquilibrium(cared, env, config) - Cattle.stressEquilibrium(plain, env, config)),
+		etaSeconds = 0,
+		marbling = 0,
+		seconds = 0,
+	}
+	local horizon = math.max(0, if finite(actions.PREVIEW_SECONDS) then actions.PREVIEW_SECONDS else 60)
+	local stepSeconds = math.max(1, if finite(actions.PREVIEW_STEP) then actions.PREVIEW_STEP else 5)
+	local t = 0
+	while t < horizon do
+		local d = math.min(stepSeconds, horizon - t)
+		Cattle.simulate(plain, d, env, config)
+		Cattle.simulate(cared, d, env, config)
+		t += d
+	end
+	local etaPlain = Cattle.etaSeconds(plain, env, config)
+	local etaCared = Cattle.etaSeconds(cared, env, config)
+	if etaPlain >= 0 and etaCared >= 0 then
+		effect.etaSeconds = math.max(0, math.floor(etaPlain - etaCared + 0.5))
+	end
+	effect.marbling = math.floor((cared.marbling - plain.marbling) * 100 + 0.5) / 100
+	effect.seconds = horizon
+	return effect
 end
 
 -- lifecycle -----------------------------------------------------------------------------------------
@@ -921,8 +1101,12 @@ function Herd.step(state: State, dt: number, ctx: Ctx)
 	local pasture = feeds.byId[feeds.FREE_ID]
 	local env = Herd.environment(state, config)
 
+	-- Auto-feed: online it needs Mods "auto.feed" > 0 (Ranch Hands, perks). While the player is away (ctx.offline:
+	-- catch-up and purchased time skips; round G, ORCH decision B) unpinned animals follow the same stage-by-stage
+	-- choice without staff, just as Market sells offline without a Sales Agent: otherwise a calf restocked while
+	-- away would stay on calf feed through its finishing stage and sell below what it cost.
 	herd.autoFeedIn = math.max(0, herd.autoFeedIn - dt)
-	if Mods.get(state, "auto.feed", 0) > 0 and herd.autoFeedIn <= 0 then
+	if (Mods.get(state, "auto.feed", 0) > 0 or ctx.offline == true) and herd.autoFeedIn <= 0 then
 		herd.autoFeedIn = tun.AUTO_FEED_INTERVAL
 		for _, id in sortedKeys(herd.cows) do
 			local cow = herd.cows[id]
@@ -935,6 +1119,11 @@ function Herd.step(state: State, dt: number, ctx: Ctx)
 	-- auto.care is a strength: staff ~0.1 per Groomer, perks / passes 0.35-0.5 ("basic"); 1 = ideal manual care
 	local autoCareRaw = Mods.get(state, "auto.care", 0)
 	local autoCare = if finite(autoCareRaw) then clamp(autoCareRaw, 0, 1) else 0
+	-- while away the herd gets at least the basic care strength (CareActions.OFFLINE_STRENGTH, round G)
+	local offlineCare = config.CareActions.OFFLINE_STRENGTH
+	if ctx.offline == true and finite(offlineCare) then
+		autoCare = math.max(autoCare, clamp(offlineCare, 0, 1))
+	end
 	local power = carePower(state, config)
 
 	for _, id in sortedKeys(herd.cows) do
@@ -1088,9 +1277,25 @@ local UNLOCK_EVENTS = {
 	["Kernel.PrestigeDone"] = true,
 }
 
-function Herd.onEvent(state: State, name: string, _payload: any, ctx: Ctx)
-	if UNLOCK_EVENTS[name] and type(state.herd) == "table" then
+function Herd.onEvent(state: State, name: string, payload: any, ctx: Ctx)
+	if type(state.herd) ~= "table" then
+		return
+	end
+	if UNLOCK_EVENTS[name] then
 		checkUnlocks(state, ctx)
+	end
+	-- Offline restock (round G, ORCH decision B): Market flags an animal it auto-sold while the player was away
+	-- (catch-up or a purchased time skip) under policy.offlineSell with payload.restock when the player's
+	-- policy.offlineRestock is on (G3 owns the switch; saves without it default to on). The sale is already
+	-- paid, so the wallet holds the proceeds; the replacement costs at most RESTOCK_MAX_SHARE of that sale.
+	if name == "Market.CowSold" and ctx.offline == true and type(payload) == "table" and payload.restock == true then
+		local sold = payload.cow
+		if type(sold) == "table" and type(sold.breedId) == "string" then
+			local total = if finite(payload.total) then math.max(0, payload.total) else 0
+			local share = ctx.config.CalfOffers.RESTOCK_MAX_SHARE
+			share = if finite(share) then clamp(share, 0, 1) else 0.6
+			Herd.restock(state, sold.breedId, if finite(sold.stars) then sold.stars else 1, total * share, ctx)
+		end
 	end
 end
 

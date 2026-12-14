@@ -23,6 +23,8 @@ local Breeding = require("../../src/shared/Core/Systems/Breeding")
 local Reputation = require("../../src/shared/Core/Systems/Reputation")
 local Monetization = require("../../src/shared/Core/Systems/Monetization")
 local Rewards = require("../../src/shared/Core/Lib/Rewards")
+local Research = require("../../src/shared/Core/Systems/Research")
+local Achievements = require("../../src/shared/Core/Systems/Achievements")
 
 local YEN_MAX = 1e15
 local HUGE = math.huge
@@ -1300,35 +1302,53 @@ return function(T: TestKit.T)
 			end)
 			g.sim:prepare(g.state, g.now)
 			g:events()
-			local target = nil
-			for _, def in g.sim.config.AchievementDefs.list do
-				if def.id == "big_spender" then
-					target = def.tiers[1].target
-				end
-			end
-			assert(target ~= nil, "no big_spender achievement")
+			local bigSpender = g.sim.config.AchievementDefs.byId.big_spender
+			assert(bigSpender ~= nil, "no big_spender achievement")
+			local target = bigSpender.tiers[1].target
 			g.state.wallet.yen = target * 5
 			local w0 = yen(g)
+			local spent0 = Stats.get(g.state, "yen.spent")
+			local claims0 = Stats.get(g.state, "achievements.claimed")
+			-- round F rule: a queued (refundable) research price is parked, not spent, so the attack is staged by
+			-- the queued prices themselves, not by yen.spent
 			local started: { string } = {}
+			local queuedYen = 0
 			for _, tech in g.sim.config.ResearchTree.list do
-				if Stats.get(g.state, "yen.spent") >= target then
+				if queuedYen >= target then
 					break
 				end
+				local before = yen(g)
 				if (g:cmd("Research.Start", { techId = tech.id })) then
 					table.insert(started, tech.id)
+					queuedYen += before - yen(g)
 				end
 			end
-			T.expect(Stats.get(g.state, "yen.spent")).toBeGreaterThanOrEqual(target)
+			assert(queuedYen >= target, string.format("could not queue %d yen of research (only %d): the attack was not staged", target, queuedYen))
+			-- while the research is only queued, the spend objective is neither complete nor claimable
+			local a = g.state.achievements
+			local unlocked = if type(a) == "table" and type(a.unlocked) == "table" then a.unlocked.big_spender or 0 else 0
+			local spentQueued = Stats.get(g.state, "yen.spent")
+			local value = Achievements.value(g.state, bigSpender)
 			local w1 = yen(g)
-			local ok = g:cmd("Achievements.Claim", { id = "big_spender" })
+			local ok, code = g:cmd("Achievements.Claim", { id = "big_spender" })
 			local reward = yen(g) - w1
+			if ok or value >= target or unlocked > 0 then
+				T.fail(string.format("queued %d techs (%d yen parked, nothing finished): Big Spender value %d of %d (yen.spent %d -> %d), unlocked tier %d, claim %s (+%d yen); parked research must not count as spending", #started, queuedYen, value, target, spent0, spentQueued, unlocked, if ok then "accepted" else tostring(code), reward))
+			end
+			T.expect(code).toBe("NotReady")
 			for i = #started, 1, -1 do
-				g:cmd("Research.Cancel", { techId = started[i] })
+				if Research.isQueued(g.state, started[i]) then
+					g:cmd("Research.Cancel", { techId = started[i] })
+				end
 			end
 			T.expect(#g.state.research.queue).toBe(0)
-			if ok and yen(g) >= w0 then
-				T.fail(string.format("queued %d techs (yen.spent reached %d), claimed Big Spender (+%d yen), cancelled them all for a full refund: net %+d yen, nothing was ever spent", #started, target, reward, yen(g) - w0))
-			end
+			-- after the full cancel: no net yen, no achievement reward held, and still nothing to claim
+			T.expect(yen(g) <= w0).toBe(true)
+			local claimed = if type(a) == "table" and type(a.claimed) == "table" then a.claimed.big_spender or 0 else 0
+			T.expect(claimed).toBe(0)
+			T.expect(Stats.get(g.state, "achievements.claimed")).toBe(claims0)
+			T.expect((g:cmd("Achievements.Claim", { id = "big_spender" }))).toBe(false)
+			T.expect(Stats.get(g.state, "yen.spent") <= spent0).toBe(true)
 		end)
 
 		T.it("reward minutes claimed a few minutes after one lump sale never pay more than that sale", function()

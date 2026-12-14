@@ -262,17 +262,33 @@ local function writeDerived(state: State, config: any, now: number)
 	local defs = config.DailyRewards
 	local today = Util.dayIndex(now)
 	local last = effectiveLast(state, today)
+	-- Round G (decision E): while the first-ten-minutes staging is active (derived.quests.offers, written by
+	-- Quests), only gifts on its `offered` list show as ready; the others are `held` (display only). The login
+	-- gift is always offered by that ordering, so `canClaim` is unchanged.
+	local offers = if type(derived.quests) == "table" then derived.quests.offers else nil
+	local staged = type(offers) == "table" and offers.early == true and type(offers.offered) == "table"
+	local offered: { [string]: boolean } = {}
+	if staged then
+		for _, key in offers.offered do
+			if type(key) == "string" then
+				offered[key] = true
+			end
+		end
+	end
 	local gifts = {}
 	local giftsReady = 0
 	for _, gift: PlaytimeGift in defs.playtime.list do
 		local claimed = d.playtime.claimed[gift.id] == true
-		local ready = not claimed and d.playtime.seconds >= gift.seconds
+		local fact = not claimed and d.playtime.seconds >= gift.seconds
+		local held = fact and staged and offered["gift:" .. gift.id] ~= true
+		local ready = fact and not held
 		if ready then
 			giftsReady += 1
 		end
 		gifts[gift.id] = {
 			claimed = claimed,
 			ready = ready,
+			held = held,
 			remaining = math.max(0, gift.seconds - d.playtime.seconds),
 		}
 	end

@@ -76,7 +76,12 @@ return function(T: TestKit.T)
 				T.expect(f).never.toBeNil()
 				T.expect(f.maxLevel).toBe(#f.levels)
 				T.expect(f.maxLevel >= 5).toBe(true)
-				T.expect(f.growth >= 1.35 and f.growth <= 1.6).toBe(true)
+				-- GAME_FRAME §9 growth 1.35-1.6; Pens are the herd anchor and the one tested exception (round G: 2.2)
+				if id == "pens" then
+					T.expect(f.growth).toBe(2.2)
+				else
+					T.expect(f.growth >= 1.35 and f.growth <= 1.6).toBe(true)
+				end
 				T.expect(#f.name > 0 and #f.desc > 0 and #f.icon > 0).toBe(true)
 				local prevCost = 0
 				local prevTier = 0
@@ -475,6 +480,51 @@ return function(T: TestKit.T)
 			T.expect((game:cmd("Facilities.Upgrade", { facilityId = "butchery" }))).toBe(true)
 			T.expect(Unlocks.has(game.state, "facility.butchery")).toBe(false)
 			T.expect(Stats.getRun(game.state, "facility.butchery")).toBe(1)
+		end)
+	end)
+
+	T.describe("Facilities round G (balance)", function()
+		T.it("prices Pens at 2,000 x 2.2 per level so each pen level costs about twice the last", function()
+			local pens = FacilitiesConfig.byId.pens
+			T.expect(pens.baseCost).toBe(2000)
+			T.expect(pens.growth).toBe(2.2)
+			-- the levels the balance runs measured: L1 2,000, L2 4,400, L3 9,700 (2 significant digits)
+			T.expect(pens.levels[1].cost).toBe(2000)
+			T.expect(pens.levels[2].cost).toBe(4400)
+			T.expect(pens.levels[3].cost).toBe(9700)
+			-- income grows about x2,500 over the pen levels: every step costs at least 1.9x the one before
+			for i = 2, pens.maxLevel do
+				T.expect(pens.levels[i].cost / pens.levels[i - 1].cost >= 1.9).toBe(true)
+			end
+		end)
+
+		T.it("prices the Bunkhouse at 300,000 so the first staff hire lands near the 60 minute anchor", function()
+			local bunk = FacilitiesConfig.byId.bunkhouse
+			T.expect(bunk.baseCost).toBe(300000)
+			T.expect(bunk.levels[1].cost).toBe(300000)
+			-- the chain stays ordered: the Sales Office (its prerequisite) is cheaper, the Research Institute dearer
+			T.expect(FacilitiesConfig.byId.sales_office.levels[1].cost < bunk.levels[1].cost).toBe(true)
+			T.expect(FacilitiesConfig.byId.research_institute.levels[1].cost > bunk.levels[1].cost).toBe(true)
+		end)
+
+		T.it("charges the new prices when a save written before round G builds its next level", function()
+			-- costs are config, never persisted: an old save at pens 1 / no bunkhouse pays the new price
+			local game = openGame(10000000)
+			setLevel(game, "pens", 1)
+			setLevel(game, "sales_office", 1)
+			local save = game:copy()
+			game.state = game.sim:prepare(save, game.now)
+			game:events()
+			Stats.inc(game.state, "cows.finished", 2)
+			local before = game.state.wallet.yen
+			local ok, res = game:cmd("Facilities.Upgrade", { facilityId = "pens" })
+			T.expect(ok).toBe(true)
+			T.expect(res.cost).toBe(4400)
+			T.expect(before - game.state.wallet.yen).toBe(4400)
+			local ok2, res2 = game:cmd("Facilities.Upgrade", { facilityId = "bunkhouse" })
+			T.expect(ok2).toBe(true)
+			T.expect(res2.cost).toBe(300000)
+			T.expect(Facilities.level(game.state, "bunkhouse")).toBe(1)
 		end)
 	end)
 end

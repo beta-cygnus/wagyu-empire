@@ -200,7 +200,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		},
 		selected = "legacy",
 		hint = "Prestige.Tabs",
-		size = UDim2.new(1, 0, 0, 46),
+		size = UDim2.new(1, 0, 0, 50), -- resized to tabs.minHeight below
 		onChanged = function(id: string)
 			tab = id
 			for pid, page in pages do
@@ -210,9 +210,13 @@ function Screen.build(app: App): AppTypes.ScreenController
 		parent = root,
 	})
 	maid:add(tabs)
+	-- round G (G9a): lay the tab row out at the Kit's touch minimum (50 dp segmented); pages start 6 dp below it
+	local tabHeight = if type(tabs.minHeight) == "number" then tabs.minHeight else 50
+	tabs.instance.Size = UDim2.new(1, 0, 0, tabHeight)
+	local pageTop = tabHeight + 6
 
 	local function makePage(id: string): Frame
-		local page = Kit.frame({ name = "Page_" .. id, size = UDim2.new(1, 0, 1, -52), position = UDim2.fromOffset(0, 52) })
+		local page = Kit.frame({ name = "Page_" .. id, size = UDim2.new(1, 0, 1, -pageTop), position = UDim2.fromOffset(0, pageTop) })
 		page.Visible = id == tab
 		page.Parent = root
 		pages[id] = page

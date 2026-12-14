@@ -98,4 +98,16 @@ for _, action in CareActions.list do
 	CareActions.byId[action.id] = action
 end
 
+-- Care preview (round G, ORCH decision D: "care actions whose effect on THIS calf is shown as a number").
+-- Herd.careEffect raises two private copies of the animal, one cared for now and one not, for
+-- PREVIEW_SECONDS in PREVIEW_STEP steps and reports the difference (comfort, stress, finish time, marbling).
+CareActions.PREVIEW_SECONDS = 60
+CareActions.PREVIEW_STEP = 5
+
+-- Care while the player is away (round G, ORCH decision B; ctx.offline: catch-up and purchased time skips):
+-- the herd gets at least this automated-care strength (a little below the 0.5 "basic" level of perks and the
+-- auto_care pass; 1 = ideal manual care), so animals restocked while away grade like a cared-for herd, not
+-- a neglected one (GAME_FRAME §2: idling is respected). Staff above it (auto.care) still count in full.
+CareActions.OFFLINE_STRENGTH = 0.4
+
 return CareActions

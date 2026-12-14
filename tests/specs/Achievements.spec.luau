@@ -247,4 +247,59 @@ return function(T: TestKit.T)
 			T.expect(res2.reward.yenMinutes).toBe(1)
 		end)
 	end)
+
+	T.describe("Round G additions", function()
+		T.it("Mentor reads staff.trained and Legacy Builder reads prestige.perks", function()
+			local mentor = AchievementDefs.byId.mentor
+			local builder = AchievementDefs.byId.legacy_builder
+			T.expect(mentor.stats).toEqual({ "staff.trained" })
+			T.expect(builder.stats).toEqual({ "prestige.perks" })
+			T.expect(#mentor.tiers).toBe(3)
+			T.expect(#builder.tiers).toBe(3)
+			local game = newGame()
+			game:advance(700, 10) -- past the first-ten-minutes claim staging
+			Stats.inc(game.state, "staff.trained", 5)
+			Stats.inc(game.state, "prestige.perks", 10)
+			game:advance(1)
+			T.expect(game.state.achievements.unlocked.mentor).toBe(1)
+			T.expect(game.state.achievements.unlocked.legacy_builder).toBe(2)
+			T.expect(game.state.derived.achievements.list.mentor.ready).toBe(true)
+			local ok, res = game:cmd("Achievements.Claim", { id = "legacy_builder" })
+			T.expect(ok).toBe(true)
+			T.expect(res.tier).toBe(1)
+		end)
+
+		T.it("holds achievements back while the first ten minutes stage the claims (decision E)", function()
+			local game = newGame()
+			Stats.inc(game.state, "cows.bought", 10)
+			Stats.inc(game.state, "cows.finished", 10)
+			Stats.inc(game.state, "cows.sold", 10)
+			Stats.inc(game.state, "care.actions", 100)
+			game:advance(2)
+			local da = game.state.derived.achievements
+			local ready, held = 0, 0
+			for _, entry in da.list do
+				if entry.ready then
+					ready += 1
+				end
+				if entry.held then
+					held += 1
+					T.expect(entry.ready).toBe(false)
+				end
+			end
+			T.expect(ready <= 3).toBe(true)
+			T.expect(held >= 1).toBe(true)
+			T.expect(da.claimable).toBe(ready)
+			-- display only: a held tier can still be claimed and pays its normal reward
+			local heldId: string? = nil
+			for id, entry in da.list do
+				if entry.held then
+					heldId = id
+				end
+			end
+			local ok, res = game:cmd("Achievements.Claim", { id = heldId :: string })
+			T.expect(ok).toBe(true)
+			T.expect(res.reward.yenMinutes).toBe(2)
+		end)
+	end)
 end

@@ -157,6 +157,14 @@ BreedingTuning.COLLECTION_GENE_BONUS_PER_BREED = 0.2
 -- straws instead (Legacy total 9 over the whole collection).
 BreedingTuning.MILESTONE_MAX_YEN_MINUTES = 10
 
+-- Round G (balance BAL): early collection claims must not jump reputation tiers. One grade4_5 claim (+5000)
+-- was half the tier-4 threshold (10k) and unlocked prestige at 55 min. Every milestone outside
+-- LATE_REP_MILESTONES pays at most EARLY_REP_SHARE of the tier-4 threshold (500 rep): discover_all 500,
+-- own_10 400, tier_3 300, stars4_3 150, grade4_5 500 (each cut by 10). The late milestones keep their
+-- reputation for now (tier 5 moved to 6 h in run F2; calf offer quality is keyed to the tier).
+BreedingTuning.EARLY_REP_SHARE = 0.05
+BreedingTuning.LATE_REP_MILESTONES = { tier_4 = true, tier_5 = true, own_all = true, stars5_3 = true, grade5_3 = true }
+
 local list: { Milestone } = {
 	{
 		id = "discover_5", name = "Bloodline Scout", icon = "🔍", kind = "discovered", count = 5,
@@ -171,7 +179,7 @@ local list: { Milestone } = {
 	{
 		id = "discover_all", name = "Living Herdbook", icon = "📚", kind = "discovered", count = 15,
 		desc = "Discover every bloodline in Mizuho Province.",
-		reward = { yenMinutes = 8, rep = 5000, boost = { id = "genes", seconds = 1800 }, legacy = 1 },
+		reward = { yenMinutes = 8, rep = 500, boost = { id = "genes", seconds = 1800 }, legacy = 1 },
 	},
 	{
 		id = "own_3", name = "Three Lines", icon = "🐄", kind = "owned", count = 3,
@@ -186,7 +194,7 @@ local list: { Milestone } = {
 	{
 		id = "own_10", name = "Master of Lines", icon = "🏯", kind = "owned", count = 10,
 		desc = "Raise animals of 10 different bloodlines.",
-		reward = { yenMinutes = 8, rep = 4000, straw = { breedId = "momiji_royal", quality = 0.6 }, boost = { id = "genes", seconds = 1800 } },
+		reward = { yenMinutes = 8, rep = 400, straw = { breedId = "momiji_royal", quality = 0.6 }, boost = { id = "genes", seconds = 1800 } },
 	},
 	{
 		id = "own_all", name = "The Complete Herdbook", icon = "👑", kind = "owned", count = 15,
@@ -206,7 +214,7 @@ local list: { Milestone } = {
 	{
 		id = "tier_3", name = "Ridge and Iron", icon = "🗻", kind = "tier", tier = 3, count = 3,
 		desc = "Raise every tier 3 bloodline.",
-		reward = { yenMinutes = 8, rep = 3000, straw = { breedId = "kurogane", quality = 0.9 } },
+		reward = { yenMinutes = 8, rep = 300, straw = { breedId = "kurogane", quality = 0.9 } },
 	},
 	{
 		id = "tier_4", name = "Royal Stables", icon = "🍁", kind = "tier", tier = 4, count = 3,
@@ -221,7 +229,7 @@ local list: { Milestone } = {
 	{
 		id = "stars4_3", name = "Four-Star Herd", icon = "⭐", kind = "stars", min = 4, count = 3,
 		desc = "Own a 4-star or better animal in 3 different bloodlines.",
-		reward = { yenMinutes = 6, rep = 1500, boost = { id = "genes", seconds = 1800 } },
+		reward = { yenMinutes = 6, rep = 150, boost = { id = "genes", seconds = 1800 } },
 	},
 	{
 		id = "stars5_3", name = "Constellation", icon = "🌟", kind = "stars", min = 5, count = 3,
@@ -231,7 +239,7 @@ local list: { Milestone } = {
 	{
 		id = "grade4_5", name = "Quality Across the Board", icon = "🏅", kind = "grade", min = 4, count = 5,
 		desc = "Earn a quality 4 grade or better in 5 different bloodlines.",
-		reward = { yenMinutes = 6, rep = 5000, boost = { id = "genes", seconds = 1800 } },
+		reward = { yenMinutes = 6, rep = 500, boost = { id = "genes", seconds = 1800 } },
 	},
 	{
 		id = "grade5_3", name = "A5 Pedigree", icon = "🏆", kind = "grade", min = 5, count = 3,

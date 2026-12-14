@@ -342,8 +342,11 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local lines: { string } = table.clone(def.lines or {})
 		local fx = def.effects or {}
 		local perMin = yenPerMin(app, state)
-		if type(fx.timeSkip) == "number" and fx.timeSkip > 0 then
-			table.insert(lines, `Runs {app.Format.duration(fx.timeSkip)} of ranch time right away, at full efficiency.`)
+		-- round G (decision C): what a skip does (sells finished cattle, restocks under the offline settings) is
+		-- worded by the monetization team in Config.Products desc/lines; the screen adds no claim of its own and
+		-- only names the duration when a skip product ships without lines.
+		if type(fx.timeSkip) == "number" and fx.timeSkip > 0 and #lines == 0 then
+			table.insert(lines, `{app.Format.duration(fx.timeSkip)} of ranch time, right away.`)
 		end
 		if type(fx.boosts) == "table" then
 			for _, b in fx.boosts do

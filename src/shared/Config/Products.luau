@@ -68,13 +68,18 @@ Products.BOOST_IDS = {
 Products.RECEIPT_CAP = 200
 Products.PENDING_SKIP_CAP = 2592000 -- seconds (30 days)
 Products.SKIP_SLICE = 30 -- seconds simulated per fastForward call by the server pump
--- Finished animals are auctioned during a skip by Market's offline selling (ctx.offline, policy.offlineSell).
+-- A skip is the same as that much time away (ORCH decision C, round G): finished animals are auctioned by
+-- Market's offline selling (ctx.offline, policy.offlineSell) and their pens restocked with the same breed and
+-- star row (policy.offlineRestock, Herd), at full efficiency (Sim.fastForward).
 -- Time-skip seconds purchasable per server day (prompts beyond it are refused with "Limit"; a receipt that
 -- arrives anyway is always granted). 14400 = two Two-Hour Leaps a day.
 Products.SKIP_DAILY_CAP = 14400
 -- Organic income reference (Monetization.yenPerMin): average of sales income over the last
 -- INCOME_WINDOW_BUCKETS x INCOME_BUCKET_SECONDS of ONLINE play (30 min), divided by at least
--- INCOME_MIN_MINUTES so a single lump sale can size at most 1/20 of itself per minute.
+-- INCOME_MIN_MINUTES so a single lump sale can size at most 1/20 of itself per minute (yen packs).
+-- Minute-priced REWARDS (the VIP gift, Rewards yenMinutes) use the full window instead (Monetization.rewardRate,
+-- 1/30 of a lump per minute) and together may never pay more than the window's organic income
+-- (Monetization.rewardBudget / notePaid, round G).
 Products.INCOME_WINDOW_BUCKETS = 6
 Products.INCOME_BUCKET_SECONDS = 300
 Products.INCOME_MIN_MINUTES = 20
@@ -108,7 +113,7 @@ local passes: { PassDef } = {
 		perks = {
 			"+15% sell price on everything you sell",
 			"Gold name on your ranch",
-			"Daily VIP gift: 15 minutes of income (at most what you sold since the last gift)",
+			"Daily VIP gift: 15 minutes of income (bounded by what you sold recently)",
 		},
 		mods = { { key = "market.sellPrice", kind = "pct", value = 0.15 } },
 		robux = 399,
@@ -253,11 +258,12 @@ local list: { ProductDef } = {
 		order = 6,
 		category = "skip",
 		name = "Half-Hour Leap",
-		desc = "Your ranch lives through 30 minutes in a moment, at full efficiency. Animals that finish during the leap are sold at auction (your auto-sell rules apply).",
+		desc = "Your ranch lives through 30 minutes in a moment, at full efficiency, just like 30 minutes away: finished animals are sold at auction and their pens restocked with the same kind of calf, under your offline sell and restock settings.",
 		icon = "⏩",
 		lines = {
 			"30 minutes of ranch time, instantly",
-			"Finished animals are auctioned as they finish",
+			"Finished animals are auctioned and their pens restocked",
+			"Follows your offline sell and restock settings",
 			"Feed and wages are paid as usual",
 			"Up to 4 hours of leaps per day",
 		},
@@ -271,11 +277,12 @@ local list: { ProductDef } = {
 		order = 7,
 		category = "skip",
 		name = "Two-Hour Leap",
-		desc = "Your ranch lives through 2 hours in a moment, at full efficiency. Animals that finish during the leap are sold at auction (your auto-sell rules apply).",
+		desc = "Your ranch lives through 2 hours in a moment, at full efficiency, just like 2 hours away: finished animals are sold at auction and their pens restocked with the same kind of calf, under your offline sell and restock settings.",
 		icon = "⌛", -- U+231B has emoji presentation by default; U+23ED (next-track) drew a missing-glyph box risk
 		lines = {
 			"2 hours of ranch time, instantly",
-			"Finished animals are auctioned as they finish",
+			"Finished animals are auctioned and their pens restocked",
+			"Follows your offline sell and restock settings",
 			"Feed and wages are paid as usual",
 			"Up to 4 hours of leaps per day",
 		},

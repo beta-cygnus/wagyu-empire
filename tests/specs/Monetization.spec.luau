@@ -8,6 +8,7 @@ local Stats = require("../../src/shared/Core/Stats")
 local Herd = require("../../src/shared/Core/Systems/Herd")
 local Cattle = require("../../src/shared/Core/Lib/Cattle")
 local Grading = require("../../src/shared/Core/Lib/Grading")
+local Mods = require("../../src/shared/Core/Mods")
 
 local function copy(value: any): any
 	if type(value) ~= "table" then
@@ -513,7 +514,7 @@ return function(T: TestKit.T)
 			g:cmd("Monetization.GrantPass", { passId = "vip" }, true)
 			g:advance(1, 1)
 			T.expect(g.state.derived.monetization.vipDailyReady).toBe(true)
-			local perMin = Monetization.yenPerMin(g.state, g.sim.config)
+			local perMin = Monetization.rewardRate(g.state, g.sim.config)
 			local ok, result = g:cmd("Monetization.ClaimVipDaily", {})
 			T.expect(ok).toBe(true)
 			T.expect(result.yen).toBe(Products.VIP_DAILY_YEN_MINUTES * perMin)
@@ -649,10 +650,11 @@ return function(T: TestKit.T)
 			local state = bareState()
 			Monetization.init(state, bareCtx(0, 0))
 			state.monetization.passes.vip = { at = 0, src = "grant" }
+			state.wallet.incomeEma = 1e12
 			state.stats["sales.auction.yen"] = 400000
 			Monetization.step(state, 1, bareCtx(1, 1))
-			-- 15 min x (400,000 / 20) = 300,000 <= 400,000 sold since the last gift
-			T.expect(Monetization.vipGiftYen(state, nil)).toBe(300000)
+			-- round G: 15 min x (400,000 / 30, the full window) = 200,000 <= 400,000 sold since the last gift
+			T.expect(Monetization.vipGiftYen(state, nil)).toBe(200000)
 			state.monetization.vipBase = 350000
 			T.expect(Monetization.vipGiftYen(state, nil)).toBe(50000)
 			state.monetization.vipBase = 400000
@@ -953,6 +955,265 @@ return function(T: TestKit.T)
 			T.expect(#big.monetization.vipDays).toBe(8)
 			T.expect(big.monetization.vipDays[8]).toBe(TODAY - 20)
 		end)
+	end)
+
+	-- Round G (RT_Money): minute-priced rewards claimed in a window never pay more than the organic income
+	-- earned in it. Shared ledger: state.monetization.income.paid (same ring as income.win), written only by
+	-- Monetization.notePaid; Rewards (G6a) caps with Monetization.rewardCap and records with notePaid.
+	T.describe("Monetization reward budget (round G)", function()
+		local NOW = 1700000000
+
+		-- a bare state with `lump` yen of organic sales in the window and a fast average far above it
+		local function lumpState(lump: number): any
+			local state = bareState()
+			Monetization.init(state, bareCtx(NOW, 0))
+			state.wallet.incomeEma = 1e12
+			state.stats["sales.auction.yen"] = lump
+			Monetization.step(state, 1, bareCtx(NOW + 1, 1))
+			return state
+		end
+
+		T.it("prices rewards off the full 30-minute window", function()
+			local state = lumpState(300000)
+			T.expect(Monetization.windowRate(state, nil)).toBe(10000)
+			T.expect(Monetization.rewardRate(state, nil)).toBe(10000)
+			-- packs keep their own reference (a twentieth of a lump)
+			T.expect(Monetization.yenPerMin(state, nil)).toBe(15000)
+			-- the fast average still lowers it, the floor still holds it up
+			state.wallet.incomeEma = 4000
+			T.expect(Monetization.rewardRate(state, nil)).toBe(4000)
+			state.wallet.incomeEma = 0
+			T.expect(Monetization.rewardRate(state, nil)).toBe(600)
+			-- a bare state without the slice: the floor
+			T.expect(Monetization.rewardRate(bareState(), nil)).toBe(600)
+			T.expect(Monetization.rewardBudget(bareState(), nil)).toBeNil()
+		end)
+
+		T.it("caps what rewards pay by the window's organic income, floor excepted", function()
+			local state = lumpState(300000)
+			T.expect(Monetization.rewardBudget(state, nil)).toBe(300000)
+			T.expect(Monetization.rewardCap(state, 250000, 25, nil)).toBe(250000)
+			T.expect(Monetization.notePaid(state, 250000, nil)).toBe(250000)
+			T.expect(Monetization.rewardBudget(state, nil)).toBe(50000)
+			T.expect(Monetization.rewardCap(state, 150000, 15, nil)).toBe(50000)
+			Monetization.notePaid(state, 50000, nil)
+			T.expect(Monetization.rewardBudget(state, nil)).toBe(0)
+			-- the reward floor (minutes x REWARD_MIN_INCOME_PER_MIN) is always payable
+			T.expect(Monetization.rewardCap(state, 150000, 15, nil)).toBe(15 * 600)
+			T.expect(Monetization.rewardCap(state, 3000, 15, nil)).toBe(3000)
+			-- hostile amounts record nothing and pay nothing
+			for _, bad in { 0 / 0, -5, math.huge, 0 } do
+				T.expect(Monetization.notePaid(state, bad, nil)).toBe(0)
+				T.expect(Monetization.rewardCap(state, bad, 15, nil)).toBe(0)
+			end
+			T.expect(Monetization.rewardBudget(state, nil)).toBe(0)
+		end)
+
+		T.it("the VIP gift draws on the same budget and records what it paid", function()
+			local state = lumpState(300000)
+			state.monetization.passes.vip = { at = 0, src = "grant" }
+			-- 15 minutes at a thirtieth of the lump
+			T.expect(Monetization.vipGiftYen(state, nil)).toBe(150000)
+			Monetization.notePaid(state, 200000, nil) -- login + achievements claimed first
+			T.expect(Monetization.vipGiftYen(state, nil)).toBe(100000)
+			local ctx = bareCtx(NOW + 2, 0)
+			local ok, result = Monetization.commands.ClaimVipDaily(state, {}, ctx)
+			T.expect(ok).toBe(true)
+			T.expect(result.yen).toBe(100000)
+			T.expect(Monetization.rewardBudget(state, nil)).toBe(0)
+		end)
+
+		T.it("all reward-minutes claimed a few minutes after one lump sale pay less than the sale", function()
+			local g = Helpers.newGame({ seed = 91, unlockAll = true, yen = 0 })
+			T.expect((g:cmd("Monetization.GrantPass", { passId = "vip" }, true))).toBe(true)
+			local lump = 5220247
+			g.sim:mutate(g.state, g.now, function(state, ctx)
+				Wallet.earn(state, lump, "sale:auction", ctx)
+				Stats.inc(state, "sales.auction.yen", lump)
+			end)
+			g:advance(480, 1)
+			local w = Wallet.balance(g.state)
+			local c = g.sim.config
+			-- 9 reward-minutes paid through the shared ledger exactly as Rewards.grant does
+			local rate = Monetization.rewardRate(g.state, c)
+			T.expect(rate).toBeLessThanOrEqual(lump / 30 + 1)
+			g.sim:mutate(g.state, g.now, function(state, ctx)
+				local pay = Monetization.rewardCap(state, 9 * rate, 9, c)
+				local added = Wallet.earn(state, pay, "achievement:test", ctx)
+				Monetization.notePaid(state, added, c)
+			end)
+			local ok, r = g:cmd("Monetization.ClaimVipDaily", {})
+			T.expect(ok).toBe(true)
+			T.expect(r.yen).toBeLessThanOrEqual(math.ceil(lump / 2))
+			local rewards = Wallet.balance(g.state) - w
+			T.expect(rewards).toBeLessThanOrEqual(lump)
+			-- a second batch of rewards finds no budget left beyond the floor
+			T.expect(Monetization.rewardBudget(g.state, c)).toBeGreaterThanOrEqual(0)
+			T.expect(Monetization.rewardCap(g.state, lump, 30, c)).toBeLessThanOrEqual(math.max(30 * 600, lump - rewards))
+		end)
+
+		T.it("paid rewards leave the budget together with the income of their bucket", function()
+			local state = lumpState(300000)
+			Monetization.notePaid(state, 300000, nil)
+			T.expect(Monetization.rewardBudget(state, nil)).toBe(0)
+			local t = NOW + 1
+			for _ = 1, 1800 do
+				t += 1
+				Monetization.step(state, 1, bareCtx(t, 1))
+			end
+			local inc = state.monetization.income
+			for i = 1, Products.INCOME_WINDOW_BUCKETS do
+				T.expect(inc.win[i]).toBe(0)
+				T.expect(inc.paid[i]).toBe(0)
+			end
+			state.stats["sales.auction.yen"] += 60000
+			Monetization.step(state, 1, bareCtx(t + 1, 1))
+			T.expect(Monetization.rewardBudget(state, nil)).toBe(60000)
+		end)
+
+		T.it("loads a save written before round G (no reward ledger) with the full budget", function()
+			local state = bareState()
+			state.stats["sales.auction.yen"] = 50000
+			state.monetization = {
+				income = { v = 2, win = { 20000, 0, 0, 0, 0, 0 }, pos = 1, fill = 0, tracked = 300, ref = 1000, best = 1000, last = 50000 },
+			}
+			Monetization.init(state, bareCtx(NOW, 0))
+			T.expect(state.monetization.income.paid).toEqual({ 0, 0, 0, 0, 0, 0 })
+			T.expect(state.monetization.income.win[1]).toBe(20000)
+			T.expect(Monetization.rewardBudget(state, nil)).toBe(20000)
+			local again = copy(state.monetization)
+			Monetization.init(state, bareCtx(NOW, 0))
+			T.expect(state.monetization).toEqual(again)
+		end)
+
+		T.it("fails an unreadable reward ledger closed for the current window", function()
+			for _, bad in { "x", { 1, 2 }, { 0, 0 / 0, 0, 0, 0, 0 }, { -1, 0, 0, 0, 0, 0 } } do
+				local state = bareState()
+				state.stats["sales.auction.yen"] = 50000
+				state.monetization = {
+					income = { v = 2, win = { 20000, 5000, 0, 0, 0, 0 }, paid = bad, pos = 2, fill = 0, tracked = 600, ref = 0, best = 0, last = 50000 },
+				}
+				Monetization.init(state, bareCtx(NOW, 0))
+				T.expect(Monetization.rewardBudget(state, nil)).toBe(0)
+			end
+		end)
+
+		T.it("a Legacy reset clears the reward ledger with the window", function()
+			local g = Helpers.newGame({ seed = 92 })
+			g.sim:mutate(g.state, g.now, function(state, _ctx)
+				Stats.inc(state, "sales.auction.yen", 90000)
+			end)
+			g:advance(2, 1)
+			Monetization.notePaid(g.state, 40000, g.sim.config)
+			T.expect(Monetization.rewardBudget(g.state, g.sim.config)).toBe(50000)
+			g.sim:prestigeReset(g.state, g.now)
+			T.expect(g.state.monetization.income.paid).toEqual({ 0, 0, 0, 0, 0, 0 })
+			T.expect(Monetization.rewardBudget(g.state, g.sim.config)).toBe(0)
+		end)
+	end)
+
+	-- Round G (ORCH decision C): a purchased skip equals the same time away, offline selling and restocking
+	-- included. On an early, a mid and a late ranch the buyer is never poorer afterwards, and a 2-hour leap
+	-- yields at least three times a 30-minute one.
+	T.describe("Monetization time skips pay like time away (round G)", function()
+		local T0 = 1767225600 + 1800
+		local TRAITS = { "marbling", "growth", "frame", "temperament", "vitality" }
+
+		local function midGenes(breed: any): any
+			local genes = {}
+			for _, trait in TRAITS do
+				local r = if type(breed.ranges) == "table" then breed.ranges[trait] else nil
+				genes[trait] = if r then math.floor((r.min + r.max) / 2) else 50
+			end
+			return genes
+		end
+
+		-- A ranch of `count` animals of breed tier `tier`, bought in four waves a little apart (as a player
+		-- restocks), holding `yen`.
+		local function ranch(seed: number, tier: number, count: number, yen: number): any
+			local g = Helpers.newGame({ seed = seed, now = T0, unlockAll = true, yen = yen })
+			local breeds = {}
+			for _, b in g.sim.config.Breeds.list do
+				if b.tier == tier then
+					table.insert(breeds, b)
+				end
+			end
+			T.expect(#breeds).toBeGreaterThan(0)
+			local level = 0
+			while Herd.capacity(g.state) < count and level < 14 do
+				level += 1
+				g.sim:mutate(g.state, g.now, function(state, _ctx)
+					state.facilities.levels.pens = level
+					Mods.invalidate(state)
+				end)
+			end
+			T.expect(Herd.capacity(g.state)).toBeGreaterThanOrEqual(count)
+			local added = 0
+			for wave = 1, 4 do
+				local n = (count * wave) // 4 - added
+				g.sim:mutate(g.state, g.now, function(state, ctx)
+					for i = 1, n do
+						local breed = breeds[(added + i - 1) % #breeds + 1]
+						Herd.createCalf(state, { breedId = breed.id, genes = midGenes(breed) }, ctx)
+					end
+				end)
+				added += n
+				g:advance(30 * tier, 5)
+			end
+			T.expect(Herd.count(g.state)).toBe(count)
+			g:events()
+			return g
+		end
+
+		-- Buys `productId` on a copy of the ranch and runs it through the server pump (ConsumeSkip slices +
+		-- sim:fastForward). Returns the wallet change and the game after the skip.
+		local function skip(base: any, productId: string): (number, any, string)
+			local g = setmetatable({ sim = base.sim, state = base:copy(), now = base.now }, getmetatable(base))
+			local before = Wallet.balance(g.state)
+			local sold0 = Stats.get(g.state, "cows.sold")
+			local sales, restocks, offlineSales = 0, 0, 0
+			T.expect((g:cmd("Monetization.GrantProduct", { productId = productId, purchaseId = "leap-" .. productId }, true))).toBe(true)
+			local guard = 0
+			while Monetization.pendingSkip(g.state) > 0 and guard < 1000 do
+				guard += 1
+				local ok, r = g:cmd("Monetization.ConsumeSkip", { seconds = Products.SKIP_SLICE }, true)
+				T.expect(ok).toBe(true)
+				g:fastForward(r.consumed)
+				for _, e in g:events() do
+					if e.name == "Market.CowSold" then
+						sales += 1
+						if e.payload.offline then
+							offlineSales += 1
+						end
+					elseif e.name == "Herd.CalfBought" and e.payload.restock then
+						restocks += 1
+					end
+				end
+			end
+			T.expect(Monetization.pendingSkip(g.state)).toBe(0)
+			local info = string.format("sold %d (%d offline sale events of %d), %d restocks, herd %d", Stats.get(g.state, "cows.sold") - sold0, offlineSales, sales, restocks, Herd.count(g.state))
+			return Wallet.balance(g.state) - before, g, info
+		end
+
+		local STAGES = {
+			{ name = "early", seed = 101, tier = 1, count = 2, yen = 1800 },
+			{ name = "mid", seed = 102, tier = 3, count = 8, yen = 400000 },
+			{ name = "late", seed = 103, tier = 5, count = 16, yen = 60000000 },
+		}
+		for _, stage in STAGES do
+			T.it(`leaves the buyer richer and scales with its length on a {stage.name} ranch`, function()
+				local g = ranch(stage.seed, stage.tier, stage.count, stage.yen)
+				local sold0 = Stats.get(g.state, "cows.sold")
+				local net30, _, info30 = skip(g, "skip_30m")
+				local net2h, after, info2h = skip(g, "skip_2h")
+				if net30 < 0 or net2h < 0 or net2h < 3 * net30 then
+					T.fail(string.format("%s ranch (%d animals): skip_30m %+d yen [%s], skip_2h %+d yen [%s] (%.2fx)", stage.name, stage.count, net30, info30, net2h, info2h, if net30 > 0 then net2h / net30 else 0))
+				end
+				T.expect(Stats.get(after.state, "cows.sold")).toBeGreaterThan(sold0)
+				-- the pens were restocked as animals sold: not empty after two hours
+				T.expect(Herd.count(after.state)).toBeGreaterThan(0)
+			end)
+		end
 	end)
 
 	T.describe("Monetization helpers", function()

@@ -10,6 +10,13 @@
 --   legacy      -> event "Rewards.LegacyGranted" { points }   (handled by Prestige, which sits above us)
 --   straw       -> event "Rewards.StrawGranted" { breedId, quality }   (handled by Breeding, G2)
 -- Always emits "Rewards.Granted" { reason, yen, rep } once per grant call.
+-- Round G (RT_Money, orchestrator rule): the yen of every minute-priced reward (yenMinutes here, the VIP daily
+-- gift in Monetization) claimed inside G8's 30-min organic income window may not exceed the organic income
+-- earned in that window. The shared field is G8's ring `state.monetization.income.paid` (parallel to
+-- `income.win`, same `pos`, rotated and cleared with it): budget = sum(win) - sum(paid). A yenMinutes part pays
+-- min(minutes x incomeRate, max(minutes x floor, budget)) and is then recorded in the ring through
+-- `Monetization.notePaid` (G8's name; the VIP gift records itself the same way). The floor (Balance.REWARD_MIN_INCOME_PER_MIN per minute) is always paid, so a
+-- new ranch with no income still gets its tutorial-sized rewards.
 -- Reward tables come from trusted config, but every field is still validated; invalid parts are skipped.
 
 local Types = require("../Types")
@@ -19,6 +26,8 @@ local Unlocks = require("../Unlocks")
 local Format = require("./Format")
 local Reputation = require("../Systems/Reputation")
 local Boosts = require("../Systems/Boosts")
+-- L1 (TECH_FRAME section 1): read-only helpers plus the ledger charge for the shared reward budget (round G).
+local Monetization = require("../Systems/Monetization")
 -- Display names only (describe() has no config argument in the GAME_FRAME signature).
 local BoostDefsModule = require("../../Config/BoostDefs")
 
@@ -142,21 +151,95 @@ function Rewards.incomeRate(state: State, config: any?): number
 	return math.max(rate, floor)
 end
 
+local function minIncome(config: any?): number
+	if config ~= nil and config.Balance ~= nil and Util.isFiniteNumber(config.Balance.REWARD_MIN_INCOME_PER_MIN) then
+		return math.max(0, config.Balance.REWARD_MIN_INCOME_PER_MIN)
+	end
+	return DEFAULT_MIN_INCOME
+end
+
+-- Pure (round G): yen that minute-priced rewards may still pay in the current income window = organic yen in
+-- G8's window minus the minute-priced reward yen already charged to it, never below 0. Uses G8's own
+-- `Monetization.rewardBudget` when it exists (one definition for the VIP gift and every other reward);
+-- otherwise reads the same two rings directly. nil when the window is absent or unreadable (bare states,
+-- corrupt slices that Monetization.init has not repaired yet): no budget applies then, the rate alone bounds.
+function Rewards.windowBudget(state: State, config: any?): number?
+	local fn = (Monetization :: any).rewardBudget
+	if type(fn) == "function" then
+		local b = fn(state, config)
+		if Util.isFiniteNumber(b) then
+			return math.max(0, b :: number)
+		end
+		return nil
+	end
+	local m = (state :: any).monetization
+	if type(m) ~= "table" or type(m.income) ~= "table" then
+		return nil
+	end
+	local win = m.income.win
+	if type(win) ~= "table" or #win == 0 then
+		return nil
+	end
+	local earned = 0
+	for i = 1, #win do
+		local v = win[i]
+		if not Util.isFiniteNumber(v) or v < 0 then
+			return nil
+		end
+		earned += v
+	end
+	local paid = 0
+	local ledger = m.income.paid
+	if type(ledger) == "table" then
+		for i = 1, #ledger do
+			local v = ledger[i]
+			if Util.isFiniteNumber(v) and v > 0 then
+				paid += v
+			end
+		end
+	end
+	return math.max(0, earned - paid)
+end
+
+-- Pure (round G): yen `minutes` of reward income pay right now: minutes x incomeRate, bounded by the window
+-- budget but never below minutes x the reward floor. Rounded once.
+function Rewards.minutesYen(state: State, minutes: number, config: any?): number
+	if not Util.isFiniteNumber(minutes) or minutes <= 0 then
+		return 0
+	end
+	local pay = minutes * Rewards.incomeRate(state, config)
+	local budget = Rewards.windowBudget(state, config)
+	if budget ~= nil then
+		pay = math.min(pay, math.max(minutes * minIncome(config), budget))
+	end
+	if not Util.isFiniteNumber(pay) or pay <= 0 then
+		return 0
+	end
+	return math.floor(pay + 0.5)
+end
+
+-- (flat yen part, minute-priced yen part) of a reward, both rounded.
+local function yenParts(state: State, reward: Reward, config: any?): (number, number)
+	local flat = 0
+	local yen = positive(reward.yen)
+	if yen ~= nil then
+		flat = math.floor(yen + 0.5)
+	end
+	local timed = 0
+	local minutes = positive(reward.yenMinutes)
+	if minutes ~= nil then
+		timed = Rewards.minutesYen(state, minutes, config)
+	end
+	return flat, timed
+end
+
 -- Pure: total yen this reward would pay right now (yen + yenMinutes), for previews.
 function Rewards.yenValue(state: State, reward: Reward, config: any?): number
 	if type(reward) ~= "table" then
 		return 0
 	end
-	local total = 0
-	local yen = positive(reward.yen)
-	if yen ~= nil then
-		total += math.floor(yen + 0.5)
-	end
-	local minutes = positive(reward.yenMinutes)
-	if minutes ~= nil then
-		total += math.floor(minutes * Rewards.incomeRate(state, config) + 0.5)
-	end
-	return total
+	local flat, timed = yenParts(state, reward, config)
+	return flat + timed
 end
 
 -- Pure: copy of a reward with yen, yenMinutes and rep multiplied by `mult` (e.g. quests.rewardMult).
@@ -192,9 +275,17 @@ function Rewards.grant(state: State, reward: Reward, reason: string, ctx: Ctx): 
 		return result
 	end
 
-	local yenTotal = Rewards.yenValue(state, reward, ctx.config)
+	local flat, timed = yenParts(state, reward, ctx.config)
+	local yenTotal = flat + timed
 	if yenTotal > 0 then
 		result.yen = Wallet.earn(state, yenTotal, why, ctx)
+		-- Round G: the minute-priced part is recorded in the shared window ledger (G8 owns the ring and its
+		-- rotation; Monetization.notePaid writes its own slice). Wallet.earn may add less than asked only
+		-- at the wallet cap, so the record is the share of what was actually added.
+		local charge = (Monetization :: any).notePaid
+		if timed > 0 and result.yen > 0 and type(charge) == "function" then
+			charge(state, math.min(timed, result.yen), ctx.config)
+		end
 	end
 
 	local rep = positive(reward.rep)

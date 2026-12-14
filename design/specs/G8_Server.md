@@ -51,7 +51,7 @@ export type MonetizationState = {
 	skipTotal: number,
 	skipDay: number,
 	skipToday: number,
-	income: { ref: number, best: number, last: number, win: { number }, pos: number, fill: number, tracked: number, v: number },
+	income: { ref: number, best: number, last: number, win: { number }, paid: { number }, pos: number, fill: number, tracked: number, v: number },
 	vipDay: number,
 	vipDays: { number }, -- round F: earlier claim days, ascending, the 8 largest
 	vipBase: number,
@@ -76,6 +76,7 @@ export type MonetizationState = {
 | `income.best` | yen / min — highest `ref` of this run (display only, sizes nothing) | ≥ 0 | 0 | **reset to 0** |
 | `income.last` | whole yen — organic (sales) lifetime earnings seen by the last step | ≥ 0 | current organic value | kept |
 | `income.win` / `pos` / `fill` / `tracked` | 6 × 300 s ring of online sales yen; current bucket; seconds into it; online seconds seen (≤ 1800) | array of 6 numbers ≥ 0 | zeros / 1 / 0 / 0 | **cleared** |
+| `income.paid` | round G reward ledger: 6 buckets (same ring as `win`) of minute-priced reward yen paid (Rewards yenMinutes via `notePaid`, the VIP gift); a bucket is zeroed when the ring enters it. Missing (saves before round G) = zeros; unreadable = a copy of `win` (budget 0 for this window, fails closed) | array of 6 numbers ≥ 0 | zeros | **cleared** |
 | `income.v` | layout version (2); anything else is migrated to an empty window | 2 | 2 | kept |
 | `vipDay` | `Util.dayIndex` of the last VIP gift claim; a value more than 1 day in the future (fast server clock) counts as claimable; missing = 0 (never claimed), present but unreadable = today (fails closed) | integer ≥ 0 | 0 | kept |
 | `vipDays` | round F (server hopping): earlier VIP claim days; each locks its own day and the day before it exactly like `vipDay`, so alternating a fast and a correct server clock pays at most once per clock day. Missing (saves before round F) = `{}`; present but not a list = `{ today }`; an unreadable entry = today (fails closed); sorted, de-duplicated, the 8 largest kept | integers ≥ 0, length ≤ 8 | `{}` | kept |
@@ -187,7 +188,7 @@ Products.SOCIAL = {
 
 | id | name | icon | mods (key, kind, value) | perks shown | R$ ref |
 |---|---|---|---|---|---|
-| `vip` | VIP Rancher | 👑 | `market.sellPrice` pct +0.15 | "+15% sell price on everything you sell" · "Gold name on your ranch" · "Daily VIP gift: 15 minutes of income" | 399 |
+| `vip` | VIP Rancher | 👑 | `market.sellPrice` pct +0.15 | "+15% sell price on everything you sell" · "Gold name on your ranch" · "Daily VIP gift: 15 minutes of income (bounded by what you sold recently)" | 399 |
 | `offline_plus` | Night Shift | 🌙 | `offline.capSeconds` flat +36000 · `offline.efficiency` flat +0.25 | "Offline progress cap: 2h to 12h" · "Offline efficiency: 50% to 75%" | 249 |
 | `auto_care` | Gentle Hands | 🤲 | `auto.care` flat +0.35 | "Basic automatic care for every animal, from minute one" · "Hands-on care and staff still do better" | 199 |
 | `big_ranch` | Grand Pasture | 🌾 | `herd.capacity` flat +4 | "+4 pens, forever" | 299 |
@@ -204,6 +205,8 @@ Products.SOCIAL = {
 | `yen_xl` | Mizuho Treasury | 🏯 | yen | `yenMinutes = 480` | — | true | 799 |
 | `skip_30m` | Half-Hour Leap | ⏩ | skip | `timeSkip = 1800` | — | false | 39 |
 | `skip_2h` | Two-Hour Leap | ⌛ | skip | `timeSkip = 7200` | — | false | 119 |
+
+Skip cards (round G, ORCH decision C) say what a leap does: "just like N away: finished animals are sold at auction and their pens restocked with the same kind of calf, under your offline sell and restock settings" (lines: "... of ranch time, instantly" · "Finished animals are auctioned and their pens restocked" · "Follows your offline sell and restock settings" · "Feed and wages are paid as usual" · "Up to 4 hours of leaps per day").
 | `boost_s` | Rancher's Bento | 🍱 | boost | boosts `growth` 1800 s + `sell` 1800 s | — | false | 59 |
 | `boost_l` | Festival Feast | 🏮 | boost | boosts `growth` 7200 s + `marbling` 7200 s + `sell` 7200 s | — | false | 179 |
 
@@ -449,7 +452,14 @@ yenPerMin(state, config) = max(Balance.REWARD_MIN_INCOME_PER_MIN, round(max(ref,
 * No latched `best` (INCOME_BEST_SHARE = 0); everything resets on Legacy so packs are sized for the new run.
 * v1 saves (`income` without `v = 2`) restart from an empty window (packs at the floor until the player sells again).
 * Tracking: the window lags a growing income (≈ the 15-minute-ago rate); the store always shows the resulting yen, never a promise in minutes of instantaneous income.
-* VIP gift (`Monetization.vipGiftYen`): `min(15 × yenPerMin, max(15 × floor, organic − vipBase))` — never more than what was sold since the previous gift, so a day away (or a month of daily claims) after one lump pays only the floor.
+* VIP gift (`Monetization.vipGiftYen`, round G): `min(15 × rewardRate, max(15 × floor, min(organic − vipBase, rewardBudget)))` — never more than what was sold since the previous gift nor than the window's reward budget, so a day away (or a month of daily claims) after one lump pays only the floor. `ClaimVipDaily` records the gift with `notePaid`.
+* Reward rate and budget (round G, RT_Money "reward minutes claimed a few minutes after one lump sale never pay more than that sale"). Every minute-priced REWARD uses one bounded rate and one shared budget; yen packs (bought) keep `yenPerMin`:
+  * `Monetization.windowRate(state, config): number?` = `sum(win) / 30` (the FULL window; a lump prices at most L / 30 per minute); nil when unreadable.
+  * `Monetization.rewardRate(state, config): number` = `max(floor, min(Wallet.incomePerMin, windowRate))` — the same rate as `Rewards.incomeRate` (G6a).
+  * `Monetization.rewardBudget(state, config): number?` = `max(0, sum(win) − sum(paid))` — minute-priced reward yen still payable in this window; nil when unreadable.
+  * `Monetization.rewardCap(state, yen, minutes, config): number` (pure) = `round(min(yen, max(minutes × floor, rewardBudget)))`; the floor part is always payable (GAME_FRAME §5).
+  * `Monetization.notePaid(state, yen, config): number` — records yen paid into `paid[pos]` (the only writer of the ledger; G6a's `Rewards.grant` calls it for the yenMinutes part it paid). Ignores non-finite / non-positive amounts.
+  * Result: the minute-priced rewards claimed in any 30-minute window total at most the organic income of that window (plus the floor); RT_Money passes 102 / 102.
 
 ### 5.3 Yen packs against GAME_FRAME §9 (nominal = minutes × anchor income)
 
@@ -465,7 +475,7 @@ yenPerMin(state, config) = max(Balance.REWARD_MIN_INCOME_PER_MIN, round(max(ref,
 * §9 says a sensible purchase pays back in 3–8 minutes of income, so Coin Pouch ≈ the next 3–6 upgrades at every stage — never flat, never trivial, never game-breaking.
 * Because income keeps growing, a pack is worth *less* real time than its label: with the 2–4 h doubling time of ≈ 33 min, earning M minutes of today's income takes `33 × log2(1 + M × 0.693 / 33)` minutes = 17 / 39 / 74 / 114 min for the four packs. The largest pack therefore moves a 4-hour player about 1.9 h ahead (to the edge of the 5–6 h first Legacy), not 8 h.
 * Purchased, gifted and reward yen are excluded from the earnings leaderboard (`organicEarned` = sales stats).
-* Time skips are exactly their label in simulated time at full efficiency: 1,800 s and 7,200 s (the same progress as staying online without touching anything).
+* Time skips are exactly their label in simulated time at full efficiency: 1,800 s and 7,200 s, and play like that much time away (round G, ORCH decision C): Market's offline selling (`policy.offlineSell`) and the herd's offline restock (`policy.offlineRestock`, G1/G3) run during the leap. Spec "Monetization time skips pay like time away (round G)": on an early (2 × tier 1), mid (8 × tier 3) and late (16 × tier 5) ranch the wallet after a skip is ≥ the wallet before, one 2 h leap yields ≥ 3 × a 30 min leap, and the pens are not empty afterwards.
 
 ### 5.4 Passes against §9
 

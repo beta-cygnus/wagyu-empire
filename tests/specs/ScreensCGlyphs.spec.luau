@@ -152,5 +152,18 @@ return function(T: TestKit.T)
 			T.expect(string.find(st, "skipLeftToday", 1, true) ~= nil).toBe(true)
 			T.expect(string.find(st, "SKIP_PROMPT_ERRORS", 1, true) ~= nil).toBe(true)
 		end)
+
+		-- Round G (decision C): a time skip runs as time away under the offline settings; what it does is
+		-- worded once, in Config.Products (desc + lines). The Store adds no claim of its own about efficiency.
+		T.it("leaves the time-skip wording to Config.Products and lays tab rows out at tabs.minHeight", function()
+			local st: string = fs.readFile("src/client/UI/Screens/Store.luau")
+			T.expect(string.find(st, "full efficiency", 1, true)).toBe(nil)
+			T.expect(string.find(st, "subtitle = def.desc", 1, true) ~= nil).toBe(true)
+			for _, path in { "src/client/UI/Screens/Leaderboard.luau", "src/client/UI/Screens/Prestige.luau" } do
+				local src: string = fs.readFile(path)
+				T.expect(string.find(src, "tabs.minHeight", 1, true) ~= nil).toBe(true)
+				T.expect(string.find(src, "UDim2.new(1, 0, 0, 46)", 1, true)).toBe(nil)
+			end
+		end)
 	end)
 end

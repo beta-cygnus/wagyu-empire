@@ -37,7 +37,29 @@ Plan: build place → open in Studio → Play → read log for errors → route 
 in-Studio self-test harness (same harness on mock and in Studio) → multi-client local server test → leave a test
 instance running for the owner.
 
-## State at 23:33 (READ FIRST)
+## Owner direction 23:40 (READ FIRST)
+
+The owner asked for a summary of features, progression, monetization and what is customizable, and said (verbatim)
+"I would like to be able to customize adding skins, limited items, etc." I proposed a cosmetics and limited-items
+system with defaults; the owner chose "Let me adjust first" and then said (verbatim): "I will make a list of
+features I want to add, and you can create a plan for execution and testing around it".
+=> Do NOT start building skins, cosmetics or limited items. WAIT for the owner's feature list. When it arrives:
+write an execution and test plan around it (which teams, which files, what order, what each feature's product specs,
+red-team attacks, real-Studio checks and acceptance criteria are), show it to the owner, then build.
+The review window was brought to the front at 23:33 with the owner's yes. Meanwhile finish what is in flight
+(round G verification, red-team re-run, pacing re-measure); ask before reopening Studio on a newer build.
+
+## Videos ON HOLD (owner, 23:54, verbatim): "ok let's just deliver what we have and put the rest of the videos on hold until further notice"
+
+Done 23:55-00:02: re-render task `bynpckqat` STOPPED by me after 1 video; play_003 was cut off mid-write (the renderer writes straight into marketing/out/final), so I re-rendered that one file (23.6 s, decodes clean). `node marketing/pipeline/probe.mjs marketing/out/final`: 21 of 21 PASS. DELIVERY FOLDER `marketing/out/delivery/` (git-ignored, 179 MB, built by the scratchpad script delivery.cjs): 00_README.txt + 21 videos with status prefixes: A_fixed_render (2: play_002, play_003), B_first_render (15: storyboard passed review, file predates the fixes), X_CUT_do_not_publish (2), X_NEEDS_WORK_do_not_publish (2); story_004 was never rendered.
+NO MORE VIDEO WORK (no renders, no reviews, no storyboard edits, no posting) until the owner says otherwise.
+DRIVE: the owner asked 23:57 "can you upload the vids to a google drive" and pasted a Drive folder link in the chat (not copied here). I could NOT upload: no Google Drive connector is connected in this session, Claude in Chrome reports no connected browser, the built-in browser has no file-attach tool, and the Chrome upload tool is capped at 10 MB per call (5 of the files are larger). Offered: I open the delivery folder in File Explorer and the owner drags it into Drive (needs the owner's yes: it puts a window on the screen).
+
+(older) ## Videos 23:51
+
+Owner asked 23:49 (verbatim) "are the videos ready to deliver": NO. Review verdicts (`design/reports/video-review.result.txt`): 18 ready-after-rerender, 2 cut (play_001, play_006: yen and minute claims that are design targets, not the game), 2 needs-work (play_012, story_012). All 21 existing files in marketing/out/final are STALE (old renderer). RE-RENDER STARTED 23:51: background task `bynpckqat`, the 18 reviewed storyboards, one at a time, idle priority, log `marketing/out/final/rerender.log` (about 4 min each). AFTER IT: `node marketing/pipeline/probe.mjs marketing/out/final` and `sheet.mjs`, a fresh review pass (workflow, reviewers look at the new sheets), then present to the owner. PUBLISH GATES the owner must close (13 storyboards blocked by `validate.mjs`): no marketing/GAME_STATUS.md (blocks any yen or minute figure), text-to-speech voices not confirmed for commercial use (7 storyboards), 'Coming to Roblox' wording, missing 'Made with code and AI' disclosure caption. The red-team test fixer agent finished 23:44 (two stale RT tests fixed, mutant-proved in build/run/rt-mutant3; one RT_Time calf-offer test broke on the new pen rules mid-round G: settle after round G).
+
+## State at 23:33
 
 ROUND F FINISHED 23:24 (`design/reports/reconcile-F.result.txt`; 14 teams, 86 files, 73 agent-minutes in 10 wall minutes = 7.2x). VERIFIED BY ME 23:24-23:30: product specs 1183/0 (54 files), smoke boot errors=0, analyzers 0, syntax 267 files / 109,591 lines; red team 452 of 455 (RT_Money 100/2, RT_Time 102/1, RT_Gates all, RT_Saves family 133/0). Remaining three: (1) REAL exploit: reward minutes after one lump sale pay 1.05x the sale (rewards team + monetization team; in round G's note); (2) RT_Money.spec:1321 Big Spender test setup is stale; (3) RT_Time.spec:1218 hostile boost timer test contradicts the neutral-value rule. (2) and (3) are being fixed by a maintainer agent (background agent, opus; edits only tests/specs/RT_* and build/run/rt-mutant3).
 ROUTED 23:27 with --mark (requests=315). ROUND G (TUNING) LAUNCHED 23:32: task `wboc4efqb`, run `wf_763122c7-557`, 11 teams (G1 G2 G3 G5 G6a G6b G8 G10 G11 G12a G12b). My decisions are in its note: A constants of package J; B offline restock (policy offlineRestock, idle ranch earns 0.3-0.6 of attentive play, never negative); C time skip = time away incl. restock, buyer never poorer, 2 h >= 3 x 30 min; D no stretch over 30 s without a guided action between first calves and first sale, no new yen rewards; E staged unlocks at the first sale (daily QUESTS at the second sale or minute 6; Daily GIFTS opening unchanged: owner decides); F tutorial-only yen cuts; reward-sizing exploit.

@@ -75,6 +75,26 @@ return function(T: TestKit.T)
 				T.expect(has(shop, "proj.price")).toBe(true)
 				T.expect(has(shop, "market.offerQuotes")).toBe(true)
 			end)
+
+			T.it("Breeding's Sires tab shows the G2 lifetime counters and maps BuyStraw Locked (round G)", function()
+				local src = fs.readFile("src/client/UI/Screens/Breeding.luau")
+				T.expect(has(src, "stats[\"breeding.strawsBought\"]")).toBe(true)
+				T.expect(has(src, "stats[\"breeding.siresRegistered\"]")).toBe(true)
+				local buyAt = string.find(src, "\"Breeding.BuyStraw\"", 1, true)
+				T.expect(buyAt ~= nil).toBe(true)
+				local block = string.sub(src, buyAt :: number, (buyAt :: number) + 700)
+				T.expect(has(block, "Locked = ")).toBe(true)
+			end)
+
+			T.it("tab rows reserve Kit.Tabs minHeight instead of a fixed 46 dp (round G touch targets)", function()
+				for _, file in { "Herd", "Collection", "Breeding" } do
+					local src = fs.readFile(`src/client/UI/Screens/{file}.luau`)
+					T.expect(has(src, "tonumber(tabs.minHeight)")).toBe(true)
+					T.expect(has(src, "-(48 + 46 ")).toBe(false)
+					T.expect(has(src, "-(44 + 46 ")).toBe(false)
+					T.expect(has(src, "-(46 + 18 ")).toBe(false)
+				end
+			end)
 		else
 			T.it("skips the screen source checks where no file system is available", function()
 				T.expect(true).toBe(true)

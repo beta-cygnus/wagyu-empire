@@ -36,6 +36,7 @@ export type QuestDef = {
 	objective: Objective,
 	reward: Reward,
 	hint: Hint?,
+	ack: boolean?, -- lesson step: claimable while current (round G); its objective is the online fallback
 }
 export type QuestLine = {
 	id: string,
@@ -89,9 +90,28 @@ QuestDefs.MAX_STAGE = 9
 QuestDefs.DAILY_COUNT = 3
 QuestDefs.DAILY_REROLLS = 1 -- free re-rolls per UTC day
 QuestDefs.DAILY_STAGE_REWARD_GROWTH = 0.12 -- daily reward minutes and rep x (1 + 0.12 * (stage - 1))
-QuestDefs.DAILY_BONUS = { yenMinutes = 12, rep = 25, boost = { id = "growth", seconds = 900 } } :: Reward
+-- Round G (BAL): the all-three bonus was claimed at minute 3-4 by newcomers; 12 -> 5 minutes of income.
+QuestDefs.DAILY_BONUS = { yenMinutes = 5, rep = 25, boost = { id = "growth", seconds = 900 } } :: Reward
 QuestDefs.REWARD_MULT_MAX = 10 -- clamp on Mods "quests.rewardMult"
 QuestDefs.MAX_ID_LENGTH = 64
+
+-- Round G (orchestrator decision E, first-sale overload). Daily QUESTS open at the player's second sale or at
+-- minute 6 of the ranch's life, whichever is later (ranch age = max(lifetime stat "playtime", now -
+-- meta.createdAt)). A ranch that already holds one of `openFlags` or has done a Legacy reset is past the first
+-- session and always open. While closed, today's set is still drawn (same ctx.rng use as before) but cannot
+-- progress or be claimed; it starts counting the moment the gate opens.
+QuestDefs.DAILY_GATE = { sold = 2, seconds = 360, openFlags = { "sys.processing" } }
+-- First-ten-minutes staging (decision E): while the ranch is younger than `seconds` (same age and veteran rule
+-- as DAILY_GATE), at most `max` reward claims are OFFERED at once across quests, dailies, achievements, the
+-- login calendar and playtime gifts (derived `held` flags; Quests.offers). Order: the tutorial step, the one
+-- item the current tutorial step asks for, the login gift, side quests, playtime gifts, dailies, the daily
+-- bonus, achievements. The login gift is therefore never held.
+QuestDefs.EARLY_OFFERS = { seconds = 600, max = 3 }
+-- Lesson steps (decision D, `ack = true`): the player acknowledges the hinted element by claiming the step while
+-- it is current ("Got it" in the tutorial overlay sends Quests.Claim); the objective (gain of online "playtime"
+-- seconds) completes the step by itself after ACK_FALLBACK_SECONDS of online play for a client that does not
+-- offer "Got it", so the chain can never stall.
+QuestDefs.ACK_FALLBACK_SECONDS = 20
 -- Balance (round D, BH): quest, daily and achievement yen were 66-86 % of all yen earned and pulled every early
 -- anchor 3-10x forward. Rewards are a top-up, not the economy:
 -- * tutorial and side-line yenMinutes are authored below on the old scale and multiplied by LINE_YEN_SCALE
@@ -102,6 +122,13 @@ QuestDefs.MAX_ID_LENGTH = 64
 --   Clients pricing a reward preview: min(scaled yenMinutes, MAX_CLAIM_YEN_MINUTES) (Quests.scaleReward does it).
 QuestDefs.LINE_YEN_SCALE = 0.25
 QuestDefs.MAX_CLAIM_YEN_MINUTES = 15
+-- Round G (BAL, decision F): rewards were still 52-66 % of all yen in the first two hours. The tutorial steps of
+-- the first session (first calf .. first cuts sold) pay this extra factor on top of LINE_YEN_SCALE; later
+-- tutorial steps and every side line are unchanged.
+QuestDefs.TUTORIAL_EARLY_YEN_SCALE = 0.4
+-- Round G (BAL): daily-quest `minutes` are authored on the old scale and stored x DAILY_YEN_SCALE (0.01 min
+-- steps), exactly as LINE_YEN_SCALE is applied to line quests.
+QuestDefs.DAILY_YEN_SCALE = 0.4
 
 local function reach(stats: { string }, target: number, unit: Unit?, scope: ("run" | "life")?): Objective
 	return { stats = stats, mode = "reach", target = target, unit = unit or "count", scope = scope or "run" }
@@ -125,7 +152,20 @@ local function r(minutes: number, rep: number?, boostId: string?, boostSeconds: 
 	return out
 end
 
-type QuestSeed = { id: string, title: string, desc: string, icon: string, objective: Objective, reward: Reward, hint: Hint? }
+-- Early tutorial reward (round G, decision F): r() x TUTORIAL_EARLY_YEN_SCALE.
+local function early(minutes: number, rep: number?, boostId: string?, boostSeconds: number?): Reward
+	return r(minutes * QuestDefs.TUTORIAL_EARLY_YEN_SCALE, rep, boostId, boostSeconds)
+end
+-- Lesson / staging step reward (round G, decisions D and E): a little reputation, never yen.
+local function lessonReward(rep: number): Reward
+	return { rep = rep }
+end
+-- Lesson objective: the online fallback (see ACK_FALLBACK_SECONDS); claiming the step acknowledges it sooner.
+local function lessonObjective(): Objective
+	return gain({ "playtime" }, QuestDefs.ACK_FALLBACK_SECONDS)
+end
+
+type QuestSeed = { id: string, title: string, desc: string, icon: string, objective: Objective, reward: Reward, hint: Hint?, ack: boolean? }
 
 local function line(
 	id: string,
@@ -149,6 +189,7 @@ local function line(
 			objective = s.objective,
 			reward = s.reward,
 			hint = s.hint,
+			ack = if s.ack == true then true else nil,
 		})
 	end
 	return { id = id, name = name, icon = icon, desc = desc, kind = kind, scope = scope, requirement = requirement, order = 0, quests = quests }
@@ -157,57 +198,77 @@ end
 ---------------------------------------------------------------------------------------------- tutorial
 -- Unlock order (GAME_FRAME §3): Herd -> Facilities -> Quests -> Processing -> Contracts -> Staff -> Breeding
 -- -> Research -> Retail -> Prestige. Steps 1-3 are doable in the first three minutes. No step mentions the Store.
+-- Round G (decisions D, E, F): lesson steps fill the wait between the first calves and the first sale (inspect
+-- the calf, care with a visible effect, the auction price multiplier, the projected grade); the first sale calls
+-- out only the Pens; a second sale comes before the Pens expansion (its level 2 needs 2 finished animals), and
+-- the first-session steps pay TUTORIAL_EARLY_YEN_SCALE. New steps are only INSERTED (old ids keep their
+-- relative order), so a save on the old order maps by id (TUTORIAL_V1_ORDER, Quests.ensureLines).
 local tutorial = line("tutorial", "First Steps", "🚩", "Learn the ranch one step at a time.", "tutorial", "life", nil, {
 	{ id = "tut.first_calf", title = "A Calf of Your Own", icon = "🐄",
 		desc = "Open the Calf Market and buy your first calf.",
-		objective = reach({ "cows.bought" }, 1), reward = r(1, 5), hint = hint("CalfShop", "Buy") },
+		objective = reach({ "cows.bought" }, 1), reward = early(1, 5), hint = hint("CalfShop", "Buy") },
 	{ id = "tut.first_care", title = "A Gentle Brush", icon = "💕",
 		desc = "Tap your calf and give it 3 care actions to keep it calm and happy.",
-		objective = reach({ "care.actions" }, 3), reward = r(1, 5), hint = hint("CowDetail", "Care", "World.Cow") },
+		objective = reach({ "care.actions" }, 3), reward = early(1, 5), hint = hint("CowDetail", "Care", "World.Cow") },
 	{ id = "tut.second_calf", title = "Fill the Pens", icon = "🐮",
 		desc = "Buy a second calf so both of your pens are working.",
-		objective = reach({ "cows.bought" }, 2), reward = r(2, 5), hint = hint("CalfShop", "Buy") },
+		objective = reach({ "cows.bought" }, 2), reward = early(2, 5), hint = hint("CalfShop", "Buy") },
+	{ id = "tut.inspect_calf", title = "Know Your Calf", icon = "📋", ack = true,
+		desc = "Tap your calf and read its genes and projected grade: they show what this animal can become.",
+		objective = lessonObjective(), reward = lessonReward(2), hint = hint("CowDetail", "Genes.marbling", "World.Cow") },
 	{ id = "tut.better_feed", title = "Better Feed", icon = "🌾",
 		desc = "Tap a calf and choose its feed plan yourself in the Feed section; richer feed builds marbling.",
 		-- round F (E1): calves start on the best affordable feed, so "spend ¥100" completed by itself; the step
 		-- now needs the player's own choice (stat feed.changes, bumped by Quests.onEvent on Herd.FeedChanged)
-		objective = reach({ "feed.changes" }, 1, "count", "life"), reward = r(2, 5), hint = hint("CowDetail", "Feed", "World.Cow") },
+		objective = reach({ "feed.changes" }, 1, "count", "life"), reward = early(2, 5), hint = hint("CowDetail", "Feed", "World.Cow") },
+	{ id = "tut.care_effect", title = "Care Makes a Difference", icon = "👐",
+		desc = "Give your calves 5 more care actions and watch the number each one moves on that calf.",
+		objective = gain({ "care.actions" }, 5), reward = lessonReward(2), hint = hint("CowDetail", "Care", "World.Cow") },
+	{ id = "tut.market_prices", title = "Reading the Market", icon = "📈", ack = true,
+		desc = "Open the Market's Prices tab: the auction multiplier rises and falls, so sell finished cattle when it is high.",
+		objective = lessonObjective(), reward = lessonReward(2), hint = hint("Market", "TabPrices") },
+	{ id = "tut.grade_check", title = "Watch the Grade Move", icon = "👀", ack = true,
+		desc = "Open your calf again and check its projected grade: your care and feed are moving it as it grows.",
+		objective = lessonObjective(), reward = lessonReward(2), hint = hint("CowDetail", "Grade", "World.Cow") },
 	{ id = "tut.first_finish", title = "Ready for Market", icon = "⏳",
-		desc = "Raise one of your calves until it is fully finished.",
-		objective = reach({ "cows.finished" }, 1), reward = r(3, 10), hint = hint("Herd", "List", "World.Cow") },
+		desc = "Keep caring for your calves while they grow until one is fully finished.",
+		objective = reach({ "cows.finished" }, 1), reward = early(3, 10), hint = hint("Herd", "List", "World.Cow") },
 	{ id = "tut.first_sale", title = "Under the Hammer", icon = "🔨",
 		desc = "Send your finished animal to auction and watch its grade reveal.",
-		objective = reach({ "cows.sold" }, 1), reward = r(4, 10, "growth", 300), hint = hint("Market", "Sell", "World.CowReady") },
+		objective = reach({ "cows.sold" }, 1), reward = early(4, 10, "growth", 300), hint = hint("Market", "Sell", "World.CowReady") },
 	{ id = "tut.first_upgrade", title = "Investing in the Ranch", icon = "🏠",
-		desc = "Open Facilities and build or upgrade any building once.",
-		objective = reach({ "facilities.levels" }, 1), reward = r(4, 10), hint = hint("Facilities", "Upgrade") },
+		-- round G (decision E): the first sale opens Facilities with only the Pens called out
+		desc = "Open Facilities and build the Pens: more room means more cattle.",
+		objective = reach({ "facility.pens" }, 1), reward = early(4, 10), hint = hint("Facilities", "pens", "World.Facility.pens") },
+	{ id = "tut.second_sale", title = "Back to the Ring", icon = "🎫",
+		desc = "Sell your second finished animal at the auction.",
+		objective = reach({ "cows.sold" }, 2), reward = lessonReward(3), hint = hint("Market", "Sell", "World.CowReady") },
 	{ id = "tut.more_pens", title = "Room to Grow", icon = "🌳",
-		-- Pens start unbuilt (level 0; the two starting pens are Balance.BASE_PEN_CAPACITY), so level 2 means
-		-- building the Pens and then expanding them once (G5 round B). Pens level 2 requires 2 finished
-		-- animals this run (Facilities reqs, G5 round D), so the step tells the player to raise a second one.
-		desc = "Raise a second animal to finishing, then build the Pens and expand them to level 2.",
-		objective = reach({ "facility.pens" }, 2, "count"), reward = r(5, 10), hint = hint("Facilities", "pens", "World.Facility.pens") },
+		-- Pens level 2 requires 2 finished animals this run (G5 round D); tut.second_sale guarantees them, so
+		-- the step can be done as soon as the sales have paid for it (round G, E1).
+		desc = "Save up from your sales and expand the Pens to level 2 so you can keep more cattle.",
+		objective = reach({ "facility.pens" }, 2, "count"), reward = early(5, 10), hint = hint("Facilities", "pens", "World.Facility.pens") },
 	{ id = "tut.quest_board", title = "The Quest Board", icon = "📜",
 		desc = "Open the Quest board and claim the reward of any side quest.",
-		objective = reach({ "quests.side" }, 1), reward = r(5, 10), hint = hint("Quests", "Side") },
+		objective = reach({ "quests.side" }, 1), reward = early(5, 10), hint = hint("Quests", "Side") },
 	{ id = "tut.daily_gift", title = "Daily Visit", icon = "📅",
 		desc = "Open the Daily calendar and claim today's login gift.",
-		objective = reach({ "daily.streak" }, 1, "count", "life"), reward = r(3, 5), hint = hint("Daily", "Claim") },
+		objective = reach({ "daily.streak" }, 1, "count", "life"), reward = early(3, 5), hint = hint("Daily", "Claim") },
 	{ id = "tut.five_sold", title = "A Steady Trade", icon = "🐂",
 		desc = "Raise and sell 5 cattle in total.",
-		objective = reach({ "cows.sold" }, 5), reward = r(6, 15), hint = hint("Market", "Sell", "World.CowReady") },
+		objective = reach({ "cows.sold" }, 5), reward = early(6, 15), hint = hint("Market", "Sell", "World.CowReady") },
 	{ id = "tut.quality_three", title = "Quality Counts", icon = "⭐",
 		desc = "Raise an animal that grades quality 3 or better (B3, A3 and up).",
-		objective = reach(Q3_PLUS, 1), reward = r(6, 20), hint = hint("CowDetail", "Grade", "World.Cow") },
+		objective = reach(Q3_PLUS, 1), reward = early(6, 20), hint = hint("CowDetail", "Grade", "World.Cow") },
 	{ id = "tut.butchery", title = "The Butchery", icon = "🔪",
 		desc = "Build the Butchery to start turning animals into premium cuts.",
-		objective = reach({ "facility.butchery" }, 1), reward = r(8, 25), hint = hint("Facilities", "butchery", "World.Facility.butchery") },
+		objective = reach({ "facility.butchery" }, 1), reward = early(8, 25), hint = hint("Facilities", "butchery", "World.Facility.butchery") },
 	{ id = "tut.first_process", title = "From Ranch to Cuts", icon = "🍖",
 		desc = "Send a finished animal to the Butchery instead of the auction.",
-		objective = reach({ "cows.processed" }, 1), reward = r(8, 25), hint = hint("Processing", "Queue") },
+		objective = reach({ "cows.processed" }, 1), reward = early(8, 25), hint = hint("Processing", "Queue") },
 	{ id = "tut.sell_cuts", title = "Wholesale Day", icon = "📦",
 		desc = "Sell 20 kg of cuts from your cold storage.",
-		objective = reach({ "sales.cuts.kg" }, 20, "kg"), reward = r(8, 25), hint = hint("Processing", "Sell") },
+		objective = reach({ "sales.cuts.kg" }, 20, "kg"), reward = early(8, 25), hint = hint("Processing", "Sell") },
 	{ id = "tut.sales_office", title = "Open the Sales Office", icon = "🏢",
 		desc = "Build the Sales Office so restaurants can send you contracts.",
 		objective = reach({ "facility.sales_office" }, 1), reward = r(10, 40), hint = hint("Facilities", "sales_office", "World.Facility.sales_office") },
@@ -417,6 +478,19 @@ for _, l in lines do
 end
 QuestDefs.tutorial = tutorial
 
+-- Tutorial order versions (round G). Version 1 is the 30-step order of rounds A-F; saves without
+-- `quests.tutorialVersion` are on it and are mapped by quest id to the current order (Quests.ensureLines).
+-- Version 2 only INSERTS steps into version 1, so every old step keeps its relative order.
+QuestDefs.TUTORIAL_VERSION = 2
+QuestDefs.TUTORIAL_V1_ORDER = {
+	"tut.first_calf", "tut.first_care", "tut.second_calf", "tut.better_feed", "tut.first_finish",
+	"tut.first_sale", "tut.first_upgrade", "tut.more_pens", "tut.quest_board", "tut.daily_gift",
+	"tut.five_sold", "tut.quality_three", "tut.butchery", "tut.first_process", "tut.sell_cuts",
+	"tut.sales_office", "tut.first_contract", "tut.rep_local", "tut.bunkhouse", "tut.first_hire",
+	"tut.first_a4", "tut.genetics_lab", "tut.first_breeding", "tut.first_born", "tut.research_institute",
+	"tut.first_research", "tut.farm_shop", "tut.first_retail", "tut.rep_national", "tut.first_legacy",
+}
+
 ---------------------------------------------------------------------------------------------- dailies
 -- Geometric target table for stages 1..9, rounded to 2 significant digits (>= 1).
 local function geo(base: number, growth: number): { number }
@@ -483,6 +557,11 @@ local dailyList: { DailyQuestDef } = {
 		targets = { 20000, 60000, 300000, 600000, 1500000, 3000000, 8000000, 50000000, 120000000 },
 		minutes = 12, rep = 10, weight = 2, requirement = { unlocks = { "sys.retail" } }, hint = hint("Retail", "Stock") },
 }
+
+-- Authored minutes above are on the pre-round-G scale; stored x DAILY_YEN_SCALE (0.01 min steps).
+for _, d in dailyList do
+	d.minutes = math.floor(d.minutes * QuestDefs.DAILY_YEN_SCALE * 100 + 0.5) / 100
+end
 
 QuestDefs.daily = {
 	list = dailyList,

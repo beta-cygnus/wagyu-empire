@@ -151,7 +151,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 				items = items,
 				selected = current,
 				variant = "segmented",
-				size = UDim2.new(1, 0, 0, 46),
+				size = UDim2.new(1, 0, 0, 50), -- round G: Kit.Tabs segmented minHeight (44-dp tabs + 6)
 				layoutOrder = 3,
 				parent = card,
 				onChanged = function(optionId: string)

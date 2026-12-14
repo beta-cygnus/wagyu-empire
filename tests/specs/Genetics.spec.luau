@@ -4,6 +4,7 @@ local TestKit = require("../TestKit")
 local Genetics = require("../../src/shared/Core/Lib/Genetics")
 local Breeds = require("../../src/shared/Config/Breeds")
 local BreedingTuning = require("../../src/shared/Config/BreedingTuning")
+local ReputationTiers = require("../../src/shared/Config/ReputationTiers")
 
 -- Small deterministic Rng with the Types.Rng shape (Park-Miller), so this spec is independent of Core/Rng.
 local function makeRng(seed: number): any
@@ -438,6 +439,30 @@ return function(T: TestKit.T)
 			-- Legacy from the whole lifetime collection stays below one first run's worth (~10 points)
 			T.expect(legacy).toBeGreaterThan(0)
 			T.expect(legacy).toBeLessThanOrEqual(10)
+		end)
+
+		T.it("early collection reputation stays at or under 5% of the tier-4 threshold (BAL round G)", function()
+			local tier4 = ReputationTiers.list[4].points
+			local limit = tier4 * BreedingTuning.EARLY_REP_SHARE
+			T.expect(BreedingTuning.EARLY_REP_SHARE).toBeLessThanOrEqual(0.05)
+			local early = 0
+			for _, m in BreedingTuning.list do
+				local rep = m.reward.rep or 0
+				T.expect(rep).toBeGreaterThanOrEqual(0)
+				if not BreedingTuning.LATE_REP_MILESTONES[m.id] then
+					early += 1
+					T.expect(rep).toBeLessThanOrEqual(limit)
+				end
+			end
+			-- the five lines BAL measured are early; only the endgame set is exempt
+			for _, id in { "grade4_5", "own_10", "tier_3", "discover_all", "stars4_3" } do
+				T.expect(BreedingTuning.LATE_REP_MILESTONES[id]).toBe(nil)
+				T.expect(BreedingTuning.byId[id] ~= nil).toBe(true)
+			end
+			for id in BreedingTuning.LATE_REP_MILESTONES do
+				T.expect(BreedingTuning.byId[id] ~= nil).toBe(true)
+			end
+			T.expect(early).toBe(#BreedingTuning.list - 5)
 		end)
 
 		T.it("has one gestation length per tier and sane thresholds", function()

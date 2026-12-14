@@ -115,7 +115,9 @@ Bunkhouse", "The queue is full (5/5)", …).
   `history` newest first. Success: `prestige.reset` sound, gold confetti, reward toast, switch to Heirlooms.
 * **Store** — `Config.Products` (`passes`, `categories` by `order`, `list` by `order`) + `Server.GetStore`. Pass
   card: perks bullets; Owned / Buy (R$ live price) / "Checking availability…" (id > 0, no store info yet) / "Not
-  available yet". Product card: `lines` + skip and boost lines; yen products show the exact yen (`info.yen` or
+  available yet". Product card: subtitle `desc`, bullets `lines` + boost lines (round G: what a time skip does is
+  worded only in Config.Products `desc` / `lines`; the screen adds no efficiency claim and names the skip duration
+  only when a skip product has no `lines`); yen products show the exact yen (`info.yen` or
   `yenMinutes × derived.monetization.yenPerMin`) and "= N minutes of your income"; Purchased (sold out) /
   One-time / Buy / Not available yet; time skips: "Daily limit" pill + "Daily limit reached - back tomorrow."
   when `fx.timeSkip > derived.monetization.skipLeftToday` (fallback `info.dailyCapped`; never "Purchased"),
@@ -169,3 +171,6 @@ Refresh.
 * `tests/specs/ScreensCPhone.spec.luau` (round F, headless engine) checks on a 390x844 phone and on 1920x1080:
   Facilities buttons inside their card and a readable payback line; Leaderboard titles >= 60 px, the You card
   holding its header, the list ending above the You card.
+* Round G: the Leaderboard and Prestige tab rows are laid out at `tabs.minHeight` (Kit touch minimum, 50 dp; Prestige
+  pages start 6 dp below it). Covered by ScreensCPhone (row height, content below the row) and ScreensCGlyphs (no
+  46 dp tab size, no Store "full efficiency" skip claim).

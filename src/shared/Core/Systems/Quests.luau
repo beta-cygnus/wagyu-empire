@@ -19,6 +19,19 @@
 --     played on the fast server), so hopping between clocks pays each clock's set once. Old saves: empty list.
 --   * Stat "feed.changes" (round F, E1) is bumped here from the event "Herd.FeedChanged" (a successful
 --     Herd.SetFeed, the player's own feed choice); the tutorial step "Better Feed" reads it.
+--   * Round G (decisions D and E):
+--     - Lesson steps (QuestDef.ack) are acknowledged by claiming them while current ("Got it" in the tutorial
+--       overlay sends Quests.Claim; derived entry `ack = true`), or complete by themselves after
+--       QuestDefs.ACK_FALLBACK_SECONDS of online play (their objective), so nothing stalls. No new command.
+--     - Daily quests are gated (QuestDefs.DAILY_GATE, Quests.dailyOpen): while closed, today's set is drawn as
+--       before (same ctx.rng use) but held at zero progress and cannot be claimed or re-rolled ("Locked").
+--     - First-ten-minutes staging (QuestDefs.EARLY_OFFERS, Quests.offers): at most N claims are offered at once
+--       across quests, achievements and the daily gifts. It is presentation: held items show ready = false and
+--       held = true in derived (Achievements and Daily read derived.quests.offers); a claim command for a held
+--       item is still accepted, since it pays exactly the same reward a moment earlier.
+--     - The tutorial order is versioned (state.quests.tutorialVersion; QuestDefs.TUTORIAL_V1_ORDER): a save on
+--       the old order is mapped by quest id, and the inserted steps it has already passed are credited to the
+--       stat "quests.tutorial" (the claim ledger) without paying anything.
 
 local Types = require("../Types")
 local Util = require("../Util")
@@ -62,6 +75,13 @@ export type QuestsState = {
 	lines: { [string]: LineProgress },
 	started: { [string]: boolean }, -- lines ever activated (run lines cleared on prestige); repairs lost records
 	daily: DailyState,
+	tutorialVersion: number?, -- QuestDefs.TUTORIAL_VERSION the tutorial idx refers to (absent = version 1)
+}
+export type Offers = {
+	early: boolean, -- the first-ten-minutes staging is active
+	limit: number, -- claims offered at once while early (0 = no limit)
+	offered: { string }, -- ready claim keys in offer order
+	held: { [string]: boolean }, -- ready claim keys not offered yet
 }
 export type TrackedQuest = {
 	id: string,
@@ -319,6 +339,218 @@ local function refreshDaily(state: State, ctx: Ctx, defs: any, q: any, emit: boo
 	end
 end
 
+---------------------------------------------------------------------------------------------- early game (round G)
+
+local function lifeAtLeastZero(state: State, key: string): number
+	local v = Stats.get(state, key)
+	return if isFinite(v) and v > 0 then v else 0
+end
+
+-- Ranch age in seconds: the larger of online play (stat "playtime") and wall time since meta.createdAt.
+local function ranchAge(state: State, now: number): number
+	local age = lifeAtLeastZero(state, "playtime")
+	local meta = state.meta
+	local created = if type(meta) == "table" then meta.createdAt else nil
+	if isFinite(created) and created > 0 and isFinite(now) and now > created then
+		age = math.max(age, now - created)
+	end
+	return age
+end
+
+-- A ranch past its first session: a Legacy reset done, or one of DAILY_GATE.openFlags held.
+local function pastFirstSession(state: State, defs: any): boolean
+	if lifeAtLeastZero(state, "prestige.count") >= 1 then
+		return true
+	end
+	local gate = defs.DAILY_GATE
+	local flags = if type(gate) == "table" then gate.openFlags else nil
+	if type(flags) == "table" then
+		for _, flag in flags do
+			if type(flag) == "string" and Unlocks.has(state, flag) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+local function gateOpen(state: State, defs: any, now: number): boolean
+	local gate = defs.DAILY_GATE
+	if type(gate) ~= "table" or pastFirstSession(state, defs) then
+		return true
+	end
+	local sold = if isFinite(gate.sold) then gate.sold else 0
+	local seconds = if isFinite(gate.seconds) then gate.seconds else 0
+	return lifeAtLeastZero(state, "cows.sold") >= sold and ranchAge(state, now) >= seconds
+end
+
+-- True when daily quests can progress and be claimed (decision E: the later of the second sale and minute 6).
+function Quests.dailyOpen(state: State, config: any, now: number): boolean
+	return gateOpen(state, config.QuestDefs, now)
+end
+
+-- While the gate is closed, today's unclaimed slots stay at zero progress: their base follows the stats.
+local function holdLockedDaily(state: State, defs: any, q: any)
+	for i = 1, slotCount(defs) do
+		local slot = q.daily.slots[SLOT_KEYS[i]]
+		if slot ~= nil and not slot.claimed then
+			local def: DailyQuestDef? = defs.daily.byId[slot.id]
+			if def ~= nil then
+				slot.base = statSum(state, def.stats, true)
+				slot.done = false
+			end
+		end
+	end
+end
+
+local function earlyWindow(state: State, defs: any, now: number): (boolean, number)
+	local early = defs.EARLY_OFFERS
+	if type(early) ~= "table" or not isFinite(early.seconds) or not isFinite(early.max) or early.max < 1 then
+		return false, 0
+	end
+	if pastFirstSession(state, defs) or ranchAge(state, now) >= early.seconds then
+		return false, 0
+	end
+	return true, math.floor(early.max)
+end
+
+local function loginReady(state: State, now: number): boolean
+	local d = state.daily
+	if type(d) ~= "table" or type(d.login) ~= "table" or not isInt(d.login.lastClaimDay) then
+		return false
+	end
+	local today = Util.dayIndex(now)
+	if d.login.lastClaimDay >= today then
+		return false
+	end
+	local ahead = d.login.aheadDays
+	return not (type(ahead) == "table" and table.find(ahead, today) ~= nil)
+end
+
+local function lineReady(state: State, line: QuestLine, prog: any): QuestDef?
+	if type(prog) ~= "table" or not isInt(prog.idx) then
+		return nil
+	end
+	local quest = line.quests[prog.idx]
+	if quest ~= nil and (prog.done == true or objectiveValue(state, quest.objective, prog.base) >= quest.objective.target) then
+		return quest
+	end
+	return nil
+end
+
+-- Every reward claim that is ready right now, in offer order, and which of them the first-ten-minutes staging
+-- holds back. Keys: "quest:<questId>", "daily.<N>", "daily.bonus", "login", "gift:<giftId>", "ach:<id>".
+-- Reads the Achievements and Daily slices (latched values only) and their configs; display only.
+function Quests.offers(state: State, config: any, now: number): Offers
+	local defs = config.QuestDefs
+	local out: Offers = { early = false, limit = 0, offered = {}, held = {} }
+	local q = state.quests
+	if type(q) ~= "table" or type(q.lines) ~= "table" then
+		return out
+	end
+	local order: { string } = {}
+	local seen: { [string]: boolean } = {}
+	local function push(key: string)
+		if not seen[key] then
+			seen[key] = true
+			table.insert(order, key)
+		end
+	end
+
+	-- the tutorial step first; when it is not ready, the item it asks for comes next
+	local focusSide = false
+	local tutorial: QuestLine = defs.tutorial
+	local tProg = q.lines[tutorial.id]
+	local tReady = lineReady(state, tutorial, tProg)
+	if tReady ~= nil then
+		push("quest:" .. tReady.id)
+	elseif type(tProg) == "table" and isInt(tProg.idx) and tutorial.quests[tProg.idx] ~= nil then
+		for _, stat in tutorial.quests[tProg.idx].objective.stats do
+			if stat == "quests.side" then
+				focusSide = true
+			end
+		end
+	end
+	local side: { string } = {}
+	for _, line: QuestLine in defs.list do
+		if line.kind ~= "tutorial" then
+			local quest = lineReady(state, line, q.lines[line.id])
+			if quest ~= nil then
+				table.insert(side, "quest:" .. quest.id)
+			end
+		end
+	end
+	if focusSide and side[1] ~= nil then
+		push(side[1])
+	end
+	if loginReady(state, now) then
+		push("login")
+	end
+	for _, key in side do
+		push(key)
+	end
+
+	local dr = config.DailyRewards
+	local d = state.daily
+	if type(dr) == "table" and type(dr.playtime) == "table" and type(d) == "table" and type(d.playtime) == "table" then
+		local pt = d.playtime
+		local claimed = if type(pt.claimed) == "table" then pt.claimed else {}
+		if isFinite(pt.seconds) then
+			for _, gift in dr.playtime.list do
+				if pt.seconds >= gift.seconds and claimed[gift.id] ~= true then
+					push("gift:" .. gift.id)
+				end
+			end
+		end
+	end
+
+	local daily = q.daily
+	if type(daily) == "table" and type(daily.slots) == "table" and daily.day == today(now) and gateOpen(state, defs, now) then
+		local total, allClaimed = 0, true
+		for i = 1, slotCount(defs) do
+			local key = SLOT_KEYS[i]
+			local slot = daily.slots[key]
+			local def: DailyQuestDef? = if type(slot) == "table" then defs.daily.byId[slot.id] else nil
+			if slot ~= nil and def ~= nil then
+				total += 1
+				if not slot.claimed then
+					allClaimed = false
+					if slot.done or statSum(state, def.stats, true) - slot.base >= slot.target then
+						push("daily." .. key)
+					end
+				end
+			end
+		end
+		if total > 0 and allClaimed and daily.bonusClaimed == false then
+			push("daily.bonus")
+		end
+	end
+
+	local ad = config.AchievementDefs
+	local a = state.achievements
+	if type(ad) == "table" and type(a) == "table" and type(a.unlocked) == "table" and type(a.claimed) == "table" then
+		for _, def in ad.list do
+			local u = a.unlocked[def.id]
+			local c = a.claimed[def.id] or 0
+			if isInt(u) and isInt(c) and u > c then
+				push("ach:" .. def.id)
+			end
+		end
+	end
+
+	local early, limit = earlyWindow(state, defs, now)
+	out.early = early
+	out.limit = limit
+	for i, key in order do
+		if early and i > limit then
+			out.held[key] = true
+		else
+			table.insert(out.offered, key)
+		end
+	end
+	return out
+end
+
 local function activateLines(state: State, defs: any, q: any)
 	for _, line: QuestLine in defs.list do
 		if q.lines[line.id] == nil and #line.quests > 0 and Requirements.met(state, line.requirement) then
@@ -341,7 +573,7 @@ local function evaluate(state: State, ctx: Ctx, defs: any, q: any)
 			end
 		end
 	end
-	if q.daily.day == today(ctx.now) then
+	if q.daily.day == today(ctx.now) and gateOpen(state, defs, ctx.now) then
 		for i = 1, slotCount(defs) do
 			local key = SLOT_KEYS[i]
 			local slot = q.daily.slots[key]
@@ -384,6 +616,60 @@ local function newProgress(state: State, line: QuestLine, idx: number): LineProg
 	return { idx = idx, base = if quest then baseFor(state, quest.objective) else 0, done = false }
 end
 
+-- Maps a tutorial record written on the version-1 order (rounds A-F, no `tutorialVersion`) to the current
+-- order by quest id. The current step is the old one (or the one after the claim ledger, whichever is later);
+-- steps inserted before it were never shown to this player and are credited to "quests.tutorial" (the claim
+-- ledger the repair floor and the Graduate achievement read) without any reward. Runs once per save.
+local function migrateTutorial(state: State, defs: any, q: any, fresh: boolean)
+	local version = defs.TUTORIAL_VERSION
+	if not isInt(version) then
+		return
+	end
+	if isInt(q.tutorialVersion) and q.tutorialVersion >= version then
+		return
+	end
+	local v1 = defs.TUTORIAL_V1_ORDER
+	local tutorial: QuestLine = defs.tutorial
+	local prog = q.lines[tutorial.id]
+	local count = math.floor(lifeStat(state, "quests.tutorial"))
+	local readableIdx = type(prog) == "table" and isInt(prog.idx) and prog.idx >= 1
+	if not fresh and q.tutorialVersion == nil and type(v1) == "table" and (readableIdx or count > 0) then
+		local oldIdx = if readableIdx then prog.idx else 1
+		local floorIdx = count + 1
+		local raised = floorIdx > oldIdx
+		oldIdx = math.min(math.max(oldIdx, floorIdx), #v1 + 1)
+		local newIdx = #tutorial.quests + 1
+		if oldIdx <= #v1 then
+			local quest: QuestDef? = defs.quests[v1[oldIdx]]
+			if quest ~= nil and quest.lineId == tutorial.id then
+				newIdx = quest.index
+			end
+		end
+		local onOld: { [string]: boolean } = {}
+		for _, id in v1 do
+			onOld[id] = true
+		end
+		local credit = 0
+		for i = 1, math.min(newIdx - 1, #tutorial.quests) do
+			if not onOld[tutorial.quests[i].id] then
+				credit += 1
+			end
+		end
+		if credit > 0 then
+			Stats.inc(state, "quests.tutorial", credit)
+		end
+		if readableIdx then
+			local quest = tutorial.quests[newIdx]
+			if raised then
+				prog.done = false
+				prog.base = if quest then baseFor(state, quest.objective) else 0
+			end
+			prog.idx = newIdx
+		end
+	end
+	q.tutorialVersion = version
+end
+
 local function ensureLines(state: State, defs: any, q: any, fresh: boolean)
 	if type(q.lines) ~= "table" then
 		q.lines = {}
@@ -420,6 +706,7 @@ local function ensureLines(state: State, defs: any, q: any, fresh: boolean)
 		end
 	end
 
+	migrateTutorial(state, defs, q, fresh) -- round G: before the floor, which counts on the current order
 	local tutorialFloor = lifeStat(state, "quests.tutorial") + 1 -- lifetime claim count: the tutorial's ledger
 	for _, line: QuestLine in defs.list do
 		local count = #line.quests
@@ -560,6 +847,7 @@ local function lineEntry(state: State, line: QuestLine, prog: any): any?
 		progress = math.min(value, target),
 		target = target,
 		ready = prog.done or value >= target,
+		ack = quest.ack == true, -- lesson step: the overlay's "Got it" claims it while current (round G)
 	}
 end
 
@@ -570,6 +858,8 @@ local function writeDerived(state: State, config: any, now: number)
 		return
 	end
 	local defs = config.QuestDefs
+	local offers = Quests.offers(state, config, now)
+	local held = offers.held
 	local lines = {}
 	local claimable = 0
 	local tutorial: any = nil
@@ -578,6 +868,9 @@ local function writeDerived(state: State, config: any, now: number)
 		if prog ~= nil then
 			local entry = lineEntry(state, line, prog)
 			if entry ~= nil then
+				-- round G staging: a held claim is shown as not ready yet (held = true)
+				entry.held = entry.ready and held["quest:" .. entry.questId] == true
+				entry.ready = entry.ready and not entry.held
 				lines[line.id] = entry
 				if entry.ready then
 					claimable += 1
@@ -590,6 +883,7 @@ local function writeDerived(state: State, config: any, now: number)
 	end
 
 	local d = today(now)
+	local open = gateOpen(state, defs, now)
 	local slots = {}
 	local allClaimed = true
 	local slotTotal = 0
@@ -601,8 +895,10 @@ local function writeDerived(state: State, config: any, now: number)
 				local def: DailyQuestDef? = defs.daily.byId[slot.id]
 				if def ~= nil then
 					slotTotal += 1
-					local value = math.max(0, statSum(state, def.stats, true) - slot.base)
-					local ready = slot.done or value >= slot.target
+					local value = if open then math.max(0, statSum(state, def.stats, true) - slot.base) else 0
+					local fact = open and (slot.done or value >= slot.target)
+					local slotHeld = fact and not slot.claimed and held["daily." .. key] == true
+					local ready = fact and not slotHeld
 					if ready and not slot.claimed then
 						claimable += 1
 					end
@@ -618,6 +914,7 @@ local function writeDerived(state: State, config: any, now: number)
 						progress = math.min(value, slot.target),
 						target = slot.target,
 						ready = ready,
+						held = slotHeld,
 						claimed = slot.claimed,
 						reward = Quests.dailyReward(config, slot.id, q.daily.stage),
 					}
@@ -627,11 +924,28 @@ local function writeDerived(state: State, config: any, now: number)
 	else
 		allClaimed = false
 	end
-	local bonusReady = slotTotal > 0 and allClaimed and not q.daily.bonusClaimed
+	local bonusFact = open and slotTotal > 0 and allClaimed and not q.daily.bonusClaimed
+	local bonusHeld = bonusFact and held["daily.bonus"] == true
+	local bonusReady = bonusFact and not bonusHeld
 	if bonusReady then
 		claimable += 1
 	end
 	local maxRerolls = if isInt(defs.DAILY_REROLLS) then defs.DAILY_REROLLS else 1
+	-- round G (decision E): what still keeps the daily quests closed, for the Quests screen
+	local gate = defs.DAILY_GATE
+	local unlock: any = nil
+	if not open and type(gate) == "table" then
+		unlock = {
+			sold = math.floor(lifeAtLeastZero(state, "cows.sold")),
+			soldNeeded = if isFinite(gate.sold) then gate.sold else 0,
+			secondsLeft = math.max(0, math.ceil((if isFinite(gate.seconds) then gate.seconds else 0) - ranchAge(state, now))),
+		}
+	end
+	local heldKeys: { string } = {}
+	for key in held do
+		table.insert(heldKeys, key)
+	end
+	table.sort(heldKeys)
 
 	derived.quests = {
 		tutorial = tutorial, -- nil once the tutorial is finished
@@ -646,8 +960,18 @@ local function writeDerived(state: State, config: any, now: number)
 			resetsAt = (d + 1) * DAY_SECONDS, -- assumes Util.dayIndex(now) = floor(now / 86400)
 			slots = slots,
 			bonusReady = bonusReady,
+			bonusHeld = bonusHeld,
 			bonusClaimed = q.daily.bonusClaimed,
 			rerollsLeft = math.max(0, maxRerolls - q.daily.rerolls),
+			locked = not open, -- round G: the daily quests have not opened yet
+			unlock = unlock, -- { sold, soldNeeded, secondsLeft } while locked
+		},
+		-- round G (decision E): the first-ten-minutes claim staging; Achievements and Daily read it
+		offers = {
+			early = offers.early,
+			limit = offers.limit,
+			offered = offers.offered,
+			held = heldKeys,
 		},
 	}
 end
@@ -780,7 +1104,9 @@ local function claimLine(state: State, ctx: Ctx, defs: any, q: any, quest: Quest
 	if quest.index > prog.idx then
 		return false, "Locked" -- an earlier quest of the line is still open
 	end
-	local met = prog.done or objectiveValue(state, quest.objective, prog.base) >= quest.objective.target
+	-- A lesson step (quest.ack, round G decision D) is acknowledged by claiming it: the overlay's "Got it" sends
+	-- Quests.Claim while the step is current. Its objective is only the online fallback for clients that don't.
+	local met = prog.done or quest.ack == true or objectiveValue(state, quest.objective, prog.base) >= quest.objective.target
 	if not met then
 		return false, "NotReady"
 	end
@@ -832,6 +1158,9 @@ local function claimDaily(state: State, ctx: Ctx, defs: any, q: any, key: string
 	if slot.claimed then
 		return false, "Invalid"
 	end
+	if not gateOpen(state, defs, ctx.now) then
+		return false, "Locked" -- round G: daily quests have not opened yet
+	end
 	local met = slot.done or (statSum(state, def.stats, true) - slot.base >= slot.target)
 	if not met then
 		return false, "NotReady"
@@ -860,6 +1189,9 @@ local function claimBonus(state: State, ctx: Ctx, defs: any, q: any): (boolean, 
 	end
 	if q.daily.bonusClaimed then
 		return false, "Invalid"
+	end
+	if not gateOpen(state, defs, ctx.now) then
+		return false, "Locked"
 	end
 	local total = 0
 	for i = 1, slotCount(defs) do
@@ -929,6 +1261,9 @@ local function cmdRerollDaily(state: State, args: any, ctx: Ctx): (boolean, any)
 	if slot == nil then
 		return false, "NotFound"
 	end
+	if not gateOpen(state, defs, ctx.now) then
+		return false, "Locked"
+	end
 	local slotDef: DailyQuestDef? = defs.daily.byId[slot.id]
 	local finished = slot.done
 		or (slotDef ~= nil and statSum(state, slotDef.stats, true) - slot.base >= slot.target)
@@ -964,6 +1299,9 @@ function Quests.init(state: State, ctx: Ctx)
 	local q = ensureSlice(state, ctx, defs)
 	activateLines(state, defs, q)
 	refreshDaily(state, ctx, defs, q, false)
+	if not gateOpen(state, defs, ctx.now) then
+		holdLockedDaily(state, defs, q)
+	end
 end
 
 function Quests.derive(state: State, ctx: Ctx)
@@ -977,6 +1315,9 @@ function Quests.step(state: State, _dt: number, ctx: Ctx)
 	end
 	local defs = ctx.config.QuestDefs
 	refreshDaily(state, ctx, defs, q, true)
+	if not gateOpen(state, defs, ctx.now) then
+		holdLockedDaily(state, defs, q)
+	end
 	activateLines(state, defs, q)
 	evaluate(state, ctx, defs, q)
 	if not ctx.offline then

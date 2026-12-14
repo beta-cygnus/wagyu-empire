@@ -28,7 +28,9 @@ for _, row in CalfOffers.list do
 	CalfOffers.byId[row.id] = row
 end
 
-CalfOffers.BASE_SLOTS = 3 -- base of the "calf.offerSlots" modifier (regular offers, starter not counted)
+-- base of the "calf.offerSlots" modifier (regular offers, starter not counted). Round G (balance lane BAL):
+-- 3 -> 5, because three offers rarely showed a 3-star or better calf and herds stayed 70-80 % 1-star all game.
+CalfOffers.BASE_SLOTS = 5
 CalfOffers.MAX_SLOTS = 8
 CalfOffers.REFRESH_SECONDS = 180 -- automatic refresh timer
 CalfOffers.QUALITY_SPREAD = 0.15
@@ -48,5 +50,16 @@ CalfOffers.REROLL_FRACTION = 0.05
 CalfOffers.REROLL_GROWTH = 0.5
 
 CalfOffers.FEMALE_CHANCE = 0.5
+
+-- Offline restock (round G, ORCH decision B; Herd.restock, called from Herd.onEvent "Market.CowSold" when the
+-- market flags an offline auto-sale with payload.restock). The pen is refilled with a calf of the sold animal's
+-- breed and star row at the normal list price, else the best affordable lower row, else nothing. A
+-- replacement never costs more than the wallet holds after the sale, and its price plus its projected feed
+-- bill never exceeds RESTOCK_MAX_SHARE of the sale that freed the pen (scaled to the replacement's row by the
+-- CattleTuning calf prices): each restock pays for itself, so time away does not lose yen on calves.
+-- Genes are rolled like a regular offer (rep-tier quality), bisecting the quality up to RESTOCK_ROLLS times
+-- until the roll lands in the wanted star row.
+CalfOffers.RESTOCK_MAX_SHARE = 1.25
+CalfOffers.RESTOCK_ROLLS = 6
 
 return CalfOffers

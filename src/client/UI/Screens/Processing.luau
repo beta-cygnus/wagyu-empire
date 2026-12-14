@@ -218,7 +218,9 @@ function Screen.build(app: any): any
 			setTab(id)
 		end,
 	}))
-	local body = Kit.create("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 52), Size = UDim2.new(1, 0, 1, -52), Parent = root })
+	-- Round G (G9a): reserve tabs.minHeight (Kit raises a 46 dp row to 50) plus a 6 dp gap for the tab row.
+	local tabsTop = math.max(46, tonumber(tabs.minHeight) or 46) + 6
+	local body = Kit.create("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, tabsTop), Size = UDim2.new(1, 0, 1, -tabsTop), Parent = root })
 
 	local function newPage(id: string): ScrollingFrame
 		local page = Kit.create("Frame", { Name = id, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = id == currentTab, Parent = body })

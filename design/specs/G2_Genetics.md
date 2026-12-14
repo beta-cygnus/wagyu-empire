@@ -187,12 +187,15 @@ milestones = {[id] = {progress, target, claimed, ready}} }`. **onPrestige**: not
 
 | id | kind | condition | reward |
 |---|---|---|---|
-| `discover_5` / `discover_10` / `discover_all` | discovered | 5 / 10 / 15 breeds | 3 min + 25 rep / 6 min + 300 + genes 15 m / 8 min + 5k + genes 30 m + 1 legacy |
-| `own_3` / `own_6` / `own_10` / `own_all` | owned | 3 / 6 / 10 / 15 | 3 min + 20 / 6 min + 250 + straw kasumi_red .7 / 8 min + 4k + straw momiji_royal .6 + genes 30 m / 8 min + 50k + 3 legacy + genes 60 m |
-| `tier_1` … `tier_5` | tier | every breed of tier owned | 3 min + 30 / 6 min + 300 + genes 15 m / 8 min + 3k + straw kurogane .9 / 8 min + 20k + straw ginrei_silver .9 / 8 min + 150k + straw kinsei_imperial .9 + 2 legacy |
-| `stars4_3` / `stars5_3` | stars | 3 breeds with best ≥ 4★ / 5★ | 6 min + 1.5k + genes 30 m / 8 min + 25k + genes 60 m + 1 legacy |
-| `grade4_5` / `grade5_3` | grade | 5 breeds quality ≥ 4 / 3 breeds quality 5 | 6 min + 5k + genes 30 m / 8 min + 60k + 2 legacy |
+| `discover_5` / `discover_10` / `discover_all` | discovered | 5 / 10 / 15 breeds | 3 min + 25 rep / 6 min + 300 + genes 15 m / 8 min + 500 + genes 30 m + 1 legacy |
+| `own_3` / `own_6` / `own_10` / `own_all` | owned | 3 / 6 / 10 / 15 | 3 min + 20 / 6 min + 250 + straw kasumi_red .7 / 8 min + 400 + straw momiji_royal .6 + genes 30 m / 8 min + 50k + 3 legacy + genes 60 m |
+| `tier_1` … `tier_5` | tier | every breed of tier owned | 3 min + 30 / 6 min + 300 + genes 15 m / 8 min + 300 + straw kurogane .9 / 8 min + 20k + straw ginrei_silver .9 / 8 min + 150k + straw kinsei_imperial .9 + 2 legacy |
+| `stars4_3` / `stars5_3` | stars | 3 breeds with best ≥ 4★ / 5★ | 6 min + 150 + genes 30 m / 8 min + 25k + genes 60 m + 1 legacy |
+| `grade4_5` / `grade5_3` | grade | 5 breeds quality ≥ 4 / 3 breeds quality 5 | 6 min + 500 + genes 30 m / 8 min + 60k + 2 legacy |
 
 ("min" = `yenMinutes`.) Round D (balance BH): every milestone pays at most `BreedingTuning.MILESTONE_MAX_YEN_MINUTES`
 (10) minutes of income, ~103 min for the whole collection (was 610, ¥627–754M per run, first Legacy at 1h49m); the
 late milestones pay in Legacy (9 in total, lifetime), genes boosts and straws instead. Spec Genetics "milestone yen stays a garnish".
+Round G (balance BAL): every milestone outside `BreedingTuning.LATE_REP_MILESTONES` (tier_4, tier_5, own_all, stars5_3,
+grade5_3) pays at most `EARLY_REP_SHARE` (0.05) of the tier-4 reputation threshold (10k, so 500 rep); discover_all, own_10,
+tier_3, stars4_3 and grade4_5 cut by 10. Config only, no persisted change. Spec Genetics "early collection reputation stays at or under 5%".

@@ -4,7 +4,7 @@
 -- the player's own saturation ("appetite"), recent sales, and the auto-sell policy editor.
 --
 -- Data: state.derived.market (G3 §9), state.market (policy, history), state.herd.cows (G1).
--- Commands: Market.SellCow { cowId }, Market.SellAllFinished {}, Market.SetPolicy { enabled?, minQuality?, holdForEvent?, offlineSell? }.
+-- Commands: Market.SellCow { cowId }, Market.SellAllFinished {}, Market.SetPolicy { enabled?, minQuality?, holdForEvent?, offlineSell?, offlineRestock? }.
 -- Round E: each cow row also shows the butchery value (derived.processing.quotes[cowId].value, G4 round D) next to the
 -- auction quote so the player can compare, and the auto tab edits policy.offlineSell ("also sell while I'm away").
 -- The grade reveal ceremony itself is driven by the Market.CowSold event in GradeReveal.luau, not here.
@@ -236,11 +236,14 @@ function Screen.build(app: any): any
 		end,
 	}))
 
+	-- Round G (G9a): Kit.Tabs raises its row to tabs.minHeight (50 dp segmented); the body starts below
+	-- that reserved height plus a 6 dp gap so it never sits under the tab row.
+	local tabsTop = math.max(46, tonumber(tabs.minHeight) or 46) + 6
 	local body = Kit.create("Frame", {
 		Name = "Body",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 52),
-		Size = UDim2.new(1, 0, 1, -52),
+		Position = UDim2.fromOffset(0, tabsTop),
+		Size = UDim2.new(1, 0, 1, -tabsTop),
 		Parent = root,
 	})
 
@@ -450,10 +453,12 @@ function Screen.build(app: any): any
 	pages.prices = pricesPage
 	local prices = makeScroll(pricesPage, UDim2.new(), UDim2.fromScale(1, 1))
 
-	local _, chLeft, chRight = splitRow(prices, 46, 1)
+	-- The chart's segmented tabs are held at tabs.minHeight (50 dp) by Kit; the row grows to fit them
+	-- below (its left half clips descendants, so a shorter row would cut the tabs off).
+	local chRow, chLeft, chRight = splitRow(prices, 50, 1)
 	local channelTabs = maid:add(Kit.Tabs({
 		parent = chLeft,
-		size = UDim2.fromOffset(250, 44),
+		size = UDim2.fromOffset(250, 50),
 		variant = "segmented",
 		items = {
 			{ id = "auction", text = "Auction", icon = "🔨" },
@@ -483,7 +488,7 @@ function Screen.build(app: any): any
 			refreshChart()
 		end,
 	}))
-	local _ = rangeTabs
+	chRow.Size = UDim2.new(1, 0, 0, math.max(50, tonumber(channelTabs.minHeight) or 50, tonumber(rangeTabs.minHeight) or 50))
 
 	local statsRow = Kit.create("Frame", { Name = "Stats", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 56), LayoutOrder = 2, Parent = prices })
 	Kit.list(statsRow, "horizontal", Theme.Space.lg, "start", "center")
@@ -666,6 +671,18 @@ function Screen.build(app: any): any
 			setPolicy("offlineSell", v)
 		end,
 	}))
+	-- Round G (ORCH decision B, G3 policy.offlineRestock, default on): every animal sold while away asks the herd
+	-- system to refill its pen; the calf is bought from the proceeds, so the ranch keeps earning while you are gone.
+	local restockToggle = maid:add(Kit.Toggle({
+		label = "Restock pens while I'm away",
+		description = "Each animal sold while you are away is replaced by a calf of the same breed and star row at list price, or the best row your wallet still covers after the sale.",
+		parent = auto,
+		layoutOrder = 8,
+		hint = "Market.RestockToggle",
+		onChanged = function(v: boolean)
+			setPolicy("offlineRestock", v)
+		end,
+	}))
 	maid:add(Kit.Label({
 		text = "📌 Animals marked Keep on their detail page are never auto-sold. Busy animals (breeding, pregnant, at the butchery) are skipped.",
 		style = "caption",
@@ -673,7 +690,7 @@ function Screen.build(app: any): any
 		autoSize = "y",
 		wrap = true,
 		parent = auto,
-		layoutOrder = 8,
+		layoutOrder = 9,
 	}))
 
 	refreshPolicy = function(state: any)
@@ -693,6 +710,10 @@ function Screen.build(app: any): any
 			offlineToggle.setValue(pol.offlineSell ~= false, true)
 		end
 		offlineToggle.setDisabled(pol.enabled == false, "Switch auto-sell on first: sales while you are away follow the same rules.")
+		if not pendingPolicy.offlineRestock then
+			restockToggle.setValue(pol.offlineRestock ~= false, true)
+		end
+		restockToggle.setDisabled(pol.enabled == false or pol.offlineSell == false, "Pens are restocked only from animals sold while you are away: switch auto-sell and \"Also sell while I'm away\" on first.")
 		if as.active then
 			local n = math.max(1, math.floor(tonumber(as.strength) or 1))
 			if pol.enabled == false then

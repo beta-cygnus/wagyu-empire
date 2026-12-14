@@ -24,22 +24,62 @@ local PASS_ID = "offline_plus"
 local FALLBACK_PULL_DELAY = 6 -- seconds after boot before asking the server for a summary we may have missed
 local FALLBACK_OPEN_DELAY = 9 -- seconds after the event before opening it ourselves if nobody did
 
--- What happened, in display order. unit: nil = count, "yen", "kg".
-local STAT_ROWS: { { key: string, icon: string, label: string, unit: string? } } = {
-	{ key = "cows.finished", icon = "⏳", label = "animals finished" },
-	{ key = "cows.sold", icon = "🔨", label = "animals sold at auction" },
-	{ key = "cows.processed", icon = "🔪", label = "animals sent to the butchery" },
-	{ key = "cows.born", icon = "🐣", label = "calves born" },
-	{ key = "contracts.completed", icon = "🍴", label = "restaurant contracts filled" },
-	{ key = "research.completed", icon = "🔬", label = "research projects finished" },
-	{ key = "sales.auction.yen", icon = "🎫", label = "earned at auction", unit = "yen" },
-	{ key = "sales.cuts.kg", icon = "📦", label = "of cuts sold", unit = "kg" },
-	{ key = "sales.retail.yen", icon = "🏪", label = "taken at the shop counter", unit = "yen" },
-	{ key = "rep.points", icon = "🏮", label = "reputation earned" },
-	{ key = "care.actions", icon = "🐮", label = "care actions by your staff" },
-	{ key = "yen.spent", icon = "💸", label = "spent on feed, wages and running costs", unit = "yen" },
+-- BEGIN PURE StatRows
+-- What happened while away, in display order (plain tables, no Roblox API; loaded headlessly by
+-- tests/specs/ScreensDRoundG.spec.luau). unit: nil = count, "yen", "kg".
+-- Round G (orchestrator decision B, offline restock): while away, a sold pen is restocked with a calf of the same
+-- breed and star row when the wallet covers it, so `cows.bought` during the gap counts restocks and the calf
+-- price lands in `yen.spent`. The restock row sits right after the sales so the player reads "sold 4, restocked 4";
+-- the net line tells them the gap paid off after those purchases.
+local StatRows = {
+	MAX = 8,
+	ROWS = {
+		{ key = "cows.finished", icon = "⏳", label = "animals finished" },
+		{ key = "cows.sold", icon = "🔨", label = "animals sold at auction" },
+		{ key = "cows.bought", icon = "🐄", label = "calves bought to restock your pens" },
+		{ key = "cows.processed", icon = "🔪", label = "animals sent to the butchery" },
+		{ key = "cows.born", icon = "🐣", label = "calves born" },
+		{ key = "contracts.completed", icon = "🍴", label = "restaurant contracts filled" },
+		{ key = "research.completed", icon = "🔬", label = "research projects finished" },
+		{ key = "sales.auction.yen", icon = "🎫", label = "earned at auction", unit = "yen" },
+		{ key = "sales.cuts.kg", icon = "📦", label = "of cuts sold", unit = "kg" },
+		{ key = "sales.retail.yen", icon = "🏪", label = "taken at the shop counter", unit = "yen" },
+		{ key = "rep.points", icon = "🏮", label = "reputation earned" },
+		{ key = "care.actions", icon = "🐮", label = "care actions by your staff" },
+		{ key = "yen.spent", icon = "💸", label = "spent on calves, feed, wages and running costs", unit = "yen" },
+	} :: { { key: string, icon: string, label: string, unit: string? } },
 }
-local MAX_STAT_ROWS = 8
+
+local function statNum(v: any): number
+	return if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then v else 0
+end
+
+-- Rows to show for a stats delta table: positive values only (kg from half a kilogram), at most MAX, in order.
+function StatRows.visible(stats: any): { { key: string, icon: string, label: string, unit: string?, value: number } }
+	local out = {}
+	local s = if type(stats) == "table" then stats else {}
+	for _, row in StatRows.ROWS do
+		local v = statNum(s[row.key])
+		local threshold = if row.unit == "kg" then 0.5 else 1
+		if v >= threshold and #out < StatRows.MAX then
+			table.insert(out, { key = row.key, icon = row.icon, label = row.label, unit = row.unit, value = v })
+		end
+	end
+	return out
+end
+
+-- Yen left over after what the ranch spent while away (restocked calves, feed, wages). nil when nothing was
+-- spent, so the caption only mentions it when it says something.
+function StatRows.net(yenEarned: any, stats: any): number?
+	local spent = if type(stats) == "table" then statNum(stats["yen.spent"]) else 0
+	if spent < 1 then
+		return nil
+	end
+	return math.floor(statNum(yenEarned) - spent + 0.5)
+end
+-- END PURE StatRows
+
+local STAT_ROWS = StatRows.ROWS
 
 local shownThisSession = false
 
@@ -339,20 +379,15 @@ function Screen.build(app: App): AppTypes.ScreenController
 			inst:Destroy()
 		end
 		table.clear(statRows)
-		local shown = 0
-		for i, row in STAT_ROWS do
-			local v = num(summary.stats[row.key])
-			local threshold = if row.unit == "kg" then 0.5 else 1
-			if v >= threshold and shown < MAX_STAT_ROWS then
-				shown += 1
-				local line = Kit.text(`{row.icon}  {statLine(row, v)}`, "body", { autoSize = "y" })
-				line.Size = UDim2.new(1, 0, 0, 0)
-				line.LayoutOrder = i
-				line.Parent = statsBox
-				table.insert(statRows, line)
-			end
+		local rows = StatRows.visible(summary.stats)
+		for i, row in rows do
+			local line = Kit.text(`{row.icon}  {statLine(row, row.value)}`, "body", { autoSize = "y" })
+			line.Size = UDim2.new(1, 0, 0, 0)
+			line.LayoutOrder = i
+			line.Parent = statsBox
+			table.insert(statRows, line)
 		end
-		if shown == 0 then
+		if #rows == 0 then
 			local line = Kit.text("🌾  Your cattle grazed peacefully and kept growing.", "body", { autoSize = "y", color = Theme.Color.inkSoft })
 			line.Size = UDim2.new(1, 0, 0, 0)
 			line.Parent = statsBox
@@ -460,7 +495,12 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		yenTicker.setValue(0, true)
 		if summary.yen > 0 then
-			yenCaption.setText("earned while you were away")
+			local net = StatRows.net(summary.yen, summary.stats)
+			if net and net >= 0 then
+				yenCaption.setText(`earned while you were away ({app.Format.yen(net)} kept after calves and running costs)`)
+			else
+				yenCaption.setText("earned while you were away")
+			end
 			local cancelled = false
 			cancelTick = function()
 				cancelled = true

@@ -160,6 +160,97 @@ return function(T: TestKit.T)
 			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor)
 		end)
 
+		T.it("minute-priced rewards in one income window never pay more than that window's organic income (round G)", function()
+			local game = Helpers.newGame({ seed = 1 })
+			local cfg = game.sim.config
+			local floor = cfg.Balance.REWARD_MIN_INCOME_PER_MIN
+			local n = cfg.Products.INCOME_WINDOW_BUCKETS
+			local lump = 5_220_247
+			local inc = game.state.monetization.income
+			-- one lump sale is the only organic income of the window; the fast averages sit far above it
+			local win = table.create(n, 0)
+			win[1] = lump
+			inc.win = win
+			inc.ref = lump / 20
+			inc.paid = table.create(n, 0)
+			game.state.wallet.incomeEma = lump / 4
+			game.state.wallet.incomeAvg = lump / 4
+			T.expect(Rewards.windowBudget(game.state, cfg)).toBe(lump)
+			local rate = Rewards.incomeRate(game.state, cfg)
+			T.expect(Rewards.minutesYen(game.state, 9, cfg)).toBe(math.floor(9 * rate + 0.5))
+			-- 90% of the window already paid out as minute-priced rewards: the next claim gets only the rest
+			inc.paid[1] = math.floor(lump * 0.9)
+			local left = lump - math.floor(lump * 0.9)
+			T.expect(Rewards.windowBudget(game.state, cfg)).toBe(left)
+			T.expect(Rewards.minutesYen(game.state, 9, cfg)).toBe(left)
+			T.expect(Rewards.yenValue(game.state, { yen = 100, yenMinutes = 9 }, cfg)).toBe(100 + left)
+			-- the window spent: only the floor (a ranch without income still gets floor-sized rewards)
+			inc.paid[1] = lump
+			T.expect(Rewards.windowBudget(game.state, cfg)).toBe(0)
+			T.expect(Rewards.minutesYen(game.state, 9, cfg)).toBe(9 * floor)
+			inc.paid[2] = lump
+			T.expect(Rewards.windowBudget(game.state, cfg)).toBe(0)
+			-- the budget never raises a payout above minutes x rate
+			inc.paid = table.create(n, 0)
+			inc.win = table.create(n, 1e12)
+			T.expect(Rewards.minutesYen(game.state, 2, cfg)).toBe(math.floor(2 * Rewards.incomeRate(game.state, cfg) + 0.5))
+			-- an unreadable window: no budget, the rate alone bounds
+			inc.win = nil
+			T.expect(Rewards.windowBudget(game.state, cfg)).toBeNil()
+			local bare: any = { wallet = { yen = 0, incomeEma = 0, incomeAvg = 0 }, stats = {}, runStats = {} }
+			T.expect(Rewards.windowBudget(bare, cfg)).toBeNil()
+			T.expect(Rewards.minutesYen(bare, 3, cfg)).toBe(3 * floor)
+			T.expect(Rewards.minutesYen(bare, 0 / 0, cfg)).toBe(0)
+			T.expect(Rewards.minutesYen(bare, -1, cfg)).toBe(0)
+		end)
+
+		T.it("claims charge the shared window ledger, so many claims together stay within the window (round G)", function()
+			local game = Helpers.newGame({ seed = 1 })
+			local cfg = game.sim.config
+			local floor = cfg.Balance.REWARD_MIN_INCOME_PER_MIN
+			local n = cfg.Products.INCOME_WINDOW_BUCKETS
+			local ctx = makeCtx(game)
+			local lump = 5_220_247
+			local inc = game.state.monetization.income
+			local win = table.create(n, 0)
+			win[1] = lump
+			inc.win = win
+			inc.ref = lump / 20
+			game.state.wallet.incomeEma = lump / 4
+			game.state.wallet.incomeAvg = lump / 4
+			local Monetization: any = require("../../src/shared/Core/Systems/Monetization")
+			if type(Monetization.notePaid) ~= "function" then
+				-- The ledger write is G8's (Monetization owns state.monetization.income); without
+				-- Monetization.notePaid each claim is bounded only by the window and the rate.
+				-- Recorded in design/requests/G6a.md (round G); G8 shipped it in round G, so the strict branch below runs.
+				local one = Rewards.grant(game.state, { yenMinutes = 9 }, "test", ctx)
+				T.expect(one.yen).toBeLessThanOrEqual(lump)
+				return
+			end
+			local paid = 0
+			local minutes = 0
+			local overFloor = 0
+			for i = 1, 12 do
+				local reward = { yenMinutes = 9, yen = 50 }
+				local budget = Rewards.windowBudget(game.state, cfg) :: number
+				local preview = Rewards.yenValue(game.state, reward, cfg)
+				local got = Rewards.grant(game.state, reward, "test", ctx)
+				T.expect(got.yen).toBe(preview)
+				-- every claim: at most what the window still holds, but always the floor (GAME_FRAME section 5)
+				T.expect(got.yen - 50).toBeLessThanOrEqual(math.max(9 * floor, budget))
+				overFloor += math.max(0, (got.yen - 50) - 9 * floor)
+				paid += got.yen - 50
+				minutes += 9
+			end
+			-- 108 reward-minutes against one sale: everything above the per-minute floor came out of that sale
+			T.expect(overFloor).toBeLessThanOrEqual(lump)
+			T.expect(paid).toBeLessThanOrEqual(lump + minutes * floor)
+			T.expect(Rewards.windowBudget(game.state, cfg)).toBe(math.max(0, lump - paid))
+			-- the four claims a few minutes after the sale (RT_Money: login + 3 achievements = 9 minutes at the
+			-- bounded rate, VIP 15 minutes) fit inside the sale: 24 minutes at <= lump / 30
+			T.expect(24 * Rewards.incomeRate(game.state, cfg)).toBeLessThanOrEqual(lump)
+		end)
+
 		T.it("accepts fractional yenMinutes and always returns { yen, rep } (G6b)", function()
 			local game = Helpers.newGame({ seed = 1 })
 			local ctx = makeCtx(game)

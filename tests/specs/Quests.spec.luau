@@ -11,8 +11,19 @@ local Rewards = require("../../src/shared/Core/Lib/Rewards")
 local DAY = 86400
 local START = DAY * 20000 + 3600 -- one hour into a UTC day
 
+-- The real config with the round-G early-game gates switched off (no daily gate, no first-ten-minutes claim
+-- staging), so the rule specs below can claim dailies on a brand-new ranch. The gates have their own specs
+-- ("Early game pacing (round G)"), which use the real config.
+local function openConfig(): any
+	local cfg = table.clone(Config) :: any
+	cfg.QuestDefs = table.clone(Config.QuestDefs)
+	cfg.QuestDefs.DAILY_GATE = nil
+	cfg.QuestDefs.EARLY_OFFERS = nil
+	return cfg
+end
+
 local function newGame(seed: number?): any
-	return Helpers.newGame({ seed = seed or 11, now = START })
+	return Helpers.newGame({ seed = seed or 11, now = START, config = openConfig() })
 end
 
 local function hasEvent(events: { any }, name: string, pred: ((any) -> boolean)?): boolean
@@ -71,12 +82,14 @@ return function(T: TestKit.T)
 
 		-- Round E (G5): Pens level 2 needs 2 finished animals this run. A tutorial facility step whose level
 		-- needs more finished cattle than the earlier steps guarantee must tell the player to finish more.
-		T.it("tells the player to finish more cattle when a tutorial facility level needs them", function()
+		-- Round G (E1): the Pens expansion now comes right after a second sale, so its requirement is already met
+		-- when the step starts; no tutorial facility step may need more finished cattle than its predecessors
+		-- guarantee unless it says so.
+		T.it("never points at a facility level the earlier steps have not unlocked (round G, E1)", function()
 			local Facilities = require("../../src/shared/Config/Facilities") :: any
-			local steps = QuestDefs.tutorial.quests
 			local guaranteed = 0
-			local checked = 0
-			for _, q in steps do
+			local checkedPens = false
+			for _, q in QuestDefs.tutorial.quests do
 				local stat = q.objective.stats[1]
 				local facilityId = string.match(stat, "^facility%.(.+)$")
 				local def = facilityId and Facilities.byId[facilityId]
@@ -90,16 +103,23 @@ return function(T: TestKit.T)
 						end
 					end
 					if needed > guaranteed then
-						checked += 1
 						T.expect(string.find(string.lower(q.desc), "finish", 1, true) ~= nil).toBe(true)
+					end
+					if q.id == "tut.more_pens" then
+						checkedPens = true
+						T.expect(needed <= guaranteed).toBe(true)
 					end
 				end
 				if stat == "cows.finished" or stat == "cows.sold" then
 					guaranteed = math.max(guaranteed, q.objective.target)
 				end
 			end
-			T.expect(checked >= 1).toBe(true)
-			T.expect(string.find(QuestDefs.quests["tut.more_pens"].desc, "second animal", 1, true) ~= nil).toBe(true)
+			T.expect(checkedPens).toBe(true)
+			-- the first sale calls out only the Pens (decision E)
+			local up = QuestDefs.quests["tut.first_upgrade"]
+			T.expect(up.objective.stats[1]).toBe("facility.pens")
+			T.expect((up.hint :: any).hintId).toBe("Facilities.pens")
+			T.expect(QuestDefs.tutorial.quests[up.index - 1].id).toBe("tut.first_sale")
 		end)
 
 		T.it("has at least thirty side quests and eighteen dailies with unique valid ids", function()
@@ -601,7 +621,11 @@ return function(T: TestKit.T)
 			local cap = QuestDefs.MAX_CLAIM_YEN_MINUTES
 			T.expect(QuestDefs.LINE_YEN_SCALE).toBe(0.25)
 			T.expect(cap).toBe(15)
-			T.expect(QuestDefs.quests["tut.first_calf"].reward.yenMinutes).toBeCloseTo(0.25, 1e-9)
+			-- round G (BAL, decision F): first-session tutorial steps pay TUTORIAL_EARLY_YEN_SCALE on top
+			T.expect(QuestDefs.TUTORIAL_EARLY_YEN_SCALE).toBe(0.4)
+			T.expect(QuestDefs.quests["tut.first_calf"].reward.yenMinutes).toBeCloseTo(0.1, 1e-9)
+			T.expect(QuestDefs.quests["tut.sell_cuts"].reward.yenMinutes).toBeCloseTo(0.8, 1e-9)
+			T.expect(QuestDefs.quests["tut.sales_office"].reward.yenMinutes).toBeCloseTo(2.5, 1e-9)
 			T.expect(QuestDefs.quests["tut.first_legacy"].reward.yenMinutes).toBeCloseTo(15, 1e-9)
 			T.expect(QuestDefs.quests["care.4"].reward.yenMinutes).toBeCloseTo(6.25, 1e-9)
 			local count = 0
@@ -621,9 +645,8 @@ return function(T: TestKit.T)
 		end)
 
 		T.it("caps what a line-quest claim actually pays", function()
-			local cfg = table.clone(Config) :: any
-			cfg.QuestDefs = table.clone(Config.QuestDefs)
-			cfg.QuestDefs.MAX_CLAIM_YEN_MINUTES = 0.1
+			local cfg = openConfig()
+			cfg.QuestDefs.MAX_CLAIM_YEN_MINUTES = 0.05
 			local game = Helpers.newGame({ seed = 11, now = START, config = cfg })
 			Stats.inc(game.state, "cows.bought", 1)
 			game:advance(1)
@@ -631,14 +654,13 @@ return function(T: TestKit.T)
 			local yenBefore = game.state.wallet.yen
 			local ok, res = game:cmd("Quests.Claim", { questId = "tut.first_calf" })
 			T.expect(ok).toBe(true)
-			T.expect(res.reward.yenMinutes).toBeCloseTo(0.1, 1e-9)
-			T.expect(math.abs(res.yen - 0.1 * rate) <= 1).toBe(true)
+			T.expect(res.reward.yenMinutes).toBeCloseTo(0.05, 1e-9)
+			T.expect(math.abs(res.yen - 0.05 * rate) <= 1).toBe(true)
 			T.expect(game.state.wallet.yen - yenBefore).toBe(res.yen)
 		end)
 
 		T.it("caps the daily bonus claim", function()
-			local cfg = table.clone(Config) :: any
-			cfg.QuestDefs = table.clone(Config.QuestDefs)
+			local cfg = openConfig()
 			cfg.QuestDefs.MAX_CLAIM_YEN_MINUTES = 0.5
 			local game = Helpers.newGame({ seed = 11, now = START, config = cfg })
 			game:advance(1)
@@ -738,6 +760,374 @@ return function(T: TestKit.T)
 			game:advance(1)
 			T.expect(Stats.get(game.state, "feed.changes")).toBe(1)
 			T.expect((game:cmd("Quests.Claim", { questId = "tut.better_feed" }))).toBe(true)
+		end)
+	end)
+
+	---------------------------------------------------------------------------------------------- round G
+	-- Real config (daily gate and claim staging on).
+	local function realGame(seed: number?, opts: any?): any
+		local o = opts or {}
+		return Helpers.newGame({ seed = seed or 11, now = o.now or START, yen = o.yen, unlockAll = o.unlockAll })
+	end
+
+	local function setTutorialStep(game: any, questId: string)
+		local quest = QuestDefs.quests[questId]
+		local prog = game.state.quests.lines.tutorial
+		prog.idx = quest.index
+		prog.done = false
+		prog.base = Stats.get(game.state, "playtime")
+	end
+
+	local function cheapestOffer(game: any): string?
+		local best, bestPrice = nil, math.huge
+		for id, offer in game.state.herd.offers do
+			local price = if type(offer) == "table" and type(offer.price) == "number" then offer.price else 0
+			if price < bestPrice or (price == bestPrice and best ~= nil and id < best) then
+				best, bestPrice = id, price
+			end
+		end
+		return best
+	end
+
+	local function readyCount(game: any): number
+		local d = game.state.derived
+		local n = 0
+		for _, entry in d.quests.lines do
+			if entry.ready then
+				n += 1
+			end
+		end
+		for _, slot in d.quests.daily.slots do
+			if slot.ready and not slot.claimed then
+				n += 1
+			end
+		end
+		if d.quests.daily.bonusReady then
+			n += 1
+		end
+		for _, entry in d.achievements.list do
+			if entry.ready then
+				n += 1
+			end
+		end
+		for _, gift in d.daily.gifts do
+			if gift.ready then
+				n += 1
+			end
+		end
+		if d.daily.canClaim then
+			n += 1
+		end
+		return n
+	end
+
+	T.describe("Daily rewards and tutorial yen (round G, BAL)", function()
+		T.it("scales daily-quest minutes by DAILY_YEN_SCALE and pays a 5-minute bonus", function()
+			T.expect(QuestDefs.DAILY_YEN_SCALE).toBe(0.4)
+			T.expect(QuestDefs.daily.byId.d_earn.minutes).toBeCloseTo(4, 1e-9)
+			T.expect(QuestDefs.daily.byId.d_sell.minutes).toBeCloseTo(3.2, 1e-9)
+			T.expect(QuestDefs.daily.byId.d_research.minutes).toBeCloseTo(5.6, 1e-9)
+			T.expect(QuestDefs.DAILY_BONUS.yenMinutes).toBe(5)
+			local r = Quests.dailyReward(Config, "d_earn", 5) :: any
+			T.expect(r.yenMinutes).toBeCloseTo(4 * 1.48, 1e-9)
+		end)
+
+		T.it("cuts only the first-session tutorial steps", function()
+			local cutEnd = QuestDefs.quests["tut.sell_cuts"].index
+			for i, q in QuestDefs.tutorial.quests do
+				local m = q.reward.yenMinutes or 0
+				if i <= cutEnd then
+					T.expect(m <= 0.8 + 1e-9).toBe(true)
+				end
+			end
+			T.expect(QuestDefs.quests["tut.first_sale"].reward.yenMinutes).toBeCloseTo(0.4, 1e-9)
+			T.expect(QuestDefs.quests["tut.first_contract"].reward.yenMinutes).toBeCloseTo(2.5, 1e-9)
+			T.expect(QuestDefs.quests["ranch.1"].reward.yenMinutes).toBeCloseTo(0.75, 1e-9)
+		end)
+	end)
+
+	T.describe("Guided first minutes (round G, decision D)", function()
+		T.it("inserts lesson steps between the first calves and the first sale, keeping the old order", function()
+			local order = {}
+			for i, q in QuestDefs.tutorial.quests do
+				order[q.id] = i
+			end
+			-- every version-1 step still exists, in the same relative order
+			local last = 0
+			for _, id in QuestDefs.TUTORIAL_V1_ORDER do
+				T.expect(order[id] ~= nil).toBe(true)
+				T.expect(order[id] > last).toBe(true)
+				last = order[id]
+			end
+			T.expect(#QuestDefs.tutorial.quests).toBe(#QuestDefs.TUTORIAL_V1_ORDER + 5)
+			local between = {}
+			for i = order["tut.second_calf"] + 1, order["tut.first_sale"] - 1 do
+				table.insert(between, QuestDefs.tutorial.quests[i].id)
+			end
+			T.expect(between).toEqual({
+				"tut.inspect_calf", "tut.better_feed", "tut.care_effect", "tut.market_prices", "tut.grade_check",
+				"tut.first_finish",
+			})
+			-- the new steps pay no yen; lessons are acknowledged by a claim or complete on the online fallback
+			for _, id in { "tut.inspect_calf", "tut.care_effect", "tut.market_prices", "tut.grade_check", "tut.second_sale" } do
+				local q = QuestDefs.quests[id]
+				T.expect(q.reward.yenMinutes).toBeNil()
+				T.expect(q.reward.yen).toBeNil()
+				T.expect((q.reward.rep or 0) <= 5).toBe(true)
+			end
+			for _, id in { "tut.inspect_calf", "tut.market_prices", "tut.grade_check" } do
+				local q = QuestDefs.quests[id]
+				T.expect(q.ack).toBe(true)
+				T.expect(q.objective.mode).toBe("gain")
+				T.expect(q.objective.stats[1]).toBe("playtime")
+				T.expect(q.objective.target <= 30).toBe(true)
+			end
+			T.expect((QuestDefs.quests["tut.inspect_calf"].hint :: any).hintId).toBe("CowDetail.Genes.marbling")
+			T.expect((QuestDefs.quests["tut.market_prices"].hint :: any).hintId).toBe("Market.TabPrices")
+			T.expect((QuestDefs.quests["tut.grade_check"].hint :: any).hintId).toBe("CowDetail.Grade")
+		end)
+
+		T.it("leaves no stretch longer than 30 s without a guided action from the first calves to the first sale", function()
+			local game = realGame(11)
+			local cfg = game.sim.config
+			local function claimTutorial(): string?
+				local t = game.state.derived.quests.tutorial
+				if t and t.ready and (game:cmd("Quests.Claim", { questId = t.questId })) then
+					return t.questId
+				end
+				return nil
+			end
+			local function careAny(): boolean
+				for id in game.state.herd.cows do
+					for _, action in cfg.CareActions.list do
+						if (game:cmd("Herd.Care", { cowId = id, actionId = action.id })) then
+							return true
+						end
+					end
+				end
+				return false
+			end
+			-- the first three steps (first three minutes)
+			T.expect((game:cmd("Herd.BuyCalf", { offerId = cheapestOffer(game) }))).toBe(true)
+			game:advance(1)
+			T.expect(claimTutorial()).toBe("tut.first_calf")
+			for _ = 1, 3 do
+				T.expect(careAny()).toBe(true)
+			end
+			game:advance(1)
+			T.expect(claimTutorial()).toBe("tut.first_care")
+			T.expect((game:cmd("Herd.BuyCalf", { offerId = cheapestOffer(game) }))).toBe(true)
+			game:advance(1)
+			T.expect(claimTutorial()).toBe("tut.second_calf")
+			T.expect(game.now - START <= 180).toBe(true)
+
+			-- from here a bot follows the guide but never presses "Got it" on a lesson (worst-case client)
+			local lastAction = game.now
+			local longest = 0
+			local soldAt: number? = nil
+			for _ = 1, 900 do
+				local t = game.state.derived.quests.tutorial
+				local step = if t then t.questId else ""
+				local acted = false
+				if claimTutorial() == "tut.first_sale" then
+					soldAt = game.now
+					acted = true
+				elseif step == "tut.better_feed" then
+					local cowId = next(game.state.herd.cows)
+					acted = (game:cmd("Herd.SetFeed", { cowId = cowId, feedId = "auto" })) == true
+				elseif step == "tut.care_effect" or step == "tut.first_finish" then
+					acted = careAny()
+				elseif step == "tut.first_sale" then
+					acted = (game:cmd("Market.SellAllFinished", {})) == true
+				end
+				if t and t.ready then
+					acted = true -- a claim is offered right now
+				end
+				if acted then
+					longest = math.max(longest, game.now - lastAction)
+					lastAction = game.now
+				end
+				if soldAt then
+					break
+				end
+				game:advance(1)
+			end
+			T.expect(soldAt ~= nil).toBe(true)
+			T.expect(longest <= 30).toBe(true)
+		end)
+
+		T.it("a lesson step is acknowledged by claiming it while current, and pays reputation only", function()
+			local game = realGame(11)
+			setTutorialStep(game, "tut.inspect_calf")
+			game:advance(1)
+			local dt = game.state.derived.quests.tutorial
+			T.expect(dt.questId).toBe("tut.inspect_calf")
+			T.expect(dt.ack).toBe(true)
+			T.expect(dt.ready).toBe(false) -- the overlay points at the element, with "Got it"
+			-- only the current lesson: a later lesson and an ordinary step cannot be acknowledged early
+			local _, c1 = game:cmd("Quests.Claim", { questId = "tut.market_prices" })
+			T.expect(c1).toBe("Locked")
+			game:events()
+			local yen = game.state.wallet.yen
+			local okC, claim = game:cmd("Quests.Claim", { questId = "tut.inspect_calf" })
+			T.expect(okC).toBe(true)
+			T.expect(hasEvent(game:events(), "Quests.Completed", function(p)
+				return p.questId == "tut.inspect_calf"
+			end)).toBe(true)
+			T.expect(claim.yen).toBe(0)
+			T.expect(claim.rep > 0).toBe(true)
+			T.expect(game.state.wallet.yen).toBe(yen)
+			T.expect(claim.nextId).toBe("tut.better_feed")
+			local _, again = game:cmd("Quests.Claim", { questId = "tut.inspect_calf" })
+			T.expect(again).toBe("Invalid")
+			-- the next step is a real action: claiming it before the feed choice is refused
+			local _, c2 = game:cmd("Quests.Claim", { questId = "tut.better_feed" })
+			T.expect(c2).toBe("NotReady")
+		end)
+
+		T.it("a lesson step completes by itself after the online fallback, never from time away", function()
+			local game = realGame(11)
+			setTutorialStep(game, "tut.market_prices")
+			game:offline(3600)
+			local _, _, ready = Quests.progress(game.state, game.sim.config, "tut.market_prices")
+			T.expect(ready).toBe(false)
+			game:advance(QuestDefs.ACK_FALLBACK_SECONDS + 2, 1)
+			local _, _, ready2 = Quests.progress(game.state, game.sim.config, "tut.market_prices")
+			T.expect(ready2).toBe(true)
+		end)
+	end)
+
+	T.describe("Early game pacing (round G, decision E)", function()
+		T.it("keeps daily quests closed until the second sale and minute 6, then counts from the opening", function()
+			local game = realGame(11)
+			local q = game.state.quests
+			-- the set is drawn as before (same ctx.rng use as an ungated ranch) ...
+			local open = newGame(11)
+			T.expect(Util.count(q.daily.slots)).toBe(3)
+			for key, slot in q.daily.slots do
+				T.expect(slot.id).toBe(open.state.quests.daily.slots[key].id)
+			end
+			-- ... but locked
+			game:advance(1)
+			T.expect(game.state.derived.quests.daily.locked).toBe(true)
+			T.expect(game.state.derived.quests.daily.unlock.soldNeeded).toBe(2)
+			for key, slot in q.daily.slots do
+				Stats.inc(game.state, QuestDefs.daily.byId[slot.id].stats[1], slot.target * 5)
+			end
+			game:advance(1)
+			local ok, code = game:cmd("Quests.Claim", { questId = "daily.1" })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Locked")
+			local _, rcode = game:cmd("Quests.RerollDaily", { slot = 1 })
+			T.expect(rcode).toBe("Locked")
+			-- two sales, but the ranch is not 6 minutes old yet
+			Stats.inc(game.state, "cows.sold", 2)
+			game:advance(1)
+			T.expect(Quests.dailyOpen(game.state, game.sim.config, game.now)).toBe(false)
+			game:advance(360, 5)
+			T.expect(Quests.dailyOpen(game.state, game.sim.config, game.now)).toBe(true)
+			T.expect(game.state.derived.quests.daily.locked).toBe(false)
+			-- progress made while closed does not count
+			T.expect((game:cmd("Quests.Claim", { questId = "daily.1" }))).toBe(false)
+			completeSlot(game, "1")
+			game:advance(1)
+			T.expect((game:cmd("Quests.Claim", { questId = "daily.1" }))).toBe(true)
+		end)
+
+		T.it("opens immediately for a ranch past its first session (Butchery built or a Legacy done)", function()
+			local game = realGame(11, { unlockAll = true })
+			game:advance(1)
+			T.expect(Quests.dailyOpen(game.state, game.sim.config, game.now)).toBe(true)
+			local vet = realGame(12)
+			Stats.inc(vet.state, "prestige.count", 1)
+			T.expect(Quests.dailyOpen(vet.state, vet.sim.config, vet.now)).toBe(true)
+			local fresh = realGame(13)
+			T.expect(Quests.dailyOpen(fresh.state, fresh.sim.config, fresh.now)).toBe(false)
+		end)
+
+		T.it("never offers more than three claims at once in the first ten minutes", function()
+			local game = realGame(11)
+			Stats.inc(game.state, "cows.bought", 12) -- tutorial step 1, ranch.1, cattle_buyer
+			Stats.inc(game.state, "care.actions", 120) -- care.1, gentle_hands
+			Stats.inc(game.state, "cows.finished", 12) -- finishing_school
+			game:advance(301, 1) -- play5 gift
+			local offers = game.state.derived.quests.offers
+			T.expect(offers.early).toBe(true)
+			T.expect(#offers.offered).toBe(3)
+			T.expect(#offers.held >= 3).toBe(true)
+			T.expect(offers.offered[1]).toBe("quest:tut.first_calf")
+			T.expect(offers.offered[2]).toBe("login")
+			T.expect(readyCount(game) <= 3).toBe(true)
+			T.expect(game.state.derived.daily.canClaim).toBe(true)
+			T.expect(game.state.derived.achievements.list.cattle_buyer.held).toBe(true)
+			T.expect(game.state.derived.achievements.list.cattle_buyer.ready).toBe(false)
+			-- claiming frees a slot for the next item in line
+			T.expect((game:cmd("Quests.Claim", { questId = "tut.first_calf" }))).toBe(true)
+			T.expect((game:cmd("Daily.Claim", {}))).toBe(true)
+			game:advance(1)
+			T.expect(readyCount(game) <= 3).toBe(true)
+			T.expect(#game.state.derived.quests.offers.offered).toBe(3)
+			-- a held claim is presentation only: the command still pays the same reward
+			T.expect((game:cmd("Achievements.Claim", { id = "cattle_buyer" }))).toBe(true)
+			-- after ten minutes everything is offered
+			game:advance(600, 10)
+			T.expect(game.state.derived.quests.offers.early).toBe(false)
+			T.expect(#game.state.derived.quests.offers.held).toBe(0)
+			T.expect(game.state.derived.achievements.list.finishing_school.ready).toBe(true)
+		end)
+
+		T.it("offers the side quest the tutorial asks for before anything else", function()
+			local game = realGame(11)
+			Stats.inc(game.state, "cows.bought", 12)
+			Stats.inc(game.state, "care.actions", 120)
+			setTutorialStep(game, "tut.quest_board")
+			game:advance(1)
+			local offers = game.state.derived.quests.offers
+			T.expect(offers.early).toBe(true)
+			T.expect(offers.offered[1]).toBe("quest:ranch.1")
+			T.expect(offers.offered[2]).toBe("login")
+			T.expect(game.state.derived.quests.lines.ranch.ready).toBe(true)
+		end)
+	end)
+
+	T.describe("Tutorial order versions (round G, save compatibility)", function()
+		local function oldSave(idx: any, claims: number): any
+			local game = realGame(11)
+			game:advance(1)
+			local st = Util.deepCopy(game.state)
+			st.quests.tutorialVersion = nil
+			st.quests.lines.tutorial = { idx = idx, base = 0, done = false }
+			st.stats["quests.tutorial"] = claims
+			return game, st
+		end
+
+		T.it("maps a save on the version-1 order by quest id and credits the inserted steps it passed", function()
+			local game, st = oldSave(9, 8) -- version 1 step 9 = tut.quest_board
+			game.sim:prepare(st, START + 60)
+			T.expect(st.quests.tutorialVersion).toBe(QuestDefs.TUTORIAL_VERSION)
+			T.expect(st.quests.lines.tutorial.idx).toBe(QuestDefs.quests["tut.quest_board"].index)
+			T.expect(Stats.get(st, "quests.tutorial")).toBe(QuestDefs.quests["tut.quest_board"].index - 1)
+			local again = Util.deepCopy(st)
+			game.sim:prepare(again, START + 120)
+			T.expect(again.quests.lines.tutorial.idx).toBe(st.quests.lines.tutorial.idx)
+			T.expect(Stats.get(again, "quests.tutorial")).toBe(Stats.get(st, "quests.tutorial"))
+		end)
+
+		T.it("keeps a finished tutorial finished and the Graduate achievement reachable", function()
+			local game, st = oldSave(31, 30)
+			game.sim:prepare(st, START + 60)
+			T.expect(st.quests.lines.tutorial.idx).toBe(#QuestDefs.tutorial.quests + 1)
+			T.expect(Stats.get(st, "quests.tutorial")).toBe(#QuestDefs.tutorial.quests)
+		end)
+
+		T.it("rebuilds an unreadable old record from the claim ledger, and leaves a save that never started alone", function()
+			local game, st = oldSave(0 / 0, 10) -- ten claims on version 1: the next step was tut.five_sold
+			game.sim:prepare(st, START + 60)
+			T.expect(st.quests.lines.tutorial.idx).toBe(QuestDefs.quests["tut.five_sold"].index)
+			local game2, st2 = oldSave(1, 0)
+			game2.sim:prepare(st2, START + 60)
+			T.expect(st2.quests.lines.tutorial.idx).toBe(1)
+			T.expect(Stats.get(st2, "quests.tutorial")).toBe(0)
 		end)
 	end)
 end

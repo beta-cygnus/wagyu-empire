@@ -733,6 +733,25 @@ function H.open(g, p, info)
 		if g:openScreen(p, id) then
 			return true, nil, "hud"
 		end
+		-- a rail that cannot fit every button keeps the rest in the More drawer (HudRail, railLayout):
+		-- the player opens More, then taps the screen's tile
+		local more = g:findHint(p, "Hud.More")
+		if more and g:findHint(p, "Hud." .. id) == nil then
+			g:click(p, more)
+			H.settle(g, 0.3, function()
+				return g:findHint(p, "Hud." .. id) ~= nil
+			end)
+			local tile = g:findHint(p, "Hud." .. id)
+			if tile and g:click(p, tile) then
+				if H.settle(g, 2, function()
+					return g:isOpen(p, id)
+				end) then
+					H.settle(g, 0.3)
+					return true, nil, "hud drawer"
+				end
+			end
+			return false, nil, "hud drawer"
+		end
 		return false, nil, "hud"
 	end
 	if id == "Tutorial" then

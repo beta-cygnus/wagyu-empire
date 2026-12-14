@@ -210,6 +210,18 @@ local function writeDerived(state: State, config: any)
 		return
 	end
 	local defs = config.AchievementDefs
+	-- Round G (decision E): while the first-ten-minutes staging is active (derived.quests.offers, written by
+	-- Quests), only achievements on its `offered` list show as ready; the others are `held` (display only).
+	local offers = if type(derived.quests) == "table" then derived.quests.offers else nil
+	local staged = type(offers) == "table" and offers.early == true and type(offers.offered) == "table"
+	local offered: { [string]: boolean } = {}
+	if staged then
+		for _, key in offers.offered do
+			if type(key) == "string" then
+				offered[key] = true
+			end
+		end
+	end
 	local entries = {}
 	local unlockedTiers = 0
 	local claimable = 0
@@ -218,14 +230,19 @@ local function writeDerived(state: State, config: any)
 		local c = a.claimed[def.id] or 0
 		local value = Achievements.value(state, def)
 		local nextTier = def.tiers[u + 1]
+		local fact = c < u
+		local held = fact and staged and offered["ach:" .. def.id] ~= true
 		unlockedTiers += u
-		claimable += math.max(0, u - c)
+		if not held then
+			claimable += math.max(0, u - c)
+		end
 		entries[def.id] = {
 			tier = u,
 			claimed = c,
 			value = if nextTier then math.min(value, nextTier.target) else value,
 			target = if nextTier then nextTier.target else def.tiers[#def.tiers].target,
-			ready = c < u,
+			ready = fact and not held,
+			held = held,
 			complete = u >= #def.tiers,
 		}
 	end

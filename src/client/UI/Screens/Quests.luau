@@ -323,7 +323,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			{ id = "daily", text = "Daily", icon = "📅", hint = "Quests.DailyTab" },
 		},
 		selected = selected,
-		size = UDim2.new(1, 0, 0, 46),
+		size = UDim2.new(1, 0, 0, 50),
 		onChanged = function(id: string)
 			selected = id
 			refresh()
@@ -331,12 +331,15 @@ function Screen.build(app: App): AppTypes.ScreenController
 		parent = root,
 	})
 	maid:add(tabs)
+	-- Round G (G9a, E2 touch targets): the tab bar is never shorter than tabs.minHeight (50 dp segmented), so the
+	-- pages start below that height plus an 8-dp gap instead of a fixed 54.
+	local tabRow = math.max(50, if type(tabs.minHeight) == "number" then tabs.minHeight else 50)
 
 	local pages = Kit.create("Frame", {
 		Name = "Pages",
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 54),
-		Size = UDim2.new(1, 0, 1, -54),
+		Position = UDim2.fromOffset(0, tabRow + 8),
+		Size = UDim2.new(1, 0, 1, -(tabRow + 8)),
 		Parent = root,
 	})
 
@@ -745,8 +748,10 @@ function Screen.build(app: App): AppTypes.ScreenController
 		elseif item.kind == "empty" then
 			local empty = Kit.EmptyState({
 				icon = "📅",
-				title = "Drawing today's quests…",
-				body = "Your three daily quests appear in a moment.",
+				title = if item.staged then "Daily quests open soon" else "Drawing today's quests…",
+				body = if item.staged
+					then "Three daily quests join the board after your second sale, once your ranch has settled in."
+					else "Your three daily quests appear in a moment.",
 				compact = true,
 			})
 			return empty
@@ -841,7 +846,13 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local daily = dq.daily
 		local items: { any } = {}
 		if type(daily) ~= "table" then
-			dailyList.setItems({ { key = "empty", kind = "empty" } }, function(it: any): string
+			-- Round G (orchestrator decision E): daily quests are staged after the first sale (they open at the
+			-- second sale or minute 6 of the ranch, whichever is later), so an empty board before the second sale
+			-- says when they open instead of "appear in a moment".
+			local stats = if type(state) == "table" and type(state.stats) == "table" then state.stats else {}
+			local staged = num(stats["cows.sold"]) < 2
+			local emptyKey = if staged then "staged" else "empty"
+			dailyList.setItems({ { key = emptyKey, kind = "empty", staged = staged } }, function(it: any): string
 				return it.key
 			end, createDailyRow, updateDailyRow)
 			return

@@ -16,6 +16,11 @@
 --   skip never leaves the buyer worse off than waiting. Offline price rule (both paths): a sale is priced at the
 --   market of the step's own ctx.now (catch-up: the moment of the absence it simulates; time skip: the present
 --   market, frozen, so a skip cannot reach future festival prices). Idling is respected (GAME_FRAME §2).
+-- * Offline restock (round G, ORCH decision B): policy.offlineRestock (default true, next to offlineSell) is the
+--   player's switch. Market owns the switch and flags every offline auto-sale with payload.restock = true while it
+--   is on; the herd system (G1, Herd.onEvent "Market.CowSold") buys the replacement calf (same breed and star row
+--   at list price if the wallet covers it after the sale, else the best affordable lower row, else nothing).
+--   The sale is paid (Wallet.earn) before the event is emitted, so the wallet already holds the proceeds.
 -- * Market.quoteCuts / Market.recordSale for the butchery (G4).
 --
 -- Pure: no Roblox API, no clock, no global randomness. Time = ctx.now, randomness = ctx.rng (via Grading).
@@ -40,6 +45,7 @@ export type Policy = {
 	minQuality: number, -- 1..5: only auto-sell when the worst-case estimated quality reaches this
 	holdForEvent: boolean, -- wait out gluts / wait for a festival starting soon (≤ HOLD_WINDOW)
 	offlineSell: boolean, -- while away (ctx.offline) sell finished cows under this policy even without auto.sell
+	offlineRestock: boolean, -- while away, refill the pen of each animal sold offline (G1 buys; payload.restock)
 }
 
 export type Saturation = { load: number, t: number } -- kg-equivalent load at unix time t (decays from there)
@@ -620,7 +626,7 @@ local function policyOf(state: State): Policy
 	if type(m) == "table" and type(m.policy) == "table" then
 		return m.policy
 	end
-	return { enabled = true, minQuality = 1, holdForEvent = false, offlineSell = true }
+	return { enabled = true, minQuality = 1, holdForEvent = false, offlineSell = true, offlineRestock = true }
 end
 
 -- Whether the butchery's auto-queue (G4 Processing) would take this finished cow, so auto-sell leaves it
@@ -781,6 +787,11 @@ local function sellOne(state: State, cow: any, ctx: Ctx, auto: boolean): { [stri
 		end
 	end
 
+	-- Offline restock signal (round G, ORCH B): an animal auto-sold while away (catch-up or time skip) with the
+	-- player's policy.offlineRestock on asks the herd system to refill its pen (G1 Herd.onEvent buys the calf).
+	local offline = type(ctx) == "table" and ctx.offline == true
+	local restock = offline and auto and policyOf(state).offlineRestock ~= false
+
 	local eventNames = {}
 	for _, ev in Market.eventsAt(ctxNow(ctx), config) do
 		table.insert(eventNames, ev.name)
@@ -796,7 +807,8 @@ local function sellOne(state: State, cow: any, ctx: Ctx, auto: boolean): { [stri
 		channel = "auction",
 		auto = auto,
 		-- G3 additions
-		offline = type(ctx) == "table" and ctx.offline == true, -- sold during offline catch-up / a time skip
+		offline = offline, -- sold during offline catch-up / a time skip
+		restock = restock, -- round G: refill this animal's pen (offline auto-sale and policy.offlineRestock on)
 		pricePerKg = price.pricePerKg,
 		rep = rep, -- reputation credited for this sale; always numeric => Reputation.onEvent does not credit it again
 		repMult = repMult, -- market event reputation multiplier that applied (1 = none)
@@ -827,7 +839,7 @@ local function sortedKeysOf(dict: { [any]: any }): { string }
 end
 
 local function defaultPolicy(): Policy
-	return { enabled = true, minQuality = 1, holdForEvent = false, offlineSell = true }
+	return { enabled = true, minQuality = 1, holdForEvent = false, offlineSell = true, offlineRestock = true }
 end
 
 function Market.init(state: State, ctx: Ctx)
@@ -849,6 +861,10 @@ function Market.init(state: State, ctx: Ctx)
 	end
 	if type(p.offlineSell) ~= "boolean" then
 		p.offlineSell = true
+	end
+	-- Round G: saves written before offlineRestock existed (schema 1) get the default, on.
+	if type(p.offlineRestock) ~= "boolean" then
+		p.offlineRestock = true
 	end
 	p.minQuality = clamp(math.floor(finite(p.minQuality, 1)), 1, 5)
 
@@ -1110,6 +1126,7 @@ function Market.derive(state: State, ctx: Ctx)
 			minQuality = policy.minQuality,
 			holdForEvent = policy.holdForEvent,
 			offlineSell = policy.offlineSell ~= false,
+			offlineRestock = policy.offlineRestock ~= false,
 			holding = hold ~= nil,
 			holdReason = hold or "",
 		},
@@ -1189,7 +1206,8 @@ function commands.SellAllFinished(state: State, args: any, ctx: Ctx): (boolean, 
 	return true, { count = #sales, total = total, sales = sales }
 end
 
--- Market.SetPolicy { enabled: boolean?, minQuality: integer 1..5?, holdForEvent: boolean?, offlineSell: boolean? }
+-- Market.SetPolicy { enabled: boolean?, minQuality: integer 1..5?, holdForEvent: boolean?, offlineSell: boolean?,
+--   offlineRestock: boolean? }
 -- -> (true, Policy). At least one field required. Errors: BadArgs.
 function commands.SetPolicy(state: State, args: any, ctx: Ctx): (boolean, any)
 	if type(args) ~= "table" then
@@ -1200,6 +1218,10 @@ function commands.SetPolicy(state: State, args: any, ctx: Ctx): (boolean, any)
 	local holdForEvent = args.holdForEvent
 	local offlineSell = args.offlineSell
 	if offlineSell ~= nil and type(offlineSell) ~= "boolean" then
+		return false, "BadArgs"
+	end
+	local offlineRestock = args.offlineRestock
+	if offlineRestock ~= nil and type(offlineRestock) ~= "boolean" then
 		return false, "BadArgs"
 	end
 	if enabled ~= nil and type(enabled) ~= "boolean" then
@@ -1219,7 +1241,7 @@ function commands.SetPolicy(state: State, args: any, ctx: Ctx): (boolean, any)
 			return false, "BadArgs"
 		end
 	end
-	if enabled == nil and minQuality == nil and holdForEvent == nil and offlineSell == nil then
+	if enabled == nil and minQuality == nil and holdForEvent == nil and offlineSell == nil and offlineRestock == nil then
 		return false, "BadArgs"
 	end
 	local m = (state :: any).market
@@ -1239,12 +1261,16 @@ function commands.SetPolicy(state: State, args: any, ctx: Ctx): (boolean, any)
 	if offlineSell ~= nil then
 		p.offlineSell = offlineSell
 	end
+	if offlineRestock ~= nil then
+		p.offlineRestock = offlineRestock
+	end
 	return true,
 		{
 			enabled = p.enabled,
 			minQuality = p.minQuality,
 			holdForEvent = p.holdForEvent,
 			offlineSell = p.offlineSell ~= false,
+			offlineRestock = p.offlineRestock ~= false,
 		}
 end
 

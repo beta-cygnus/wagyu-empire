@@ -59,13 +59,13 @@ level. Cost(n) = `nice(baseCost * growth^(n-1))` (2 significant digits). visualT
 
 | id | name (level names) | max | base ¥ | growth | grants @L1 | effects (cumulative at max) | requirements |
 |---|---|---|---|---|---|---|---|
-| `pens` | Pens | 14 | 1,500 | 1.6 | – | `herd.capacity` +2/level (+28) | L2 cows.finished≥2, L3 ≥4, L4 ≥8 (round D, BH), L5 ≥12, L8 ≥40, L11 ≥120, L13 ≥300 |
+| `pens` | Pens | 14 | 2,000 | 2.2 (round G, BAL: the one exception to §9's 1.35-1.6; pens are the herd anchor) | – | `herd.capacity` +2/level (+28) | L2 cows.finished≥2, L3 ≥4, L4 ≥8 (round D, BH), L5 ≥12, L8 ≥40, L11 ≥120, L13 ≥300 |
 | `barn` | Barn | 12 | 2,500 | 1.6 | – (G1 grants `herd.careAll` at run facility.barn≥1; Vet Check-up at ≥2) | `cattle.stressGain` −3.5%/lv, `cattle.stressDecay` +6%/lv, `cattle.healthRegen` +6%/lv from L2, `cattle.comfort` +2 flat/lv (+24) | L7 cows.finished≥30 |
 | `feed_mill` | Feed Mill | 12 | 3,000 | 1.6 | – | `feed.costMult` −3%/lv, `cattle.marblingRate` +1.5%/lv from L2, `cattle.growthRate` +1%/lv from L3 | L7 cows.finished≥30 |
 | `butchery` | Butchery | 10 | 30,000 | 1.6 | `sys.processing` | `processing.slots` +1 at L3/6/9, `processing.speed` +10%/lv from L2, `processing.yield` +1%/lv from L2 | L1 cows.finished≥4 |
 | `cold_storage` | Cold Storage | 12 | 20,000 | 1.6 | – | `inventory.capacityKg` +500/lv and +1000 at L4/8/12 (9,000 at L12), `aging.speed` +8%/lv from L2, `aging.bonus` +3%/lv from L3, `aging.racks` +1 at L3/5/7/9/11, `aging.rackKg` +25% at L6/10 | L1 facility.butchery≥1 |
 | `sales_office` | Sales Office | 8 | 60,000 | 1.6 | `sys.contracts` | `contracts.slots` +1 at L2/4/6/8, `contracts.rewardMult` +4%/lv from L2, `contracts.refreshMult` +5%/lv from L3 | L1 facility.butchery≥1 |
-| `bunkhouse` | Bunkhouse | 10 | 150,000 | 1.6 | `sys.staff` | `staff.efficiency` +2%/lv from L2; level sets staff caps (§2) | L1 facility.sales_office≥1 |
+| `bunkhouse` | Bunkhouse | 10 | 300,000 (round G, BAL) | 1.6 | `sys.staff` | `staff.efficiency` +2%/lv from L2; level sets staff caps (§2) | L1 facility.sales_office≥1 |
 | `genetics_lab` | Genetics Lab | 8 | 250,000 | 1.6 | `sys.breeding` | `breeding.slots` +1 at L2/4/6/8, `breeding.speed` +10%/lv from L2, `breeding.mutationChance` +0.004/lv from L2, `breeding.geneBonus` +0.25 at L4/7 (G2 combine units) | L1 facility.bunkhouse≥1, rep.tier≥2 |
 | `research_institute` | Research Institute | 8 | 600,000 | 1.6 | `sys.research` | `research.speed` +10%/lv from L2, `research.slots` +1 at L4/8 | L1 facility.genetics_lab≥1, rep.tier≥3 |
 | `farm_shop` | Farm Stall → Farm Shop → Steakhouse (L5) → Grand / Flagship Steakhouse | 8 | 6,000,000 | 1.55 | `sys.retail` | `retail.salesRate` +12%/lv from L2, `retail.priceMult` +4%/lv from L2 and +10% at L5, `retail.menuSlots` +1 at L2/3/5/6/7/8 | L1 facility.research_institute≥1, rep.tier≥4; L5 facility.cold_storage≥6 |

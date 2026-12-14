@@ -4,6 +4,9 @@
 -- Pure data: the tables below are generated once at module load from compact per-facility rules.
 --
 -- Cost of reaching level n = nice(baseCost * growth^(n-1))   (growth 1.55..1.6, GAME_FRAME §9)
+-- Exception (round G, BAL, orchestrator decision A): Pens are the herd anchor and grow 2.2 per level, because
+-- income grows about x2,500 over the twelve pen levels (2,500^(1/12) ~ 1.9); at 1.6 early pens paid back in
+-- under a minute and the herd ran 2-3x past the 10/30/60/120 minute targets.
 -- Each level's `mods` are the CUMULATIVE totals at that level (the system contributes only the current
 -- level's list). `unlocks` are the flags granted when that level is reached (the system also grants
 -- `facility.<id>` at level >= 1 and re-grants every flag of every reached level in init).
@@ -366,8 +369,9 @@ local DEFS: { Def } = {
 		name = "Pens",
 		icon = "🐄",
 		desc = "Room for your herd. Every level adds two pen slots.",
-		baseCost = 1500,
-		growth = 1.6,
+		-- round G (BAL): 1,500 x 1.6 -> 2,000 x 2.2; herd at 10/30/60/120 min measured 12/19/24/30 -> 6/12/16/20
+		baseCost = 2000,
+		growth = 2.2,
 		maxLevel = 14,
 		tierNames = { "Rope Paddock", "Timber Pens", "Covered Pens", "Stone Yards", "Grand Pastures" },
 		rules = { { key = "herd.capacity", kind = "flat", per = 2 } },
@@ -487,7 +491,8 @@ local DEFS: { Def } = {
 		name = "Bunkhouse",
 		icon = "🛌",
 		desc = "Beds and hot meals for ranch staff. Higher levels house bigger crews.",
-		baseCost = 150000,
+		-- round G (BAL): 150k -> 300k; first staff hire moves from 27-36 min to 39-47 min (anchor 60 min)
+		baseCost = 300000,
 		growth = 1.6,
 		maxLevel = 10,
 		tierNames = { "Bunk Tent", "Bunk Cabin", "Bunkhouse", "Staff Dormitory", "Staff Lodge" },

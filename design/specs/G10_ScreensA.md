@@ -2,7 +2,7 @@
 
 Files: `src/client/UI/Screens/{Herd,CowDetail,CalfShop,Breeding,Collection}.luau`. Client-only screen modules
 (TECH_FRAME §6.3, G9b §6). G10 owns no state slice, command, modifier, stat, unlock flag or game event.
-No pure modules. Specs (round D): `tests/specs/HerdScreenPhone.spec.luau` (boots the game headlessly via tools/rbxmock E2EKit: phone filter row >= 44 px, filter picker filters, desktop gets the tab row back) and `tests/specs/ScreensAGlyphs.spec.luau` (engine-safe glyphs in all five files). Round E: `tests/specs/ScreensASeams.spec.luau` (G1 careAllReady / maintenance / offer projection and G3 sub-score icons; live Calf Market card check via E2EKit).
+No pure modules. Specs (round D): `tests/specs/HerdScreenPhone.spec.luau` (boots the game headlessly via tools/rbxmock E2EKit: phone filter row >= 44 px, filter picker filters, desktop gets the tab row back) and `tests/specs/ScreensAGlyphs.spec.luau` (engine-safe glyphs in all five files). Round E: `tests/specs/ScreensASeams.spec.luau` (G1 careAllReady / maintenance / offer projection and G3 sub-score icons; live Calf Market card check via E2EKit). Round G: the Herd filter row, Collection and Breeding tab rows are laid out at `tabs.minHeight` (G9a touch targets) and the content below reserves it; `ScreensASeams` checks this and the Breeding lifetime counters.
 
 ## 1. Screen modules
 
@@ -107,7 +107,7 @@ Optional world hooks (G13b `WorldApi`, resolved lazily with `pcall` from `Client
   chart = range midpoints + bands + dam ghost, per-trait "dam · sire » min-max" (trait names / icons from
   `BreedingTuning.TRAIT_INFO`, order from `Theme.Traits`), mutation % and +min..+max, sex odds,
   gestation at current speed, slots). Sires: catalogue grid with countdown and reroll, straw bank (use / discard),
-  finished bulls to register. Pregnancies: jobs with progress / time left / waiting, cancel; nursery with claim / release.
+  finished bulls to register, lifetime line from Stats `breeding.strawsBought` / `breeding.siresRegistered` (round G); BuyStraw `Locked` (breed not unlocked) gets its own message. Pregnancies: jobs with progress / time left / waiting, cancel; nursery with claim / release.
 * **Collection** — raised x/15 bar, discovered count, herdbook gene bonus. Bloodlines grid by tier: discovered = icon,
   name, best stars, best grade, counts; undiscovered = "???" disabled silhouette with `breed.unlockHint`; tap → entry
   modal (desc, strengths, best-specimen gene chart over the breed band, best grade, counts). Milestones: ready first,

@@ -1217,26 +1217,43 @@ return function(T: TestKit.T)
 
 		T.it("hostile boost timers in a save are clamped or dropped on load", function()
 			local g = Helpers.newGame({ seed = 52, yen = 1e6, unlockAll = true })
+			local byId = g.sim.config.BoostDefs.byId
 			local saved = Util.deepCopy(g.state)
+			-- design decision (round F): an IMPOSSIBLE timer (not finite, negative, or longer than the longest
+			-- boost the game can grant) loads as spent or absent, never as a positive capped boost; a large but
+			-- legal timer (at most the cap) loads unchanged
 			saved.boosts.active = {
 				growth = { remaining = 1e12, total = 1e12 },
+				genes = { remaining = byId.genes.maxSeconds + 1, total = byId.genes.maxSeconds + 1 },
 				marbling = { remaining = 0 / 0, total = 5 },
 				sell = { remaining = -50, total = 10 },
 				care = { remaining = math.huge, total = math.huge },
 				not_a_boost = { remaining = 100, total = 100 },
 				feed = "x",
+				research = { remaining = byId.research.maxSeconds, total = byId.research.maxSeconds },
+				praise = { remaining = byId.praise.maxSeconds - 0.5, total = byId.praise.maxSeconds },
 			}
 			local sim2 = Sim.new({ strict = true })
 			sim2:prepare(saved, g.now)
-			for id, b in saved.boosts.active do
-				local def = g.sim.config.BoostDefs.byId[id]
-				T.expect(def).never.toBeNil()
-				T.expect(b.remaining).toBeLessThanOrEqual(def.maxSeconds)
-				T.expect(b.remaining).toBeGreaterThan(0)
+			local active = saved.boosts.active
+			for id, b in active do
+				T.expect(byId[id]).never.toBeNil()
+				T.expect(type(b)).toBe("table")
+				T.expect(b.remaining).toBeLessThanOrEqual(byId[id].maxSeconds)
 			end
-			T.expect(saved.boosts.active.not_a_boost).toBeNil()
-			T.expect(saved.boosts.active.marbling).toBeNil()
-			T.expect(saved.boosts.active.sell).toBeNil()
+			for _, id in { "growth", "genes", "marbling", "sell", "care", "feed" } do
+				local b = active[id]
+				if b ~= nil and not (b.remaining <= 0) then
+					T.fail(string.format("impossible saved %s timer loaded as a live boost with %s s left (must load spent or absent)", id, tostring(b.remaining)))
+				end
+				T.expect(Boosts.isActive(saved, id)).toBe(false)
+			end
+			T.expect(active.not_a_boost).toBeNil()
+			T.expect(active.research).never.toBeNil()
+			T.expect(active.research.remaining).toBe(byId.research.maxSeconds)
+			T.expect(active.praise).never.toBeNil()
+			T.expect(active.praise.remaining).toBe(byId.praise.maxSeconds - 0.5)
+			T.expect(Boosts.isActive(saved, "research")).toBe(true)
 		end)
 
 		T.it("a boost ends exactly once and its modifier is gone afterwards", function()

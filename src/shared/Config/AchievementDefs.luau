@@ -125,6 +125,8 @@ tiered("cut_above", "A Cut Above", "🍖", "processing", "Earn {n} from cut sale
 tiered("kitchen_partner", "Kitchen Partner", "🍴", "contracts", "Fill {n} contracts.", { "contracts.completed" }, { 5, 50, 500 }, nil, "reputation")
 -- staff
 tiered("team_builder", "Team Builder", "👷", "staff", "Hire {n} staff members.", { "staff.hired" }, { 3, 10, 25 }, nil, "care")
+-- round G (G5): stat staff.trained, +1 per Staff.Train
+tiered("mentor", "Mentor", "🎓", "staff", "Train your staff {n} times.", { "staff.trained" }, { 5, 25, 100 }, nil, "care")
 -- breeding
 tiered("matchmaker", "Matchmaker", "💞", "breeding", "Start {n} breedings.", { "breeding.started" }, { 5, 50, 500 }, nil, "genes")
 tiered("nursery", "Nursery", "🐣", "breeding", "Welcome {n} ranch-born calves.", { "cows.born" }, { 5, 50, 500 }, nil, "genes")
@@ -140,6 +142,8 @@ tiered("household_name", "Household Name", "🗾", "reputation", "Reach reputati
 -- legacy
 tiered("dynasty", "Dynasty", "🏯", "legacy", "Complete {n} Legacy resets.", { "prestige.count" }, { 1, 5, 20 }, nil, "growth")
 tiered("heritage", "Heritage", "📜", "legacy", "Earn {n} Legacy points.", { "legacy.earned" }, { 10, 100, 1000 }, nil, "growth")
+-- round G (G6a): lifetime stat prestige.perks, +1 per Legacy perk rank bought
+tiered("legacy_builder", "Legacy Builder", "🌲", "legacy", "Buy {n} Legacy perk ranks.", { "prestige.perks" }, { 1, 10, 30 }, nil, "growth")
 -- dedication
 tiered("quest_runner", "Quest Runner", "🚩", "dedication", "Complete {n} quests.", { "quests.completed" }, { 25, 100, 500 }, nil, "growth")
 tiered("side_hustle", "Side Hustle", "📋", "dedication", "Complete {n} side quests.", { "quests.side" }, { 10, 50, 150 }, nil, "growth")

@@ -109,7 +109,10 @@ function Screen.build(app: any): any
 		end,
 	}))
 
-	local bodyHeight = -(44 + 46 + 2 * Theme.Space.sm)
+	-- Round G (G9a touch targets): reserve the tab row at tabs.minHeight (Kit raises a shorter size to it).
+	local tabsHeight = math.max(46, tonumber(tabs.minHeight) or 50)
+	tabs.instance.Size = UDim2.new(1, 0, 0, tabsHeight)
+	local bodyHeight = -(44 + tabsHeight + 2 * Theme.Space.sm)
 	local grid = maid:add(Kit.Grid({
 		parent = root,
 		layoutOrder = 3,

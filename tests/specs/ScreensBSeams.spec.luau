@@ -85,5 +85,27 @@ return function(T: TestKit.T)
 			T.expect(has(reveal, "While you were away")).toBe(true)
 			T.expect(has(reveal, "fat = { icon = \"🥓\"")).toBe(true)
 		end)
+
+		-- Round G (G9a): Kit.Tabs holds its row at tabs.minHeight; the body below must start under that height.
+		T.it("Market, Processing and Contracts reserve tabs.minHeight above their body", function()
+			for _, name in { "Market", "Processing", "Contracts" } do
+				local src = source("src/client/UI/Screens/" .. name .. ".luau")
+				T.expect(has(src, "local tabsTop = math.max(46, tonumber(tabs.minHeight) or 46) + 6")).toBe(true)
+				T.expect(has(src, "UDim2.fromOffset(0, tabsTop)")).toBe(true)
+				T.expect(has(src, "UDim2.fromOffset(0, 52)")).toBe(false)
+			end
+			local market = source("src/client/UI/Screens/Market.luau")
+			T.expect(has(market, "tonumber(channelTabs.minHeight)")).toBe(true)
+			T.expect(has(market, "tonumber(rangeTabs.minHeight)")).toBe(true)
+		end)
+
+		-- Round G (ORCH decision B): the auto-sell editor exposes policy.offlineRestock next to offlineSell.
+		T.it("Market edits policy.offlineRestock and greys it out when offline selling is off", function()
+			local market = source("src/client/UI/Screens/Market.luau")
+			T.expect(has(market, "setPolicy(\"offlineRestock\", v)")).toBe(true)
+			T.expect(has(market, "restockToggle.setValue(pol.offlineRestock ~= false, true)")).toBe(true)
+			T.expect(has(market, "restockToggle.setDisabled(pol.enabled == false or pol.offlineSell == false")).toBe(true)
+			T.expect(has(market, "hint = \"Market.RestockToggle\"")).toBe(true)
+		end)
 	end)
 end

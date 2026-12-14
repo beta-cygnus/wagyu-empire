@@ -167,7 +167,10 @@ function Screen.build(app: any): any
 	})
 	maid:add(status)
 
-	local pageHeight = -(46 + 18 + 2 * Theme.Space.xs)
+	-- Round G (G9a touch targets): reserve the tab row at tabs.minHeight (Kit raises a shorter size to it).
+	local tabsHeight = math.max(46, tonumber(tabs.minHeight) or 50)
+	tabs.instance.Size = UDim2.new(1, 0, 0, tabsHeight)
+	local pageHeight = -(tabsHeight + 18 + 2 * Theme.Space.xs)
 	local function makePage(name: string, scroll: boolean, hint: string?): any
 		local f: any
 		if scroll then
@@ -406,6 +409,16 @@ function Screen.build(app: any): any
 		scroll = false,
 		empty = { icon = "🐂", title = "No finished bulls", body = "Raise a bull to finished to register him as a sire." },
 	}))
+	-- Round G (G2): lifetime counters from Stats "breeding.strawsBought" / "breeding.siresRegistered".
+	local siresLifetime = maid:add(Kit.Label({
+		parent = siresPage,
+		layoutOrder = 8,
+		text = "",
+		style = "caption",
+		color = Theme.Color.inkMuted,
+		autoSize = "y",
+		wrap = true,
+	}))
 
 	--========================================================================================= NURSERY
 	local jobsTitle = heading(nurseryPage, 1, "Pregnancies")
@@ -447,6 +460,7 @@ function Screen.build(app: any): any
 						Full = "Your straw bank is full — discard a lot first.",
 						InsufficientFunds = "Not enough yen for this straw yet.",
 						NotFound = "That sire has just been taken — check the catalogue again.",
+						Locked = "That sire's breed is still locked on your ranch — unlock the breed first.",
 					},
 				})
 				if ok and type(result) == "table" then
@@ -931,6 +945,12 @@ function Screen.build(app: any): any
 			return (tonumber(a.acquiredAt) or 0) > (tonumber(c.acquiredAt) or 0) or ((tonumber(a.acquiredAt) or 0) == (tonumber(c.acquiredAt) or 0) and a.id < c.id)
 		end)
 		bankTitle.setText(`Your straw bank ({tonumber(db.lotCount) or #lots}/{tonumber(db.lotCap) or T.STRAW_LOT_CAP})`)
+		local stats = if type(state.stats) == "table" then state.stats else {}
+		local bought = math.max(0, math.floor(tonumber(stats["breeding.strawsBought"]) or 0))
+		local registered = math.max(0, math.floor(tonumber(stats["breeding.siresRegistered"]) or 0))
+		siresLifetime.setText(
+			`Lifetime: {Format.number(bought)} {if bought == 1 then "straw" else "straws"} bought · {Format.number(registered)} own {if registered == 1 then "sire" else "sires"} registered`
+		)
 		bankList.setItems(lots, function(l: any): string
 			return l.id
 		end, strawRow, updateStrawRow)

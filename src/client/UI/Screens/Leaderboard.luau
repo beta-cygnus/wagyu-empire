@@ -115,7 +115,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local tabs = Kit.Tabs({
 		items = {},
 		hint = "Leaderboard.Tabs",
-		size = UDim2.new(1, 0, 0, 46),
+		size = UDim2.new(1, 0, 0, 50), -- resized to tabs.minHeight below
 		parent = root,
 		onChanged = function(id: string)
 			boardId = id
@@ -125,6 +125,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 	})
 	maid:add(tabs)
 	tabs.instance.LayoutOrder = 1
+	-- round G (G9a): the tab row is laid out at the Kit's touch minimum (50 dp segmented), never less
+	tabs.instance.Size = UDim2.new(1, 0, 0, if type(tabs.minHeight) == "number" then tabs.minHeight else 50)
 
 	-- status row: updated-at text + refresh button
 	local statusRow = Kit.frame({ name = "Status", size = UDim2.new(1, 0, 0, 44) })
