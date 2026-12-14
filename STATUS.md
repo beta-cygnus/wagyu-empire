@@ -1,3 +1,34 @@
+# STOPPED BY THE OWNER at 00:46 on 2026-12-14 (READ THIS BLOCK FIRST)
+
+Owner, verbatim: "pause review if we have a shippable build, lets stop everything ehere for now". The owner closed the Studio review session themselves at 00:46:53 (my log shows a normal disconnect; I did not stop it). I then stopped my two running lanes (pacing re-measurement `wf0ks6qf0`, end-to-end lane `wuqts2073`); no test, simulation or render process of mine is left; no Roblox Studio process is running. DO NOT START ANYTHING (lanes, rounds, Studio, renders) until the owner says so. Videos are also on hold (block further down).
+
+## The build at the stopping point
+- Code: rounds A to H. `src/` has not changed since my verification run of 00:29-00:39: product specs `RESULT passed=1262 failed=0 files=56`, boot check `errors=0 warnings=0`, both analyzers `problems=0` (268 files), syntax 820 files / 143,945 lines.
+- Place file built from exactly that code: `build/WagyuEmpire.rbxlx` (164 scripts, 2,509,184 bytes, 00:39:28); copy kept as `release/WagyuEmpire-rc1.rbxlx` (git-ignored, sha256 starts AEA96C6B8481A1F1). Git tag `rc1`.
+- The privately published place still holds the 21:37 build (re-publishing needs the screen: ask). The last build that ran in real Roblox Studio is the 23:00 one (round E plus my three fixes): boot suite 7/0, saves suite, one review session. NOTHING from rounds F, G or H has run on the real engine; no screen has ever been clicked through there; phone, tablet and multiplayer are unverified on the real engine.
+- Honest verdict given to the owner: a stable, resumable TEST build, not a public release.
+
+## Known defects in this build (found 00:20-00:46, none fixed, all recorded)
+1. WALLET DRAINS WHILE AWAY once a Butcher is hired (M2 newcomer runs, session 4, seeds 1 and 3): finished animals are auto-processed instead of auctioned, so nothing is sold or refilled; pens fall from 20-22 to 1-3 and the wallet to 1-2 yen. Breaks the rule that time away never loses yen. Owner teams: G4 (processing automation while offline), G1, G3. Routed in design/requests/ORCH.md (last line), not started.
+2. Tutorial guide lost at the first sale (E1 e2e, routed to G12b in design/requests/E1.md): step 7 leaves the Market on its Prices tab; at step 10 the ring points at a Sell button that is not visible.
+3. Refill buys calves better than the calf market may offer this ranch (RTM, routed to G1 in design/requests/MAINT.md: the bisection in rollGenesForRow leaves the market's quality band).
+4. Away longer than the offline cap yields about 11 % more than the cap (RTM, routed to G1: offline care cooldowns run on wall-clock time).
+5. A save with NaN/inf in the reward ledger re-opens spent reward budget (RTM, routed to K; low: needs a corrupt save).
+6. Dead stretch before the first sale is 125-142 s (target 30 s; was 168 s). After the first sale the Butchery step (30,000 yen) leaves 5-9 minutes with no tutorial action.
+7. Care swings an animal's value by 37-78 % (frame says about 30 %); at the 0.4 away-care floor a refilled 2-5 star calf at best breaks even.
+8. Mid-game still too fast: income 1.3-2.8x target at 30/60/120 min, herd above target until 2 h, reputation tier 4 at 1h09-1h16 (target 2 h), exact A5 at 3h45-4h08 (target 60-90 min). First Legacy 5h07-5h18 is on target. First calf costs 957-966 yen against the frame's "about 600" (star1 calfPrice is 1000 in Config/CattleTuning.luau): check which is intended.
+9. Sessions 2 and 3 open with a pile-up (9-10 upgrades and 19-31 reward grants in 30 s): the three-claim cap only covers the first ten minutes of a ranch.
+10. Phone layout: facility card buttons overflow, leaderboard titles get zero width (E2, routed to G12a); touch targets under 44 dp (E2, routed to G9a).
+
+## What each stopped lane left, and how to resume
+- PACING RE-MEASUREMENT (`tools/workflows/balance-v2.js`, run `wf_4081451b-467`): M1 attentive and M2 newcomer FINISHED (full reports with tables in `design/reports/balance-G.partial.jsonl`; their runs under design/balance/g/m1, m2). M3 offline (19 files), M4 paying (7 files) and the red-team maintainer were cut off mid-work; analyst and verifier never started. Resume: Workflow({scriptPath: tools/workflows/balance-v2.js, resumeFromRunId: "wf_4081451b-467", args: {root}}) replays M1 and M2 from cache only if their calls still match; before resuming add to the common rules that files a role owns may already exist from an interrupted attempt (keep what is good, finish what is missing).
+- RED TEAM: the maintainer added 666 lines to RT_Money, RT_Time, RT_Gates, RT_Saves and RT_SavesKit (new attacks on refill, reward window, staged first session) and filed 3 defects. Files pass the syntax check. Its work was not finished or mutant-proved; treat new failing tests as unreviewed until someone reads them. Last full red-team result I verified: 454 of 455 on round G code (00:14). Result of my one run on the stopped code: see the next block.
+- END-TO-END LANE (run `wf_140c3f01-7a4`): 4 agents finished (mock platform; E3 persistence and money 32/32; E4 plots, social, world and load 12/12; E1 first session 7 passed 1 failed = defect 2 above), reports in `design/reports/e2e.partial.jsonl`; E2 (every screen) was cut off. A full E1 run takes more than 10 minutes.
+- Requests not yet routed to teams: run `node tools/route-requests.mjs --mark` when the next round is launched (new lines since 00:17 are from MAINT, E1, G1, G8, G12b).
+
+## When the owner comes back
+Waiting on the owner: (a) the feature list they said they will write ("I will make a list of features I want to add, and you can create a plan for execution and testing around it": plan first, then build; no skins or limited items before that); (b) whether to run the new build in Roblox Studio and reopen the review session (asked 00:40, answered with the stop); (c) Daily Gifts auto-open; (d) the master prompt that never arrived; (e) videos (on hold; voices to be replaced first).
+My recommended first step on resume: one fix round for defects 1 to 5 (1 and 2 first), then the real-engine suites, then finish the measurement.
 # Wagyu Empire — status and resume checkpoint
 
 Read this first when resuming after a context reset. Update it at every checkpoint commit.

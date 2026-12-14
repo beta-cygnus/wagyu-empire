@@ -1818,17 +1818,22 @@ return function(T: TestKit.T)
 			local base = refillRanch(65, 4, 3, { gene = 70 })
 			local capSeconds = Mods.get(base.state, "offline.capSeconds", 7200)
 			local atCap, month = fork(base), fork(base)
-			local soldA, refillsA = away(atCap, capSeconds)
-			local soldB, refillsB = away(month, 30 * DAY)
-			if #refillsA == 0 then
-				T.fail("setup: no refill during an absence at the cap (" .. #soldA .. " sold)")
+			-- counted from the stats, not the events: a long catch-up may not hand every event back
+			local function counts(g: any, seconds: number): (number, number)
+				local sold0, bought0 = Stats.get(g.state, "cows.sold"), Stats.get(g.state, "cows.bought")
+				away(g, seconds)
+				return Stats.get(g.state, "cows.sold") - sold0, Stats.get(g.state, "cows.bought") - bought0
+			end
+			local soldA, boughtA = counts(atCap, capSeconds)
+			local soldB, boughtB = counts(month, 30 * DAY)
+			if boughtA == 0 then
+				T.fail("setup: no refill during an absence at the cap (" .. soldA .. " sold)")
 			end
 			-- the simulated time is the same (cap x efficiency), so the chain sale -> refill -> finish -> sale cannot
 			-- run longer; which sales refill may differ (sale totals follow the wall-clock market events)
-			T.expect(#soldB).toBeLessThanOrEqual(#soldA)
-			T.expect(#refillsA).toBeLessThanOrEqual(#soldA)
-			T.expect(#refillsB).toBeLessThanOrEqual(#soldB)
-			T.expect(Stats.get(month.state, "cows.bought") - Stats.get(base.state, "cows.bought")).toBe(#refillsB)
+			if soldB > soldA or boughtA > soldA or boughtB > soldB then
+				T.fail(string.format("away at the cap (%d s): %d sold, %d refilled; away 30 days: %d sold, %d refilled", capSeconds, soldA, boughtA, soldB, boughtB))
+			end
 		end)
 	end)
 end

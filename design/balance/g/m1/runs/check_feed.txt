@@ -1,0 +1,3 @@
+﻿seed 1 pre-legacy sample played 18420s: runStat feed 22.88M, organic sales 801.47M (feed/organic 2.9%), auction 437.18M cuts 204.06M contracts 67.90M retail 92.34M | tracked bought-calf feed (whole run) 18.02M, their sale value 569.76M
+seed 2 pre-legacy sample played 19080s: runStat feed 22.80M, organic sales 830.81M (feed/organic 2.7%), auction 449.04M cuts 228.89M contracts 67.92M retail 84.96M | tracked bought-calf feed (whole run) 17.37M, their sale value 594.39M
+seed 3 pre-legacy sample played 18900s: runStat feed 20.42M, organic sales 710.56M (feed/organic 2.9%), auction 394.76M cuts 186.69M contracts 42.14M retail 86.97M | tracked bought-calf feed (whole run) 16.50M, their sale value 530.28M

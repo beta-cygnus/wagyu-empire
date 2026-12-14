@@ -1,0 +1,111 @@
+﻿## Anchors (played time; seeds 1/2/3)
+| Anchor | Target | seed 1 | seed 2 | seed 3 | First report |
+|---|---|---|---|---|---|
+| Start | 2 pens, ¥3k, calf ≈ ¥600 | 2 pens, ¥3.0k, calf ¥966 (1★) | 2 pens, ¥3.0k, calf ¥957 (1★) | 2 pens, ¥3.0k, calf ¥966 (1★) | ¥593 |
+| First sale | 3 min, ¥2.5-4k, B2-B3 | 3m02s, ¥2.5k, C3 | 3m05s, ¥2.5k, C3 | 2m59s, ¥2.6k, C3 | 3m06s-3m22s, ¥2,467, C3 |
+| Herd at 10 min | 4-5 | 6/6 (★ 6,0,0,0,0) | 8/8 (★ 8,0,0,0,0) | 6/6 (★ 6,0,0,0,0) | base 12/11/9; G 6/7/6 |
+| Income at 10 min | ¥2k/min | ¥2.7k organic (all ¥4.7k, ema ¥814) | ¥3.4k organic (all ¥6.1k, ema ¥721) | ¥1.2k organic (all ¥2.8k, ema ¥348) | base ¥5.3-6.1k; G ¥4.0k |
+| Herd at 30 min | 6-8 | 11/12 (★ 6,3,2,0,0) | 14/14 (★ 10,4,0,0,0) | 10/10 (★ 7,2,1,0,0) | base 19-20; G and J 12 |
+| Income at 30 min | ¥12k/min | ¥24.7k organic (all ¥44.6k, ema ¥12.2k) | ¥36.2k organic (all ¥65.4k, ema ¥13.3k) | ¥16.2k organic (all ¥33.4k, ema ¥7.4k) | base ¥25-39k; G ¥12-24k; J ¥21k |
+| Herd at 1h | 8-12 | 16/16 (★ 7,3,6,0,0) | 16/16 (★ 6,4,6,0,0) | 16/16 (★ 8,1,7,0,0) | base 24-26; G and J 16 |
+| Income at 1h | ¥60k/min | ¥165.5k organic (all ¥295.6k, ema ¥75.9k) | ¥129.8k organic (all ¥289.3k, ema ¥72.5k) | ¥104.7k organic (all ¥242.4k, ema ¥59.3k) | base ¥109-124k; G ¥44-99k; J ¥96k |
+| Herd at 2h | 12-18 | 21/22 (★ 16,0,1,3,1) | 20/20 (★ 10,1,2,7,0) | 22/22 (★ 11,2,7,2,0) | base 30-32; G 20-21; J 22 |
+| Income at 2h | ¥400k/min | ¥807.0k organic (all ¥1.10M, ema ¥489.3k) | ¥864.0k organic (all ¥2.06M, ema ¥490.8k) | ¥880.5k organic (all ¥1.69M, ema ¥497.0k) | base ¥468k-1.24M; G ¥192-505k; J ¥410k |
+| Herd at 4h | 18-30 | 29/30 (★ 16,0,4,1,8) | 30/30 (★ 16,0,2,5,7) | 30/30 (★ 25,0,0,4,1) | 30-31 |
+| Income at 4h | ¥5M/min | ¥5.60M organic (all ¥5.60M, ema ¥4.19M) | ¥4.54M organic (all ¥4.54M, ema ¥2.84M) | ¥1.86M organic (all ¥6.14M, ema ¥2.35M) | base ¥2.4M; G ¥3.6M; J ¥5.3M |
+| Butchery | 30 min | 19m10s | 18m12s | 20m08s | base 12-14 min; G 16-18 min |
+| First contract | 30 min | 20m14s | 27m21s | 23m38s | - |
+| First quality 4 | 30 min | 13m40s C4 | 15m09s B4 | 13m59s C4 | base 11-13 min; G 15-30 min |
+| First A4 exactly | 30 min | 3h46m | 3h40m | 4h01m | - |
+| Genetics Lab | 60 min | 41m32s | 39m55s | 46m45s | base 35-47 min; G 47-55 min |
+| First staff | 60 min | 40m38s ranch_hand | 38m59s ranch_hand | 46m42s ranch_hand | base 27-34 min; G 34-36 min |
+| Reputation tier 4 | 2h | 1h11m | 1h16m | 1h09m | base 43-55 min; G 73-89 min; J 70 min |
+| Research (institute built / first done) | by 2h | 52m53s / 54m25s | 51m28s / 53m04s | 55m39s / 57m10s | 47-65 min |
+| Retail (Farm Shop / first sale) | 4h | 1h46m / 1h47m | 1h51m / 1h52m | 1h46m / 1h47m | 1h47m-2h06m |
+| First Legacy | 5-6h at ≈ ¥1B | 5h07m, ¥1.00B, 10 LP | 5h18m, ¥1.00B, 10 LP | 5h15m, ¥1.00B, 10 LP | base 5h43m, ¥1.008B, 10 LP; G ≈6h05m; J 5h36m |
+| First quality 5 | 60-90 min | 1h20m B5 | 1h32m B5 | 1h29m B5 | 62-107 min |
+| Exact A5 | 60-90 min | 3h45m | 3h48m | 4h08m | 3h52m-4h15m |
+
+## Reward share of all yen earned (rewards = quests, dailies incl. login / playtime gifts, achievements, collection)
+| seed | first 2h: rewards / earned / share | whole run: rewards / earned / share | run length | by kind (whole run) |
+|---|---|---|---|---|
+| 1 | ¥19.24M / ¥45.80M / 42% | ¥184.22M / ¥1.01B / 18% | 6h00m | collection ¥23.34M, contract ¥0, daily ¥4.41M, quest ¥156.48M |
+| 2 | ¥19.36M / ¥43.64M / 44% | ¥161.79M / ¥1.01B / 16% | 6h00m | collection ¥10.12M, contract ¥0, daily ¥42.64M, quest ¥109.03M |
+| 3 | ¥24.26M / ¥51.18M / 47% | ¥284.42M / ¥1.01B / 28% | 6h00m | collection ¥121.99M, contract ¥0, daily ¥41.06M, quest ¥121.38M |
+
+Largest single rewards (top 5 per seed):
+- seed 1: quest:retail.3 ¥41.87M at 3h33m (ema ¥4.47M); quest:quality.6 ¥33.62M at 3h45m (ema ¥3.84M); quest:quality.5 ¥21.01M at 3h45m (ema ¥3.84M); quest:breeding.4 ¥20.06M at 4h51m (ema ¥4.44M); collection.stars5_3 ¥17.59M at 3h48m (ema ¥3.69M)
+- seed 2: quest:retail.3 ¥35.17M at 3h27m (ema ¥3.52M); quest:staff.3 ¥21.27M at 4h07m (ema ¥3.53M); daily:bonus ¥18.48M at 3h29m (ema ¥3.70M); daily:d_feed ¥16.34M at 3h29m (ema ¥3.70M); quest:quality.5 ¥12.97M at 3h48m (ema ¥2.72M)
+- seed 3: collection.own_all ¥39.68M at 4h54m (ema ¥4.96M); collection.tier_5 ¥39.68M at 4h54m (ema ¥4.96M); collection.discover_all ¥35.24M at 4h40m (ema ¥4.40M); quest:retail.3 ¥26.71M at 3h26m (ema ¥2.67M); quest:breeding.5 ¥18.91M at 3h50m (ema ¥2.52M)
+
+## Bought calves by star row, sold in the first 2h (buy -> finish = cycle with this bot's upgrades; feed = derived per-cow feed cost summed)
+| seed | ★ | n | cycle (target, before mods) | finish->sale | calf price | feed | sale value (ref) | calf share | feed share | value/(calf+feed) | grades (top) | auction/butchery |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1★ | 432 | 2m26s (3m00s) | 0m03s | ¥624 | ¥341 | ¥3.4k (¥3.0k) | 18% | 10% | 3.54 | C3 431, C2 1 | 174/258 |
+| 1 | 2★ | 61 | 3m28s (5m00s) | 0m01s | ¥7.8k | ¥2.3k | ¥23.2k (¥15.0k) | 34% | 10% | 2.29 | B4 32, C4 26, C3 2 | 54/7 |
+| 1 | 3★ | 63 | 5m25s (8m00s) | 0m21s | ¥35.8k | ¥10.8k | ¥131.7k (¥100.0k) | 27% | 8% | 2.83 | B4 55, C4 8 | 44/19 |
+| 1 | 4★ | 10 | 6m40s (12m00s) | 2m39s | ¥227.5k | ¥51.8k | ¥1.02M (¥700.0k) | 22% | 5% | 3.65 | B5 6, B4 4 | 8/2 |
+| 2 | 1★ | 380 | 2m34s (3m00s) | 0m02s | ¥636 | ¥366 | ¥3.2k (¥3.0k) | 20% | 11% | 3.24 | C3 380 | 163/217 |
+| 2 | 2★ | 56 | 3m37s (5m00s) | 0m01s | ¥7.8k | ¥2.3k | ¥23.7k (¥15.0k) | 33% | 10% | 2.34 | B4 28, C4 27, C3 1 | 53/3 |
+| 2 | 3★ | 56 | 5m38s (8m00s) | 0m23s | ¥36.0k | ¥11.6k | ¥131.8k (¥100.0k) | 27% | 9% | 2.77 | B4 50, C4 6 | 47/9 |
+| 2 | 4★ | 9 | 7m47s (12m00s) | 2m54s | ¥227.7k | ¥62.4k | ¥1.10M (¥700.0k) | 21% | 6% | 3.78 | B5 8, B4 1 | 6/3 |
+| 3 | 1★ | 357 | 2m35s (3m00s) | 0m01s | ¥637 | ¥369 | ¥3.3k (¥3.0k) | 19% | 11% | 3.30 | C3 355, C2 2 | 146/211 |
+| 3 | 2★ | 64 | 3m47s (5m00s) | 0m05s | ¥7.9k | ¥2.3k | ¥24.4k (¥15.0k) | 32% | 10% | 2.38 | C4 35, B4 28, B3 1 | 58/6 |
+| 3 | 3★ | 48 | 5m41s (8m00s) | 0m36s | ¥35.8k | ¥12.1k | ¥131.8k (¥100.0k) | 27% | 9% | 2.75 | B4 43, C4 4, B3 1 | 41/7 |
+| 3 | 4★ | 13 | 7m50s (12m00s) | 1m27s | ¥230.1k | ¥54.7k | ¥1.04M (¥700.0k) | 22% | 5% | 3.65 | B5 11, B4 2 | 8/5 |
+
+## Bought calves by star row, whole run (buy -> finish = cycle with this bot's upgrades; feed = derived per-cow feed cost summed)
+| seed | ★ | n | cycle (target, before mods) | finish->sale | calf price | feed | sale value (ref) | calf share | feed share | value/(calf+feed) | grades (top) | auction/butchery |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 1★ | 2057 | 2m10s (3m00s) | 0m01s | ¥605 | ¥203 | ¥4.5k (¥3.0k) | 14% | 5% | 5.54 | C3 1310, B3 746, C2 1 | 430/1627 |
+| 1 | 2★ | 154 | 3m07s (5m00s) | 0m05s | ¥7.8k | ¥1.7k | ¥26.1k (¥15.0k) | 30% | 7% | 2.74 | B4 72, C4 47, B3 20 | 120/34 |
+| 1 | 3★ | 166 | 4m48s (8m00s) | 0m12s | ¥35.1k | ¥7.6k | ¥148.9k (¥100.0k) | 24% | 5% | 3.49 | B4 142, A4 13, C4 11 | 99/67 |
+| 1 | 4★ | 137 | 6m09s (12m00s) | 0m13s | ¥229.7k | ¥32.9k | ¥1.07M (¥700.0k) | 22% | 3% | 4.06 | B5 69, A4 31, B4 22 | 78/59 |
+| 1 | 5★ | 76 | 7m10s (15m00s) | 1m35s | ¥1.05M | ¥152.2k | ¥5.08M (¥6.00M) | 21% | 3% | 4.22 | A5 40, B5 34, B4 1 | 40/36 |
+| 2 | 1★ | 2033 | 2m11s (3m00s) | 0m01s | ¥606 | ¥199 | ¥4.6k (¥3.0k) | 13% | 4% | 5.71 | C3 1195, B3 838 | 414/1619 |
+| 2 | 2★ | 136 | 3m12s (5m00s) | 0m05s | ¥7.7k | ¥1.7k | ¥27.5k (¥15.0k) | 28% | 6% | 2.92 | B4 74, C4 42, B3 13 | 110/26 |
+| 2 | 3★ | 167 | 4m49s (8m00s) | 0m10s | ¥35.4k | ¥7.5k | ¥157.7k (¥100.0k) | 22% | 5% | 3.67 | B4 145, A4 15, C4 7 | 106/61 |
+| 2 | 4★ | 157 | 6m12s (12m00s) | 0m10s | ¥230.3k | ¥32.9k | ¥1.13M (¥700.0k) | 20% | 3% | 4.30 | B5 76, A4 35, A5 24 | 82/75 |
+| 2 | 5★ | 73 | 7m04s (15m00s) | 1m30s | ¥1.05M | ¥141.3k | ¥5.17M (¥6.00M) | 20% | 3% | 4.36 | A5 50, B5 19, A3 2 | 39/34 |
+| 3 | 1★ | 2052 | 2m11s (3m00s) | 0m01s | ¥605 | ¥200 | ¥4.4k (¥3.0k) | 14% | 5% | 5.53 | C3 1400, B3 649, C2 3 | 440/1612 |
+| 3 | 2★ | 151 | 3m16s (5m00s) | 0m04s | ¥7.8k | ¥1.8k | ¥26.5k (¥15.0k) | 30% | 7% | 2.77 | B4 69, C4 51, B3 22 | 128/23 |
+| 3 | 3★ | 176 | 4m50s (8m00s) | 0m14s | ¥34.6k | ¥7.5k | ¥147.9k (¥100.0k) | 23% | 5% | 3.51 | B4 155, C4 13, A4 6 | 120/56 |
+| 3 | 4★ | 143 | 6m12s (12m00s) | 0m11s | ¥231.1k | ¥32.9k | ¥1.05M (¥700.0k) | 22% | 3% | 3.99 | B5 74, A4 35, B4 24 | 82/61 |
+| 3 | 5★ | 66 | 7m03s (15m00s) | 2m10s | ¥1.06M | ¥148.4k | ¥5.16M (¥6.00M) | 21% | 3% | 4.26 | A5 36, B5 24, B4 3 | 33/33 |
+
+## Longest stretches without a new unlock / upgrade / hire / research / tier / better grade (top 3 per seed)
+| seed | gap | from -> to (played) | ended by | most frequent waiting note in the gap |
+|---|---|---|---|---|
+| 1 | 34m08s | 4h19m -> 4h53m | research cra_artisan_house | saving # for research cra_artisan_house (e.g. "saving 75.00M for research cra_artisan_house") |
+| 1 | 20m24s | 1h26m -> 1h46m | unlock sys.retail | saving # for facility farm_shop (e.g. "saving 6.00M for facility farm_shop") |
+| 1 | 18m20s | 3h26m -> 3h44m | research com_export_license | saving # for research com_export_license (e.g. "saving 30.00M for research com_export_license") |
+| 2 | 26m58s | 4h41m -> 5h08m | research cra_artisan_house | saving # for research cra_artisan_house (e.g. "saving 75.00M for research cra_artisan_house") |
+| 2 | 19m27s | 4h21m -> 4h41m | facility pens L14 | saving # for facility pens (e.g. "saving 57.00M for facility pens") |
+| 2 | 11m11s | 3h13m -> 3h24m | facility research_institute L8 | saving # for facility research_institute (e.g. "saving 16.00M for facility research_institute") |
+| 3 | 23m36s | 3h26m -> 3h50m | research com_export_license | saving # for research com_export_license (e.g. "saving 30.00M for research com_export_license") |
+| 3 | 20m30s | 2h55m -> 3h15m | research nut_brewers_mash | saving # for research nut_brewers_mash (e.g. "saving 12.00M for research nut_brewers_mash") |
+| 3 | 14m56s | 4h09m -> 4h24m | research nut_precision_rations | saving # for facility farm_shop (e.g. "saving 35.00M for facility farm_shop") |
+
+## Commands
+| seed | issued | rejected | by command:code (detail) | rate limited | sim errors | stop |
+|---|---|---|---|---|---|---|
+| 1 | 8383 | 0 |  | 0 | 0 | legacy done, stopped at 21600 s |
+| 2 | 8312 | 0 |  | 0 | 0 | legacy done, stopped at 21600 s |
+| 3 | 8256 | 1 | Herd.CareAll:Cooldown x1 () | 0 | 0 | legacy done, stopped at 21600 s |
+
+## Bot sanity (event log)
+- seed 1 tutorial: first_calf 0m02s, first_care 0m03s, second_calf 0m03s, inspect_calf 0m05s, better_feed 0m05s, care_effect 0m48s, market_prices 0m49s, grade_check 0m50s, first_finish 3m02s, first_sale 3m03s, first_upgrade 3m05s, second_sale 3m06s, more_pens 3m09s, quest_board 3m09s, daily_gift 3m10s, five_sold 5m16s, quality_three 5m16s, butchery 19m11s, first_process 19m13s, sell_cuts 21m14s, sales_office 21m14s, first_contract 21m15s, rep_local 21m16s, bunkhouse 40m38s, first_hire 40m39s, first_a4 40m39s, genetics_lab 41m33s, first_breeding 41m34s, first_born 46m34s, research_institute 52m54s, first_research 54m25s, farm_shop 1h46m, first_retail 1h47m, rep_national 1h47m, first_legacy 5h07m
+  lesson acks sent: tut.grade_check@0m50s, tut.inspect_calf@0m05s, tut.market_prices@0m49s
+  pens: L1 3m04s, L2 3m08s, L3 10m25s, L4 17m10s, L5 21m16s, L6 32m45s, L7 41m34s, L8 1h11m, L9 1h20m, L10 1h47m, L11 2h21m, L12 2h42m, L13 3h26m, L14 4h19m, L1 5h09m, L2 5h09m, L3 5h11m, L4 5h17m, L5 5h22m, L6 5h29m, L7 5h47m
+  samples with a free pen: first 2h 13/122 (of which waiting 'calf money' 0), whole run 51/363
+  final: played 6h00m, earned ¥1.01B, LP 0, prestige 1, best A5, tier 3, research 4, facLevels 50, staff 2, born 3
+- seed 2 tutorial: first_calf 0m02s, first_care 0m03s, second_calf 0m03s, inspect_calf 0m05s, better_feed 0m05s, care_effect 0m48s, market_prices 0m49s, grade_check 0m50s, first_finish 3m05s, first_sale 3m06s, first_upgrade 3m09s, second_sale 3m09s, more_pens 5m10s, quest_board 5m10s, daily_gift 5m11s, five_sold 7m10s, quality_three 7m10s, butchery 18m13s, first_process 18m16s, sell_cuts 19m18s, sales_office 25m21s, first_contract 27m22s, rep_local 27m22s, bunkhouse 38m59s, first_hire 39m00s, first_a4 39m00s, genetics_lab 39m56s, first_breeding 39m57s, first_born 44m57s, research_institute 51m29s, first_research 53m04s, farm_shop 1h51m, first_retail 1h51m, rep_national 1h51m, first_legacy 5h18m
+  lesson acks sent: tut.grade_check@0m50s, tut.inspect_calf@0m05s, tut.market_prices@0m49s
+  pens: L1 3m08s, L2 5m09s, L3 7m38s, L4 15m11s, L5 26m33s, L6 27m24s, L7 51m03s, L8 1h07m, L9 1h40m, L10 2h02m, L11 2h08m, L12 2h34m, L13 3h28m, L14 4h41m, L1 5h20m, L2 5h20m, L3 5h22m, L4 5h25m, L5 5h33m, L6 5h40m, L7 5h54m
+  samples with a free pen: first 2h 19/122 (of which waiting 'calf money' 0), whole run 70/363
+  final: played 6h00m, earned ¥1.01B, LP 0, prestige 1, best A5, tier 3, research 1, facLevels 41, staff 2, born 1
+- seed 3 tutorial: first_calf 0m02s, first_care 0m03s, second_calf 0m03s, inspect_calf 0m05s, better_feed 0m05s, care_effect 0m48s, market_prices 0m49s, grade_check 0m50s, first_finish 2m59s, first_sale 3m00s, first_upgrade 7m30s, second_sale 7m30s, more_pens 7m52s, quest_board 7m52s, daily_gift 7m53s, five_sold 7m54s, quality_three 7m55s, butchery 20m09s, first_process 20m34s, sell_cuts 21m36s, sales_office 22m50s, first_contract 23m39s, rep_local 23m39s, bunkhouse 46m42s, first_hire 46m43s, first_a4 46m43s, genetics_lab 46m46s, first_breeding 46m47s, first_born 51m47s, research_institute 55m40s, first_research 57m10s, farm_shop 1h46m, first_retail 1h47m, rep_national 1h47m, first_legacy 5h15m
+  lesson acks sent: tut.grade_check@0m50s, tut.inspect_calf@0m05s, tut.market_prices@0m49s
+  pens: L1 7m29s, L2 7m51s, L3 17m07s, L4 18m31s, L5 30m06s, L6 37m45s, L7 46m48s, L8 1h20m, L9 1h29m, L10 1h47m, L11 2h20m, L12 2h28m, L13 3h26m, L14 4h43m, L1 5h16m, L2 5h16m, L3 5h18m, L4 5h19m, L5 5h20m, L6 5h21m, L7 5h49m
+  samples with a free pen: first 2h 13/122 (of which waiting 'calf money' 0), whole run 59/363
+  final: played 6h00m, earned ¥1.01B, LP 0, prestige 1, best A5, tier 3, research 4, facLevels 49, staff 2, born 3

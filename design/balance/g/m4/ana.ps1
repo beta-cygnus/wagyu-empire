@@ -42,8 +42,8 @@ if ($what -eq "A") {
 
 if ($what -eq "B" -or $what -eq "D") {
   $set = if ($what -eq "B") { "core" } else { "passes" }
-  "| stage | branch | seed | wallet change | herd after / cap (before) | finished after | sold (offline) | refills / declined (unprofitable, wallet, noPen, noBreed) | refill spend | feed spent | grades sold | rewards | errors |"
-  "|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+  "| stage | branch | seed | wallet change | organic earned | all earned (incl. rewards) | fac lvls + research gained | herd after / cap (before) | finished after | sold (offline) | refills / declined (unprofitable, wallet, noPen, noBreed) | refill spend | feed spent | grades sold | rewards | errors |"
+  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
   $data = @{}
   foreach ($s in 1,2,3) { $f = "$dir/partB-$set-$s.json"; if (Test-Path $f) { $data[$s] = Get-Content $f -Raw | ConvertFrom-Json } }
   $first = $data.Values | Select-Object -First 1
@@ -53,18 +53,18 @@ if ($what -eq "B" -or $what -eq "D") {
       foreach ($s in 1,2,3) { $d = $data[$s]; if ($null -eq $d -or $d.stages.Count -le $i) { continue }
         $st = $d.stages[$i]; $b = $st.branches | Where-Object { $_.name -eq $bn }; if ($null -eq $b) { continue }
         $g = ($b.acc.grades.PSObject.Properties | Sort-Object Name | ForEach-Object { "$($_.Name)x$($_.Value)" }) -join " "
-        "| $([int]($st.stage/60))m | $bn | $s | $(M $b.dYen) | $($b.after.herd)/$($b.after.cap) ($($st.before.herd)) | $($b.after.finished) | $($b.dSold) ($($b.acc.offlineSold)) | $($b.dRestock) / $($b.dDeclined) ($($b.dDeclUnprofitable), $($b.dDeclWallet), $($b.dDeclNoPen), $($b.dDeclNoBreed)) | $(M $b.dRestockSpent) | $(M $b.dFeed) | $g | $(M $b.acc.rewards) | $($b.acc.errorCount) |"
+        "| $([int]($st.stage/60))m | $bn | $s | $(M $b.dYen) | $(M $b.dOrganic) | $(M ($b.after.earned - $st.before.earned)) | +$($b.after.facLevels - $st.before.facLevels) / +$($b.after.research - $st.before.research) | $($b.after.herd)/$($b.after.cap) ($($st.before.herd)) | $($b.after.finished) | $($b.dSold) ($($b.acc.offlineSold)) | $($b.dRestock) / $($b.dDeclined) ($($b.dDeclUnprofitable), $($b.dDeclWallet), $($b.dDeclNoPen), $($b.dDeclNoBreed)) | $(M $b.dRestockSpent) | $(M $b.dFeed) | $g | $(M $b.acc.rewards) | $($b.acc.errorCount) |"
       }
     }
   }
   ""
   "Ratios per stage and seed"
   for ($i = 0; $i -lt $first.stages.Count; $i++) { foreach ($s in 1,2,3) { $d = $data[$s]; if ($null -eq $d -or $d.stages.Count -le $i) { continue }
-    $st = $d.stages[$i]; $y = @{}; foreach ($b in $st.branches) { $y[$b.name] = $b.dYen }
+    $st = $d.stages[$i]; $y = @{}; $o = @{}; foreach ($b in $st.branches) { $y[$b.name] = $b.dYen; $o[$b.name] = $b.dOrganic }
     $q = $st.quotes
     if ($set -eq "core") {
-      "stage $([int]($st.stage/60))m seed $s : wallet $(M $st.before.yen), herd $($st.before.herd)/$($st.before.cap), yenPerMin $(M $st.before.yenPerMin), ema $(M $st.before.ema); 2h/30m skip = {0:N2}; skip30/play30 = {1:N2}; skip2h/play2h = {2:N2}; skip30/away30 = {3:N2}; skip2h/away2h = {4:N2}; skip30/away60 = {5:N2}; boost_s gain vs play30 = {6}; boost_l gain vs play2h = {7}; packs: starter $(M $q.starter_pack) yen_s $(M $q.yen_s) yen_m $(M $q.yen_m) yen_l $(M $q.yen_l) yen_xl $(M $q.yen_xl)" -f `
-        ($y["skip_2h"]/$y["skip_30m"]), ($y["skip_30m"]/$y["play_30m"]), ($y["skip_2h"]/$y["play_2h"]), ($y["skip_30m"]/$y["away_30m"]), ($y["skip_2h"]/$y["away_2h"]), ($y["skip_30m"]/$y["away_60m"]), (M ($y["boost_s+play_30m"]-$y["play_30m"])), (M ($y["boost_l+play_2h"]-$y["play_2h"]))
+      "stage $([int]($st.stage/60))m seed $s : wallet $(M $st.before.yen), herd $($st.before.herd)/$($st.before.cap), yenPerMin $(M $st.before.yenPerMin), ema $(M $st.before.ema); 2h/30m skip = {0:N2}; skip30/play30 = {1:N2}; skip2h/play2h = {2:N2}; skip30/away30 = {3:N2}; skip2h/away2h = {4:N2}; skip30/away60 = {5:N2}; boost_s gain vs play30 = {6}; boost_l gain vs play2h = {7}; ORGANIC: skip30/play30 = {8:N2}; skip2h/play2h = {9:N2}; skip30/away30 = {10:N2}; skip2h/away2h = {11:N2}; boost_s gain {12}; boost_l gain {13}; packs: starter $(M $q.starter_pack) yen_s $(M $q.yen_s) yen_m $(M $q.yen_m) yen_l $(M $q.yen_l) yen_xl $(M $q.yen_xl)" -f `
+        ($y["skip_2h"]/$y["skip_30m"]), ($y["skip_30m"]/$y["play_30m"]), ($y["skip_2h"]/$y["play_2h"]), ($y["skip_30m"]/$y["away_30m"]), ($y["skip_2h"]/$y["away_2h"]), ($y["skip_30m"]/$y["away_60m"]), (M ($y["boost_s+play_30m"]-$y["play_30m"])), (M ($y["boost_l+play_2h"]-$y["play_2h"])), ($o["skip_30m"]/$o["play_30m"]), ($o["skip_2h"]/$o["play_2h"]), ($o["skip_30m"]/$o["away_30m"]), ($o["skip_2h"]/$o["away_2h"]), (M ($o["boost_s+play_30m"]-$o["play_30m"])), (M ($o["boost_l+play_2h"]-$o["play_2h"]))
     } else {
       $line = "stage $([int]($st.stage/60))m seed $s : play30 $(M $y['play_30m'])"
       foreach ($b in $st.branches) { if ($b.name -ne "play_30m") { $line += "; $($b.name) gain $(M ($b.dYen - $y['play_30m']))" } }

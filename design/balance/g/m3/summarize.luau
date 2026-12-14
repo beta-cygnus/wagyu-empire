@@ -98,6 +98,26 @@ for si = 1, 3 do
 	end
 end
 print("")
+print("Second yardstick: the ranch's attentive organic rate in the 10 played minutes BEFORE the stage (prefix series), per hour")
+print("| stage | seed | attentive rate at stage /h | b org/h | b / rate | bNP org/h | bNP / rate |")
+print("|---|---|---|---|---|---|---|")
+for si = 1, 3 do
+	for s = 1, 3 do
+		local r = B[s]
+		local S = r and r.stages[si]
+		if S and S.branches.b then
+			local at, before = nil, nil
+			for _, p in r.prefix.series do
+				if p.played <= S.minute * 60 then at = p end
+				if p.played <= S.minute * 60 - 600 then before = p end
+			end
+			local rate = if at and before and at.played > before.played then (at.organic - before.organic) / ((at.played - before.played) / 3600) else 0
+			local b, bn = S.branches.b, S.branches.bNP
+			print(string.format("| %d min | %d | %s | %s | %.2f | %s | %.2f |", S.minute, s, y(rate), y(b.organicPerHour), b.organicPerHour / math.max(1, rate), y(bn.organicPerHour), bn.organicPerHour / math.max(1, rate)))
+		end
+	end
+end
+print("")
 print("Butchery auto-queue off before leaving (NP):")
 print("| stage | seed | bNP org/h | bNP net | bNP pens | refills bought / declined | cNP org/h | cNP net | cNP pens | bNP/a | b sold / processed | bNP sold / processed |")
 print("|---|---|---|---|---|---|---|---|---|---|---|---|")

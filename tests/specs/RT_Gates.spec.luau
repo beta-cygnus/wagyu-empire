@@ -1459,4 +1459,188 @@ return function(T: any)
 			end
 		end)
 	end)
+
+	-- RTM round H: the staged first session of round G (decisions D and E): lesson steps acknowledged by
+	-- Quests.Claim, at most QuestDefs.EARLY_OFFERS.max claims offered at once in the first ten minutes (held
+	-- items are display only: their claim commands are accepted), daily quests locked by QuestDefs.DAILY_GATE.
+	T.describe("RT3 round H: the staged first session", function()
+		local Quests = require("../../src/shared/Core/Systems/Quests")
+
+		local function forkGame(game: any): any
+			return setmetatable({ sim = game.sim, state = Util.deepCopy(game.state), now = game.now }, getmetatable(game))
+		end
+
+		T.it("a lesson step (ack) is acknowledged only while current, pays once and never skips a step", function()
+			local game = Helpers.newGame({ seed = 71, yen = 1e6 })
+			local tut = game.sim.config.QuestDefs.tutorial
+			local lastAck = 0
+			for i, q in tut.quests do
+				if q.ack == true then
+					lastAck = i
+				end
+			end
+			assert(lastAck > 0, "setup: no lesson step in the tutorial")
+			local paid: { [string]: number } = {}
+			local claims = 0
+			for _ = 1, lastAck + 2 do
+				local prog = game.state.quests.lines[tut.id]
+				if prog.idx > lastAck then
+					break
+				end
+				-- every lesson step that is not the current one is refused and pays nothing
+				for i, q in tut.quests do
+					if q.ack == true and i ~= prog.idx then
+						local w = game.state.wallet.yen
+						local ok, code = game:cmd("Quests.Claim", { questId = q.id })
+						if ok or game.state.wallet.yen ~= w then
+							error(string.format("lesson step %s (index %d) claimed while step %d is current: %s, %+d yen", q.id, i, prog.idx, tostring(code), game.state.wallet.yen - w))
+						end
+						T.expect(game.state.quests.lines[tut.id].idx).toBe(prog.idx)
+					end
+				end
+				local current = tut.quests[prog.idx]
+				if current.ack ~= true then
+					-- a regular step: the player does what it asks (credited as earned, server-side setup)
+					game.sim:mutate(game.state, game.now, function(state, _ctx)
+						for _, stat in current.objective.stats do
+							Stats.inc(state, stat, current.objective.target)
+						end
+					end)
+					game:advance(1)
+				end
+				local w = game.state.wallet.yen
+				local res = cmdOk(game, "Quests.Claim", { questId = current.id })
+				claims += 1
+				paid[current.id] = (paid[current.id] or 0) + 1
+				T.expect(game.state.wallet.yen - w).toBe(res.yen)
+				-- the same step again: refused, nothing paid
+				local w2 = game.state.wallet.yen
+				local ok2 = game:cmd("Quests.Claim", { questId = current.id })
+				T.expect(ok2).toBe(false)
+				T.expect(game.state.wallet.yen).toBe(w2)
+			end
+			T.expect(game.state.quests.lines[tut.id].idx).toBe(lastAck + 1)
+			for i = 1, lastAck do
+				T.expect(paid[tut.quests[i].id]).toBe(1)
+			end
+			T.expect(claims).toBe(lastAck)
+		end)
+
+		T.it("in the first ten minutes a held claim is accepted once and pays exactly what it pays once offered", function()
+			local game = Helpers.newGame({ seed = 72, yen = 0 })
+			-- lifetime records from earlier play: three achievement tiers are ready, plus the login reward
+			game.sim:mutate(game.state, game.now, function(state, _ctx)
+				Stats.max(state, "cows.bought", 10)
+				Stats.max(state, "cows.finished", 10)
+				Stats.max(state, "care.actions", 100)
+			end)
+			game:advance(1)
+			local offers = Quests.offers(game.state, game.sim.config, game.now)
+			T.expect(offers.early).toBe(true)
+			local held = Util.sortedKeys(offers.held)
+			if #held == 0 then
+				T.fail("setup: nothing is held (" .. #offers.offered .. " offered)")
+			end
+			local function claim(g: any, key: string): (boolean, any)
+				if key == "login" then
+					return g:cmd("Daily.Claim", {})
+				elseif string.sub(key, 1, 4) == "ach:" then
+					return g:cmd("Achievements.Claim", { id = string.sub(key, 5) })
+				elseif string.sub(key, 1, 5) == "gift:" then
+					return g:cmd("Daily.ClaimPlaytime", { giftId = string.sub(key, 6) })
+				elseif string.sub(key, 1, 6) == "quest:" then
+					return g:cmd("Quests.Claim", { questId = string.sub(key, 7) })
+				end
+				return g:cmd("Quests.Claim", { questId = key })
+			end
+			for _, key in held do
+				-- A: claimed while held; B: claimed after every offered item was taken (so it is offered then)
+				local a, b = forkGame(game), forkGame(game)
+				for _, other in offers.offered do
+					claim(b, other)
+				end
+				local wa = a.state.wallet.yen
+				local okA, resA = claim(a, key)
+				T.expect(okA).toBe(true)
+				local paidA = a.state.wallet.yen - wa
+				T.expect(paidA).toBe(resA.yen)
+				local wa2 = a.state.wallet.yen
+				T.expect((claim(a, key))).toBe(false)
+				T.expect(a.state.wallet.yen).toBe(wa2)
+				local wb = b.state.wallet.yen
+				local okB = claim(b, key)
+				T.expect(okB).toBe(true)
+				if paidA ~= b.state.wallet.yen - wb then
+					T.fail(string.format("%s paid %d while held but %d once offered", key, paidA, b.state.wallet.yen - wb))
+				end
+			end
+		end)
+
+		T.it("daily quests stay locked and gain no progress before the second sale and minute 6, whatever the order, a rejoin or a hostile save", function()
+			local game = Helpers.newGame({ seed = 73, yen = 1e6 })
+			local cfg = game.sim.config
+			local defs = cfg.QuestDefs
+			T.expect(Quests.dailyOpen(game.state, cfg, game.now)).toBe(false)
+			local function expectLocked(g: any, label: string)
+				for _, id in { "daily.1", "daily.2", "daily.3", "daily.bonus" } do
+					local w = g.state.wallet.yen
+					local ok, code = g:cmd("Quests.Claim", { questId = id })
+					if ok or g.state.wallet.yen ~= w then
+						error(string.format("%s: %s claimed while the daily quests are locked (%s)", label, id, tostring(code)))
+					end
+				end
+				local okR = g:cmd("Quests.RerollDaily", { slot = 1 })
+				T.expect(okR).toBe(false)
+			end
+			-- the player plays hard in the first minute: every daily objective's stats far beyond target
+			local function playHard(g: any)
+				g.sim:mutate(g.state, g.now, function(state, _ctx)
+					for _, slot in state.quests.daily.slots do
+						local def = defs.daily.byId[slot.id]
+						for _, stat in def.stats do
+							Stats.inc(state, stat, (slot.target or 1) * 3)
+						end
+					end
+				end)
+			end
+			playHard(game)
+			expectLocked(game, "minute 0, no sale")
+			game:advance(2)
+			-- one sale, then the attack in every order
+			local cow1 = addCow(game, { sex = "F", finished = true }) :: string
+			cmdOk(game, "Market.SellCow", { cowId = cow1 })
+			playHard(game)
+			expectLocked(game, "after one sale")
+			-- a rejoin at the same instant, and saves with hostile slot fields
+			local rejoin = forkGame(game)
+			rejoin.sim:prepare(rejoin.state, rejoin.now)
+			expectLocked(rejoin, "rejoin")
+			for _, v in { true, 0, -1, 1e308, 0 / 0 } do
+				local h = forkGame(game)
+				for _, slot in h.state.quests.daily.slots do
+					slot.done = v
+					slot.target = if type(v) == "number" then v else 0
+					slot.base = -1e308
+				end
+				h.sim:prepare(h.state, h.now)
+				expectLocked(h, "hostile slots " .. tostring(v))
+			end
+			-- the second sale well before minute 6: still locked
+			local cow2 = addCow(game, { sex = "F", finished = true }) :: string
+			cmdOk(game, "Market.SellCow", { cowId = cow2 })
+			playHard(game)
+			expectLocked(game, "two sales at minute 0")
+			-- minute 6: the quests open, and what was played while they were locked does not count
+			game:advance(defs.DAILY_GATE.seconds + 5, 1)
+			T.expect(Quests.dailyOpen(game.state, cfg, game.now)).toBe(true)
+			for _, id in { "daily.1", "daily.2", "daily.3" } do
+				local w = game.state.wallet.yen
+				local ok, code = game:cmd("Quests.Claim", { questId = id })
+				if ok then
+					error(string.format("%s paid %d yen at the gate's opening from progress made while it was locked", id, game.state.wallet.yen - w))
+				end
+				T.expect(code).toBe("NotReady")
+			end
+		end)
+	end)
 end

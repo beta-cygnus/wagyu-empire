@@ -1381,4 +1381,197 @@ return function(T: TestKit.T)
 			end
 		end)
 	end)
+
+	-------------------------------------------------------------------------------- round H attack pass
+	-- RTM round H: the reward window of round G (Rewards.windowBudget / Monetization.rewardBudget: minute-priced
+	-- rewards in the 30-minute window never pay more than the organic income earned in it; Monetization.notePaid
+	-- records them in state.monetization.income.paid, a ring rotating with income.win).
+	T.describe("RT money: round H attacks on the reward window", function()
+		local function floorPerMin(g: any): number
+			return g.sim.config.Balance.REWARD_MIN_INCOME_PER_MIN
+		end
+
+		-- a ranch whose only organic income is one lump sale, `after` online seconds ago; returns the sale total
+		local function lumpRanch(after: number): (any, number)
+			local g = Helpers.newGame({ unlockAll = true, yen = 0 })
+			mustCmd(g, "Monetization.GrantPass", { passId = "vip" }, true)
+			setStat(g, "cows.bought", 10)
+			setStat(g, "cows.finished", 10)
+			setStat(g, "care.actions", 100)
+			addCow(g, { id = "lump", stars = 5, breedIndex = 13, marbling = 95 })
+			local before = yen(g)
+			mustCmd(g, "Market.SellCow", { cowId = "lump" })
+			local x = yen(g) - before
+			g:advance(after, 1)
+			return g, x
+		end
+
+		T.it("a hostile reward ledger (income.paid) in a save never re-opens spent reward budget", function()
+			local g = lumpRanch(60)
+			local cfg = g.sim.config
+			local open0 = Monetization.rewardBudget(g.state, cfg)
+			T.expect(open0).toBeGreaterThan(0)
+			mustCmd(g, "Monetization.ClaimVipDaily", {})
+			mustCmd(g, "Daily.Claim", {})
+			local spent = Monetization.rewardBudget(g.state, cfg) :: number
+			T.expect(spent).toBeLessThan(open0)
+			local n = #g.state.monetization.income.paid
+			local function ring(v: any, len: number?): { any }
+				local t = {}
+				for i = 1, len or n do
+					t[i] = v
+				end
+				return t
+			end
+			local oneNegative = ring(0)
+			oneNegative[1] = -1e15
+			local variants: { [string]: any } = {
+				negatives = ring(-1e15),
+				oneNegative = oneNegative,
+				nan = ring(0 / 0),
+				inf = ring(HUGE),
+				negInf = ring(-HUGE),
+				short = ring(0, 1),
+				long = ring(0, n + 3),
+				strings = ring("0"),
+				tables = ring({}),
+				string = "garbage",
+				number = -5,
+			}
+			local failures = {}
+			for _, name in Util.sortedKeys(variants) do
+				local h = fork(g)
+				h.state.monetization.income.paid = variants[name]
+				h.sim:prepare(h.state, h.now)
+				h:events()
+				local b = Monetization.rewardBudget(h.state, cfg)
+				local w = Rewards.windowBudget(h.state, cfg)
+				if b == nil or b > spent + 1 or (w ~= nil and w > spent + 1) then
+					table.insert(failures, string.format("%s: budget %s / %s (spent ledger left %d)", name, tostring(b), tostring(w), spent))
+				end
+				expectHealthy(h.state, "paid=" .. name)
+			end
+			if #failures > 0 then
+				T.fail("a hostile income.paid re-opened reward budget: " .. table.concat(failures, "; "))
+			end
+		end)
+
+		T.it("reward claims straddling the window's bucket turns never pay one sale twice", function()
+			local g, x = lumpRanch(1)
+			local cfg = g.sim.config
+			local P = cfg.Products
+			local bucket = P.INCOME_BUCKET_SECONDS
+			local span = P.INCOME_WINDOW_BUCKETS * bucket
+			local w0 = yen(g)
+			local minutes = 0
+			local claims = {
+				function()
+					mustCmd(g, "Monetization.ClaimVipDaily", {})
+					minutes += P.VIP_DAILY_YEN_MINUTES
+				end,
+				function()
+					minutes += mustCmd(g, "Daily.Claim", {}).reward.yenMinutes or 0
+				end,
+				function()
+					minutes += mustCmd(g, "Achievements.Claim", { id = "cattle_buyer" }).reward.yenMinutes or 0
+				end,
+				function()
+					minutes += mustCmd(g, "Achievements.Claim", { id = "finishing_school" }).reward.yenMinutes or 0
+				end,
+				function()
+					minutes += mustCmd(g, "Achievements.Claim", { id = "gentle_hands" }).reward.yenMinutes or 0
+				end,
+			}
+			-- just before and just after a bucket turns, and around the moment the sale's bucket leaves the window
+			local at = { bucket - 2, bucket + 2, span - 2, span + 2, span + bucket + 2 }
+			local t = 1
+			for i, when in at do
+				g:advance(when - t, 1)
+				t = when
+				claims[i]()
+			end
+			local rewards = yen(g) - w0
+			local bound = x + minutes * floorPerMin(g)
+			if rewards > bound + #at then
+				T.fail(string.format("one sale of %d yen; %d claims (%.1f reward-minutes) placed around the window's bucket turns paid %d yen, more than the sale plus the per-minute floor (%d)", x, #at, minutes, rewards, bound))
+			end
+		end)
+
+		T.it("with no organic income at all, every reward claim pays at most its per-minute floor", function()
+			local g = Helpers.newGame({ unlockAll = true, yen = 0 })
+			mustCmd(g, "Monetization.GrantPass", { passId = "vip" }, true)
+			setStat(g, "cows.bought", 10)
+			setStat(g, "cows.finished", 10)
+			setStat(g, "care.actions", 100)
+			-- a fast income average from the kernel that the window never saw (no sale at all)
+			mutate(g, function(state, _ctx)
+				state.wallet.incomeEma = 1_000_000
+			end)
+			g:advance(30, 1)
+			local floor = floorPerMin(g)
+			local failures = {}
+			local function check(label: string, fn: () -> any, minutes: number?)
+				local w = yen(g)
+				local res = fn()
+				local paid = yen(g) - w
+				local m = minutes or (res.reward and res.reward.yenMinutes) or 0
+				local flatYen = (res.reward and res.reward.yen) or 0
+				if paid > flatYen + m * floor + 1 then
+					table.insert(failures, string.format("%s paid %d (flat %d + %.1f min x %d)", label, paid, flatYen, m, floor))
+				end
+			end
+			check("VIP gift", function()
+				return mustCmd(g, "Monetization.ClaimVipDaily", {})
+			end, g.sim.config.Products.VIP_DAILY_YEN_MINUTES)
+			check("login", function()
+				return mustCmd(g, "Daily.Claim", {})
+			end)
+			for _, id in { "cattle_buyer", "finishing_school", "gentle_hands" } do
+				check(id, function()
+					return mustCmd(g, "Achievements.Claim", { id = id })
+				end)
+			end
+			if #failures > 0 then
+				T.fail("zero organic income, yet rewards paid above the floor: " .. table.concat(failures, "; "))
+			end
+		end)
+
+		T.it("a purchased yen pack, a pass and the VIP gift never count as organic income for the reward window", function()
+			local g = lumpRanch(60)
+			local cfg = g.sim.config
+			local organic0 = Monetization.organicEarned(g.state)
+			local budget0 = Monetization.rewardBudget(g.state, cfg) :: number
+			for i, productId in { "yen_s", "yen_xl" } do
+				mustCmd(g, "Monetization.GrantProduct", { productId = productId, purchaseId = "rt-h-" .. i }, true)
+			end
+			mustCmd(g, "Monetization.GrantPass", { passId = "big_ranch" }, true)
+			g:advance(30, 1)
+			T.expect(Monetization.organicEarned(g.state)).toBe(organic0)
+			T.expect(Monetization.rewardBudget(g.state, cfg) :: number).toBeLessThanOrEqual(budget0)
+			local w = yen(g)
+			mustCmd(g, "Monetization.ClaimVipDaily", {})
+			local gift = yen(g) - w
+			g:advance(30, 1)
+			T.expect(Monetization.organicEarned(g.state)).toBe(organic0)
+			T.expect(Monetization.rewardBudget(g.state, cfg) :: number).toBeLessThanOrEqual(math.max(0, budget0 - gift) + 1)
+		end)
+
+		T.it("a Legacy reset clears the reward window and its ledger together: rewards right after it pay the floor", function()
+			local g = lumpRanch(60)
+			local cfg = g.sim.config
+			mutate(g, function(state, ctx)
+				Reputation.add(state, 20_000, "setup", ctx)
+				Stats.inc(state, "yen.earned", 2e9)
+			end)
+			T.expect(Monetization.rewardBudget(g.state, cfg) :: number).toBeGreaterThan(0)
+			mustCmd(g, "Prestige.Reset", { confirm = true })
+			g:events()
+			g:advance(1)
+			T.expect(Monetization.rewardBudget(g.state, cfg)).toBe(0)
+			T.expect(Rewards.minutesYen(g.state, 10, cfg)).toBe(10 * floorPerMin(g))
+			local w = yen(g)
+			mustCmd(g, "Monetization.ClaimVipDaily", {})
+			T.expect(yen(g) - w).toBeLessThanOrEqual(cfg.Products.VIP_DAILY_YEN_MINUTES * floorPerMin(g))
+		end)
+	end)
 end
