@@ -37,6 +37,13 @@ Plan: build place → open in Studio → Play → read log for errors → route 
 in-Studio self-test harness (same harness on mock and in Studio) → multi-client local server test → leave a test
 instance running for the owner.
 
+## State at 23:16 (after delivery; read this, then the DELIVERED block)
+
+MAINTENANCE lane `wrd72gdb5` FINISHED 23:11 (`design/reports/maint.result.txt`): the six disputed red-team failures were all mistakes in the tests (each fixed test still fails on a mutant with the game fix undone); RT files now run under 90 s each (RT_Saves split into RT_Saves + 5 RT_SavesFuzz* files + RT_SavesKit.luau); 12 NEW attacks added that SUCCEED against the game today (3 per file: free starter calf with valuable stock, Big Spender via refundable research, reward sizing after one big sale, VIP/login/daily-quest/offline-time by hopping between servers with different clocks, tampered save values loading as the maximum). Analyzer: notes 194 -> 39, three new checks, 9 low-priority findings (counters nobody reads).
+Routed 23:12 (requests=288). ROUND F LAUNCHED 23:15: task `w9sc1rve7`, run `wf_f29fc7d3-805`, 14 teams (K G1 G2 G3 G4 G5 G6a G6b G7 G8 G9a G10 G12a G12b): fix the 12 exploits, analyzer findings, welcome-back panel height, Daily tile icons; told NOT to change when Daily Gifts opens (owner decides) and never to touch Studio.
+MY RT BASELINE on the delivered code: background tasks `bej05e1u2` (RT_Money RT_Time RT_Gates) and `bdanrqqbu` (RT_Saves family), started 23:12; expected: only the 12 new attacks fail.
+AFTER ROUND F: product specs by name, all RT files (expect 0 failures), smoke boot, analyzers, e2e E1 files; save result to design/reports/reconcile-F.result.txt; commit. The open review session shows the 23:00 build: tell the owner a newer build exists and ask before reopening (window + focus; Gemini shares the screen).
+
 ## DELIVERED 23:03 (read this first)
 
 The owner's review session is OPEN: `node tools/studio/review.mjs --play` at 23:00:50, Studio pid in `build/review/review.pid`, place `build/review/20261213-230050/WagyuEmpire.rbxlx`, REAL saves, play session running, window restored WITHOUT focus behind the other windows (owner clicks it in the taskbar). Do NOT stop it, do not start any other Studio, no computer use without asking (see the rule below).

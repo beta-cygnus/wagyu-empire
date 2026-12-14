@@ -1,0 +1,22 @@
+{
+  "Facilities.byId.bunkhouse.levels.1.cost": 300000,
+  "Facilities.byId.bunkhouse.levels.10.cost": 20000000,
+  "Facilities.byId.bunkhouse.levels.2.cost": 480000,
+  "Facilities.byId.bunkhouse.levels.3.cost": 760000,
+  "Facilities.byId.bunkhouse.levels.4.cost": 1220000,
+  "Facilities.byId.bunkhouse.levels.5.cost": 1960000,
+  "Facilities.byId.bunkhouse.levels.6.cost": 3200000,
+  "Facilities.byId.bunkhouse.levels.7.cost": 5000000,
+  "Facilities.byId.bunkhouse.levels.8.cost": 8000000,
+  "Facilities.byId.bunkhouse.levels.9.cost": 12800000,
+  "Facilities.byId.butchery.levels.1.cost": 60000,
+  "Facilities.byId.butchery.levels.10.cost": 4200000,
+  "Facilities.byId.butchery.levels.2.cost": 96000,
+  "Facilities.byId.butchery.levels.3.cost": 154000,
+  "Facilities.byId.butchery.levels.4.cost": 240000,
+  "Facilities.byId.butchery.levels.5.cost": 400000,
+  "Facilities.byId.butchery.levels.6.cost": 620000,
+  "Facilities.byId.butchery.levels.7.cost": 1000000,
+  "Facilities.byId.butchery.levels.8.cost": 1620000,
+  "Facilities.byId.butchery.levels.9.cost": 2600000
+}

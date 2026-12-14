@@ -517,10 +517,10 @@ local function holdHintShown(g, p, before)
 end
 
 -- Fast settle: steps the world 0.1 s at a time until pred() holds (or plain time when pred is nil).
--- Workaround for the routed G9a defect "Kit tooltip grows every frame" (design/requests/E2.md): while a Kit
--- tooltip is showing, its relayout feedback loop costs ~50 layout passes per frame. The sweep records the
--- tooltip text (it is the button's feedback) and hides it at once; the defect itself is asserted by the
--- dedicated test "a disabled button's tooltip keeps its size".
+-- Before each step H.guard (set by the sweeps) records any Kit tooltip text (a button's feedback) and hides
+-- it, so one press's tooltip cannot cover the next button. It was added while a G9a tooltip relayout loop
+-- (since fixed) cost ~50 layout passes a frame; the dedicated test "a disabled button's tooltip keeps its
+-- size" guards against that regression.
 H.tooltipsSeen = {}
 function H.dismissTooltip(g, p)
 	local tip = g:findByName(p, "KitTooltip")

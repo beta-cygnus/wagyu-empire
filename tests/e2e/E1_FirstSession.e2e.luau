@@ -323,17 +323,40 @@ return function(t)
 		g:expectNoErrors()
 	end)
 
-	t.test("first session A: follow the guide from the first calf to the first facility upgrades (steps 1-8)", function(g)
+	t.test("first session A: follow the guide from the first calf to the first facility upgrade (steps 1-7, step 8 actionable)", function(g)
 		local p = g:join()
-		local records, events, reveals, fails, outOfBudget = runSession(t, g, p, PART_A_CAP, "tut.more_pens")
+		local records, events, reveals, fails, outOfBudget = runSession(t, g, p, PART_A_CAP, "tut.first_upgrade")
 		report(records, events)
 		local function check(cond, msg)
 			if not cond then
 				table.insert(fails, msg)
 			end
 		end
-		check(not outOfBudget, "steps 1-8 finished inside the CPU budget")
-		check(#records >= 8, "the guide led through steps 1-8 (reached " .. tostring(records[#records] and records[#records].id) .. ")")
+		check(not outOfBudget, "steps 1-7 finished inside the CPU budget")
+		check(#records >= 7, "the guide led through steps 1-7 (reached " .. tostring(records[#records] and records[#records].id) .. ")")
+		-- step 8 "Room to Grow": what the guide points at must be doable right after step 7
+		local nextTut = L.tut(g, p)
+		check(nextTut and nextTut.questId == "tut.more_pens", "step 8 follows (" .. tostring(nextTut and nextTut.questId) .. ")")
+		local app = g:app(p)
+		for _ = 1, 3 do
+			local top = app.Screens.top()
+			if top == nil or top == "Tutorial" then
+				break
+			end
+			g:closeScreen(p, top)
+		end
+		local hudId = L.waitPointed(g, p, 4)
+		check(hudId == "Hud.Facilities", "step 8 points at the Facilities button (" .. tostring(hudId) .. ")")
+		if hudId then
+			g:tap(p, hudId)
+			g.world:advance(1, 0.1)
+		end
+		local cardId, card = L.waitPointed(g, p, 3)
+		local cardText = card and L.texts(g, p, card) or ""
+		L.log("step 8 target " .. tostring(cardId) .. ": " .. cardText)
+		check(cardId == "Facilities.pens", "step 8 rings the Pens card (" .. tostring(cardId) .. ")")
+		check(card ~= nil and string.find(cardText, "Needs:", 1, true) == nil,
+			"step 8's target can be done when the step starts (Pens card says: " .. cardText .. ")")
 		-- the grade reveal: the player saw a stamp and a formatted total
 		check(#reveals >= 1, "at least one grade reveal ceremony was shown")
 		local first = reveals[1]
