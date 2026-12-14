@@ -218,8 +218,15 @@ return function(T: TestKit.T)
 			check("CalfOffers.STARTER_FREE_TEXT", cfg.CalfOffers.STARTER_FREE_TEXT)
 			check("CattleTuning.CARE_ALL_HINT", cfg.CattleTuning.CARE_ALL_HINT)
 			T.expect(table.concat(bad, "; ")).toBe("")
-			-- one icon per concept: the health limit and the vet check-up share their icon
-			T.expect(cfg.CattleTuning.LIMITS.health.icon).toBe(cfg.CareActions.byId.checkup.icon)
+			-- one icon per concept (round E): the vet check-up shares the Veterinarian's icon, and the
+			-- "Poor health" limit keeps the health icon (pill), which is a different concept
+			local vet = cfg.StaffRoles.byId and cfg.StaffRoles.byId.vet
+			if vet ~= nil then
+				T.expect(cfg.CareActions.byId.checkup.icon).toBe(vet.icon)
+			end
+			T.expect(cfg.CareActions.byId.checkup.icon).toBe("\u{1F489}")
+			T.expect(cfg.CattleTuning.LIMITS.health.icon).toBe("\u{1F48A}")
+			T.expect(cfg.CattleTuning.LIMITS.health.icon ~= cfg.CareActions.byId.checkup.icon).toBe(true)
 		end)
 
 		T.it("prices calves so a well-raised animal's value / calf price rises with rarity (round D)", function()

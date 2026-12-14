@@ -55,7 +55,8 @@ Tabs `sell` / `prices` / `auto` (badges: finished count; dot while a market even
   confirm dialog; `Market.SellAllFinished {}`; disabled with reason when nothing qualifies). List of finisher + finished
   cows (finished first, then by quote): grade range pill (`labelMin–labelMax`), quote `NumberTicker`, ¥/kg + BMS range,
   "held back by <sub-score>", Keep note, butchery-claim note (pure `Market.butcheryClaims(state, cow, app.State.ctx())`
-  when `sys.processing` is unlocked: "Your butcher will take it: auto-sell leaves it"), **Details** → `CowDetail { cowId }`, **Sell** → `Market.SellCow { cowId }`
+  when `sys.processing` is unlocked: "Your butcher will take it: auto-sell leaves it"), butchery value "🔪 Butchery ~¥X (+¥d in cuts)"
+  from `derived.processing.quotes[cowId].value` (G4 round D; round E), **Details** → `CowDetail { cowId }`, **Sell** → `Market.SellCow { cowId }`
   (confirm when not finished; disabled with the lock reason when `cow.lock`).
 * **Prices**: channel tabs Auction / Cuts (Cuts disabled until `sys.processing`), range tabs 30m (60×30 s) / 2h
   (120×60 s) / 12h (144×300 s); `Kit.LineChart` of `Market.indexAt(channel, t, app.Config)` computed locally, baseline 1,
@@ -64,14 +65,16 @@ Tabs `sell` / `prices` / `auto` (badges: finished count; dot while a market even
   countdown to `endsAt`) and upcoming (`derived.market.upcoming`, countdown to `startsAt`), effects as text; falls back
   to `Market.eventsAt` / `Market.upcomingEvents(now, 21600)` when derived is missing. Recent sales from `state.market.history`.
 * **Auto-sell**: status panel (Sales Agent needed / paused / on, strength from `derived.market.autoSell`), Toggle
-  `enabled`, Dropdown `minQuality` 1..5 (Grades names), Toggle `holdForEvent`, live hold reason. Each change →
+  `enabled`, Dropdown `minQuality` 1..5 (Grades names), Toggle `holdForEvent`, live hold reason, Toggle `offlineSell`
+  "Also sell while I'm away" (round E; disabled while `enabled` is off; status text says offline sales run without staff). Each change →
   `Market.SetPolicy { <field> = value }`; the control is not re-synced from state until the patch confirms (≤ 2 s).
 
 ## 3. GradeReveal (ceremony)
 
 **Wiring (`init`)**: `Net.onEvent("Market.CowSold")` and `("Processing.CowProcessed")`. Payloads need `.grade.label`.
 Events within **0.3 s** form one batch. `auto == true` and label ≠ `A5` → no ceremony: one `info` toast per batch
-("🤖 Auto-sold 3 cattle for ¥9,600 · best B3", "🔪 Your butcher took …"). Manual (and auto A5): ≤ **3** → one
+("🤖 Auto-sold 3 cattle for ¥9,600 · best B3", "🔪 Your butcher took …"; prefixed "💤 While you were away" when every
+payload has `offline == true`; a single ceremony of an offline A5 reads "(while you were away)"). Manual (and auto A5): ≤ **3** → one
 queued `single` ceremony each; > 3 → one `batch` summary ceremony.
 
 **Single timeline** (× 0.3 under `app.Fx.reducedMotion()`): 0.35 s, then every 0.45 s one sub-score row
@@ -107,7 +110,7 @@ Tabs `butchery` (badge: finished cows) / `storage` (dot: output waiting) / `agei
   (grade pill, BMS, kg of cuts, pedigree note when `job.pedigree` ≠ 1, progress bar `fraction`, countdown
   `stamp() + secondsLeft`, "Waiting for a free slot"; a working job at fraction 1 while `derived.processing.blocked`
   shows a gold bar, 📦 icon and "Waiting for storage" instead of the countdown, round D).
-  **Ready to send**: finished cows with grade estimate + auction quote; **Send** → confirm → `Processing.Send { cowId }`;
+  **Ready to send**: finished cows with grade estimate + auction quote + "Butchery ~¥X" (`derived.processing.quotes[cowId].value`, round E; also in the confirm text); **Send** → confirm → `Processing.Send { cowId }`;
   disabled per `Processing.canSend` (queue full / cold storage blocked / busy). Recent batches from `processing.history`.
 * **Storage**: capacity bar (`derived.inventory.fill`, kg / capacity, rack kg), wholesale value
   (`derived.processing.wholesaleTotal`), cuts index pill, **Sell all** → confirm → `Processing.SellAll { keepReserved = true }`.
@@ -159,7 +162,7 @@ and `kg/min at ¥/kg · ~time of stock · sold kg` from `derived.retail.items[cu
 | HintId | Element | Visible when |
 |---|---|---|
 | `Market.Sell` (G6b) | Sell button of every cow row | Market › Sell tab (default) with a finisher/finished cow |
-| `Market.SellAll`, `Market.List`, `Market.Cow`, `Market.Chart`, `Market.AutoToggle`, `Market.MinQuality`, `Market.TabSell`, `Market.TabPrices`, `Market.TabAuto` | as named | |
+| `Market.SellAll`, `Market.List`, `Market.Cow`, `Market.Chart`, `Market.AutoToggle`, `Market.MinQuality`, `Market.OfflineToggle` (round E), `Market.TabSell`, `Market.TabPrices`, `Market.TabAuto` | as named | |
 | `GradeReveal.Panel`, `GradeReveal.Stamp`, `GradeReveal.Total`, `GradeReveal.Continue` | ceremony card / stamp / total / Skip-Continue button | during a reveal |
 | `Processing.Queue` (G6b) | **Send** button of each finished cow | Butchery tab (default when a finished cow exists) |
 | `Processing.Sell` (G6b) | **Sell all** button | Storage tab (default when only cuts are waiting) |

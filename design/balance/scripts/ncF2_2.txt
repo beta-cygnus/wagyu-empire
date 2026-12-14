@@ -1,0 +1,63 @@
+﻿| min | yen | earned | rewards | organic | org/min | herd | stars 1-5 | facLv | tier | best | sold | proc | contracts | waiting |
+| 0 | 3.0k | 0 | 0 | 0 | 0 | 0/2 | 0,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 0 | 3.0k | 1.8k | 1.8k | 0 | 0 | 2/2 | 2,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 1 | 3.1k | 2.2k | 2.2k | 0 | 0 | 2/2 | 2,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 2 | 2.8k | 2.3k | 2.3k | 0 | 0 | 2/2 | 2,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 3 | 2.3k | 2.3k | 2.3k | 0 | 0 | 2/2 | 2,0,0,0,0 | 0 | 1 |  | 0 | 0 | 0 |  |
+| 4 | 4.6k | 10.2k | 6.5k | 3.6k | 3.6k | 4/4 | 4,0,0,0,0 | 1 | 1 | C3 | 2 | 0 | 0 | nothing pays back in 0 min (best facility pens 1 min) |
+| 5 | 3.8k | 10.2k | 6.5k | 3.6k | 0 | 4/4 | 4,0,0,0,0 | 1 | 1 | C3 | 2 | 0 | 0 | nothing pays back in 0 min (best facility pens 1 min) |
+| 6 | 10.2k | 24.6k | 14.1k | 10.5k | 6.9k | 5/6 | 5,0,0,0,0 | 2 | 2 | C3 | 5 | 0 | 0 | nothing pays back in 0 min (best facility feed_mill 2 min) |
+| 7 | 9.2k | 31.3k | 18.7k | 12.6k | 2.1k | 6/6 | 6,0,0,0,0 | 4 | 2 | C3 | 6 | 0 | 0 | nothing pays back in 0 min (best facility pens 2 min) |
+| 8 | 7.7k | 31.3k | 18.7k | 12.6k | 0 | 6/6 | 6,0,0,0,0 | 4 | 2 | C3 | 6 | 0 | 0 | nothing pays back in 0 min (best facility pens 2 min) |
+| 9 | 10.8k | 43.5k | 18.7k | 24.9k | 12.2k | 6/6 | 6,0,0,0,0 | 5 | 2 | C3 | 12 | 0 | 0 | nothing pays back in 0 min (best facility pens 1 min) |
+| 10 | 9.4k | 43.5k | 18.7k | 24.9k | 0 | 6/6 | 6,0,0,0,0 | 5 | 2 | C3 | 12 | 0 | 0 | nothing pays back in 0 min (best facility pens 1 min) |
+| 11 | 2.7k | 55.6k | 19.3k | 36.3k | 11.4k | 6/6 | 4,2,0,0,0 | 5 | 2 | C3 | 18 | 0 | 0 | nothing pays back in 0 min (best facility pens 1 min) |
+| 12 | 1.5k | 55.6k | 19.3k | 36.3k | 0 | 6/6 | 4,2,0,0,0 | 5 | 2 | C3 | 18 | 0 | 0 | nothing pays back in 0 min (best facility pens 1 min) |
+| 13 | 5.4k | 63.6k | 19.3k | 44.3k | 8.0k | 6/6 | 4,2,0,0,0 | 5 | 2 | C3 | 22 | 0 | 0 | nothing pays back in 0 min (best facility pens 0 min) |
+| 14 | 19.9k | 84.7k | 21.0k | 63.6k | 19.3k | 5/6 | 5,0,0,0,0 | 6 | 2 | B3 | 24 | 0 | 0 | nothing pays back in 0 min (best facility pens 0 min) |
+| 15 | 9.3k | 88.8k | 23.0k | 65.9k | 2.2k | 6/6 | 5,1,0,0,0 | 7 | 2 | B3 | 25 | 0 | 0 | nothing pays back in 0 min (best facility feed_mill 1 min) |
+| 16 | 5.2k | 102.2k | 28.0k | 74.1k | 8.3k | 6/6 | 3,3,0,0,0 | 7 | 2 | B3 | 29 | 0 | 0 | nothing pays back in 0 min (best facility feed_mill 1 min) |
+
+progress:
+  0m01s unlock feed.hay (gap 1s) []
+  0m01s unlock feed.grain (gap 0s) []
+  0m01s unlock breed.mizuho_black (gap 0s) []
+  0m01s unlock breed.hillside_brown (gap 0s) []
+  0m01s unlock breed.riverbend_polled (gap 0s) []
+  0m02s unlock feed.calf_starter (gap 1s) []
+  3m19s grade C2 (gap 197s) []
+  3m19s unlock sys.facilities (gap 0s) []
+  3m31s grade C3 (gap 12s) [nothing pays back in 0 min (best facility pens 0 min)]
+  3m34s facility pens L1 (gap 3s) []
+  5m46s rep tier 2 (gap 132s) [nothing pays back in 0 min (best facility pens 1 min)]
+  5m47s unlock breed.tsuru_belted (gap 1s) [nothing pays back in 0 min (best facility pens 1 min)]
+  5m49s facility pens L2 (gap 2s) [nothing pays back in 0 min (best facility feed_mill 2 min)]
+  5m56s unlock breed.kasumi_red (gap 7s) []
+  6m04s facility barn L1 (gap 8s) []
+  6m07s facility feed_mill L1 (gap 3s) []
+  6m07s unlock feed.barley (gap 0s) []
+  6m08s unlock breed.shirakawa_cream (gap 1s) []
+  8m16s facility barn L2 (gap 128s) []
+  13m40s grade B3 (gap 324s) [nothing pays back in 0 min (best facility pens 0 min)]
+  13m43s facility feed_mill L2 (gap 3s) []
+  14m01s facility ranch_house L1 (gap 18s) []
+rewards top:
+  18m04s collection.own_6 5.8k ema=2.4k
+  18m04s collection.tier_2 5.8k ema=2.4k
+  15m01s daily:playtime:play15 5.0k ema=1.7k
+  6m01s daily:bonus 2.9k ema=112
+  5m58s daily:d_earn 2.4k ema=106
+  18m01s quest:quality.3 2.4k ema=2.4k
+  18m19s quest:auction.3 2.0k ema=2.5k
+  14m46s quest:care.3 1.9k ema=1.6k
+  5m46s daily:d_finish 1.9k ema=87
+  3m40s daily:d_invest 1.9k ema=13
+  0m01s daily:login:day1 1.8k ema=0
+  5m01s daily:playtime:play5 1.2k ema=68
+  13m43s quest:quality.2 1.0k ema=1.3k
+  13m43s quest:auction.2 760 ema=1.3k
+  5m58s collection.discover_5 720 ema=106
+byKind:
+  collection 13.8k
+  daily 17.2k
+  quest 13.1k

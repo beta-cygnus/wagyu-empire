@@ -9,11 +9,13 @@
 -- * Personal saturation: each sale adds load that decays with a half-life; heavy dumping lowers your own price.
 -- * Selling whole animals (Market.SellCow / Market.SellAllFinished), auto-sell policy (Market.SetPolicy) and
 --   auto-sell in step when Mods "auto.sell" > 0.
--- * Offline sales (round D, balance lane BH): during offline catch-up (ctx.offline while the clock moves) finished
---   cows are sold under the same policy even without a Sales Agent, one per AUTO_INTERVAL of real time away,
---   unless the player turned policy.offlineSell (or policy.enabled) off. Idling is respected (GAME_FRAME §2).
---   A time skip (sim:fastForward, clock frozen) does not sell without staff: the player is present and sells
---   the finished animals with the grade reveal.
+-- * Offline sales (round D, balance lane BH; round E, ORCH decision 2026-12-13): in every offline sub-step
+--   (ctx.offline: offline catch-up AND a purchased time skip, sim:fastForward) finished cows are sold under the
+--   same policy even without a Sales Agent, one per AUTO_INTERVAL of simulated time, unless the player turned
+--   policy.offlineSell (or policy.enabled) off. A time skip is exactly the same amount of real time away: a paid
+--   skip never leaves the buyer worse off than waiting. Offline price rule (both paths): a sale is priced at the
+--   market of the step's own ctx.now (catch-up: the moment of the absence it simulates; time skip: the present
+--   market, frozen, so a skip cannot reach future festival prices). Idling is respected (GAME_FRAME §2).
 -- * Market.quoteCuts / Market.recordSale for the butchery (G4).
 --
 -- Pure: no Roblox API, no clock, no global randomness. Time = ctx.now, randomness = ctx.rng (via Grading).
@@ -59,7 +61,7 @@ export type MarketState = {
 	sat: { [string]: Saturation }, -- by channel id
 	history: { SaleRecord }, -- newest first, ≤ HISTORY_CAP
 	autoTimer: number, -- seconds accumulated toward the next auto-sell check
-	clock: number?, -- ctx.now of the last step: real time covered by a step paces offline sales
+	-- (round D's `clock` field is retired in round E: offline sales are paced by simulated dt; init drops it)
 }
 
 export type EventEffect = { auction: number, cuts: number, rep: number }
@@ -897,12 +899,9 @@ function Market.init(state: State, ctx: Ctx)
 	local interval = math.max(0.1, finite(tuning.AUTO_INTERVAL, 2))
 	m.autoTimer = clamp(finite(m.autoTimer, 0), 0, interval)
 
-	-- Last step's clock: unreadable -> forgotten (the next step starts counting from its own now), future -> now.
-	if type(m.clock) ~= "number" or m.clock ~= m.clock or m.clock < 0 or m.clock == math.huge then
-		m.clock = nil
-	elseif now > 0 and m.clock > now then
-		m.clock = now
-	end
+	-- Round D stored the last step's clock to pace offline sales by real time; round E paces them by simulated dt
+	-- (a time skip counts like real time away), so a saved `clock` is dead data: drop it.
+	m.clock = nil
 end
 
 function Market.step(state: State, dt: number, ctx: Ctx)
@@ -945,15 +944,12 @@ function Market.step(state: State, dt: number, ctx: Ctx)
 		end
 	end
 
-	-- Real time this step covers: ctx.now minus the previous step's, at most dt. It is dt online and in offline
-	-- catch-up (the clock moves through the absence) and 0 in a time skip (ctx.now frozen).
 	local simulatedDt = math.max(0, finite(dt, 0))
-	local clockDt = clamp(now - finite(m.clock, now), 0, simulatedDt)
-	m.clock = now
 
-	-- Auto-sell: online it needs Mods "auto.sell" > 0 (Sales Agents). While away (ctx.offline catch-up) finished
-	-- cows are also sold without staff when policy.offlineSell is on, paced by real time away (clockDt), so a time
-	-- skip does not sell without staff.
+	-- Auto-sell: online it needs Mods "auto.sell" > 0 (Sales Agents). In every offline sub-step (ctx.offline:
+	-- catch-up and purchased time skips alike, ORCH 2026-12-13) finished cows are also sold without staff when
+	-- policy.offlineSell is on, one per AUTO_INTERVAL of simulated time. The abuse limits stay elsewhere: the
+	-- daily skip cap (G8 Monetization) and the offline price rule (priced at the step's ctx.now, see header).
 	local strength = finite(Mods.get(state, "auto.sell", 0), 0)
 	local policy = m.policy
 	local offline = type(ctx) == "table" and ctx.offline == true
@@ -964,7 +960,7 @@ function Market.step(state: State, dt: number, ctx: Ctx)
 	end
 
 	local interval = math.max(0.1, finite(tuning.AUTO_INTERVAL, 2))
-	m.autoTimer = math.max(0, finite(m.autoTimer, 0)) + (if strength > 0 then simulatedDt else clockDt)
+	m.autoTimer = math.max(0, finite(m.autoTimer, 0)) + simulatedDt
 	if m.autoTimer < interval then
 		return
 	end
@@ -987,6 +983,64 @@ function Market.step(state: State, dt: number, ctx: Ctx)
 			budget -= 1
 		end
 	end
+end
+
+-- Compact quote shape published in derived.market.quotes / offerQuotes (display only).
+local function compactQuote(q: CowQuote): { [string]: any }
+	return {
+		total = q.total,
+		pricePerKg = q.pricePerKg,
+		label = q.estimate.label,
+		labelMin = q.estimate.labelMin,
+		labelMax = q.estimate.labelMax,
+		bmsMin = q.estimate.bmsMin,
+		bmsMax = q.estimate.bmsMax,
+		quality = q.grade.quality,
+		limiting = q.grade.limiting,
+	}
+end
+
+-- Calf-offer projections (Herd.projectOffer raises a private copy of the calf to finish: expensive), cached per
+-- offer table (weak keys: dropped with the offer) and refreshed every CattleTuning.PROJECTION_REFRESH s of ctx.now,
+-- the same cadence as G1's own cache. The quote on top is recomputed every derive (index, saturation move).
+local offerProjections: { [any]: { at: number, value: any } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function offerProjection(state: State, offer: any, config: any, now: number): any
+	local tun = if type(config) == "table" then config.CattleTuning else nil
+	local refresh = math.max(1, finite(if type(tun) == "table" then tun.PROJECTION_REFRESH else nil, 15))
+	local hit = offerProjections[offer]
+	if hit ~= nil and math.abs(now - hit.at) < refresh then
+		return hit.value
+	end
+	local ok, p = pcall(Herd.projectOffer, state, offer, config)
+	local value = if ok and type(p) == "table" and type(p.cow) == "table" then p else nil
+	offerProjections[offer] = { at = now, value = value }
+	return value
+end
+
+-- G1 round D (for BH): expected auction value of each calf offer = Market.quoteCow on Herd.projectOffer's
+-- finished copy at today's market. Offers without a projection are skipped. Entry = compact quote + `finishes`.
+local function deriveOfferQuotes(state: State, ctx: Ctx, config: any, now: number): { [string]: any }
+	local out: { [string]: any } = {}
+	local herd = (state :: any).herd
+	if type(herd) ~= "table" or type(herd.offers) ~= "table" or type(config) ~= "table" then
+		return out
+	end
+	for _, id in sortedKeysOf(herd.offers) do
+		local offer = herd.offers[id]
+		if type(offer) == "table" then
+			local p = offerProjection(state, offer, config, now)
+			if p ~= nil then
+				local ok, q = pcall(Market.quoteCow, state, p.cow, ctx)
+				if ok and type(q) == "table" then
+					local entry = compactQuote(q)
+					entry.finishes = p.finished == true
+					out[id] = entry
+				end
+			end
+		end
+	end
+	return out
 end
 
 function Market.derive(state: State, ctx: Ctx)
@@ -1034,17 +1088,7 @@ function Market.derive(state: State, ctx: Ctx)
 			local ok, q = pcall(Market.quoteCow, state, cow, ctx)
 			if ok and type(q) == "table" then
 				n += 1
-				quotes[id] = {
-					total = q.total,
-					pricePerKg = q.pricePerKg,
-					label = q.estimate.label,
-					labelMin = q.estimate.labelMin,
-					labelMax = q.estimate.labelMax,
-					bmsMin = q.estimate.bmsMin,
-					bmsMax = q.estimate.bmsMax,
-					quality = q.grade.quality,
-					limiting = q.grade.limiting,
-				}
+				quotes[id] = compactQuote(q)
 			end
 		end
 	end
@@ -1070,6 +1114,7 @@ function Market.derive(state: State, ctx: Ctx)
 			holdReason = hold or "",
 		},
 		quotes = quotes,
+		offerQuotes = deriveOfferQuotes(state, ctx, config, now),
 	}
 end
 

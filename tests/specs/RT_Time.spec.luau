@@ -94,6 +94,15 @@ local function anyCow(g: any, pred: ((any) -> boolean)?): any
 	return nil
 end
 
+-- Pins a cow the test follows (Herd.SetKeep, a client command). RTM round D: since the round E ORCH decision
+-- (Market policy.offlineSell, on by default) finished cows are sold during offline catch-up and time skips, so a
+-- test that measures one cow's age across the absence keeps that cow; the rest of the herd still sells.
+local function keepCow(g: any, cow: any): any
+	assert(cow ~= nil, "no cow to keep")
+	assert((g:cmd("Herd.SetKeep", { cowId = cow.id, keep = true })), "Herd.SetKeep refused")
+	return cow
+end
+
 -- Server-side setup only: reputation + run stats so facility / perk requirements are met.
 local function boostProgress(g: any, rep: number)
 	g.sim:mutate(g.state, g.now, function(state, ctx)
@@ -301,9 +310,16 @@ local function walletSane(state: any): string?
 end
 
 -- Runs one hostile call; returns a problem string or nil. Restores the base state afterwards.
+-- RTM round D speed-up: right after restoreInto the state is a deep copy of `base`, so the "before" image is
+-- the same value for every probe of one base; it is built once per base (read-only, deepEqual never writes).
+local strippedBase: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
 local function probe(g: any, base: any, name: string, args: any, label: string, special: boolean): string?
 	restoreInto(g.state, base)
-	local before = stripDerived(g.state)
+	local before = strippedBase[base]
+	if before == nil then
+		before = stripDerived(g.state)
+		strippedBase[base] = before
+	end
 	local ok, code, detail = g:cmd(name, args, false)
 	local problem: string? = nil
 	if not ok then
@@ -610,7 +626,7 @@ return function(T: TestKit.T)
 			local g = Helpers.newGame({ seed = 12, yen = 1e9, unlockAll = true })
 			buyAllRegular(g)
 			g:advance(2, 1)
-			local cow = anyCow(g, nil)
+			local cow = keepCow(g, anyCow(g, nil))
 			local age0 = cow.age
 			local cap = Mods.get(g.state, "offline.capSeconds", 7200)
 			local eff = Mods.get(g.state, "offline.efficiency", 0.5)
@@ -625,7 +641,7 @@ return function(T: TestKit.T)
 			local g = Helpers.newGame({ seed = 13, yen = 1e9, unlockAll = true })
 			buyAllRegular(g)
 			g:advance(2, 1)
-			local cow = anyCow(g, nil)
+			local cow = keepCow(g, anyCow(g, nil))
 			local age0 = cow.age
 			g:offline(1000)
 			T.expect(g.state.herd.cows[cow.id].age - age0).toBeCloseTo(500, 1e-6)
@@ -655,6 +671,7 @@ return function(T: TestKit.T)
 			local base = Helpers.newGame({ seed = 15, yen = 1e9, unlockAll = true })
 			buyAllRegular(base)
 			base:advance(2, 1)
+			keepCow(base, base.state.herd.cows[firstKey(base.state.herd.cows)])
 			local snap = Util.deepCopy(base.state)
 			local cap = 7200 * 0.5
 			for _, v in { 0 / 0, math.huge, -math.huge, 0, -1e308, "yesterday", 1e308, -5 } do
@@ -684,6 +701,8 @@ return function(T: TestKit.T)
 			buyAllRegular(b)
 			b:advance(2, 1)
 			local cowId = firstKey(a.state.herd.cows)
+			keepCow(a, a.state.herd.cows[cowId])
+			keepCow(b, b.state.herd.cows[cowId])
 			for _ = 1, 30 do
 				a:offline(100)
 			end
@@ -776,6 +795,9 @@ return function(T: TestKit.T)
 				pre.quests = Util.deepCopy(g.state.quests.daily)
 				pre.playtime = Stats.get(g.state, "playtime")
 				local cow = anyCow(g, nil)
+				if cow then
+					keepCow(g, cow)
+				end
 				pre.cowId = if cow then cow.id else nil
 				pre.age0 = if cow then cow.age else nil
 				g:fastForward(1e9)
@@ -832,7 +854,7 @@ return function(T: TestKit.T)
 			local g = Helpers.newGame({ seed = 26, yen = 1e9, unlockAll = true })
 			buyAllRegular(g)
 			g:advance(2, 1)
-			local cow = anyCow(g, nil)
+			local cow = keepCow(g, anyCow(g, nil))
 			local age0 = cow.age
 			g:fastForward(1800)
 			T.expect(g.state.herd.cows[cow.id].age - age0).toBeCloseTo(1800, 1e-6)
@@ -847,7 +869,7 @@ return function(T: TestKit.T)
 		T.it("a time skip progresses manual-care cooldowns", function()
 			local g = Helpers.newGame({ seed = 28, yen = 1e9, unlockAll = true })
 			buyAllRegular(g)
-			local cow = anyCow(g, nil)
+			local cow = keepCow(g, anyCow(g, nil))
 			local action = g.sim.config.CareActions.list[1]
 			T.expect((g:cmd("Herd.Care", { cowId = cow.id, actionId = action.id }))).toBe(true)
 			local ok, code = g:cmd("Herd.Care", { cowId = cow.id, actionId = action.id })
@@ -1458,6 +1480,91 @@ return function(T: TestKit.T)
 				T.fail("diverged at " .. d)
 			end
 			print("RT2 fingerprint mixed-run: " .. fingerprint(stripDerived(a.state)))
+		end)
+	end)
+
+	-- RTM round D attack pass: the round B/C clock fixes (a far-future claim day is treated as broken and
+	-- bounded to today; a lastSeen in the future is re-anchored to now) each forget the fast clock's claim, so a
+	-- player who hops between a fast-clock server and a correct one repeats it on every hop.
+	T.describe("RT2 server hopping between a fast and a correct clock", function()
+		-- Sessions alternate: odd hops on a server `ahead` seconds fast, even hops on a correct server, `gap`
+		-- real seconds apart. `visit(sim, state, t)` runs one session at server time t.
+		local function hop(state: any, now: number, ahead: number, gap: number, hops: number, visit: (any, any, number) -> ())
+			for i = 1, hops do
+				local t = if i % 2 == 1 then now + ahead + i * gap else now + i * gap
+				local sim = Sim.new({ strict = true })
+				sim:prepare(state, t)
+				visit(sim, state, t)
+			end
+		end
+
+		T.it("hopping between a server 30 days fast and a correct one pays the VIP gift at most once per clock", function()
+			local g = Helpers.newGame({ seed = 44, yen = 1e6, unlockAll = true })
+			T.expect((g:cmd("Monetization.GrantPass", { passId = "vip" }, true))).toBe(true)
+			local claims, paid = 0, 0
+			hop(g.state, g.now, 30 * DAY, 60, 6, function(sim, st, t)
+				local w = st.wallet.yen
+				if (sim:command(st, "Monetization.ClaimVipDaily", {}, t, nil)) then
+					claims += 1
+					paid += st.wallet.yen - w
+				end
+			end)
+			-- today and the fast server's day may each pay once (the fast server must not lock the gift)
+			if claims > 2 then
+				T.fail(string.format("6 sessions within 6 real minutes, alternating fast and correct clock: %d VIP gifts paid %d yen (vipDayOpen reopens a far-future vipDay, and the fast server reopens today's)", claims, paid))
+			end
+		end)
+
+		T.it("hopping between a server 2 days fast and a correct one pays the login reward and the daily quests at most once per clock", function()
+			local g = Helpers.newGame({ seed = 43, yen = 1e9, unlockAll = true })
+			local logins, quests, slots = 0, 0, 0
+			hop(g.state, g.now, 2 * DAY, 60, 6, function(sim, st, t)
+				sim:step(st, 1, t + 1)
+				if (sim:command(st, "Daily.Claim", {}, t + 1, nil)) then
+					logins += 1
+				end
+				slots = 0
+				for _, key in sortedKeys(st.quests.daily.slots) do
+					slots += 1
+					local slot = st.quests.daily.slots[key]
+					local def = sim.config.QuestDefs.daily.byId[slot.id]
+					sim:mutate(st, t + 1, function(state, _ctx)
+						for _, stat in def.stats do
+							Stats.inc(state, stat, slot.target * 10 + 1e7)
+						end
+					end)
+					sim:step(st, 1, t + 2)
+					if (sim:command(st, "Quests.Claim", { questId = "daily." .. key }, t + 2, nil)) then
+						quests += 1
+					end
+				end
+			end)
+			if logins > 2 or quests > 2 * slots then
+				T.fail(string.format("6 sessions within 6 real minutes, alternating a +2 day and a correct clock: %d login rewards (max 2) and %d daily quest claims (max %d): Daily/Quests.init bound the fast day to today, which reopens it on the fast server", logins, quests, 2 * slots))
+			end
+		end)
+
+		T.it("hopping between a server one hour fast and a correct one does not mint offline time on every hop", function()
+			local g = Helpers.newGame({ seed = 12, yen = 1e9, unlockAll = true })
+			buyAllRegular(g)
+			g:advance(2, 1)
+			local eff = math.min(Mods.get(g.state, "offline.efficiency", 0.5), 1)
+			local simulated = 0
+			-- six sessions of 30 s, 60 s apart in real time: 6 minutes away in total, plus the one-hour offset that the
+			-- first hop to the fast server cannot tell from a real absence
+			hop(g.state, g.now, 3600, 90, 6, function(sim, st, t)
+				local s = sim:catchUp(st, t)
+				if s ~= nil then
+					simulated += s.simulatedSeconds
+				end
+				for k = 1, 30 do
+					sim:step(st, 1, t + k)
+				end
+			end)
+			local bound = (3600 + 6 * 60) * eff + 1
+			if simulated > bound then
+				T.fail(string.format("6 short sessions (6 real minutes away) alternating a +1 h and a correct clock simulated %d s of offline progress (bound %.0f): catchUp re-anchors a future lastSeen to the slow clock, so every return to the fast server is a fresh hour away", simulated, bound))
+			end
 		end)
 	end)
 end

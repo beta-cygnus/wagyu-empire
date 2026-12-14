@@ -5,10 +5,23 @@ uses only Node 24 built-ins, ffmpeg and the Windows TTS voices. It needs no npm 
 and it never posts anything. Every output is a draft for the owner to approve.
 
 ```
-node marketing/pipeline/validate.mjs <storyboard.json | folder> [--json] [--strict] [--quiet] [--engine auto|real|stub]
+node marketing/pipeline/validate.mjs <storyboard.json | folder> [--json] [--strict] [--quiet] [--publish] [--engine auto|real|stub]
 node marketing/pipeline/render.mjs   <storyboard.json | folder> [--draft] [--wide] [--out <file|dir>]
-                                     [--from-shot N] [--to-shot M] [--seconds N] [--engine real|stub|auto]
-                                     [--captions word|line|none] [--threads N] [--keep] [--quiet]
+                                     [--from-shot N] [--to-shot M] [--seconds N] [--still T[,T...]] [--strict]
+                                     [--changed] [--engine real|stub|auto] [--captions word|line|none] [--threads N] [--keep] [--quiet]
+node marketing/pipeline/probe.mjs    <video.mp4 | folder> [--json] [--silence-db -45]
+node marketing/pipeline/sheet.mjs    <video.mp4 | folder> [--out <dir>] [--cols 10] [--width 216] [--fps 2]
+```
+
+**Review in minutes** (director 2.0):
+
+```
+node marketing/pipeline/probe.mjs marketing/out/final            # one line per video: size, fps, length, LUFS, true peak,
+                                                                 # longest silence, darkest/brightest frame, PASS or the limits broken
+node marketing/pipeline/sheet.mjs marketing/out/final            # contact sheets, 2 frames/s with time codes -> marketing/out/review/
+node marketing/pipeline/render.mjs <file> --draft --still 0,4.5  # single frames with all text burned in, no video (seconds each)
+node marketing/pipeline/render.mjs marketing/content/storyboards --changed --out marketing/out/final
+                                                                 # re-render only what changed, idle priority, summary table
 ```
 
 Quick start (run from the project root; one render at a time):
@@ -43,6 +56,12 @@ Both x264 and the filter graph are capped (`-threads 2`, `-filter_threads 1`). N
 run at below-normal priority.
 Exit codes: 0 = ok, 1 = invalid storyboard or render failure, 2 = bad usage, 3 = ffmpeg missing.
 
+**Batch runs** (a folder) render one storyboard at a time, print a `RESULT <file>: OK|FAILED (...)` line per video
+and end with a summary table (result, length, layout issues, LUFS, true peak, publish gates, time, note). The exit
+code is 1 when any video failed. `--changed` renders only storyboards whose JSON is newer than their video, whose
+video is missing, or whose video's `post.json` names an older director version (videos are matched by storyboard
+`id`, so pass the same `--out` folder the videos live in); it runs at idle priority.
+
 ## Files (written by PV2 director and PV1 engine; the pipeline integrator owns `pipeline/**` and `out/**` since integration)
 
 | File | Role |
@@ -65,6 +84,86 @@ Exit codes: 0 = ok, 1 = invalid storyboard or render failure, 2 = bad usage, 3 =
 
 Caches live in `director/.cache/` (TTS lines and music beds) and scratch files in `director/.work/`.
 Both can be deleted at any time.
+
+## Director 2.0 (renderer maintainer PF, 2026-12-13): rules the renderer now enforces
+
+Six reviewers found the same renderer causes in all 22 videos. These rules now hold for every video, and the render
+prints `LAYOUT ERROR|WARN <id>: ...` lines (and stores them in `post.json` under `qa.layout`) when one cannot be met;
+`--strict` turns layout errors into a failed render.
+
+| Rule | How |
+|---|---|
+| Disclosure always visible | One persistent corner tag, top-left inside the safe area (x 0.06, y 0.135, 46 px text on an opaque indigo box), drawn from frame 0 to the last frame, never animated, never faded. Per-shot `badge` overlays that say "Animated concept, not gameplay" are folded into it, so writers need not add them. Real-footage shots get "Real game footage, in development" instead. |
+| Text inside the safe area | Top 12.5 %, bottom 22 % and right 14 % are reserved for the platform UI. Every box is clamped into x 0.06-0.86, y 0.125-0.78. Signboard labels that would leave it are dropped (not clamped, so no "utchery"). |
+| No text over text or over the subject | `director/layout.mjs` measures every overlay with the same metrics `ass.mjs` draws with and scores candidate slots (preferred slot, stacked under the top text, upper band, centre, bottom; left or right for stamps, counters and badges; 100/86/72 % size; stamps 100/72/56 %). It avoids other text, the disclosure tag, the caption band while captions run and the camera target's projected screen box (`engine.project(id, ...)` now returns a `box`). Before layout, `planFraming` lowers and sizes an actor target so it sits in the free band between the top text and the captions (`camera.frameY`, `camera.maxFill`). The auto hook goes to the top slot, is dropped when no slot is free, and is not shown when it repeats a number a first-shot counter already shows. |
+| Captions >= 0.06 s per character | Voice `none`: the reading time is computed so every caption chunk gets >= 0.065 s per character. TTS voices: a line read faster than 0.068 s per character is voiced again one SAPI step slower. Any chunk still under the limit is reported. A caption chunk is not shown while a `bigText` shows the same words. |
+| No overflow | A text that still breaks its box at its minimum size is a layout error. |
+| Frame 0 complete | Overlays that start at t <= 0.05 s (the hook) are full size on frame 0; others pop from 80 % instead of 0-30 %. |
+| No ghosts at cuts | An overlay that runs to the end of its shot ends with the cut (no fade over the next shot). |
+| End card complete on its first frame | `cta` starts with its shot and settles from 92 %; the panel grows for extra lines. While `release.json` says the game is not public the writer's `sub` stays ("In development"); once `gamePublic` is true the card says `Search "Wagyu Empire" on Roblox` and `Ages 16+ on Roblox for now` (STRATEGY section 5, C5). Captions on `title_card` and real shots sit on an ink box. |
+| Readable secondary text | Counter labels 64 px, progress labels 64 px (fitted to leave a separate column for the percentage, wrapping to two lines), CTA sub 64 px, signboard labels dropped below 40 px. |
+| Loudness | Two-pass `loudnorm`; when the linear pass misses -14 by more than 0.5 LU (true-peak ceiling), the mix is redone in dynamic mode. The encoded MP4 is measured (ebur128, true peak) and a miss is reported. |
+| Narration robustness | TTS timeout = 45 s + 0.12 s per character + 3 s per line, one retry with twice the time, then a clear `TTS failed ... attempt 1: timed out after Ns; attempt 2: ...` error. The batch continues and the summary table shows the failure. |
+
+Engine-side changes for the same causes: `follow` looks over fences (elevation >= 24 degrees outdoors) and keeps the
+actor centred; `crane_up` on an actor rises around it instead of lifting the look-at point (the subject no longer slides
+out); an actor target fills at least 16 % of the frame height (`camera.minFill`); crowd members between the lens and
+a camera target (or within 1.6 m of the lens) are not drawn; the `auction_hall` board shows a lot placard, price
+rows and a seal instead of an empty indigo field; shared interior sets and the title card get a small per-video camera
+angle offset (`azOffset` up to +-11 degrees, `elOffset`) so two videos on the same set do not show the identical frame.
+
+## Real game footage shots
+
+A shot with `real` instead of `scene` shows a screenshot of the real game (Roblox Studio captures in
+`design/studio/shots/*.jpg`, one per screen) in a panel between the top text band and the captions, over a blurred
+copy of itself. The disclosure tag switches to **"Real game footage, in development"** for those shots.
+
+```json
+{ "dur": 3.4,
+  "real": { "image": "design/studio/shots/roundC-hud-2210.jpg",
+            "crop": [0.0, 0.178, 0.913, 0.765],
+            "fit": "fill", "move": "push_in", "intensity": 0.6,
+            "highlight": [0.085, 0.13, 0.2, 0.155], "caption": "Step 1 of 30" },
+  "narration": "Step one: a first calf of your own.",
+  "overlay": [] }
+```
+
+| Key | Meaning |
+|---|---|
+| `image` | `.jpg` / `.png`, relative to the project root. Required. |
+| `crop` | `[x, y, w, h]` fractions of the image. **Required for Studio screenshots**: it removes the Studio title bar (it shows local file paths), the toolbars, the Properties pane and the Roblox menu button (no Roblox logo in our videos). Use `"chrome": "none"` for an image without editor chrome. For `roundC-hud-2210.jpg` the game view without the menu button is `[0.0, 0.178, 0.913, 0.765]`. |
+| `fit` | `fill` (default: the panel is filled, sides cropped) or `width` (whole width visible, letterboxed). |
+| `move` | `push_in` (default), `pan_left`, `pan_right`, `static`; `intensity` 0..1. |
+| `focus` | `[x, y]` in the cropped image: the point the push-in closes on (default: the highlight's centre or the middle). |
+| `highlight` | `[x, y, w, h]` in the cropped image: a pulsing gold box, the rest dimmed slightly. It is the shot's subject for the layout. |
+| `caption` | A short callout (badge, top band). Narration and overlays work as in any shot. |
+
+A real shot has no `scene`, `time`, `camera`, `actors` or `fx`. The caption of a video that mixes real and rendered
+shots says both in its first line ("Real game footage and animated concept, in development."). Proof:
+`node marketing/pipeline/render.mjs marketing/pipeline/samples/sample_real.json --draft --seconds 3`.
+
+## Scene parts (`set.omit`)
+
+`ranch_small` can leave out `barn`, `pen_left`, `pen_right`, `troughs` and `hay` per shot, so one ranch visibly gains
+buildings shot by shot: `"set": { "omit": ["barn", "pen_right"] }` in an early shot, then the full set later.
+`engine.describe().scenes[name].optional` lists the parts; the validator checks them.
+
+## Release switches and the publish gate
+
+`marketing/pipeline/release.json` holds the owner's switches: `gamePublic` (end-card search line and availability
+line), `ttsTermsConfirmed` (STRATEGY C18), `gameStatusFile` (the facts file of STRATEGY section 3). The validator
+runs the STRATEGY section 5 compliance lint (C9) as a **publish gate**: it never blocks a draft render for the
+owner's review, but `validate.mjs --publish` lists the gates and exits 1, and every `post.json` lists them under
+`publishBlockers`. Gates: engagement / buy / urgency / child-directed wording, "Roblox" other than "on Roblox", first
+person or POV in rendered content, any yen figure or minute count while `GAME_STATUS.md` is missing, a TTS voice
+before the owner confirms the TTS terms, `aiDisclosure` not true, the caption's first line and closing line
+(section 9), more than 5 hashtags or trend tags, an end card without "Wagyu Empire". "Search ... on Roblox", "now on
+Roblox", "play now", "out now" while `gamePublic` is false are plain validation errors (untrue).
+
+Validator warnings added for renderer traps: a person camera target with heading 120-240 (the camera sees its back:
+heading 0 faces the camera), a crowd standing between the camera (+z) and the target (rows build toward -z, away
+from the camera, so "behind the anchor" means smaller z), narration that repeats a `bigText` word for word. Music
+`none` with voice `none` is an error (dead air).
 
 ## How a render works
 
@@ -125,10 +224,11 @@ Both can be deleted at any time.
 * **Captions** never overlap: a chunk lingers 0.12 s after its last word, but never past the start of the
   next chunk.
 
-**Safe area (9:16)**: all text and HUD shapes stay clear of the top 14%, the bottom 22% and the right
-14% of the frame, where TikTok, Reels and Shorts put their interface. In normalized coordinates the slots
-are: top y 0.225, center 0.43, bottom 0.585, captions 0.695. The horizontal centre is x 0.46, with a
-safe box from x 0.06 to 0.86.
+**Safe area (9:16)**: all text and HUD shapes stay clear of the top 12.5%, the bottom 22% and the right
+14% of the frame, where TikTok, Reels and Shorts put their interface (safe box x 0.06-0.86, y 0.125-0.78). The
+disclosure tag sits at the top-left of that box; the top text band starts under it (about y 0.185); the centre slot
+is y 0.43, the bottom slot 0.585 (kept above the caption band), captions 0.695. Since director 2.0 these are
+preferences: `layout.mjs` moves a text that would cover other text, the tag, the captions or the subject.
 
 ## Contract details for the engine (PV1): what the director sends
 
@@ -226,10 +326,13 @@ LRA 2.5–3.3 LU. Narration sits about 14 dB above the ducked music.
 
 * Word timings are estimates from character counts within each measured line. They are close, but not
   forced alignment. A stamp or counter meant to land on a spoken word should be timed by eye from a draft.
-* The text slots (top 0.225, center 0.43, bottom 0.585, captions 0.695) share the safe column with the
-  subject. An actor camera target sits at frame centre (y 0.5), so a `center` overlay covers the subject. Use
-  `center` for the grade stamp (the stamp is meant to slam onto the cow) and keep it short (1.5 s) so the
-  animal is seen afterwards. Use at most two text slots plus captions per shot.
+* The layout moves text off the subject, but a very busy shot (three texts plus captions over a close-up) can
+  still end with a `covers N % ... subject` warning: read the render's LAYOUT lines.
+* Static scenery between the camera and the subject (fence posts in `ranch_small`) is not hidden; only crowds are.
+  Keep a low `follow` or `push_in` clear of fences, or target from the open side.
+* Wide shots without a camera target (`ranch_big`, `town`, `ranch_small` default camera) still show people small;
+  the minimum subject size applies only to an actor target.
+* With a TTS voice, the voice's own speed decides caption time; lines are re-voiced slower when needed (cached).
 * On `title_card`, put the `cta` at `top`: the pedestal and its actor sit in the lower half of the frame.
 * Wide establishing shots (`ranch_big` / `town` without a target) make actors small on a phone. Give the
   hero of the shot a camera target.
@@ -251,3 +354,6 @@ LRA 2.5–3.3 LU. Narration sits about 14 dB above the ducked music.
 | Text in the wrong font | libass looks fonts up by family name in `C:/Windows/Fonts`: Arial Black, Segoe UI Black, Segoe UI Bold, Bahnschrift |
 | Render too slow for iteration | Use `--draft`, `--from-shot N --to-shot M`, or `--seconds N`. Final renders take about 9 s of compute per second of video |
 | Stale music or voice after editing `synth.mjs` or `tts.ps1` | Delete `director/.cache/` (safe at any time) |
+| `TTS failed ... timed out` | The machine was short of memory; the batch goes on and the summary lists the video. Re-run it alone, or switch the storyboard to voice `none` |
+| `LAYOUT ERROR ... overlaps other text` | Too many texts at once in one shot: shorten, stagger the `start`s, or drop one |
+| A signboard shows no label | Its label was dropped (outside the safe area, over other text, or under 40 px); the render logs `signboard label ... dropped` |

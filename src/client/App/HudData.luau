@@ -61,9 +61,8 @@ function HudData.yen(state: any): (number, number)
 	local balance = try(function()
 		return Wallet.balance(state)
 	end) or 0
-	local perMin = try(function()
-		return Wallet.incomePerMin(state)
-	end) or 0
+	-- Shown income is the slow 30-min average (Wallet.incomeAvgPerMin), see AppLogic.incomeRate.
+	local perMin = AppLogic.incomeRate(Wallet, state)
 	return balance, perMin
 end
 

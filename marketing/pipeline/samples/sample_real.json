@@ -1,0 +1,65 @@
+{
+  "_note": "PF reference for the real-footage shot kind: two Studio screenshot shots, one rendered shot, the end card. Prove with: node marketing/pipeline/render.mjs marketing/pipeline/samples/sample_real.json --draft --seconds 3. The crop removes the Studio title bar (local paths), toolbars, the Properties pane and the top-left Roblox menu button (no Roblox logo in our videos).",
+  "id": "sample_real",
+  "title": "The real game, tonight",
+  "format": "tips",
+  "pillar": "wagyu_explained",
+  "hook": "This is the real game, tonight.",
+  "music": "calm_koto",
+  "voice": { "name": "none", "rate": 1.0 },
+  "captions": "word",
+  "post": {
+    "caption": "Real game footage and animated concept, in development. A first look at the Wagyu Empire build. Made with code and AI tools.",
+    "hashtags": ["#WagyuEmpire", "#roblox", "#simulator"],
+    "cta": "Wagyu Empire",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "dur": 3.0,
+      "real": {
+        "image": "design/studio/shots/roundC-hud-2210.jpg",
+        "crop": [0.0, 0.178, 0.913, 0.765],
+        "fit": "fill",
+        "move": "push_in",
+        "intensity": 0.5,
+        "focus": [0.5, 0.45]
+      },
+      "narration": "The village, straight from the build."
+    },
+    {
+      "dur": 3.4,
+      "real": {
+        "image": "design/studio/shots/roundC-hud-2210.jpg",
+        "crop": [0.0, 0.178, 0.913, 0.765],
+        "fit": "fill",
+        "move": "push_in",
+        "intensity": 0.6,
+        "highlight": [0.085, 0.13, 0.2, 0.155],
+        "caption": "Step 1 of 30"
+      },
+      "narration": "Step one: a first calf of your own."
+    },
+    {
+      "dur": 3.0,
+      "scene": "ranch_small",
+      "time": "day",
+      "set": { "omit": ["barn"] },
+      "camera": { "move": "push_in", "target": "calf", "intensity": 0.4 },
+      "actors": [
+        { "id": "calf", "type": "cow", "coat": "black", "size": 0.6, "stars": 1, "action": "graze", "at": [0, 1], "heading": 20 }
+      ],
+      "narration": "Then the ranch grows from there."
+    },
+    {
+      "dur": 3.0,
+      "scene": "title_card",
+      "time": "dawn",
+      "camera": { "move": "static" },
+      "actors": [
+        { "id": "cow", "type": "cow", "coat": "black", "size": 1.0, "stars": 3, "action": "idle", "at": [0, 0], "heading": 10 }
+      ],
+      "overlay": [ { "kind": "cta", "text": "Wagyu Empire", "sub": "In development", "at": "top" } ]
+    }
+  ]
+}

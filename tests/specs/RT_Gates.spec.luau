@@ -109,8 +109,49 @@ local function cmdOk(game: any, name: string, args: any)
 	return res
 end
 
+-- RTM round D speed-up: the same walk as `sanity` below (same order, same depth limit, same cycle rule) but
+-- without building a path string for every node; `sanity` only builds paths when this finds a problem.
+local function anyBad(state: any): boolean
+	local seen = {}
+	local function walk(v: any, depth: number): boolean
+		if depth > 40 then
+			return false
+		end
+		if type(v) == "number" then
+			return v ~= v or v == math.huge or v == -math.huge
+		elseif type(v) == "table" then
+			if seen[v] then
+				return true
+			end
+			seen[v] = true
+			for k, x in v do
+				if type(k) == "number" and (k ~= k or k == math.huge or k == -math.huge) then
+					return true
+				end
+				if walk(x, depth + 1) then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	for k, v in state do
+		if k ~= "derived" and walk(v, 0) then
+			return true
+		end
+	end
+	return false
+end
+
 -- Every number outside `derived` must be finite; the wallet must be a non-negative integer.
 local function sanity(state: any): string?
+	if not anyBad(state) then
+		local yen = state.wallet.yen
+		if type(yen) ~= "number" or yen < 0 or yen % 1 ~= 0 then
+			return "wallet.yen = " .. tostring(yen)
+		end
+		return nil
+	end
 	local bad: string? = nil
 	local seen = {}
 	local function walk(v: any, path: string, depth: number)
@@ -903,16 +944,25 @@ return function(T: any)
 			expect(Herd.getCow(game.state, kept)).never.toBeNil()
 		end)
 
-		T.it("staff that went idle for lack of wages stop automating", function()
+		-- RTM round D: rewritten for the G5 round D design (design/specs/G5_Investment.md, StaffRoles.IDLE_WORKING_KEYS):
+		-- an idle crew keeps the income switches (auto.sell / process / deliver) running unpaid so an empty wallet can
+		-- refill. The exploit stays closed: an unpaid crew gives no bonus, owes nothing and never drives yen negative.
+		T.it("staff that went idle for lack of wages stop every bonus and only keep the income switches", function()
 			local game = Helpers.newGame({ yen = 1e9, unlockAll = true })
 			setFacilities(game, { bunkhouse = 1 })
+			local price0 = Mods.get(game.state, "market.auctionPrice", 1)
 			cmdOk(game, "Staff.Hire", { roleId = "sales_agent" })
 			game:advance(1)
 			expect(Mods.get(game.state, "auto.sell", 0) > 0).toBe(true)
+			expect(Mods.get(game.state, "market.auctionPrice", 1) > price0).toBe(true)
 			game.state.wallet.yen = 0
 			game:advance(70)
 			expect(Staff.isIdle(game.state)).toBe(true)
-			expect(Mods.get(game.state, "auto.sell", 0)).toBe(0)
+			expect(Mods.get(game.state, "market.auctionPrice", 1)).toBe(price0)
+			for _, key in Util.sortedKeys(game.sim.config.StaffRoles.IDLE_WORKING_KEYS) do
+				expect(string.sub(key, 1, 5)).toBe("auto.")
+			end
+			expect(game.state.wallet.yen).toBe(0)
 		end)
 
 		T.it("meat owed to an accepted contract is never sold by the shop", function()
@@ -1327,6 +1377,85 @@ return function(T: any)
 				expect(seen[res.cowId]).toBeNil()
 				seen[res.cowId] = true
 				cmdOk(game, "Herd.Release", { cowId = res.cowId })
+			end
+		end)
+	end)
+
+	-- ============================================================================================
+	-- RTM round D attack pass: round C taught the loaders to repair values (offer prices and genes, catalogue
+	-- prices, perk tree order); these check the gates the repairs do not look at.
+	T.describe("RT3 gates a loaded save cannot open", function()
+		local function lockedBreed(game: any): any
+			for _, b in game.sim.config.Breeds.list do
+				if b.unlock ~= nil and not Unlocks.has(game.state, "breed." .. b.id) then
+					return b
+				end
+			end
+			return nil
+		end
+
+		T.it("a saved calf offer of a breed the ranch has not unlocked is not sold", function()
+			local game = Helpers.newGame({ yen = 1e9 })
+			local locked = lockedBreed(game)
+			expect(locked).never.toBeNil()
+			local save = game:copy()
+			local offerId = nil
+			for _, id in Util.sortedKeys(save.herd.offers) do
+				if not save.herd.offers[id].starter then
+					offerId = id
+					break
+				end
+			end
+			expect(offerId).never.toBeNil()
+			save.herd.offers[offerId].breedId = locked.id
+			game.state = game.sim:prepare(save, game.now)
+			game:events()
+			local offer = game.state.herd.offers[offerId]
+			if offer ~= nil and offer.breedId == locked.id then
+				local ok, res = game:cmd("Herd.BuyCalf", { offerId = offerId })
+				if ok then
+					error(string.format("a save's calf offer of locked breed %s survived the load and sold calf %s for %d yen", locked.id, tostring(res.cowId), res.price))
+				end
+			end
+		end)
+
+		T.it("a saved sire catalogue entry of a breed the ranch has not unlocked is not sold", function()
+			local game = Helpers.newGame({ yen = 1e9 })
+			game:unlock("sys.breeding")
+			game:advance(2)
+			local locked = lockedBreed(game)
+			expect(locked).never.toBeNil()
+			local save = game:copy()
+			local entry = save.breeding.catalogue[1]
+			expect(entry).never.toBeNil()
+			entry.breedId = locked.id
+			game.state = game.sim:prepare(save, game.now)
+			game:events()
+			for _, e in game.state.breeding.catalogue do
+				if e.breedId == locked.id then
+					local ok, res = game:cmd("Breeding.BuyStraw", { offerId = e.id })
+					if ok then
+						error(string.format("a save's catalogue entry of locked breed %s survived the load and sold straw lot %s for %s yen", locked.id, tostring(res.lotId), tostring(res.price)))
+					end
+				end
+			end
+		end)
+
+		T.it("a save listing a research as finished without its prerequisites does not open that research", function()
+			local game = Helpers.newGame({ yen = 1e9 })
+			local tech = nil
+			for _, t in game.sim.config.ResearchTree.list do
+				if #t.prereqs > 0 and (tech == nil or t.tier > tech.tier) then
+					tech = t
+				end
+			end
+			expect(tech).never.toBeNil()
+			local save = game:copy()
+			save.research.done[tech.id] = true -- none of its prerequisites is done, no institute is built
+			game.state = game.sim:prepare(save, game.now)
+			game:events()
+			if Research.isDone(game.state, tech.id) or Unlocks.has(game.state, "tech." .. tech.id) then
+				error(string.format("tier-%d research %s loaded as finished (flag tech.%s granted) although its prerequisites %s were never researched", tech.tier, tech.id, tech.id, table.concat(tech.prereqs, ", ")))
 			end
 		end)
 	end)

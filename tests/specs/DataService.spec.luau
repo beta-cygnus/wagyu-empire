@@ -508,6 +508,10 @@ return function(T: TestKit.T)
 			local w = newWorld()
 			local a = newServer(w, "A")
 			a.ds:load(UID)
+			-- Save once first: since round E an envelope with savedAt > 0 but no data is corrupt (lost data), so
+			-- the "harmless" foreign write below must touch a key that already holds data.
+			w.now += 10
+			T.expect(a.ds:save(UID, makeState(54))).toBe(true)
 			w.now += 10
 			w.store:interleave(KEY, function(store: any)
 				local env = store:peek(KEY)
@@ -759,6 +763,151 @@ return function(T: TestKit.T)
 			T.expect(store:peek("k").n).toBe(11)
 			store:RemoveAsync("k")
 			T.expect(store:peek("k")).toBeNil()
+		end)
+	end)
+
+	-- Round E (G8 request, STUDIO probes run 20261213-221945).
+	T.describe("DataService round E seams", function()
+		local function quietServer(w: World, sessionId: string, extra: { [string]: any }?): any
+			local srv: any = { logs = {} }
+			local opts: { [string]: any } = {
+				store = w.store,
+				clock = function(): number
+					return w.now
+				end,
+				sleep = function(s: number)
+					w.now += s
+				end,
+				random = function(): number
+					return 0.5
+				end,
+				sessionId = sessionId,
+				log = function(level: string, message: string)
+					table.insert(srv.logs, level .. ": " .. message)
+				end,
+			}
+			if extra then
+				for k, v in extra do
+					opts[k] = v
+				end
+			end
+			srv.ds = DataService.new(opts :: any)
+			return srv
+		end
+
+		T.it("maxDataVersion refuses exactly what Migrations.isTooNew refuses (a corrupted 1e301 still loads)", function()
+			local Migrations = require("../../src/shared/Core/Migrations")
+			local cur = Migrations.CURRENT
+			local versions = { cur, cur + 1, cur + 2, cur + 1.5, cur + Migrations.MAX_FUTURE_GAP, cur + Migrations.MAX_FUTURE_GAP + 1, 1e301, -2 }
+			for _, v in versions do
+				local w = newWorld()
+				local st = makeState(900)
+				st.v = v
+				w.store:poke(KEY, { schema = 1, savedAt = w.now - 100, seq = 3, data = st })
+				local srv = quietServer(w, "CUR", { maxDataVersion = cur })
+				local ok, res = srv.ds:load(UID)
+				local expectRefused = Migrations.isTooNew(st)
+				T.expect(ok).toBe(not expectRefused)
+				if expectRefused then
+					T.expect(res).toBe("SchemaTooNew")
+					T.expect(holderOf(w)).toBeNil()
+					T.expect(stored(w).seq).toBe(3)
+				else
+					T.expect(res.wallet.yen).toBe(900)
+					T.expect(holderOf(w)).toBe("CUR")
+				end
+			end
+		end)
+
+		T.it("isDataTooNew predicate replaces the rule; a failing predicate never locks the player out", function()
+			local Migrations = require("../../src/shared/Core/Migrations")
+			local w = newWorld()
+			local st = makeState(10)
+			st.v = Migrations.CURRENT + 1
+			w.store:poke(KEY, { schema = 1, savedAt = w.now - 100, seq = 3, data = st })
+			local srv = quietServer(w, "P", { isDataTooNew = Migrations.isTooNew })
+			local ok, code = srv.ds:load(UID)
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("SchemaTooNew")
+			T.expect(holderOf(w)).toBeNil()
+
+			local w2 = newWorld()
+			w2.store:poke(KEY, { schema = 1, savedAt = w2.now - 100, seq = 3, data = makeState(11) })
+			local srv2 = quietServer(w2, "Q", {
+				isDataTooNew = function(_data: any): boolean
+					error("boom")
+				end,
+			})
+			local ok2, data2 = srv2.ds:load(UID)
+			T.expect(ok2).toBe(true)
+			T.expect(data2.wallet.yen).toBe(11)
+			T.expect(logged(srv2, "isDataTooNew failed")).toBe(true)
+		end)
+
+		T.it("an envelope that lost its data is preserved and refused as Corrupt, never started fresh", function()
+			local w = newWorld()
+			local raw = { schema = 1, seq = 40, savedAt = w.now - 3600 }
+			w.store:poke(KEY, raw)
+			local srv = quietServer(w, "S1")
+			local ok, code = srv.ds:load(UID)
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Corrupt")
+			T.expect(srv.ds:isLoaded(UID)).toBe(false)
+			T.expect(stored(w).seq).toBe(40) -- main key untouched
+			T.expect(stored(w).data).toBeNil()
+			local kept = w.store:peek(KEY .. "_corrupt")
+			T.expect(kept.raw.seq).toBe(40)
+			T.expect(kept.raw.savedAt).toBe(raw.savedAt)
+			-- a release / shutdown that follows writes nothing either
+			T.expect(srv.ds:release(UID, makeState(1))).toBe(true)
+			T.expect(stored(w).seq).toBe(40)
+		end)
+
+		T.it("an envelope that lost its data is restored from the newest backup when one exists", function()
+			local w = newWorld()
+			w.store:poke(KEY, { schema = 1, seq = 40, savedAt = w.now - 3600 })
+			w.store:poke(KEY .. "_b1", { schema = 1, savedAt = w.now - 4000, seq = 30, data = makeState(321) })
+			local srv = quietServer(w, "S2")
+			local ok, data = srv.ds:load(UID)
+			T.expect(ok).toBe(true)
+			T.expect(data.wallet.yen).toBe(321)
+			T.expect(holderOf(w)).toBe("S2")
+			T.expect(storedYen(w)).toBe(321)
+			T.expect(w.store:peek(KEY .. "_corrupt").raw.seq).toBe(40)
+		end)
+
+		T.it("a state holding a byte-truncated multi-byte string still saves (repaired copy) and the mock stores it", function()
+			local w = newWorld()
+			local srv = quietServer(w, "U")
+			T.expect((srv.ds:load(UID))).toBe(true)
+			local st = makeState(77)
+			st.profile = { ranchName = "Ranch \xE7\x89" }
+			T.expect(srv.ds:save(UID, st)).toBe(true)
+			T.expect(stored(w).data.profile.ranchName).toBe("Ranch ")
+			T.expect(st.profile.ranchName).toBe("Ranch \xE7\x89") -- caller's table untouched
+			T.expect(logged(srv, "invalid UTF-8")).toBe(true)
+			w.now += 10
+			T.expect(srv.ds:release(UID, st)).toBe(true)
+			T.expect(stored(w).data.profile.ranchName).toBe("Ranch ")
+			T.expect(holderOf(w)).toBeNil()
+		end)
+
+		T.it("the mock refuses invalid UTF-8 and a value of 4,194,304 characters like the engine", function()
+			local w = newWorld()
+			local store = w.store
+			T.expect(function()
+				store:SetAsync("k1", { name = "x\xFF" })
+			end).toThrow()
+			T.expect(function()
+				store:SetAsync("k2", { ["k\xFF"] = 1 })
+			end).toThrow()
+			T.expect(store:peek("k1")).toBeNil()
+			-- a top-level string costs its length + 2 quotes
+			T.expect(function()
+				store:SetAsync("k3", string.rep("a", DataStoreMock.MAX_VALUE_CHARS - 2))
+			end).toThrow()
+			store:SetAsync("k4", string.rep("a", DataStoreMock.MAX_VALUE_CHARS - 3))
+			T.expect(#store:peek("k4")).toBe(DataStoreMock.MAX_VALUE_CHARS - 3)
 		end)
 	end)
 end

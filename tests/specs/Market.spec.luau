@@ -693,31 +693,102 @@ return function(T: TestKit.T)
 			T.expect(Herd.getCow(game.state, "oh1")).toBeNil()
 		end)
 
-		T.it("a time skip (clock frozen) does not sell without staff, but staff still sell during it", function()
+		T.it("a purchased time skip sells finished cows like real time away, without staff (ORCH round E)", function()
 			local game = Helpers.newGame({ now = T0 + 1800 })
+			T.expect(game:mod("auto.sell", 0)).toBe(0)
 			addCow(game.state, game.sim.config, game.now, { id = "ff1" })
+			addCow(game.state, game.sim.config, game.now, { id = "ff3", keep = true })
 			game:advance(2, 1)
-			game:fastForward(600)
-			T.expect(Herd.getCow(game.state, "ff1")).never.toBeNil()
+			game:events()
+			local yenBefore = game.state.wallet.yen
+			-- 30 s slices, as the G8 skip pump runs them (ctx.now frozen throughout)
+			for _ = 1, 4 do
+				game:fastForward(30)
+			end
+			T.expect(Herd.getCow(game.state, "ff1")).toBeNil()
+			T.expect(Herd.getCow(game.state, "ff3")).never.toBeNil() -- keep flag honoured
+			T.expect(game.state.wallet.yen).toBeGreaterThan(yenBefore)
+			local sold: any = findEvent(game:events(), "Market.CowSold")
+			T.expect(sold).never.toBeNil()
+			T.expect(sold.payload.auto).toBe(true)
+			T.expect(sold.payload.offline).toBe(true)
+			-- offline price rule: a skip sells at the present market (ctx.now frozen), never a future one
+			T.expect(sold.payload.index).toBe(Market.indexAt("auction", game.now, game.sim.config))
+		end)
 
+		T.it("a time skip paces offline sales by simulated time and honours the offline policy", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			local interval = MarketTuning.AUTO_INTERVAL
+			for i = 1, 2 do
+				addCow(game.state, game.sim.config, game.now, { id = "fp" .. i })
+			end
+			game:advance(1, 1)
+			-- policy off: the skip leaves every animal in the pens
+			T.expect((game:cmd("Market.SetPolicy", { offlineSell = false }))).toBe(true)
+			game:fastForward(60)
+			T.expect(Herd.getCow(game.state, "fp1")).never.toBeNil()
+			T.expect((game:cmd("Market.SetPolicy", { offlineSell = true }))).toBe(true)
+			local function remaining(): number
+				local n = 0
+				for i = 1, 2 do
+					if Herd.getCow(game.state, "fp" .. i) ~= nil then
+						n += 1
+					end
+				end
+				return n
+			end
+			T.expect(remaining()).toBe(2)
+			-- one cow per AUTO_INTERVAL of skipped time
+			game:fastForward(interval)
+			T.expect(remaining()).toBe(1)
+			game:fastForward(interval)
+			T.expect(remaining()).toBe(0)
+		end)
+
+		T.it("publishes an expected sale value for each calf offer (G1 round D)", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			game:advance(1, 1)
+			local dm: any = game.state.derived.market
+			T.expect(dm.offerQuotes).never.toBeNil()
+			local n = 0
+			for id, offer in game.state.herd.offers do
+				local p = Herd.projectOffer(game.state, offer, game.sim.config)
+				if p ~= nil then
+					n += 1
+					local entry = dm.offerQuotes[id]
+					T.expect(entry).never.toBeNil()
+					local q = Market.quoteCow(game.state, p.cow, plainCtx(game))
+					T.expect(entry.total).toBe(q.total)
+					T.expect(entry.total).toBeGreaterThan(0)
+					T.expect(entry.label).toBe(q.estimate.label)
+					T.expect(entry.finishes).toBe(p.finished)
+				end
+			end
+			T.expect(n).toBeGreaterThan(0)
+			for id in dm.offerQuotes do
+				T.expect(game.state.herd.offers[id]).never.toBeNil()
+			end
+		end)
+
+		T.it("staff still sell during a time skip", function()
 			local sim = autoSellSim()
 			local now = T0 + 1800
 			local state = sim:createState(now, 12)
-			addCow(state, sim.config, now, { id = "ff2" })
+			addCow(state, sim.config, now, { id = "fs2" })
 			sim:step(state, 1, now + 1)
 			sim:fastForward(state, 30, now + 1)
-			T.expect(Herd.getCow(state, "ff2")).toBeNil()
+			T.expect(Herd.getCow(state, "fs2")).toBeNil()
 		end)
 
-		T.it("init drops an unreadable step clock and clamps a future one", function()
+		T.it("init drops the retired round-D step clock", function()
 			local game = Helpers.newGame({ now = T0 + 1800 })
 			local ctx = plainCtx(game)
 			game.state.market.clock = 0 / 0
 			Market.init(game.state, ctx)
 			T.expect(game.state.market.clock).toBeNil()
-			game.state.market.clock = game.now + 1e9
+			game.state.market.clock = game.now - 50
 			Market.init(game.state, ctx)
-			T.expect(game.state.market.clock).toBe(game.now)
+			T.expect(game.state.market.clock).toBeNil()
 		end)
 
 		T.it("hold-for-event waits for a festival that starts soon", function()

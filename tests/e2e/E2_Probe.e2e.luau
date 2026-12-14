@@ -5,10 +5,24 @@ return function(t)
 	local fake = setmetatable({ test = function() end }, { __index = t })
 	spec(fake)
 	local H = fake.E2_helpers
-	H.TRACE = true
-	H.TRACE_FILE = "C:/Users/JHNgo/AppData/Local/Temp/claude/s/858390834560/scratchpad/trace.txt"
-	H.ONLY = { Settings = true, Breeding = true, Research = true, Retail = true, Facilities = true, Staff = true, Store = true, Prestige = true, Market = true }
-	t.test("probe sweep", function(g)
-		H.sweep(g, t, { name = "desktop", viewport = { 1920, 1080 }, touch = false }, "new")
-	end, { viewport = { 1920, 1080 } })
+	t.test("probe facilities actions", function(g)
+		local p = g:join({ viewport = { 390, 844 }, touch = true })
+		H.guard = function() H.dismissTooltip(g, p) end
+		H.richSave(g, p)
+		H.closeAll(g, p)
+		t.ok(g:openScreen(p, "Facilities"), "opens")
+		H.settle(g, 0.5)
+		local card = g:findByName(p, "Facility_barn")
+		local lib = g.world.lib
+		for _, d in ipairs(lib.descendants(card)) do
+			if d.Name == "Actions" then
+				print("Actions", d.AbsoluteSize)
+				for _, k in ipairs(d:GetChildren()) do
+					if k:IsA("GuiObject") then
+						print("  ", k.Name, k.ClassName, k.AbsoluteSize, k:IsA("TextLabel") and k.Text or "")
+					end
+				end
+			end
+		end
+	end, { viewport = { 390, 844 }, touch = true })
 end

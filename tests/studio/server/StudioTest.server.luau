@@ -76,6 +76,15 @@ end)
 -- suite modules
 local serverSuites = script.Parent:FindFirstChild("suites")
 local serverModule = if serverSuites then serverSuites:FindFirstChild(suiteName) else nil
+if serverModule == nil and serverSuites then
+	-- case-insensitive fallback (--suite unit finds the module Unit)
+	for _, child in serverSuites:GetChildren() do
+		if string.lower(child.Name) == string.lower(suiteName) then
+			serverModule = child
+			break
+		end
+	end
+end
 local sps = StarterPlayer:FindFirstChild("StarterPlayerScripts")
 local clientRoot = if sps then sps:FindFirstChild("StudioTest") else nil
 local clientSuites = if clientRoot then clientRoot:FindFirstChild("suites") else nil

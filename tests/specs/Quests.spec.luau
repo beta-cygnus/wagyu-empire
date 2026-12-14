@@ -69,6 +69,39 @@ return function(T: TestKit.T)
 			T.expect(steps[3].objective.target).toBe(2)
 		end)
 
+		-- Round E (G5): Pens level 2 needs 2 finished animals this run. A tutorial facility step whose level
+		-- needs more finished cattle than the earlier steps guarantee must tell the player to finish more.
+		T.it("tells the player to finish more cattle when a tutorial facility level needs them", function()
+			local Facilities = require("../../src/shared/Config/Facilities") :: any
+			local steps = QuestDefs.tutorial.quests
+			local guaranteed = 0
+			local checked = 0
+			for _, q in steps do
+				local stat = q.objective.stats[1]
+				local facilityId = string.match(stat, "^facility%.(.+)$")
+				local def = facilityId and Facilities.byId[facilityId]
+				if def and def.levels then
+					local needed = 0
+					for level = 1, math.min(q.objective.target, #def.levels) do
+						local req = def.levels[level].requirement
+						local n = req and req.run and req.run["cows.finished"]
+						if type(n) == "number" and n > needed then
+							needed = n
+						end
+					end
+					if needed > guaranteed then
+						checked += 1
+						T.expect(string.find(string.lower(q.desc), "finish", 1, true) ~= nil).toBe(true)
+					end
+				end
+				if stat == "cows.finished" or stat == "cows.sold" then
+					guaranteed = math.max(guaranteed, q.objective.target)
+				end
+			end
+			T.expect(checked >= 1).toBe(true)
+			T.expect(string.find(QuestDefs.quests["tut.more_pens"].desc, "second animal", 1, true) ~= nil).toBe(true)
+		end)
+
 		T.it("has at least thirty side quests and eighteen dailies with unique valid ids", function()
 			local side = 0
 			local seen: { [string]: boolean } = {}

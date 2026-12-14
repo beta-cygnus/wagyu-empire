@@ -117,7 +117,7 @@ export type Reward = { yen: number?, yenMinutes: number?, rep: number?, boost: {
                        unlock: string?, legacy: number?, straw: { breedId: string, quality: number }? }
 Rewards.grant(state, reward: Reward, reason: string, ctx): { yen: number, rep: number }   -- MUTATES; invalid parts skipped
 Rewards.describe(reward: Reward, config: any?): string   -- "¥5,000 · 10 min of income · +50 reputation · 🌱 Spring Pasture (15m 00s) · +2 Legacy · <Breed> sire straw · New unlock"
-Rewards.incomeRate(state, config?): number        -- max(Balance.REWARD_MIN_INCOME_PER_MIN, min(Wallet.incomePerMin, state.monetization.income.ref)); ref ignored when absent/invalid (round D, BH)
+Rewards.incomeRate(state, config?): number        -- max(Balance.REWARD_MIN_INCOME_PER_MIN, min(Wallet.incomePerMin, slow)); slow = state.monetization.income.ref (round D, BH), or Wallet.incomeAvgPerMin when the ref is absent/invalid (round E, K): never the fast average alone
 Rewards.yenValue(state, reward, config?): number  -- yen + yenMinutes*rate, exactly what grant pays now
 Rewards.scaled(reward, mult: number): Reward      -- yen/yenMinutes/rep x mult (bad mult -> 1); other parts copied
 

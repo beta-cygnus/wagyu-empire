@@ -56,7 +56,7 @@ export function buildActor(B, a, st, t, fx, night) {
     case 'rancher': info = figure(B, rancherLook(a), humanPose(st, t, ph, 'rancher')); break;
     case 'judge': info = figure(B, JUDGE_LOOK, humanPose(st, t, ph, 'judge')); break;
     case 'chef': info = figure(B, CHEF_LOOK, humanPose(st, t, ph, 'chef')); break;
-    case 'crowd': info = crowd(B, a, st, t); break;
+    case 'crowd': info = crowd(B, a, st, t, fx); break;
     case 'truck': info = truck(B, a, st, t, fx, night); break;
     case 'crate': { const n = clamp(Math.round(a.stack ?? 1), 1, 4); for (let i = 0; i < n; i++) crateMesh(B, 0, i * 0.63, 0, 1, (hash(i, 7) - 0.5) * 0.4, VERM); info = { h: 0.63 * n }; break; }
     case 'trophy': info = trophy(B, st, t, fx); break;
@@ -303,7 +303,17 @@ function figure(B, L, P) {
 }
 
 // ---- crowd ----------------------------------------------------------------------------------------------------
-function crowd(B, a, st, t) {
+function crowd(B, a, st, t, fx) {
+  // PF: rows build away from the default camera (-z, "behind the anchor"); members between the lens and a camera
+  // target that is not this crowd are skipped, as are members closer than 1.6 m to the lens.
+  const cam = fx?.cam;
+  const occludes = (lx, lz) => {
+    if (!cam) return false;
+    const p = B.point(lx, 1.0, lz);
+    const d = (p[0] - cam.eye[0]) * cam.f[0] + (p[1] - cam.eye[1]) * cam.f[1] + (p[2] - cam.eye[2]) * cam.f[2];
+    if (d < 1.6) return true;
+    return Boolean(cam.targetId && cam.targetId !== fx.selfId && d < cam.targetDepth * 0.72);
+  };
   const n = clamp(Math.round(a.count ?? 12), 1, 200);
   const cols = Math.min(n, n > 40 ? 12 : 8), rows = Math.ceil(n / cols);
   const cheer = st.action === 'cheer', at = Math.max(0, st.actionT ?? 0);
@@ -312,6 +322,7 @@ function crowd(B, a, st, t) {
     const r = Math.floor(i / cols), c = i % cols, rowCount = r === rows - 1 ? n - r * cols : cols;
     const x = (c - (rowCount - 1) / 2) * 0.82 + (hash(i, seed, 1) - 0.5) * 0.25 + (r % 2) * 0.2;
     const z = -r * 0.95 + (hash(i, seed, 2) - 0.5) * 0.2;
+    if (occludes(x, z)) continue;
     const ph = hash(i, seed, 3) * TAU, col = CROWD_COLS[Math.floor(hash(i, seed, 4) * CROWD_COLS.length)];
     const hgt = 0.88 + hash(i, seed, 5) * 0.2;
     let bob = Math.sin(t * 1.6 + ph) * 0.01, armZ = 0.15, armX = 0;

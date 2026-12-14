@@ -8,7 +8,7 @@ local serde = require("@lune/serde")
 local Harness = require("../../../tools/balance/Harness")
 
 local a = process.args
-local base = require("../../../tools/balance/policies/" .. a[1])
+local base = if string.sub(a[1], 1, 3) == "ba_" then require("./" .. a[1]) else require("../../../tools/balance/policies/" .. a[1])
 local pol = {}
 for k, v in base do
 	pol[k] = v
@@ -57,7 +57,11 @@ local overrides = nil
 if a[4] and a[4] ~= "-" then
 	overrides = serde.decode("json", fs.readFile(a[4]))
 end
-local run = Harness.run({ policy = pol, seed = tonumber(a[3]) or 1, hours = tonumber(a[2]) or 1, overrides = overrides })
+local run = Harness.run({ policy = pol, seed = tonumber(a[3]) or 1, hours = tonumber(a[2]) or 1, overrides = overrides,
+	maxWallSeconds = tonumber(process.env.BH_MAX_WALL or "") or nil })
+if run.stoppedEarly then
+	print("STOPPED EARLY (wall limit)")
+end
 fs.writeFile(a[5], serde.encode("json", run, false))
 local f = run.final
 print(string.format("RUN %s played=%dm earned=%.2fM best=%s tier=%d legacy=%d herd=%d/%d robux=%d errors=%d",

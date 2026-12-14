@@ -19,12 +19,15 @@ import {
   FORMATS, MUSIC, VOICES, CAPTION_MODES, OVERLAY_KINDS, OVERLAY_AT, SFX, CAMERA_EASES, LIMITS, DEFAULT_BOUNDS, loadVocab,
 } from './director/vocab.mjs';
 import { countWords, suggest } from './director/util.mjs';
+import { loadRelease } from './director/release.mjs';
+import { REAL_MOVES, REAL_FITS, resolveImage } from './director/realshot.mjs';
 
 // ------------------------------------------------------------------------------------------ constants
 const TOP_KEYS = ['id', 'title', 'format', 'pillar', 'hook', 'music', 'voice', 'captions', 'post', 'shots', 'cover', 'seed'];
 const REQUIRED_TOP = ['id', 'title', 'format', 'pillar', 'hook', 'music', 'voice', 'captions', 'post', 'shots'];
 const POST_KEYS = ['caption', 'hashtags', 'cta', 'aiDisclosure', 'platformNotes'];
-const SHOT_KEYS = ['dur', 'scene', 'time', 'camera', 'actors', 'narration', 'overlay', 'fx', 'sfx', 'label'];
+const SHOT_KEYS = ['dur', 'scene', 'time', 'camera', 'actors', 'narration', 'overlay', 'fx', 'sfx', 'label', 'real', 'set'];
+const REAL_KEYS = ['image', 'crop', 'fit', 'move', 'intensity', 'focus', 'highlight', 'caption', 'chrome'];
 const CAMERA_KEYS = ['move', 'target', 'intensity', 'ease'];
 const ACTOR_BASE_KEYS = ['id', 'type', 'action', 'at', 'path', 'heading', 'pathStart', 'pathDur', 'cues', 'scale', 'visible'];
 const OVERLAY_FIELDS = {
@@ -69,10 +72,77 @@ export function estimateSpeechSeconds(text, rate = 1) {
   return (words / 2.7 + pauses + 0.2) / Math.max(0.3, rate);
 }
 
-/** Reading-time estimate used when voice is "none" (captions carry the video). */
+/** Reading-time estimate used when voice is "none" (captions carry the video): at least 0.065 s per character. */
 export function estimateReadSeconds(text) {
   if (!text) return 0;
-  return Math.max(1.0, countWords(text) / 3.2 + 0.4);
+  return Math.max(1.0, countWords(text) / 3.2 + 0.4, String(text).length * 0.068 + 0.2);
+}
+
+// ------------------------------------------------------------------------------------------ compliance gate
+// STRATEGY section 5 compliance lint (C9) and section 9 checklist. These are PUBLISH BLOCKERS ("gates"): they do
+// not stop a draft render for the owner's review, but `--publish` turns them into errors (exit 1) and every
+// post.json lists them under publishBlockers.
+const GATE_PHRASES = [
+  [/\bfree\s*robux\b|\brobux\b.{0,20}\b(prize|reward|win)\b/i, '"Robux" as a prize'],
+  [/\b(give\s*-?away|promo\s*code|redeem|use\s+(my\s+)?code)\b/i, 'giveaway / codes'],
+  [/\b(like|follow|favou?rite|subscribe|comment)\s+(this|us|for|and|now|below|if)\b|\b(tag a friend|share this|duet this|turn on notifications)\b/i, 'asks for engagement'],
+  [/\b(buy|spend)\b|\b(only today|limited time|last chance|don'?t miss)\b/i, 'buy / urgency wording'],
+  [/\b(mystery|random|gacha|loot)\s+(box|crate|pack|egg)\b/i, 'chance-based purchase wording'],
+  [/\b(kids|for all ages|ask your parents)\b/i, 'child-directed wording'],
+];
+const FIRST_PERSON = /(^|[^\p{L}])(I|I'm|I've|I'll|my|me|mine)(?![\p{L}'])|\bPOV\b|\bday\s+\d+\s+of\s+playing\b/u;
+const YEN = /¥|\byen\b/i;
+const MINUTES = /\b\d+(\.\d+)?\s*(-\s*)?(min|mins|minute|minutes|hr|hrs|hour|hours)\b|\/\s*min\b|\bminute\s+(one|two|three|four|five|six|seven|eight|nine|ten|\d+)\b/i;
+const TREND_TAGS = /^#(fyp|foryou|foryoupage|viral|trending|xyzbca|adoptme|bloxfruits|brookhaven|petsimulator\w*)$/i;
+
+export function complianceGates(sb, release = loadRelease()) {
+  const g = [];
+  const add = (p, message) => g.push({ severity: 'gate', path: p, line: null, col: null, message });
+  if (!isObj(sb)) return g;
+  const texts = [];
+  const pushT = (p, t) => { if (isStr(t) && t.trim()) texts.push([p, t]); };
+  pushT('title', sb.title); pushT('hook', sb.hook);
+  if (isObj(sb.post)) { pushT('post.caption', sb.post.caption); pushT('post.cta', sb.post.cta); }
+  (Array.isArray(sb.shots) ? sb.shots : []).forEach((shot, i) => {
+    if (!isObj(shot)) return;
+    pushT(`shots[${i}].narration`, shot.narration);
+    if (isObj(shot.real)) pushT(`shots[${i}].real.caption`, shot.real.caption);
+    (Array.isArray(shot.overlay) ? shot.overlay : []).forEach((o, j) => {
+      if (!isObj(o)) return;
+      for (const k of ['text', 'sub', 'label']) pushT(`shots[${i}].overlay[${j}].${k}`, o[k]);
+      if (o.kind === 'counter') pushT(`shots[${i}].overlay[${j}]`, `${o.prefix ?? ''}${o.to}${o.suffix ?? ''}`);
+    });
+    (Array.isArray(shot.actors) ? shot.actors : []).forEach((a, j) => { if (isObj(a)) pushT(`shots[${i}].actors[${j}].label`, a.label); });
+  });
+  for (const [p, t] of texts) {
+    for (const [re, why] of GATE_PHRASES) if (re.test(t)) add(p, `compliance (C9): ${why}: "${t.match(re)[0]}"`);
+    if (/roblox/i.test(t) && !/\bon roblox\b/i.test(t)) add(p, 'compliance (C9): "Roblox" only as plain "on Roblox"');
+    if (!release.gameStatusExists) {
+      if (YEN.test(t)) add(p, `facts gate (C4): yen figure while ${release.gameStatusFile} does not exist: "${t}"`);
+      else if (MINUTES.test(t)) add(p, `facts gate (C4): minute / hour count while ${release.gameStatusFile} does not exist: "${t}"`);
+    }
+    if (/narration|caption|hook|title|text/.test(p) && FIRST_PERSON.test(t) && !/post\.caption/.test(p)) add(p, `honesty rule: first-person or POV wording in rendered content: "${t}"`);
+  }
+  if (isObj(sb.voice) && sb.voice.name !== 'none' && !release.ttsTermsConfirmed) add('voice.name', `voice "${sb.voice.name}": TTS voices are blocked until the owner confirms the Windows TTS terms (C18); use "none" or set ttsTermsConfirmed in pipeline/release.json`);
+  if (isObj(sb.post)) {
+    if (sb.post.aiDisclosure !== true) add('post.aiDisclosure', 'aiDisclosure must be true');
+    const cap = isStr(sb.post.caption) ? sb.post.caption : '';
+    const shots = Array.isArray(sb.shots) ? sb.shots.filter(isObj) : [];
+    const nReal = shots.filter((s) => isObj(s.real)).length;
+    const first = cap.trim().split(/[.\n]/)[0];
+    if (nReal === 0 && !/^animated concept, not gameplay/i.test(cap.trim())) add('post.caption', 'caption must start with "Animated concept, not gameplay." (section 9)');
+    else if (nReal > 0 && nReal < shots.length && !(/animated concept/i.test(first) && /real game footage/i.test(first))) add('post.caption', 'a video that mixes real footage and rendered shots says both in the caption\'s first line ("Real game footage and animated concept, in development.")');
+    else if (nReal === shots.length && !/^real game footage/i.test(cap.trim())) add('post.caption', 'caption must start with "Real game footage, in development."');
+    if (!/made with code and ai tools\.?\s*$/i.test(cap.trim())) add('post.caption', 'caption must end with "Made with code and AI tools." (section 9)');
+    const tags = Array.isArray(sb.post.hashtags) ? sb.post.hashtags : [];
+    if (tags.length > 5) add('post.hashtags', `${tags.length} hashtags; at most 5 (C16)`);
+    for (const h of tags) if (isStr(h) && TREND_TAGS.test(h)) add('post.hashtags', `trend or other-game hashtag ${h} (C16)`);
+  }
+  const last = Array.isArray(sb.shots) ? sb.shots[sb.shots.length - 1] : null;
+  const cta = isObj(last) && Array.isArray(last.overlay) ? last.overlay.find((o) => isObj(o) && o.kind === 'cta') : null;
+  const ctaText = cta ? (cta.text ?? sb.post?.cta ?? '') : '';
+  if (cta && !/wagyu empire/i.test(ctaText)) add('post.cta', 'end card must carry the exact game name "Wagyu Empire"');
+  return g;
 }
 
 class Collector {
@@ -278,7 +348,18 @@ export async function validateStoryboard(input, opts = {}) {
       }
     }
   }
-  return finish(c, opts, sb, vocab, estTotal);
+  const release = loadRelease();
+  // untrue next-step wording while the game is not public is a plain error, not only a publish gate
+  if (!release.gamePublic) {
+    const bad = /\b(search|play)\b[^.]*\bon roblox\b|\bnow on roblox\b|\bplay (it )?now\b|\bout now\b/i;
+    const scanNext = (p, t) => { if (isStr(t) && bad.test(t)) c.err(p, `"${t.match(bad)[0]}" is untrue while the game is not public (pipeline/release.json gamePublic false); keep "In development" or "Coming to Roblox"`); };
+    if (isObj(sb.post)) { scanNext('post.cta', sb.post.cta); scanNext('post.caption', sb.post.caption); }
+    (Array.isArray(sb.shots) ? sb.shots : []).forEach((shot, i) => (isObj(shot) && Array.isArray(shot.overlay) ? shot.overlay : []).forEach((o, j) => { if (isObj(o)) { scanNext(`shots[${i}].overlay[${j}].text`, o.text); scanNext(`shots[${i}].overlay[${j}].sub`, o.sub); } }));
+  }
+  if (isObj(sb.voice) && sb.voice.name === 'none' && sb.music === 'none') c.err('music', 'music "none" with voice "none" leaves the video silent between effects (platforms penalize dead air): pick a music preset');
+  const res = finish(c, opts, sb, vocab, estTotal);
+  res.gates = complianceGates(data, release);
+  return res;
 }
 
 function checkShot(c, p, shot, index, count, vocab, voiceName, rate, sb) {
@@ -286,9 +367,23 @@ function checkShot(c, p, shot, index, count, vocab, voiceName, rate, sb) {
   checkKeys(c, p, shot, SHOT_KEYS, 'a shot');
   checkNumber(c, `${p}.dur`, shot.dur, { min: LIMITS.shotDurMin, max: LIMITS.shotDurMax, what: 'dur (seconds)' });
   let sceneInfo = null;
-  if (shot.scene === undefined) c.err(p, 'missing "scene"');
+  const isReal = shot.real !== undefined;
+  if (isReal) {
+    checkReal(c, `${p}.real`, shot.real);
+    for (const k of ['scene', 'time', 'camera', 'fx']) if (shot[k] !== undefined) c.err(`${p}.${k}`, `a real-footage shot has no "${k}" (the screenshot is the picture)`);
+    if (Array.isArray(shot.actors) && shot.actors.length) c.err(`${p}.actors`, 'a real-footage shot has no actors');
+  } else if (shot.scene === undefined) c.err(p, 'missing "scene" (or "real" for a real-footage shot)');
   else if (checkEnum(c, `${p}.scene`, shot.scene, vocab.scenes.keys(), 'scene')) sceneInfo = vocab.scenes.get(shot.scene);
-  if (shot.time === undefined) shot.time = 'day';
+  if (shot.set !== undefined) {
+    const optional = vocab.raw?.scenes?.[shot.scene]?.optional ?? [];
+    if (!isObj(shot.set)) c.err(`${p}.set`, 'set must be an object like { "omit": ["barn"] }');
+    else {
+      checkKeys(c, `${p}.set`, shot.set, ['omit'], 'set');
+      if (!Array.isArray(shot.set.omit)) c.err(`${p}.set.omit`, 'set.omit must be an array of part names');
+      else shot.set.omit.forEach((k, j) => checkEnum(c, `${p}.set.omit[${j}]`, k, optional.length ? optional : ['(this scene has no optional parts)'], `optional part of ${shot.scene}`));
+    }
+  }
+  if (isReal) { /* no time of day */ } else if (shot.time === undefined) shot.time = 'day';
   else checkEnum(c, `${p}.time`, shot.time, vocab.times, 'time of day');
 
   // narration first: it decides the real duration
@@ -331,12 +426,32 @@ function checkShot(c, p, shot, index, count, vocab, voiceName, rate, sb) {
       else if (!(Array.isArray(cam.target) && cam.target.length === 3 && cam.target.every(isNum))) c.err(`${p}.camera.target`, 'camera target must be an actor id, [x, y, z] or null');
     }
     if (cam.move === 'follow' && !isStr(cam.target)) c.err(`${p}.camera.target`, 'camera move "follow" needs an actor id as target');
+    // PF: renderer traps the reviewers hit
+    if (isStr(cam.target) && Array.isArray(actors)) {
+      const tgt = actors.find((a) => isObj(a) && a.id === cam.target);
+      if (tgt && ['rancher', 'judge', 'chef'].includes(tgt.type) && isNum(tgt.heading) && tgt.path === undefined) {
+        const h = ((tgt.heading % 360) + 360) % 360;
+        if (h >= 120 && h <= 240) c.warn(`${p}.actors`, `camera target "${tgt.id}" has heading ${tgt.heading}: the camera sees its back (heading 0 faces the camera, 180 faces away)`);
+      }
+      const tz = tgt && Array.isArray(tgt.at) ? tgt.at[1] : null;
+      for (const a of actors) {
+        if (!isObj(a) || a.type !== 'crowd' || a.id === cam.target || tz === null) continue;
+        const cz = Array.isArray(a.at) ? a.at[1] : null;
+        if (cz !== null && cz > tz + 1) c.warn(`${p}.actors`, `crowd "${a.id}" at z ${cz} stands between the camera (+z) and "${cam.target}" (z ${tz}); the engine hides members in front of the subject, so place the crowd behind it (z < ${tz}) to see it. Rows build toward -z (away from the camera).`);
+      }
+    }
   }
 
   // overlays
   if (shot.overlay === undefined) shot.overlay = [];
   if (!Array.isArray(shot.overlay)) c.err(`${p}.overlay`, 'overlay must be an array');
-  else shot.overlay.forEach((o, j) => checkOverlay(c, `${p}.overlay[${j}]`, o, realDur, sb, index, count));
+  else {
+    shot.overlay.forEach((o, j) => checkOverlay(c, `${p}.overlay[${j}]`, o, realDur, sb, index, count));
+    const nn = (t) => String(t ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    if (isStr(shot.narration) && shot.overlay.some((o) => isObj(o) && o.kind === 'bigText' && nn(o.text) && nn(o.text) === nn(shot.narration))) {
+      c.warn(`${p}.narration`, 'narration repeats a bigText of this shot word for word; the director suppresses the duplicate caption, but the line is still spoken (or, with voice "none", only shown once)');
+    }
+  }
 
   // fx
   if (shot.fx === undefined) shot.fx = [];
@@ -368,6 +483,29 @@ function checkShot(c, p, shot, index, count, vocab, voiceName, rate, sb) {
   });
   if (shot.label !== undefined && !isStr(shot.label)) c.err(`${p}.label`, 'label must be a string');
   return realDur;
+}
+
+function checkReal(c, p, r) {
+  if (!isObj(r)) { c.err(p, 'real must be an object like { "image": "design/studio/shots/x.jpg", "crop": [0, 0.12, 0.91, 0.82] }'); return; }
+  checkKeys(c, p, r, REAL_KEYS, 'a real-footage shot');
+  if (!isStr(r.image) || !/\.(jpe?g|png)$/i.test(r.image)) c.err(`${p}.image`, 'image must be a .jpg or .png path (relative to the project root)');
+  else if (!fs.existsSync(resolveImage(r.image))) c.err(`${p}.image`, `image not found: ${r.image}`);
+  const rect = (k, req) => {
+    const v = r[k];
+    if (v === undefined) return;
+    if (!Array.isArray(v) || v.length !== req || !v.every((x) => isNum(x) && x >= 0 && x <= 1)) c.err(`${p}.${k}`, `${k} must be ${req} numbers in 0..1`);
+    else if (req === 4 && (v[0] + v[2] > 1.0001 || v[1] + v[3] > 1.0001 || v[2] <= 0 || v[3] <= 0)) c.err(`${p}.${k}`, `${k} [x, y, w, h] must lie inside the image`);
+  };
+  rect('crop', 4); rect('highlight', 4); rect('focus', 2);
+  if (r.fit !== undefined) checkEnum(c, `${p}.fit`, r.fit, REAL_FITS, 'real fit');
+  if (r.move !== undefined) checkEnum(c, `${p}.move`, r.move, REAL_MOVES, 'real move');
+  if (r.intensity !== undefined) checkNumber(c, `${p}.intensity`, r.intensity, { min: 0, max: 1, what: 'real intensity' });
+  if (r.caption !== undefined) { checkText(c, `${p}.caption`, r.caption, { what: 'real caption' }); scanContent(c, `${p}.caption`, r.caption); }
+  // Studio screenshots carry the editor chrome (title bar with the local file path, toolbars): crop it away
+  if (isStr(r.image) && /studio/i.test(r.image) && r.crop === undefined && r.chrome !== 'none') {
+    c.err(`${p}.crop`, 'Studio screenshots show the editor title bar (local paths) and toolbars: give "crop" [x, y, w, h] around the game view, or "chrome": "none" if the image has none');
+  }
+  if (r.chrome !== undefined && r.chrome !== 'none') c.err(`${p}.chrome`, 'chrome may only be "none"');
 }
 
 function checkActor(c, p, a, vocab, sceneInfo, ids, realDur) {
@@ -508,27 +646,30 @@ export function formatIssue(file, i) {
   return `${file ? path.basename(file) : '<input>'}:${loc}  ${i.severity}  ${i.path}: ${i.message}`;
 }
 
-export function formatReport(result, { quiet = false } = {}) {
+export function formatReport(result, { quiet = false, showGates = false } = {}) {
   const lines = [];
   for (const i of result.errors) lines.push(formatIssue(result.file, i));
   if (!quiet) for (const i of result.warnings) lines.push(formatIssue(result.file, i));
-  const status = result.ok ? 'OK' : 'INVALID';
-  lines.push(`${result.file ? path.basename(result.file) : '<input>'}: ${status} (${result.errors.length} error(s), ${result.warnings.length} warning(s)${result.estimatedSeconds ? `, ~${result.estimatedSeconds}s` : ''}${result.vocabSource ? `, vocabulary: ${result.vocabSource}` : ''})`);
+  const gates = result.gates ?? [];
+  if (gates.length && showGates) for (const i of gates) lines.push(formatIssue(result.file, i));
+  const status = result.ok ? (gates.length ? 'OK (draft only)' : 'OK') : 'INVALID';
+  lines.push(`${result.file ? path.basename(result.file) : '<input>'}: ${status} (${result.errors.length} error(s), ${result.warnings.length} warning(s)${gates.length ? `, ${gates.length} publish gate(s)${showGates ? '' : ' - list with --publish'}` : ''}${result.estimatedSeconds ? `, ~${result.estimatedSeconds}s` : ''}${result.vocabSource ? `, vocabulary: ${result.vocabSource}` : ''})`);
   return lines.join('\n');
 }
 
 // ------------------------------------------------------------------------------------------ CLI
 async function main(argv) {
   const args = argv.slice(2);
-  const flags = { json: false, strict: false, quiet: false, engine: 'auto' };
+  const flags = { json: false, strict: false, quiet: false, engine: 'auto', publish: false };
   const targets = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '--json') flags.json = true;
     else if (a === '--strict') flags.strict = true;
     else if (a === '--quiet' || a === '-q') flags.quiet = true;
+    else if (a === '--publish' || a === '--gates') flags.publish = true;
     else if (a === '--engine') flags.engine = args[++i];
-    else if (a === '-h' || a === '--help') { process.stdout.write('usage: node validate.mjs <storyboard.json | folder> [...] [--json] [--strict] [--quiet] [--engine auto|real|stub]\n'); return 0; }
+    else if (a === '-h' || a === '--help') { process.stdout.write('usage: node validate.mjs <storyboard.json | folder> [...] [--json] [--strict] [--quiet] [--publish] [--engine auto|real|stub]\n'); return 0; }
     else if (a.startsWith('--')) { process.stderr.write(`unknown flag ${a}\n`); return 2; }
     else targets.push(a);
   }
@@ -544,11 +685,14 @@ async function main(argv) {
   for (const f of files) {
     const r = await validateFile(f, { vocab });
     results.push(r);
-    if (!r.ok || (flags.strict && r.warnings.length)) bad++;
-    if (!flags.json) process.stdout.write(`${formatReport(r, flags)}\n`);
+    if (!r.ok || (flags.strict && r.warnings.length) || (flags.publish && r.gates?.length)) bad++;
+    if (!flags.json) process.stdout.write(`${formatReport(r, { ...flags, showGates: flags.publish })}\n`);
   }
   if (flags.json) process.stdout.write(`${JSON.stringify(results.map(({ storyboard, draft, ...rest }) => rest), null, 2)}\n`);
-  else if (files.length > 1) process.stdout.write(`\n${files.length - bad}/${files.length} storyboards valid\n`);
+  else if (files.length > 1) {
+    const gated = results.filter((r) => r.ok && r.gates?.length).length;
+    process.stdout.write(`\n${files.length - bad}/${files.length} storyboards ${flags.publish ? 'cleared for publishing' : 'valid'}${!flags.publish && gated ? ` (${gated} blocked for publishing by the compliance gate; --publish lists why)` : ''}\n`);
+  }
   return bad ? 1 : 0;
 }
 

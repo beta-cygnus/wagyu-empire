@@ -2,7 +2,8 @@
 -- Rewards (G6a, layer L2): the single reward granter every system uses (GAME_FRAME §5).
 --   yen         -> Wallet.earn (rounded)
 --   yenMinutes  -> minutes of Rewards.incomeRate, rounded: max(Balance.REWARD_MIN_INCOME_PER_MIN,
---                  min(Wallet.incomePerMin, Monetization's 30-min organic income reference)) (round D, BH)
+--                  min(Wallet.incomePerMin, slow reference)) where the slow reference is Monetization's 30-min
+--                  organic income reference (round D, BH), or Wallet.incomeAvgPerMin when that is unreadable (round E, K)
 --   rep         -> Reputation.add (applies "reputation.gain")
 --   boost       -> Boosts.add (extends if active)
 --   unlock      -> Unlocks.grant
@@ -48,7 +49,7 @@ end
 
 -- The slow income reference G8's Monetization keeps in state.monetization.income.ref: organic sales averaged
 -- over the last 30 minutes of online play (any system may read any slice, TECH_FRAME section 2). nil when the
--- slice is absent or unreadable (a bare test state), so the fast average alone then prices rewards.
+-- slice is absent or unreadable (a bare state), so Wallet.incomeAvgPerMin then stands in for it (round E).
 local function slowIncomeRef(state: State): number?
 	local m = (state :: any).monetization
 	if type(m) ~= "table" or type(m.income) ~= "table" then
@@ -64,7 +65,13 @@ end
 -- Pure: the income rate (yen per minute) a yenMinutes reward is paid at.
 -- Round D (BH): Wallet.incomePerMin is a fast average (2-min half-life) that a big sale lifts for a while, so
 -- rewards claimed right after one paid several times the steady income. The rate is therefore the LOWER of the
--- fast average and the slow 30-min organic reference, floored at Balance.REWARD_MIN_INCOME_PER_MIN.
+-- fast average and a slow reference, floored at Balance.REWARD_MIN_INCOME_PER_MIN.
+-- Round E (K): the slow reference is G8's 30-min organic window when it is readable (it excludes offline
+-- catch-up and time skips, so it is the stricter one), otherwise Wallet.incomeAvgPerMin (the kernel's 30-min
+-- half-life companion, never spikes on a lump). A rate is therefore never priced off the fast average alone.
+-- The kernel average is not ALSO min-ed in when the window is readable: it lags a growing ranch far more than a
+-- window does and restarts from 0 on saves older than round D, which would underpay honest players while the
+-- window already closes the lump-sale exploit.
 function Rewards.incomeRate(state: State, config: any?): number
 	local floor = DEFAULT_MIN_INCOME
 	if config ~= nil and config.Balance ~= nil and Util.isFiniteNumber(config.Balance.REWARD_MIN_INCOME_PER_MIN) then
@@ -75,6 +82,10 @@ function Rewards.incomeRate(state: State, config: any?): number
 		rate = 0
 	end
 	local slow = slowIncomeRef(state)
+	if slow == nil then
+		local avg = Wallet.incomeAvgPerMin(state)
+		slow = if Util.isFiniteNumber(avg) and avg >= 0 then avg else 0
+	end
 	if slow ~= nil and slow < rate then
 		rate = slow
 	end

@@ -46,13 +46,9 @@ local LOCK_TEXT = {
 	pregnant = "Expecting a calf",
 	processing = "At the butchery",
 }
+-- Grade sub-scores, in display order. Names and icons come from Config.Grades.subScoreById (the canonical
+-- icon per concept, G3 round D); no local copies.
 local SUBSCORES = { "marbling", "color", "firmness", "fat" }
-local SUBSCORE_FALLBACK = {
-	marbling = { name = "Marbling", icon = "🍖" },
-	color = { name = "Colour", icon = "🎨" },
-	firmness = { name = "Firmness", icon = "💪" },
-	fat = { name = "Fat", icon = "🥓" },
-}
 
 local function starText(n: number): string
 	local s = math.clamp(math.floor(tonumber(n) or 1), 1, 5)
@@ -142,6 +138,15 @@ function Screen.build(app: any): any
 	local Config = app.Config
 	local Format = app.Format
 	local maid = Kit.Maid.new()
+
+	-- { name, icon } of a grade sub-score from Config.Grades.subScoreById (G3's canonical icons).
+	local function subScoreInfo(id: string): any
+		local info = Config.Grades and Config.Grades.subScoreById and Config.Grades.subScoreById[id]
+		if type(info) == "table" then
+			return { name = tostring(info.name or id), icon = if type(info.icon) == "string" then info.icon else "" }
+		end
+		return { name = id, icon = "" }
+	end
 
 	local cowId: string? = nil
 	local intent: string? = nil
@@ -287,7 +292,7 @@ function Screen.build(app: any): any
 		}))
 	end
 	local weightStat = stat(1, "Weight", "🐄")
-	local marblingStat = stat(2, "Marbling", "🍖")
+	local marblingStat = stat(2, "Marbling", subScoreInfo("marbling").icon)
 	local ageStat = stat(3, "Age", "📅")
 	local feedStat = stat(4, "Feed cost", "🥣")
 
@@ -484,8 +489,7 @@ function Screen.build(app: any): any
 
 	local subBars: { [string]: any } = {}
 	for i, id in SUBSCORES do
-		local info = (Config.Grades and Config.Grades.subScoreById and Config.Grades.subScoreById[id])
-			or SUBSCORE_FALLBACK[id]
+		local info = subScoreInfo(id)
 		subBars[id] = maid:add(Kit.ProgressBar({
 			parent = sGrade,
 			layoutOrder = 1 + i,
@@ -1029,9 +1033,17 @@ function Screen.build(app: any): any
 		local costMult = math.max(0, Mods.get(state, "feed.costMult", 1))
 		local balance = Wallet.balance(state)
 		local fallback = d and d.fallback
-		feedNow.setText(if current
-			then `{current.icon} {current.name} · {if cow.feedPinned then "chosen by you" else "chosen by the ranch"}{if fallback then " · 🍂 grazing pasture: cannot pay" else ""}`
-			else "No feed plan")
+		-- G1 round D: a finished, unpinned animal rests on the cheap maintenance ration (hay) and keeps its
+		-- condition; choosing a feed below pins it at full price to keep building marbling.
+		local resting = d ~= nil and d.maintenance == true
+		local restFeed = config.Feeds.byId[config.CattleTuning.MAINTENANCE_FEED]
+		if resting then
+			feedNow.setText(`{if restFeed then restFeed.icon .. " " .. restFeed.name else "Maintenance ration"} · resting, keeps its condition{if fallback then " · 🍂 grazing pasture: cannot pay" else ""}`)
+		else
+			feedNow.setText(if current
+				then `{current.icon} {current.name} · {if cow.feedPinned then "chosen by you" else "chosen by the ranch"}{if fallback then " · 🍂 grazing pasture: cannot pay" else ""}`
+				else "No feed plan")
+		end
 		feedAutoBtn.setDisabled(cow.lock == "processing", "This animal is at the butchery.")
 		local function cmp(v: number, base: number): string
 			local text = `×{fmt1(v)}`
@@ -1060,7 +1072,11 @@ function Screen.build(app: any): any
 			local isCurrent = feed.id == cow.feedId
 			row.frame.BackgroundTransparency = if isCurrent then 0.6 else 1
 			row.frame.BackgroundColor3 = Theme.Color.goldTint
-			if isCurrent then
+			if resting and unlocked and cow.lock ~= "processing" then
+				-- resting on hay: any unlocked feed, its own plan included, pins it and keeps it finishing
+				row.button.setText(if isCurrent then "Hold" else "Use")
+				row.button.setDisabled(false)
+			elseif isCurrent then
 				row.button.setText("Current")
 				row.button.setDisabled(true, "This is its current feed plan.")
 			elseif not unlocked then

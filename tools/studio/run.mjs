@@ -53,6 +53,8 @@ const maxLines = Number(opt("--max-lines", "200"));
 const windowMode = flag("--show") ? "show" : opt("--window", "min");
 if (!["min", "bottom", "show"].includes(windowMode)) usage("--window must be min, bottom or show");
 if (![players, timeoutS, hold, settle, lockWaitS].every((n) => Number.isFinite(n) && n >= 0)) usage("numeric options must be numbers");
+// multi (SM): one Studio process per player plus the server and the edit Studio, about 3 GB each
+if (mode === "multi" && !(Number.isInteger(players) && players >= 1 && players <= 3)) usage("--players must be 1, 2 or 3 in multi mode (each player is a Studio process of about 3 GB)");
 let userArgs = {};
 if (opt("--args")) {
   try {
@@ -437,8 +439,23 @@ async function main() {
     releaseLock();
     process.exit(0);
   }
+  if (mode === "multi") {
+    // multi (SM): edit Studio + server + one process per player, about 2-3 GB each; wait up to 5 min for memory
+    const needGb = (players + 2) * 2;
+    const memDeadline = Date.now() + 300000;
+    while (os.freemem() / 2 ** 30 < needGb) {
+      if (Date.now() > memDeadline) {
+        console.log(`SETUP ERROR: multi with ${players} player(s) needs about ${needGb} GB free, ${(os.freemem() / 2 ** 30).toFixed(1)} GB free after 5 min`);
+        releaseLock();
+        process.exit(2);
+      }
+      console.log(`MEMORY waiting: ${(os.freemem() / 2 ** 30).toFixed(1)} GB free, multi with ${players} player(s) needs about ${needGb} GB`);
+      await sleep(10000);
+    }
+  }
   fs.mkdirSync(runDir, { recursive: true });
   console.log(`RUN ${runId} suite=${suite} mode=${mode} players=${players} timeout=${timeoutS}s hold=${hold}s window=${windowMode}${realSaves ? ` realSaves=on${flag("--restore-only") ? " restoreOnly" : ""}` : ""}`);
+  if (mode === "multi") console.log(`MEMORY ${(os.freemem() / 2 ** 30).toFixed(1)} GB free before the multi launch`);
 
   // 1. build the place
   const placePath = path.join(runDir, "place.rbxlx");

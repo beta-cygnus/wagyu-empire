@@ -1,11 +1,17 @@
 --!strict
 -- Save-schema migrations. state.v is the schema version; Migrations.CURRENT is what this build writes.
 -- migrate(data) upgrades step by step (steps[n] turns version n into n + 1) and tolerates garbage:
---   * not a table, a table without a `meta` table whose `v` is missing or unreadable, or a step that
+--   * not a table, a table that is not a ranch (see below) whose `v` is missing or unreadable, or a step that
 --     throws / returns a non-table  => nil (caller starts fresh)
---   * a table WITH a `meta` table whose `v` is unreadable (string, fraction, negative, NaN, boolean ...) is a
---     ranch with a corrupted version field, never a new player (RT4): it is read as CURRENT (an integral
---     numeric string such as "1" is read as that number) and the caller's sanitize / init repair the rest
+--   * a ranch is a table that has a `meta` table OR holds at least one slice: a string key (other than "v" and
+--     the rebuilt "derived") whose value is a non-empty table (herd, wallet, stats, research ...). A ranch that
+--     lost its meta table and / or its version (STUDIO dataNoMeta) is damaged, never a new player: starting
+--     fresh would let the next autosave write an empty ranch over the player's herd. Its missing meta is
+--     rebuilt by the caller's kernel repair (Sim.prepare) and every system `init`.
+--   * a ranch whose `v` is unreadable (string, fraction, negative, NaN, boolean ...) has a corrupted version
+--     field, never a new player (RT4): it is read as CURRENT (an integral numeric string such as "1" is read as
+--     that number) and the caller's sanitize / init repair the rest; a meta-less ranch with no `v` is read as
+--     CURRENT, an unversioned one WITH meta as 0 (pre-release layout)
 --   * CURRENT < v <= CURRENT + MAX_FUTURE_GAP, integral (written by a newer build, e.g. during a rollback)
 --     => returned untouched, never destroyed;
 --     Migrations.isTooNew(data) tells the caller to refuse it (Sim.prepare throws "SchemaTooNew")
@@ -35,20 +41,38 @@ local steps: { [number]: (any) -> any } = {
 	end,
 }
 
+-- True when `data` (a table) holds ranch data: a `meta` table or at least one non-empty table slice.
+function Migrations.isRanch(data: any): boolean
+	if type(data) ~= "table" then
+		return false
+	end
+	if type(data.meta) == "table" then
+		return true
+	end
+	for k, val in data do
+		if type(k) == "string" and k ~= "v" and k ~= "derived" and type(val) == "table" and next(val) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
 function Migrations.migrate(data: any): any?
 	if type(data) ~= "table" then
 		return nil
 	end
 	local hasMeta = type(data.meta) == "table"
+	local ranch = Migrations.isRanch(data)
 	local v = data.v
 	if v == nil then
-		if not hasMeta then
+		if not ranch then
 			return nil
 		end
-		v = 0
+		v = if hasMeta then 0 else Migrations.CURRENT
+		data.v = v
 	end
 	if not validVersion(v) then
-		if not hasMeta then
+		if not ranch then
 			return nil
 		end
 		-- corrupted version field on a real ranch: never treat it as a new player

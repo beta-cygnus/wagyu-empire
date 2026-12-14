@@ -79,6 +79,9 @@ export type Tuning = {
 	budgetWaitCritical: number, -- seconds a load / release waits for budget before trying anyway
 	mutexWait: number, -- seconds an operation waits for the previous one on the same userId
 	closeWait: number, -- seconds the BindToClose hook keeps the server alive for in-flight writes
+	-- With maxDataVersion: an integral data.v more than this far above it is a corrupted field, not a newer
+	-- build, and is never refused (mirrors Migrations.MAX_FUTURE_GAP; the kernel repairs it).
+	maxFutureGap: number,
 }
 
 local DEFAULT_TUNING: Tuning = {
@@ -101,6 +104,7 @@ local DEFAULT_TUNING: Tuning = {
 	budgetWaitCritical = 5,
 	mutexWait = 35,
 	closeWait = 27,
+	maxFutureGap = 1000,
 }
 DataService.DEFAULT_TUNING = table.freeze(table.clone(DEFAULT_TUNING))
 
@@ -119,10 +123,15 @@ export type Options = {
 	bindToClose: boolean?, -- default true on a live DataStore (never with injected / mock stores)
 	tuning: { [string]: number }?,
 	-- Highest game-state version (`data.v`) this build understands (G8 passes Migrations.CURRENT). When set,
-	-- a load whose stored data carries a numeric `v` above it is refused with SchemaTooNew before the lock is
-	-- taken, so an older build can never load, "repair" and overwrite a save written by a newer build.
+	-- a load whose stored data carries an integral `v` with maxDataVersion < v <= maxDataVersion +
+	-- tuning.maxFutureGap (the same rule as Migrations.isTooNew) is refused with SchemaTooNew before the lock
+	-- is taken, so an older build can never load, "repair" and overwrite a save written by a newer build. A
+	-- fractional or absurd v (corruption, e.g. 1e301) is never refused: the kernel repairs it.
 	-- nil = no check (storage stays game-agnostic). Defence in depth next to Sim.prepare's own refusal.
 	maxDataVersion: number?,
+	-- Optional predicate replacing the maxDataVersion rule (e.g. Migrations.isTooNew): called with the stored
+	-- data table; true refuses the load with SchemaTooNew. A predicate that errors counts as false (logged).
+	isDataTooNew: ((data: any) -> boolean)?,
 }
 
 export type SessionInfo = {
@@ -161,6 +170,7 @@ type ServiceFields = {
 	keyPrefix: string,
 	tuning: Tuning,
 	maxDataVersion: number?,
+	isDataTooNew: ((any) -> boolean)?,
 	sessions: { [number]: SessionInfo },
 	lastWrite: { [string]: number },
 	busy: { [number]: boolean },
@@ -369,6 +379,7 @@ function DataService.new(opts: Options?): Service
 				and math.abs(o.maxDataVersion) ~= math.huge
 			then o.maxDataVersion
 			else nil,
+		isDataTooNew = if type(o.isDataTooNew) == "function" then o.isDataTooNew else nil,
 		sessions = {},
 		lastWrite = {},
 		busy = {},
@@ -576,19 +587,39 @@ end
 -- load
 -- ---------------------------------------------------------------------------------------------------------
 
--- True when the envelope's game state was written by a newer game build than `maxVersion` allows.
--- Only a finite number `data.v` strictly above the limit counts: a missing / unreadable version is the game
--- kernel's call (Sim.prepare / Migrations), never a reason for storage to discard or refuse a save.
-local function dataTooNew(env: Envelope?, maxVersion: number?): boolean
-	if maxVersion == nil or env == nil then
+-- True when the envelope's game state was written by a newer game build than this one understands.
+-- With the `isDataTooNew` predicate that predicate decides. Otherwise, like Migrations.isTooNew, only an
+-- integral `data.v` with maxVersion < v <= maxVersion + gap counts: a missing, fractional or absurd version
+-- (e.g. a bit-flipped 1e301) is corruption the game kernel repairs, never a reason for storage to refuse a
+-- save forever.
+local function dataTooNew(self: Service, env: Envelope?): boolean
+	if env == nil then
 		return false
 	end
 	local data = (env :: Envelope).data
 	if type(data) ~= "table" then
 		return false
 	end
+	local pred = self.isDataTooNew
+	if pred then
+		local okPred, res = pcall(pred, data)
+		if not okPred then
+			self.log("error", `isDataTooNew failed ({res}); treating the save as current`)
+			return false
+		end
+		return res == true
+	end
+	local maxVersion = self.maxDataVersion
+	if maxVersion == nil then
+		return false
+	end
 	local v = rawget(data, "v")
-	return type(v) == "number" and v == v and v ~= math.huge and v > (maxVersion :: number)
+	return type(v) == "number"
+		and v == v
+		and v ~= math.huge
+		and v % 1 == 0
+		and v > (maxVersion :: number)
+		and v <= (maxVersion :: number) + self.tuning.maxFutureGap
 end
 
 function Service._load(self: Service, userId: number): (boolean, any)
@@ -632,7 +663,7 @@ function Service._load(self: Service, userId: number): (boolean, any)
 					end
 					env = recovered
 				end
-				if dataTooNew(env, self.maxDataVersion) then
+				if dataTooNew(self, env) then
 					verdict = "future"
 					return nil -- cancel: neither the lock nor the data is touched
 				end
@@ -781,6 +812,9 @@ function Service.save(self: Service, userId: number, state: any): boolean
 			self:_fail(userId, serr)
 			return false
 		end
+		if detail ~= nil then
+			self.log("warn", `{sess.key}: {detail}`)
+		end
 		if bytes > self.tuning.warnBytes then
 			self.log("warn", `{sess.key}: state is {bytes} bytes (limit {self.tuning.maxBytes})`)
 		end
@@ -847,6 +881,9 @@ function Service.release(self: Service, userId: number, state: any?): boolean
 				hasData = false
 				dataRefused = true
 			else
+				if detail ~= nil then
+					self.log("warn", `{sess.key}: {detail}`)
+				end
 				snap = s
 			end
 		end

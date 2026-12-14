@@ -128,5 +128,29 @@ return function(T: TestKit.T)
 			T.expect(string.find(st, 'setCaption("⏩', 1, true)).toBe(nil)
 			T.expect(string.find(st, "skipIcon(app)", 1, true) ~= nil).toBe(true)
 		end)
+
+		-- round E (G5 / G8 round D requests): estimated returns and the daily skip limit are wired in, and an
+		-- unmeasurable payback is never printed as "never".
+		T.it("shows derived payback estimates and the daily time-skip limit", function()
+			local fa: string = fs.readFile("src/client/UI/Screens/Facilities.luau")
+			T.expect(string.find(fa, "nextGainPerMin", 1, true) ~= nil).toBe(true)
+			T.expect(string.find(fa, "nextPaybackMin", 1, true) ~= nil).toBe(true)
+			T.expect(string.find(fa, '"reputation", "derived" }', 1, true) ~= nil).toBe(true)
+			local sf: string = fs.readFile("src/client/UI/Screens/Staff.luau")
+			T.expect(string.find(sf, "hireGainPerMin", 1, true) ~= nil).toBe(true)
+			T.expect(string.find(sf, "hirePaybackMin", 1, true) ~= nil).toBe(true)
+			T.expect(string.find(sf, "idleWorking", 1, true) ~= nil).toBe(true)
+			local rs: string = fs.readFile("src/client/UI/Screens/Research.luau")
+			T.expect(string.find(rs, "t.paybackMin", 1, true) ~= nil).toBe(true)
+			for _, src in { fa, sf, rs } do
+				T.expect(string.find(src, "pays back never", 1, true)).toBe(nil)
+				T.expect(string.find(src, "Never pays", 1, true)).toBe(nil)
+			end
+			local st: string = fs.readFile("src/client/UI/Screens/Store.luau")
+			T.expect(string.find(st, '"Daily limit reached - back tomorrow"', 1, true) ~= nil).toBe(true)
+			T.expect(string.find(st, "info.dailyCapped", 1, true) ~= nil).toBe(true)
+			T.expect(string.find(st, "skipLeftToday", 1, true) ~= nil).toBe(true)
+			T.expect(string.find(st, "SKIP_PROMPT_ERRORS", 1, true) ~= nil).toBe(true)
+		end)
 	end)
 end

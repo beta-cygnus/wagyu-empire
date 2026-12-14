@@ -285,6 +285,28 @@ function AppLogic.floaterThreshold(balance: number, incomePerMin: number): numbe
 	return math.max(25, b * 0.005, i * 0.05)
 end
 
+-- Displayed income per minute (round E, K request BH): the slow 30-min average `Wallet.incomeAvgPerMin`
+-- (state.wallet.incomeAvg) instead of the fast `incomePerMin`, which swings within minutes. Falls back to
+-- `incomePerMin` only when the wallet module has no `incomeAvgPerMin` (older build); a failing accessor,
+-- NaN, infinity or a negative value reads 0.
+function AppLogic.incomeRate(wallet: any, state: any): number
+	if type(wallet) ~= "table" then
+		return 0
+	end
+	local fn = wallet.incomeAvgPerMin
+	if type(fn) ~= "function" then
+		fn = wallet.incomePerMin
+	end
+	if type(fn) ~= "function" then
+		return 0
+	end
+	local ok, v = pcall(fn, state)
+	if not ok or type(v) ~= "number" or v ~= v or v <= 0 or v == math.huge then
+		return 0
+	end
+	return v
+end
+
 export type RailLayout = { columns: number, rows: number, shown: number, more: boolean }
 
 -- Rail layout: rows = floor((railHeight + gap) / (button + gap)); n <= rows -> 1 column; n <= 2 rows -> 2;

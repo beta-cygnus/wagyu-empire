@@ -3,7 +3,10 @@
 -- usual range), stars, sex, bloodline traits, price and whether you can afford it; a countdown to the next
 -- free refresh and a paid reroll. No hidden randomness: what you see is exactly the calf you get.
 -- Data: state.herd.offers / offersAt (G1), state.derived.herd.{offerOrder, rerollCost, starterFree, free,
--- capacity, count}. Commands: Herd.BuyCalf { offerId }, Herd.RerollOffers {}.
+-- capacity, count, offers} (round D: offers[offerId] = { price, finishSeconds, finishes, feedBill, feedPerMin,
+-- weight, marbling }: the calf raised on reference care, shown as two outcome lines on each card),
+-- state.derived.market.offerQuotes[offerId] (G3, optional: expected sale value; the line is left out until
+-- G3 publishes it). Commands: Herd.BuyCalf { offerId }, Herd.RerollOffers {}.
 -- HintIds: CalfShop.Buy (buy button of the first offer in offerOrder = starter / cheapest),
 -- CalfShop.Buy.<n> (the other offers, by position), CalfShop.Reroll, CalfShop.Offers, CalfShop.Refresh.
 -- onOpen params: ignored ({ source = "world" } from the calf stall is fine).
@@ -47,6 +50,25 @@ function Screen.build(app: any): any
 	local Config = app.Config
 	local Format = app.Format
 	local maid = Kit.Maid.new()
+
+	-- Canonical grade sub-score icon (Config.Grades.subScoreById[id].icon), so marbling reads the same everywhere.
+	local function subScoreIcon(id: string): string
+		local info = Config.Grades and Config.Grades.subScoreById and Config.Grades.subScoreById[id]
+		return if info and type(info.icon) == "string" then info.icon else ""
+	end
+
+	-- Expected sale value of an offer's finished calf from G3 (derived.market.offerQuotes[offerId]); accepts a
+	-- quote table ({ total } like derived.market.quotes) or a plain number. nil until G3 publishes it.
+	local function offerSaleValue(state: any, offerId: string): number?
+		local market = state.derived and state.derived.market
+		local quotes = if type(market) == "table" then market.offerQuotes else nil
+		local q = if type(quotes) == "table" then quotes[offerId] else nil
+		local value = if type(q) == "table" then tonumber(q.total) or tonumber(q.value) else tonumber(q)
+		if value == nil or value ~= value or value <= 0 or value == math.huge then
+			return nil
+		end
+		return math.floor(value + 0.5)
+	end
 
 	local root = Instance.new("Frame")
 	root.Name = "CalfShopScreen"
@@ -121,7 +143,7 @@ function Screen.build(app: any): any
 		layoutOrder = 2,
 		size = UDim2.new(1, 0, 1, -(48 + Theme.Space.sm)),
 		minCellWidth = 236,
-		cellHeight = 352,
+		cellHeight = 392, -- round D: + two outcome lines (finish time / feed bill, weight / marbling / sale)
 		gap = Theme.Space.sm,
 		hint = "CalfShop.Offers",
 		empty = {
@@ -182,9 +204,13 @@ function Screen.build(app: any): any
 			animate = false,
 		})
 		local traitLabel = Kit.Label({ parent = card, layoutOrder = 4, text = "", style = "micro", color = Theme.Color.inkMuted })
+		local timeLabel = Kit.Label({ parent = card, layoutOrder = 5, text = "", style = "caption", color = Theme.Color.inkSoft })
+		local outcomeLabel = Kit.Label({ parent = card, layoutOrder = 6, text = "", style = "caption", color = Theme.Color.inkSoft })
+		timeLabel.instance.Name = "Projection"
+		outcomeLabel.instance.Name = "Outcome"
 		local buyBtn = Kit.Button({
 			parent = card,
-			layoutOrder = 5,
+			layoutOrder = 7,
 			size = UDim2.new(1, 0, 0, 48),
 			text = "Buy",
 			icon = "🐮",
@@ -203,11 +229,15 @@ function Screen.build(app: any): any
 			scoreLabel = scoreLabel,
 			genes = genes,
 			traitLabel = traitLabel,
+			timeLabel = timeLabel,
+			outcomeLabel = outcomeLabel,
 			buy = buyBtn,
 			genesKey = "",
 		}
 		function row.destroy()
 			buyBtn.destroy()
+			timeLabel.destroy()
+			outcomeLabel.destroy()
 			genes.destroy()
 			stars.destroy()
 			tierPill.destroy()
@@ -243,9 +273,38 @@ function Screen.build(app: any): any
 		end
 		row.traitLabel.setText(if breed then `💪 {breed.strength}  ❗ {breed.flaw}` else "")
 
-		-- price, affordability, capacity
-		local price = HerdSys.offerPrice(state, offer)
+		-- outcome: the calf raised on ideal care with today's best affordable feeds (G1 derived.herd.offers)
 		local dh = state.derived and state.derived.herd or {}
+		local proj = if type(dh.offers) == "table" then dh.offers[offer.id] else nil
+		local marblingIcon = subScoreIcon("marbling")
+		if type(proj) == "table" and tonumber(proj.finishSeconds) then
+			local secs = math.max(0, math.ceil(tonumber(proj.finishSeconds) or 0))
+			local bill = math.max(0, math.floor((tonumber(proj.feedBill) or 0) + 0.5))
+			local billText = if bill > 0 then `🥣 feed ≈ {Format.yen(bill)}` else "🥣 free pasture"
+			row.timeLabel.setText(if proj.finishes == false
+				then `⏳ Over {Format.duration(secs)} to finish · {billText}`
+				else `⏳ Finishes in {Format.duration(secs)} · {billText}`)
+			local parts = {}
+			if tonumber(proj.weight) then
+				table.insert(parts, `🐄 {Format.kg(proj.weight)}`)
+			end
+			if tonumber(proj.marbling) then
+				table.insert(parts, `{marblingIcon} {string.format("%.1f", proj.marbling)}`)
+			end
+			local sale = offerSaleValue(state, offer.id)
+			if sale then
+				table.insert(parts, `🔨 sells ≈ {Format.yen(sale)}`)
+			end
+			row.outcomeLabel.setText(if #parts > 0 then "Finished: " .. table.concat(parts, " · ") else "")
+		else
+			row.timeLabel.setText("⏳ Working out how it would grow…")
+			row.outcomeLabel.setText("")
+		end
+
+		-- price, affordability, capacity
+		local price = if type(proj) == "table" and tonumber(proj.price)
+			then math.max(0, tonumber(proj.price) or 0)
+			else HerdSys.offerPrice(state, offer, Config)
 		local free = tonumber(dh.free) or 0
 		row.buy.setText(if price <= 0 then "Take for free" else "Buy")
 		row.buy.setSubText(if price <= 0 then "Gift from the valley" else Format.yen(price))
@@ -278,7 +337,7 @@ function Screen.build(app: any): any
 		rerollBtn.setDisabled(not Wallet.canAfford(state, cost), `Need {Format.yen(math.max(0, cost - Wallet.balance(state)))} more for fresh offers.`)
 		note.Text = if count >= capacity
 			then "❗ Pens full — sell or add pens before buying"
-			elseif dh.starterFree then "🌱 The starter calf is free while your pens are empty"
+			elseif dh.starterFree then "🌱 The starter calf is free: nothing ready to sell and short of yen"
 			else "Every calf shows its exact genes before you buy"
 
 		local offers = {}

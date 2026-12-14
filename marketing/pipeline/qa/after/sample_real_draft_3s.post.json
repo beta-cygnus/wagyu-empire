@@ -1,0 +1,76 @@
+{
+  "id": "sample_real",
+  "title": "The real game, tonight",
+  "format": "tips",
+  "pillar": "wagyu_explained",
+  "status": "draft - needs owner approval before any posting",
+  "video": "sample_real_draft_3s.mp4",
+  "cover": "sample_real_draft_3s.cover.png",
+  "durationSec": 3,
+  "resolution": "540x960",
+  "fps": 15,
+  "caption": "Real game footage and animated concept, in development. A first look at the Wagyu Empire build. Made with code and AI tools.",
+  "hashtags": [
+    "#WagyuEmpire",
+    "#roblox",
+    "#simulator"
+  ],
+  "captionWithHashtags": "Real game footage and animated concept, in development. A first look at the Wagyu Empire build. Made with code and AI tools.\n\n#WagyuEmpire #roblox #simulator",
+  "cta": "Wagyu Empire",
+  "aiDisclosure": true,
+  "platformNotes": {
+    "tiktok": "Turn ON the \"AI-generated content\" label (synthetic voice and generated visuals). Under 60 s. Captions are burned in; keep TikTok auto-captions off to avoid doubles.",
+    "instagram": "Post as a Reel; use the cover PNG as the cover image. Apply the \"AI info\" label if Meta prompts for it. The first line of the caption is what shows in the feed.",
+    "general": "Original synthesized music and Windows TTS narration; no third-party audio or footage. Nothing was posted by the pipeline."
+  },
+  "narrationScript": "The village, straight from the build. Step one: a first calf of your own. Then the ranch grows from there.",
+  "music": "calm_koto (original, synthesized in pipeline)",
+  "voice": {
+    "name": "none",
+    "rate": 1
+  },
+  "qa": {
+    "layout": [],
+    "audio": {
+      "I": -14,
+      "LRA": 20,
+      "TP": -2.9
+    }
+  },
+  "publishBlockers": [],
+  "render": {
+    "engine": "real",
+    "director": "2.0.0",
+    "preset": "draft",
+    "renderedAt": "2026-12-14T06:46:42.333Z",
+    "shots": [
+      {
+        "n": 1,
+        "start": 0,
+        "dur": 3
+      },
+      {
+        "n": 2,
+        "start": 3,
+        "dur": 3.4
+      },
+      {
+        "n": 3,
+        "start": 6.4,
+        "dur": 3,
+        "scene": "ranch_small"
+      },
+      {
+        "n": 4,
+        "start": 9.4,
+        "dur": 3,
+        "scene": "title_card"
+      }
+    ],
+    "partial": {
+      "fromShot": 1,
+      "toShot": 4,
+      "seconds": 3
+    }
+  }
+}

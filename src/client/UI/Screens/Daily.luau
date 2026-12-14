@@ -28,6 +28,44 @@ local GIFT_ERRORS = {
 	NotFound = "That gift is not available.",
 }
 
+-- BEGIN PURE RewardPreview
+-- G6b (round D): every claim pays at most MAX_CLAIM_YEN_MINUTES yenMinutes after quests.rewardMult (and, for the
+-- login calendar, the week bonus). The preview mirrors the server's scaleReward exactly (yen rounded to whole yen,
+-- yenMinutes to hundredths, then capped) so the "about ¥X now" figure matches what the claim pays. Plain tables
+-- only (no Roblox API); the same block lives in Quests, Daily and Achievements and is loaded headlessly by
+-- tests/specs/ScreensDRewards.spec.luau.
+local RewardPreview = {}
+
+-- The per-claim yenMinutes cap of a defs table (QuestDefs / AchievementDefs / DailyRewards); nil = uncapped.
+function RewardPreview.cap(defs: any): number?
+	local c = if type(defs) == "table" then defs.MAX_CLAIM_YEN_MINUTES else nil
+	if type(c) == "number" and c == c and c ~= math.huge and c >= 0 then
+		return c
+	end
+	return nil
+end
+
+-- Copy of `reward` with yen / yenMinutes multiplied by `mult` and yenMinutes clamped to `capMinutes`.
+function RewardPreview.scale(reward: any, mult: number, capMinutes: number?): any
+	if type(reward) ~= "table" then
+		return reward
+	end
+	local m = if type(mult) == "number" and mult == mult and mult ~= math.huge and mult ~= -math.huge then mult else 1
+	local out = table.clone(reward)
+	if type(out.yen) == "number" then
+		out.yen = math.max(0, math.floor(out.yen * m + 0.5))
+	end
+	if type(out.yenMinutes) == "number" then
+		local v = math.max(0, math.floor(out.yenMinutes * m * 100 + 0.5) / 100)
+		if type(capMinutes) == "number" and capMinutes == capMinutes and capMinutes >= 0 then
+			v = math.min(v, capMinutes)
+		end
+		out.yenMinutes = v
+	end
+	return out
+end
+-- END PURE RewardPreview
+
 local Screen = {
 	id = "Daily",
 	title = "Daily Gifts",
@@ -106,9 +144,11 @@ function Screen.build(app: App): AppTypes.ScreenController
 		return if m > 0 then m else 1
 	end
 
+	-- What a claim pays: × mult with yenMinutes capped at DailyRewards.MAX_CLAIM_YEN_MINUTES, applied at each step
+	-- exactly as the server does (week bonus in Daily.preview, then quests.rewardMult in the claim).
+	local claimCap = RewardPreview.cap(defs)
 	local function scaled(reward: any, mult: number): any
-		local ok, s = pcall(Rewards.scaled, reward, mult)
-		return if ok and type(s) == "table" then s else reward
+		return RewardPreview.scale(reward, mult, claimCap)
 	end
 
 	local function yenOf(state: any, reward: any): number

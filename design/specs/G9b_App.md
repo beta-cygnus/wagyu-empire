@@ -105,7 +105,7 @@ or combat and ships its own Leaderboard / Social screens); Chat and the emote me
 * `app.State.get()` is the full replicated state of TF §2, including `derived`, `settings`, `unlocks`,
   `stats`, `runStats`. It is READ-ONLY for everyone.
 * Client code may call pure core functions on it: `Unlocks.has`, `Stats.get/getRun`, `Requirements.met/missing`,
-  `Mods.get`, `Wallet.balance/canAfford/incomePerMin`, and every exported pure function of GF §5. Functions
+  `Mods.get`, `Wallet.balance/canAfford/incomePerMin/incomeAvgPerMin`, and every exported pure function of GF §5. Functions
   that take a `ctx` get one from `app.State.ctx()` (§5.1).
 
 ## 3. Config — `src/shared/Config/SettingsDefs.luau`
@@ -726,7 +726,7 @@ return Screen
 
 | Element | HintId | Shows | Data | Tap |
 |---|---|---|---|---|
-| Yen chip | `Hud.Yen` | balance (ticks to the new value in 0.6 s), `+¥…/min`, floating deltas | `state.wallet.yen`, `Wallet.incomePerMin(state)` | opens `Store` when that screen exists and is unlocked |
+| Yen chip | `Hud.Yen` | balance (ticks to the new value in 0.6 s), `+¥…/min`, floating deltas | `state.wallet.yen`, `Wallet.incomeAvgPerMin(state)` (slow 30-min average, round E; through `AppLogic.incomeRate(Wallet, state)`, falls back to `incomePerMin` only if the accessor is missing) | opens `Store` when that screen exists and is unlocked |
 | Reputation chip | `Hud.Reputation` | caption `Reputation` above the tier icon + name, progress bar to the next tier (round C: the bare tier name "Unknown" read like a missing value). Name and icon come only from `Config.ReputationTiers.list` through `AppLogic.repView` (round D: the client copy is gone; the chip hides if the list is missing) | `Reputation.tier`, `Reputation.points`, `Config.ReputationTiers` | bubble "2,340 / 10,000 to National" |
 | Legacy chip | `Hud.Legacy` | Legacy points; visible once `sys.prestige` is unlocked, or `prestige.count > 0`, or points > 0 | G6a accessor (§11) | opens `Prestige` |
 | Boost chips | `Hud.Boosts` (row), `Hud.Boost.<boostId>` (chip) | icon + `Format.duration(remaining)`, at most 3 chips then `+N` | `Config.BoostDefs.list`, `Boosts.remaining(state, id)` | bubble: name, desc, time left |
@@ -748,7 +748,7 @@ Rules:
 
 * **Floating yen deltas.** Balance changes are summed over 0.8 s windows. A window shows a floater
   (`+¥2,640` green / `−¥600` vermilion, sounds `yen.gain` / none) only if
-  `|sum| >= max(25, 0.5 % of the balance, 5 % of Wallet.incomePerMin(state))`; otherwise it is dropped.
+  `|sum| >= max(25, 0.5 % of the balance, 5 % of the shown income, Wallet.incomeAvgPerMin(state))`; otherwise it is dropped.
   Continuous feed and wage drains therefore never spam; purchases, sales and rewards always show. At most
   3 floaters at once. After `Kernel.PrestigeDone` and after a `full` resync the counter snaps silently.
 * **Rail layout.** Buttons = unlocked screens with `order > 0` plus `Hud.addButton` entries, sorted by
@@ -1007,7 +1007,7 @@ in `design/requests/G9b.md` for the auditor. Every need has a fallback, so nothi
 
 | Group | Relies on (frame) | Needs beyond the frames | Fallback if not granted |
 |---|---|---|---|
-| K | `StateDiff.apply`; `Lib/Signal` interface; `Lib/Format` (`yen compact number duration percent kg signed`); `Unlocks.has`; `Stats.get`; `Requirements.met`; `Wallet.incomePerMin`; `state.wallet.yen`; stats `logins`, `prestige.count`; `Errors` code list; `Config/Config` aggregating `SettingsDefs`; types `Ctx`, `Rng` | The Settings contract of §3.5 (args `{ key, value }`, flat `state.settings`, `init` repair, result `{ key, value }`) | G9b adapts `App/Settings.luau` to K's published spec; missing keys fall back to `def.default` on the client |
+| K | `StateDiff.apply`; `Lib/Signal` interface; `Lib/Format` (`yen compact number duration percent kg signed`); `Unlocks.has`; `Stats.get`; `Requirements.met`; `Wallet.incomeAvgPerMin` (HUD income, round E; `incomePerMin` as fallback); `state.wallet.yen`; stats `logins`, `prestige.count`; `Errors` code list; `Config/Config` aggregating `SettingsDefs`; types `Ctx`, `Rng` | The Settings contract of §3.5 (args `{ key, value }`, flat `state.settings`, `init` repair, result `{ key, value }`) | G9b adapts `App/Settings.luau` to K's published spec; missing keys fall back to `def.default` on the client |
 | G8 | Remotes folder and the five remotes of TF §6.1, resolved by instance name; `Command` → `(ok, result)`; events forwarded through `Events` | (a) `Ready` is idempotent: sent before the session is loaded it is remembered; sent again later it re-sends `full` (at most once per 2 s). (b) `Offline.Summary`, `Unlocks.Granted`, `Kernel.PrestigeDone` are forwarded to the owning client, and the `State` message of a step is sent before that step's `Events`. (c) After a successful client command the player's patch is flushed at once (within the 4 Hz cap) instead of waiting for the 1 s tick. (d) Command failures reply `(false, code)` with `code` a string. (e) Server-wide announcements use `Global` with a payload table containing a player-ready string `text` | (a) retry only; a failed patch then waits for the next `full`. (b) offline earnings show only if the event arrives; handlers already avoid assuming state order. (c) UI lags up to 1 s after a command. (d) `Net` already accepts `{ code, detail }`. (e) ticker shows market lines only |
 | G9a | `UI/Theme`, `UI/Kit/*` exist; `app.Kit` / `app.Theme` filled per their spec | (a) Kit creates no ScreenGui and no viewport-based UIScale; popups parent to `WE_Popups.Root`. (b) Kit animations honour reduced motion (`app.Fx.reducedMotion()` or attribute `WE_ReducedMotion`). (c) Kit buttons play `ui.click` through `app.Sound`. (d) Components G9b draws the HUD / window chrome with: button, panel, progress bar, badge, text styles, palette tokens | G9b falls back to raw Instances with the GF §11 palette for anything the Kit lacks |
 | G6a | `Reputation.tier(state)`, `Reputation.points(state)`, `Boosts.remaining(state, boostId)`; `Config.ReputationTiers` and `Config.BoostDefs` with `list` / `byId`, `id`, `name`, `desc`, `icon`; stat `prestige.count`; flag `sys.prestige` | (a) `ReputationTiers.list[i]` describes tier `i` (1..6) and carries its threshold as number field `points`. (b) An exported pure accessor `Prestige.points(state): number` = unspent Legacy points | (a) thresholds `0, 100, 1 000, 10 000, 100 000, 1 000 000` from GF §9. (b) `Stats.get(state, "legacy.earned")` |

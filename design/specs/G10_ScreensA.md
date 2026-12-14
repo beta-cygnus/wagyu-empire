@@ -2,7 +2,7 @@
 
 Files: `src/client/UI/Screens/{Herd,CowDetail,CalfShop,Breeding,Collection}.luau`. Client-only screen modules
 (TECH_FRAME §6.3, G9b §6). G10 owns no state slice, command, modifier, stat, unlock flag or game event.
-No pure modules. Specs (round D): `tests/specs/HerdScreenPhone.spec.luau` (boots the game headlessly via tools/rbxmock E2EKit: phone filter row >= 44 px, filter picker filters, desktop gets the tab row back) and `tests/specs/ScreensAGlyphs.spec.luau` (engine-safe glyphs in all five files).
+No pure modules. Specs (round D): `tests/specs/HerdScreenPhone.spec.luau` (boots the game headlessly via tools/rbxmock E2EKit: phone filter row >= 44 px, filter picker filters, desktop gets the tab row back) and `tests/specs/ScreensAGlyphs.spec.luau` (engine-safe glyphs in all five files). Round E: `tests/specs/ScreensASeams.spec.luau` (G1 careAllReady / maintenance / offer projection and G3 sub-score icons; live Calf Market card check via E2EKit).
 
 ## 1. Screen modules
 
@@ -77,24 +77,31 @@ Optional world hooks (G13b `WorldApi`, resolved lazily with `pcall` from `Client
 ## 6. Screen contents (summary)
 
 * **Herd** — toolbar (horizontally scrolling): pen capacity meter, Calf market (highlighted when the herd is empty),
-  Care for all (disabled with `CARE_ALL_HINT` until the Barn), Sell finished (n), Best feed for all, feed ¥/min.
+  Care for all (disabled with `CARE_ALL_HINT` until the Barn; round E: label "Care for all (n)" from `derived.herd.careReady`,
+  disabled with a reason while `careAllReady` is false), Sell finished (n), Best feed for all, feed ¥/min.
   Filter tabs All / Growing / Ready / Needs care (with counts) + sort dropdown (closest to finished, value, genes,
   [round D: when the Filters row is narrower than 176 + 4 x 88 dp the tabs hide and a filter Dropdown `FilterPicker`
   (same `Herd.Filter` hint, counts in its option texts) shares the row 50/50 with the sort field; the two stay in sync]
   stress, newest, name). Keyed card list: name (📌 when kept), breed · stars · sex, grade-colour accent, progress bar
   with % and ETA (or lock reason / "not growing"), stage pill, feed pill ("· auto" unless pinned; "On pasture" when
-  `fallback`), 😣 stress 💗 health, limit icon + title, grade estimate pill + value, quick care (cooldown in the label),
+  `fallback`; round E: "<hay icon> Hay · resting" when `cows[id].maintenance`), 😣 stress 💗 health, limit icon + title, grade estimate pill + value, quick care (cooldown in the label),
   Sell / Sell early (confirm), 📍 locate. Tap a card → CowDetail. Empty pens → full EmptyState with a calf-market CTA.
 * **CowDetail** — two scrolling columns (≥ 560 dp) or one: header (stars, stage, lock, Keep toggle) · growth (progress,
   weight / target, marbling / cap, age, feed ¥/min) · welfare bars · limiting factor + one "best next action" button
   (sell / care / feed switch / breed / unaffordable feed fix) · care buttons with live cooldowns and lock reasons ·
   feed comparison of every feed (effective growth / marbling ×, coloured vs current, fat, ¥/min for this animal,
-  low-funds warning, unlock requirement text) + "Let the ranch choose" · grade estimate (stamp, likely range, BMS window,
-  auction value and ¥/kg, four sub-scores, `explain` reasons, 💡 best improvement) · genes chart over the breed band ·
+  low-funds warning, unlock requirement text) + "Let the ranch choose" (round E: while `cows[id].maintenance` the feed line
+  says it rests on `CattleTuning.MAINTENANCE_FEED`, and every unlocked feed, its own plan included as "Hold", pins it via
+  `Herd.SetFeed {feedId, cowId}`) · grade estimate (stamp, likely range, BMS window, auction value and ¥/kg, four
+  sub-scores with names / icons from `Config.Grades.subScoreById` (marbling stat too), `explain` reasons, 💡 best
+  improvement) · genes chart over the breed band ·
   lineage · actions with disabled reasons.
 * **CalfShop** — wallet, pens, refresh countdown (`herd.offersAt`), reroll with cost; grid of offers in
   `derived.herd.offerOrder`: breed, name, sex, stars, tier, starter tag, genetic score, gene chart over the breed band,
-  strength / flaw, Buy with price ("Take for free" for the starter rescue) and full/afford reasons.
+  strength / flaw, round E outcome lines from `derived.herd.offers[offerId]` ("⏳ Finishes in <t> · 🥣 feed ≈ ¥" or
+  "⏳ Over <t> to finish", "Finished: 🐄 kg · <marbling icon> BMS · 🔨 sells ≈ ¥" with the sale part only when G3 publishes
+  `derived.market.offerQuotes[offerId]` as `{ total }` or a number), Buy with the derived `price` (fallback
+  `Herd.offerPrice`; "Take for free" for the starter rescue) and full/afford reasons.
 * **Breeding** — status strip (slots, speed, mutation %, gene bonus, straws, nursery). Pair: dam / straw dropdowns
   (best score first, auto-selected), exact preview (breed, generation, star range incl. mutated max, score range,
   chart = range midpoints + bands + dam ghost, per-trait "dam · sire → min–max" (trait names / icons from
@@ -133,7 +140,7 @@ breeding.start breeding.mutation collection.new quest.claim`.
 
 ## 9. Known limits
 
-* Visible text (Round C, real engine): no variation selectors (U+FE0F) or joiners; emoji are Unicode 11 or older (🧈 replaced by 🥓, ✓ by ✅, → by »). Round D: text-presentation symbols replaced by emoji-presentation ones (⚠ -> ❗, ⏱ -> ⏳, ❄ -> 🍖 as in Theme.Traits, ⚖ -> 🐄, 🕰 -> 📅, ⚙ -> 🔧, 🗑 -> ❌) and empty stars ☆ by the Latin-1 middle dot (★★★··); enforced by `ScreensAGlyphs`. Still unverified on the real engine: ★ ♀ ♂ ≈ ≥ (WGL4 shapes, ★ is Theme.Glyph.star).
+* Visible text (Round C, real engine): no variation selectors (U+FE0F) or joiners; emoji are Unicode 11 or older (🧈 replaced by 🥓, ✓ by ✅, → by »). Round D: text-presentation symbols replaced by emoji-presentation ones (⚠ -> ❗, ⏱ -> ⏳, ❄ -> 🍖 as in Theme.Traits, ⚖ -> 🐄, 🕰 -> 📅, ⚙ -> 🔧, 🗑 -> ❌) and empty stars ☆ by the Latin-1 middle dot (★★★··); enforced by `ScreensAGlyphs`. Round E: grade sub-score icons (CowDetail sub-score bars and marbling stat, Calf Market marbling) are read from `Config.Grades.subScoreById` (marbling 🌸); 🍖 remains only where `Theme.Traits` / `BreedingTuning.TRAIT_INFO` names the marbling gene. Still unverified on the real engine: ★ ♀ ♂ ≈ ≥ (WGL4 shapes, ★ is Theme.Glyph.star).
 
 * 3-D cow previews (`WorldApi.mountCowPreview`) are not used; cards use breed emoji + gene charts.
 * Herd quotes growers with `Market.quoteCow` on the client each update (≤ 5×/s, only growers; finishers use

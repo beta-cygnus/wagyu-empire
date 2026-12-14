@@ -42,6 +42,15 @@ local function dproc(state: any): any
 	return tbl(tbl(state.derived).processing)
 end
 
+-- A butchery quote's yen value, or nil when missing / not a positive finite number.
+local function butcheryValue(bq: any): number?
+	local v = if type(bq) == "table" then bq.value else nil
+	if type(v) == "number" and v == v and v > 0 and v < math.huge then
+		return v
+	end
+	return nil
+end
+
 local function dinv(state: any): any
 	return tbl(tbl(state.derived).inventory)
 end
@@ -218,10 +227,14 @@ function Screen.build(app: any): any
 	end
 
 	------------------------------------------------------------------------------------------ actions
-	local function sendCow(cowId: string, name: string, estimate: string?, auctionYen: number?)
+	-- butcheryYen: derived.processing.quotes[cowId].value (G4 round D), the wholesale value of the cuts now.
+	local function sendCow(cowId: string, name: string, estimate: string?, auctionYen: number?, butcheryYen: number?)
 		local text = "The butchery turns the animal into premium cuts for cold storage. Cuts sold wholesale earn about a quarter more than the auction; contracts and the shop pay more still."
 		if estimate then
 			text ..= "\n\nEstimated grade " .. estimate .. (if auctionYen then (" · the auction would pay " .. F.yen(auctionYen) .. " now.") else ".")
+		end
+		if butcheryYen then
+			text ..= "\nIts cuts are worth about " .. F.yen(butcheryYen) .. " wholesale" .. (if auctionYen and butcheryYen - auctionYen >= 1 then (" (+" .. F.yen(butcheryYen - auctionYen) .. ").") else ".")
 		end
 		local ok = Kit.confirm({ title = "Send " .. name .. " to the butchery?", body = text, icon = "🔪", confirmText = "Send", hint = "Processing.Confirm" })
 		if not ok then
@@ -461,7 +474,8 @@ function Screen.build(app: any): any
 					return
 				end
 				local quote = tbl(tbl(tbl(s.derived).market).quotes)[row.cowId]
-				sendCow(row.cowId, cow.name, if quote then quote.label else nil, if quote then quote.total else nil)
+				local bv = butcheryValue(tbl(dproc(s).quotes)[row.cowId])
+				sendCow(row.cowId, cow.name, if quote then quote.label else nil, if quote then quote.total else nil, bv)
 			end,
 		})
 		function row.destroy()
@@ -483,10 +497,17 @@ function Screen.build(app: any): any
 			row.pill.setText(if quote.labelMin and quote.labelMax and quote.labelMin ~= quote.labelMax then quote.labelMin .. "–" .. quote.labelMax else tostring(quote.label))
 			row.pill.setColor(Theme.gradeColor(q))
 			row.card.setAccent(Theme.gradeColor(q))
-			row.info.setText("Auction now " .. F.yen(quote.total or 0))
-		else
-			row.info.setText("")
 		end
+		-- G4 round D: show the butchery value next to the auction quote so the player can compare.
+		local bv = butcheryValue(item.bquote)
+		local infoParts = {}
+		if quote then
+			table.insert(infoParts, "Auction now " .. F.yen(quote.total or 0))
+		end
+		if bv then
+			table.insert(infoParts, "Butchery ~" .. F.yen(bv))
+		end
+		row.info.setText(table.concat(infoParts, " · "))
 		local ok, code = ProcessingSys.canSend(state, cow.id)
 		if ok then
 			row.send.setDisabled(false)
@@ -866,10 +887,11 @@ function Screen.build(app: any): any
 		end, createJobRow, updateJobRow)
 
 		local quotes = tbl(tbl(tbl(state.derived).market).quotes)
+		local bquotes = tbl(dp.quotes)
 		local ready = {}
 		for id, cow in tbl(tbl(state.herd).cows) do
 			if type(cow) == "table" and cow.stage == "finished" then
-				table.insert(ready, { cow = cow, quote = quotes[id], state = state })
+				table.insert(ready, { cow = cow, quote = quotes[id], bquote = bquotes[id], state = state })
 			end
 		end
 		table.sort(ready, function(a, b)

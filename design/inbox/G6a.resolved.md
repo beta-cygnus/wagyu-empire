@@ -21,3 +21,6 @@ ALREADY | verifier (b)-(f) | ledgers, schema versions, rng/id persistence, clock
 
 ## Round D
 ACCEPT | BH | yenMinutes priced off the fast EMA pay several times steady income right after a big sale | `Rewards.incomeRate` = max(Balance.REWARD_MIN_INCOME_PER_MIN, min(Wallet.incomePerMin, state.monetization.income.ref)) — G8's 30-min organic window; an absent/NaN/negative ref is ignored (fast average alone). `yenValue`/`grant` and every Quests/Daily/Achievements preview follow since they all price through incomeRate. Spec Rewards "prices yenMinutes at the lower of the fast income average and the slow 30-min reference (BH)".
+
+## Round E
+ACCEPT | K | size yenMinutes from Wallet.incomeAvgPerMin (or min of the two) | `Rewards.incomeRate` = max(floor, min(Wallet.incomePerMin, slow)); slow = G8's 30-min organic window `state.monetization.income.ref` when readable (stricter: excludes offline/time skips), else `Wallet.incomeAvgPerMin`, so a reward is never priced off the fast average alone. Not min-ed in as a third cap when the window is readable: it lags a growing ranch and restarts at 0 on pre-round-D saves, underpaying honest players while the window already closes the lump-sale exploit. Spec Rewards "never prices off the fast average alone when the organic window is unreadable (K, round E)"; BH spec updated.

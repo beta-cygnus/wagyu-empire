@@ -3,7 +3,8 @@
 -- stress / health, feed plan, grade estimate, quick care and quick sell; filters, sorting, bulk actions,
 -- the pen capacity meter and a call to action when the pens are empty.
 --
--- Data: state.herd.cows (G1), state.derived.herd (G1: eta, limit, fallback, progress, capacity...),
+-- Data: state.herd.cows (G1), state.derived.herd (G1: eta, limit, fallback, maintenance, progress, capacity,
+-- careAllUnlocked, careAllReady, careReady...),
 -- state.derived.market.quotes (G3, finisher + finished cows) and Market.quoteCow for growers.
 -- Commands: Herd.Care, Herd.CareAll, Herd.SetFeed {feedId="auto", all=true}, Market.SellCow,
 -- Market.SellAllFinished. HintIds: Herd.List, Herd.CareAll, Herd.SellAll, Herd.AutoFeed, Herd.BuyCalves,
@@ -602,6 +603,11 @@ function Screen.build(app: any): any
 		if d and d.fallback then
 			row.feedPill.setText("🍂 On pasture (no yen)")
 			row.feedPill.setTone("warn")
+		elseif d and d.maintenance == true then
+			-- G1 round D: finished and unpinned, resting on the cheap maintenance ration (keeps its condition)
+			local rest = Config.Feeds.byId[Config.CattleTuning.MAINTENANCE_FEED]
+			row.feedPill.setText(if rest then `{rest.icon} {rest.name} · resting` else "Resting")
+			row.feedPill.setTone("info")
 		else
 			local feedName = if feed then `{feed.icon} {feed.name}` else tostring(cow.feedId)
 			row.feedPill.setText(feedName .. (if cow.feedPinned then "" else " · auto"))
@@ -767,9 +773,15 @@ function Screen.build(app: any): any
 		buyBtn.setText(if free > 0 then `Calf market ({free} free)` else "Calf market")
 		buyBtn.setHighlight(free > 0 and count == 0)
 
+		-- G1 round D: careAllReady (Care All would do something now) and careReady (animals with a ready action)
 		local careAllOk = dh.careAllUnlocked == true
-		careAllBtn.setDisabled(not careAllOk or count == 0,
-			if not careAllOk then Config.CattleTuning.CARE_ALL_HINT else "You have no animals to care for.")
+		local careReady = math.max(0, math.floor(tonumber(dh.careReady) or 0))
+		local careAllReady = if dh.careAllReady == nil then careAllOk else dh.careAllReady == true
+		careAllBtn.setText(if careAllOk and careReady > 0 then `Care for all ({careReady})` else "Care for all")
+		careAllBtn.setDisabled(not careAllOk or count == 0 or not careAllReady,
+			if not careAllOk then Config.CattleTuning.CARE_ALL_HINT
+				elseif count == 0 then "You have no animals to care for."
+				else "Every animal was just cared for. Care for all lights up when a care action is ready again.")
 		autoFeedBtn.setDisabled(count == 0, "You have no animals to feed.")
 
 		local views = buildViews(state)

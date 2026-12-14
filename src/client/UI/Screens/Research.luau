@@ -699,7 +699,17 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		detailEffects.Text = if #effects > 0 then "Gives: " .. table.concat(effects, " · ") else ""
 		local speedText = if (d.speed or 1) ~= 1 then ` (research speed ×{trim(d.speed or 1)})` else ""
-		detailCost.Text = `Cost {app.Format.yen(t.cost)} · Takes {app.Format.duration(t.effDuration or t.duration)}{speedText}`
+		local costLine = `Cost {app.Format.yen(t.cost)} · Takes {app.Format.duration(t.effDuration or t.duration)}{speedText}`
+		-- Estimated return (G5 round D): gainPerMin / paybackMin. Shown only before the tech is researched and
+		-- only when measurable; unpriced techs (speed, storage, unlocks) print nothing rather than "never".
+		if t.status ~= "done" and type(t.gainPerMin) == "number" and t.gainPerMin >= 1 then
+			costLine ..= `\nAdds about {app.Format.yen(math.floor(t.gainPerMin))}/min to your income`
+			if type(t.paybackMin) == "number" and t.paybackMin > 0 then
+				costLine ..= ` · pays for itself in about {app.Format.duration(t.paybackMin * 60)}`
+			end
+			costLine ..= "."
+		end
+		detailCost.Text = costLine
 
 		local prereqs: { string } = {}
 		for _, pid in tech.prereqs or {} do

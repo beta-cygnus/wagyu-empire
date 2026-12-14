@@ -85,16 +85,40 @@ return function(T: TestKit.T)
 			game.state.wallet.incomeEma = floor * 10
 			game.state.monetization.income.ref = 0
 			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor)
-			-- an unreadable reference is ignored, never lifts the rate
+			-- an unreadable reference is ignored, never lifts the rate: the kernel's slow average stands in (round E)
+			game.state.wallet.incomeAvg = floor * 4
 			game.state.monetization.income.ref = 0 / 0
-			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor * 10)
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor * 4)
 			game.state.monetization.income.ref = -5
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor * 4)
+			game.state.wallet.incomeAvg = floor * 20
 			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor * 10)
-			-- a bare state without the Monetization slice falls back to the fast average
-			local bare: any = { wallet = { yen = 0, incomeEma = floor * 3 }, stats = {}, runStats = {} }
+			-- a bare state without the Monetization slice: lower of the fast and the slow kernel average
+			local bare: any = { wallet = { yen = 0, incomeEma = floor * 3, incomeAvg = floor * 2 }, stats = {}, runStats = {} }
+			T.expect(Rewards.incomeRate(bare, cfg)).toBe(floor * 2)
+			bare.wallet.incomeAvg = floor * 9
 			T.expect(Rewards.incomeRate(bare, cfg)).toBe(floor * 3)
 			bare.wallet.incomeEma = 1
 			T.expect(Rewards.incomeRate(bare, cfg)).toBe(floor)
+		end)
+
+		T.it("never prices off the fast average alone when the organic window is unreadable (K, round E)", function()
+			local game = Helpers.newGame({ seed = 1 })
+			local cfg = game.sim.config
+			local floor = cfg.Balance.REWARD_MIN_INCOME_PER_MIN
+			-- one lump sale has lifted the fast average; the 30-min kernel average has barely moved
+			game.state.wallet.incomeEma = 2_000_000
+			game.state.wallet.incomeAvg = 150_000
+			game.state.monetization.income = nil
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(150_000)
+			T.expect(Rewards.yenValue(game.state, { yenMinutes = 3 }, cfg)).toBe(450_000)
+			-- a corrupt kernel average never lifts the rate above the floor
+			game.state.wallet.incomeAvg = 0 / 0
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor)
+			-- a readable window keeps priority over the kernel average (it is the stricter, offline-free one)
+			game.state.monetization.income = { ref = 300_000 }
+			game.state.wallet.incomeAvg = 100_000
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(300_000)
 		end)
 
 		T.it("accepts fractional yenMinutes and always returns { yen, rep } (G6b)", function()

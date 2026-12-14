@@ -132,6 +132,28 @@ return function(T: TestKit.T)
 			expect(Migrations.isTooNew(nil)).toBe(false)
 		end)
 
+		T.it("keeps a ranch that lost its meta table and version (STUDIO dataNoMeta)", function()
+			for _, bad in { "missing" :: any, "1", -1, 0 / 0, true } do
+				local data: any = { herd = { cows = { c1 = { id = "c1" } } }, wallet = { yen = 5 } }
+				if bad ~= "missing" then
+					data.v = bad
+				end
+				expect(Migrations.isRanch(data)).toBe(true)
+				local out = Migrations.migrate(data)
+				expect(out == data).toBe(true)
+				expect((out :: any).v).toBe(Migrations.CURRENT)
+				expect((out :: any).herd.cows.c1.id).toBe("c1")
+				expect((out :: any).wallet.yen).toBe(5)
+			end
+			-- empty slices, scalars, array junk and a lone derived cache are not a ranch
+			expect(Migrations.isRanch({ herd = {}, note = "x" })).toBe(false)
+			expect(Migrations.isRanch({ { 1, 2 } })).toBe(false)
+			expect(Migrations.isRanch({ derived = { dirty = true } })).toBe(false)
+			expect(Migrations.isRanch({ meta = {} })).toBe(true)
+			expect(Migrations.isRanch("x")).toBe(false)
+			expect(Migrations.migrate({ derived = { dirty = true } })).toBeNil()
+		end)
+
 		T.it("upgrades an unversioned save with a meta table", function()
 			local data: any = { meta = { nextId = 4 }, herd = {} }
 			local out = Migrations.migrate(data)

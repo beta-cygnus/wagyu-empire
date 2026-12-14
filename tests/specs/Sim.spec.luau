@@ -817,12 +817,48 @@ return function(T: TestKit.T)
 				expect(saved.counter.inits).toBe(2)
 				expect(saved.wallet.yen).toBe(98765)
 			end
-			-- data with no `meta` table is still not a ranch: fresh state
+			-- data with no `meta` table and no non-empty slice is not a ranch: fresh state
 			local game = newGame()
-			local junk: any = { v = "1", counter = { value = 5 } }
+			local junk: any = { v = "1", counter = {}, note = "x" }
 			game.sim:prepare(junk, NOW)
 			expect(junk.meta ~= nil).toBe(true)
+			expect(junk.note).toBeNil()
 			expect(junk.counter.value).toBe(0)
+			expect(junk.counter.inits).toBe(1)
+		end)
+
+		T.it("repairs a ranch that lost its meta table and version instead of starting fresh (STUDIO dataNoMeta)", function()
+			-- "missing" stands for a save with no `v` at all
+			for _, bad in { "missing" :: any, "1", 0 / 0 } do
+				local game = newGame()
+				game:advance(10)
+				game:cmd("Counter.Roll", {})
+				local saved: any = game:copy()
+				local logins = Stats.get(saved, "logins")
+				saved.meta = nil
+				saved.v = if bad == "missing" then nil else bad
+				saved.counter.value = 4321
+				saved.wallet.yen = 55555
+				local ok, perr = pcall(game.sim.prepare, game.sim, saved, game.now + 30)
+				expect(if ok then nil else tostring(perr)).toBeNil()
+				expect(saved.v).toBe(1)
+				expect(saved.counter.value).toBe(4321)
+				expect(saved.counter.inits).toBe(2)
+				expect(saved.wallet.yen).toBe(55555)
+				expect(Stats.get(saved, "logins")).toBe(logins + 1)
+				-- meta rebuilt by the kernel repair: valid clock, counters and rng
+				expect(type(saved.meta)).toBe("table")
+				expect(saved.meta.createdAt).toBe(game.now + 30)
+				expect(saved.meta.lastSeen).toBe(game.now + 30)
+				expect(Util.isInt(saved.meta.nextId, 1)).toBe(true)
+				expect(Rng.isValidState(saved.meta.rng.s)).toBe(true)
+				expect(Validate.check(saved)).toBe(true)
+				-- and it keeps working
+				local okCmd = game.sim:command(saved, "Counter.Roll", {}, game.now + 31)
+				expect(okCmd).toBe(true)
+				game.sim:step(saved, 5, game.now + 36)
+				expect(#game.sim:takeErrors(saved)).toBe(0)
+			end
 		end)
 
 		T.it("bounds a loaded income average and pool by lifetime earnings (RT4)", function()

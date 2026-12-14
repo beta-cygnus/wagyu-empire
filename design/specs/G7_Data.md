@@ -46,7 +46,8 @@ queue up to 35 s, then `Busy`); all calls yield (run them in their own thread).
 | `keyPrefix` | string | `"u_"` |
 | `bindToClose` | boolean | true on a real store (never for mock / injected) |
 | `tuning` | `{[name]: number}` | see §3 |
-| `maxDataVersion` | number | nil (no check) — highest game-state `data.v` this build understands (G8: `Migrations.CURRENT`); a stored `data.v` above it → load refused `SchemaTooNew` before the lock is taken, nothing written. Missing / non-number `v` is never refused (kernel's call); a non-finite option is ignored |
+| `maxDataVersion` | number | nil (no check) — highest game-state `data.v` this build understands (G8: `Migrations.CURRENT`); same rule as `Migrations.isTooNew`: an integral stored `data.v` with `maxDataVersion < v <= maxDataVersion + tuning.maxFutureGap` (1000) → load refused `SchemaTooNew` before the lock is taken, nothing written. Missing / non-number / fractional / absurd `v` (e.g. corrupted 1e301) is never refused (kernel repairs it); a non-finite option is ignored |
+| `isDataTooNew` | `(data) -> boolean` | nil — predicate that replaces the `maxDataVersion` rule (e.g. `Migrations.isTooNew`); true → `SchemaTooNew` as above; a predicate that errors counts as false (logged) |
 
 Nothing touches `game` / `task` at require time. With `store` injected nothing touches Roblox at all.
 Store resolution: injected → `forceMock` → real store; in **Studio** a failing `GetDataStore` or a failing
@@ -68,7 +69,7 @@ mock is never used — the service is marked unavailable and every load returns 
 | `NotLoaded` | save | no session for the user |
 | `LockLost` | save, release | the key belongs to another session now; write refused |
 | `Budget` | save | request budget stayed below reserve for 10 s; autosave skipped |
-| `TooLarge` / `Unserializable` / `BadState` | save, release | snapshot refused (size > 4,000,000 chars; NaN/inf/function/mixed/sparse/cyclic; not a table) |
+| `TooLarge` / `Unserializable` / `BadState` | save, release | snapshot refused (size > 4,000,000 chars; NaN/inf/function/mixed/sparse/cyclic/invalid-UTF-8 key; not a table). An invalid UTF-8 string VALUE is not refused: the stored copy drops its invalid bytes (warn logged) because the engine would refuse every save with 104 |
 | `Internal` | any | unexpected error inside DataService (logged) |
 
 ## 2. Stored format
@@ -83,6 +84,8 @@ Key `u_<userId>` in store `WagyuEmpire_Players_v1`:
 * `savedAt` — time of the last write that carried data. `seq` — +1 on every write (claim / save / release).
 * `data` — the player state **without** `derived` (deep-copied, validated). nil for a never-saved player.
 * A bare table without `schema` (legacy) is adopted as unlocked data. Non-table / bad schema = corrupt.
+* `data == nil` is a new player only while `savedAt == 0` (never saved). `data` missing with `savedAt > 0`
+  (data was written once and is gone) = corrupt: preserved at `_corrupt`, backups tried, else `Corrupt`.
 * Rolling backups `u_<userId>_b<slot>` (slot 1..2 chosen by `(seq // 10) % 2 + 1`) every 10th data write of a
   session: `{ schema, session = nil, savedAt, seq, data }`. Best effort, skipped when budget is low.
 * `u_<userId>_corrupt` = `{ at, raw }` — an unreadable main value preserved before restoring from backup.
@@ -103,8 +106,9 @@ Key `u_<userId>` in store `WagyuEmpire_Players_v1`:
 | `budgetWait` / `budgetWaitCritical` | 10 / 5 s | autosave gives up; load/release proceed anyway |
 | `mutexWait` | 35 s | per-user queue |
 | `closeWait` | 27 s | BindToClose hook waits for in-flight ops / held sessions; it never releases by itself |
+| `maxFutureGap` | 1000 | with `maxDataVersion`: versions further above it are corruption, never refused (= `Migrations.MAX_FUTURE_GAP`) |
 
-* **load**: UpdateAsync transform: future schema or `data.v > maxDataVersion` → cancel `SchemaTooNew`; corrupt → cancel, preserve raw,
+* **load**: UpdateAsync transform: future schema or too-new `data.v` (rule above / `isDataTooNew`) → cancel `SchemaTooNew`; corrupt → cancel, preserve raw,
   restore newest backup, retry once; lock free / own / stale → claim (stale takeover logged); held → cancel,
   backoff, retry until `lockWait`.
 * **save / release**: UpdateAsync transform writes only if `session.id == sessionId`; otherwise cancels →
@@ -131,8 +135,9 @@ Key `u_<userId>` in store `WagyuEmpire_Players_v1`:
 | `ownedBy(env?, sessionId)` | `boolean` |
 | `claim(env?, sid, now)` / `stamp(env, sid, now, data)` / `unlock(env, now, hasData, data)` | `Envelope` |
 | `backoff(attempt, base, cap, r)` / `throttleDelay(lastWriteAt?, now, cooldown?)` | `number` |
-| `snapshot(state, maxBytes?)` | `(copy?, bytes, errCode?, detail?)` — strips top-level `derived` |
-| `measure(value)` / `copy(value)` | `(bytes?, err?)` / `(copy, bytes?, err?)` |
+| `snapshot(state, maxBytes?)` | `(copy?, bytes, errCode?, detail?)` — strips top-level `derived`; repairs invalid UTF-8 string values in the copy (then `detail` = note, `errCode` nil); invalid UTF-8 keys → `Unserializable` |
+| `measure(value)` / `copy(value)` | `(bytes?, err?)` / `(copy, bytes?, err?)` — refuse any invalid UTF-8 string or key |
+| `isValidUtf8(s)` / `repairUtf8(s)` | `boolean` / `string` (invalid bytes dropped) |
 | `newest(envelopes)` | `Envelope?` highest seq, then savedAt, data required |
 
 ## 5. DataStoreMock
@@ -140,7 +145,9 @@ Key `u_<userId>` in store `WagyuEmpire_Players_v1`:
 `DataStoreMock.new({ clock?, sleep?, latency?, strictThrottle?, name? })` — default clock is virtual
 (starts 1,700,000,000, advanced only by `sleep` / `advance`). API: `GetAsync(key)`, `SetAsync(key, value,
 userIds?)`, `UpdateAsync(key, transform)` (nil cancels; re-invoked on a concurrent write, max 8),
-`RemoveAsync(key)`; values deep-copied and validated (≤ 4,194,304 chars, keys 1..50 chars); keyInfo with
+`RemoveAsync(key)`; values deep-copied and validated (< 4,194,304 chars, every string valid UTF-8 — both as the
+engine, STUDIO probe 20261213-221945 — and stricter than the engine on mixed/sparse tables and NaN/inf; keys
+1..50 chars); keyInfo with
 `Version CreatedTime UpdatedTime GetUserIds GetMetadata`. Test controls: `failNext(n, {message?, method?,
 afterCommit?})`, `failWhen(pred)`, `setOutage(on, msg?)`, `clearFailures()`, `setLatency(s)`,
 `interleave(key, fn)`, `peek/poke/dump`, `getBudget/setBudget(kind)`, `now()/advance(s)`; counters

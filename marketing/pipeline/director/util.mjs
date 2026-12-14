@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const DIRECTOR_VERSION = '1.0.0';
+export const DIRECTOR_VERSION = '2.0.0';
 
 /** Error whose message is meant to be shown to the user as-is (no stack trace). */
 export class DirectorError extends Error {

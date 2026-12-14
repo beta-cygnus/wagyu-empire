@@ -66,6 +66,86 @@ return function(T: TestKit.T)
 			T.expect(env.seq).toBe(0)
 			T.expect(env.data).toBeNil()
 		end)
+
+		-- STUDIO saves/noData (run 20261213-221945): an envelope that records a data write but lost its data
+		-- was read as a new player and overwritten with a fresh ranch.
+		T.it("flags an envelope that recorded a data write but has no data as corrupt, not new", function()
+			for _, raw in {
+				{ schema = 1, seq = 40, savedAt = 1700000000 - 3600 },
+				{ schema = 1, session = { id = "A", at = 5 }, seq = 2, savedAt = 0.5 },
+			} :: { any } do
+				local env, err = SessionLock.normalize(raw)
+				T.expect(env).toBeNil()
+				T.expect(err).toBe("Corrupt")
+			end
+		end)
+
+		T.it("still reads a never-saved player's envelope (savedAt 0, any seq) as new", function()
+			local claimed = SessionLock.claim(nil, "A", 100)
+			local released = SessionLock.unlock(claimed, 200, false, nil)
+			for _, raw in { claimed, released, { schema = 1, seq = 40, savedAt = 0 } } :: { any } do
+				local env, err = SessionLock.normalize(raw)
+				T.expect(err).toBeNil()
+				T.expect((env :: SessionLock.Envelope).data).toBeNil()
+				T.expect((env :: SessionLock.Envelope).savedAt).toBe(0)
+			end
+		end)
+	end)
+
+	-- STUDIO engine probe (run 20261213-221945): the engine refuses a whole write (104 CantStoreValue) when a
+	-- string is not valid UTF-8.
+	T.describe("SessionLock UTF-8 storability", function()
+		T.it("isValidUtf8 accepts valid text and rejects broken byte sequences", function()
+			T.expect(SessionLock.isValidUtf8("Wagyu Empire")).toBe(true)
+			T.expect(SessionLock.isValidUtf8("\xE7\x89\x9B")).toBe(true)
+			T.expect(SessionLock.isValidUtf8("")).toBe(true)
+			T.expect(SessionLock.isValidUtf8("Ranch \xE7\x89")).toBe(false)
+			T.expect(SessionLock.isValidUtf8("a\xFFb")).toBe(false)
+		end)
+
+		T.it("repairUtf8 drops only the invalid bytes", function()
+			T.expect(SessionLock.repairUtf8("Ranch \xE7\x89")).toBe("Ranch ")
+			T.expect(SessionLock.repairUtf8("a\xFFb")).toBe("ab")
+			T.expect(SessionLock.repairUtf8("\x89\xE7\x89\x9B!")).toBe("\xE7\x89\x9B!")
+			T.expect(SessionLock.repairUtf8("plain")).toBe("plain")
+			T.expect(SessionLock.repairUtf8("\xFF\xFE")).toBe("")
+		end)
+
+		T.it("copy and measure refuse invalid UTF-8 values and keys (mock agrees with the engine)", function()
+			local c, size, err = SessionLock.copy({ name = "Ranch \xE7\x89" })
+			T.expect(c).toBeNil()
+			T.expect(size).toBeNil()
+			T.expect(err).toMatch("invalid UTF%-8")
+			local c2, _, err2 = SessionLock.copy({ ["k\xFF"] = 1, other = 2 })
+			T.expect(c2).toBeNil()
+			T.expect(err2).toMatch("invalid UTF%-8 key")
+			local m, merr = SessionLock.measure({ list = { "ok", "\xC3" } })
+			T.expect(m).toBeNil()
+			T.expect(merr).toMatch("invalid UTF%-8")
+		end)
+
+		T.it("snapshot repairs invalid UTF-8 values in the copy, reports it and leaves the caller's table alone", function()
+			local state = { v = 1, profile = { ranchName = "Ranch \xE7\x89" }, names = { "ok", "x\xFF" } }
+			local snap, bytes, err, note = SessionLock.snapshot(state)
+			T.expect(err).toBeNil()
+			T.expect(snap.profile.ranchName).toBe("Ranch ")
+			T.expect(snap.names[2]).toBe("x")
+			T.expect(state.profile.ranchName).toBe("Ranch \xE7\x89")
+			T.expect(note).toMatch("repaired 2 string")
+			T.expect(bytes).toBeGreaterThan(0)
+			local clean, _, cleanErr, cleanNote = SessionLock.snapshot({ v = 1, name = "fine" })
+			T.expect(cleanErr).toBeNil()
+			T.expect(clean.name).toBe("fine")
+			T.expect(cleanNote).toBeNil()
+		end)
+
+		T.it("snapshot refuses invalid UTF-8 keys", function()
+			local _, _, err1 = SessionLock.snapshot({ ["bad\xFF"] = 1 })
+			T.expect(err1).toBe("Unserializable")
+			local _, _, err2, detail2 = SessionLock.snapshot({ map = { ["bad\xFF"] = 1 } })
+			T.expect(err2).toBe("Unserializable")
+			T.expect(detail2).toMatch("invalid UTF%-8 key")
+		end)
 	end)
 
 	T.describe("SessionLock.decideAcquire", function()

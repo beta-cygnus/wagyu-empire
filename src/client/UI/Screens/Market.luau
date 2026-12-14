@@ -4,7 +4,9 @@
 -- the player's own saturation ("appetite"), recent sales, and the auto-sell policy editor.
 --
 -- Data: state.derived.market (G3 §9), state.market (policy, history), state.herd.cows (G1).
--- Commands: Market.SellCow { cowId }, Market.SellAllFinished {}, Market.SetPolicy { enabled?, minQuality?, holdForEvent? }.
+-- Commands: Market.SellCow { cowId }, Market.SellAllFinished {}, Market.SetPolicy { enabled?, minQuality?, holdForEvent?, offlineSell? }.
+-- Round E: each cow row also shows the butchery value (derived.processing.quotes[cowId].value, G4 round D) next to the
+-- auction quote so the player can compare, and the auto tab edits policy.offlineSell ("also sell while I'm away").
 -- The grade reveal ceremony itself is driven by the Market.CowSold event in GradeReveal.luau, not here.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -416,6 +418,11 @@ function Screen.build(app: any): any
 			elseif item.butchery == true then
 				table.insert(noteParts, "🔪 Your butcher will take it: auto-sell leaves it")
 			end
+			local bq = item.butcheryQuote
+			if type(bq) == "table" and type(bq.value) == "number" and bq.value == bq.value and bq.value > 0 then
+				local diff = bq.value - (tonumber(q.total) or 0)
+				table.insert(noteParts, "🔪 Butchery ~" .. F.yen(bq.value) .. (if diff >= 1 then " (+" .. F.yen(diff) .. " in cuts)" else ""))
+			end
 			if cow.stage ~= "finished" then
 				table.insert(noteParts, "Still finishing: waiting usually grades higher")
 			end
@@ -648,6 +655,17 @@ function Screen.build(app: any): any
 		end,
 	}))
 	local holdLabel = maid:add(Kit.Label({ text = "", style = "caption", color = Theme.Color.indigo, autoSize = "y", wrap = true, parent = auto, layoutOrder = 6 }))
+	-- G3 round D: offline catch-up (and purchased time skips) sell under the same rules, one animal per 2 s away.
+	local offlineToggle = maid:add(Kit.Toggle({
+		label = "Also sell while I'm away",
+		description = "When you come back, finished animals that meet these rules have been sold at auction, about one every 2 seconds you were gone.",
+		parent = auto,
+		layoutOrder = 7,
+		hint = "Market.OfflineToggle",
+		onChanged = function(v: boolean)
+			setPolicy("offlineSell", v)
+		end,
+	}))
 	maid:add(Kit.Label({
 		text = "📌 Animals marked Keep on their detail page are never auto-sold. Busy animals (breeding, pregnant, at the butchery) are skipped.",
 		style = "caption",
@@ -655,7 +673,7 @@ function Screen.build(app: any): any
 		autoSize = "y",
 		wrap = true,
 		parent = auto,
-		layoutOrder = 7,
+		layoutOrder = 8,
 	}))
 
 	refreshPolicy = function(state: any)
@@ -671,6 +689,10 @@ function Screen.build(app: any): any
 		if not pendingPolicy.holdForEvent then
 			holdToggle.setValue(pol.holdForEvent == true, true)
 		end
+		if not pendingPolicy.offlineSell then
+			offlineToggle.setValue(pol.offlineSell ~= false, true)
+		end
+		offlineToggle.setDisabled(pol.enabled == false, "Switch auto-sell on first: sales while you are away follow the same rules.")
 		if as.active then
 			local n = math.max(1, math.floor(tonumber(as.strength) or 1))
 			if pol.enabled == false then
@@ -682,7 +704,8 @@ function Screen.build(app: any): any
 			end
 		else
 			statusTitle.setText("🔒 Auto-sell needs a Sales Agent")
-			statusBody.setText("Hire a Sales Agent on the Staff screen and they will sell finished cattle for you. You can set the rules now; they apply as soon as someone is hired.")
+			statusBody.setText("Hire a Sales Agent on the Staff screen and they will sell finished cattle for you while you play. "
+				.. (if pol.enabled ~= false and pol.offlineSell ~= false then "While you are away, finished animals that meet these rules are already sold for you." else "You can set the rules now; they apply as soon as someone is hired."))
 		end
 		if pol.holdForEvent == true and as.holding then
 			holdLabel.setText("⏳ Holding: " .. tostring(as.holdReason or ""))
@@ -698,6 +721,9 @@ function Screen.build(app: any): any
 	local function updateSell(state: any)
 		local dm = derivedMarket(state)
 		local quotes = (dm and dm.quotes) or {}
+		-- G4 round D: butchery value per finisher/finished cow (empty until sys.processing).
+		local dproc = type(state.derived) == "table" and state.derived.processing
+		local butcheryQuotes = if type(dproc) == "table" and type(dproc.quotes) == "table" then dproc.quotes else {}
 		local items = {}
 		-- G3: auto-sell leaves cows the butchery auto-queue claims (autoSellEligible reason "butchery").
 		-- Market.butcheryClaims is pure given a display ctx (G9b State.ctx), so the row can say so.
@@ -715,7 +741,7 @@ function Screen.build(app: any): any
 					local okB, b = pcall(Market.butcheryClaims, state, cow, claimCtx)
 					claimed = okB and b == true
 				end
-				table.insert(items, { id = id, cow = cow, quote = quotes[id], butchery = claimed })
+				table.insert(items, { id = id, cow = cow, quote = quotes[id], butchery = claimed, butcheryQuote = butcheryQuotes[id] })
 			end
 		end
 		table.sort(items, function(a, b)

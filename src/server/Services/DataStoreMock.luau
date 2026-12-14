@@ -7,8 +7,12 @@
 -- `sleep` is called, which keeps the mock usable with no scheduler at all).
 --
 -- Semantics reproduced from Roblox:
---   * values are deep-copied in and out (a caller can never alias stored data), must be JSON-storable and
---     at most MAX_VALUE_CHARS; keys are non-empty strings of at most 50 characters;
+--   * values are deep-copied in and out (a caller can never alias stored data), must be JSON-storable, every
+--     string (value or key) valid UTF-8 (the engine fails the whole write with 104 CantStoreValue otherwise)
+--     and shorter than MAX_VALUE_CHARS (the engine refuses a value of exactly 4,194,304 characters, STUDIO
+--     probe 20261213-221945); keys are non-empty strings of at most 50 characters. Stricter than the engine
+--     on purpose: mixed / sparse tables, non-string map keys, NaN and inf are refused here (the engine
+--     silently mangles or accepts them), so a value the mock stores is stored faithfully by the engine;
 --   * GetAsync(key) -> (value?, keyInfo?)            SetAsync(key, value, userIds?, options?) -> version
 --   * UpdateAsync(key, transform) -> (value?, keyInfo?): transform(current, keyInfo) returns the new value,
 --     or nil to cancel (no write, returns nil). If the key changes between the read and the commit
@@ -161,8 +165,8 @@ local function storable(value: any): any
 	if err then
 		error(`Cannot store value in data store: {err}`, 3)
 	end
-	if size and size > DataStoreMock.MAX_VALUE_CHARS then
-		error(`Value exceeds {DataStoreMock.MAX_VALUE_CHARS} character limit`, 3)
+	if size and size >= DataStoreMock.MAX_VALUE_CHARS then
+		error(`Value reaches the {DataStoreMock.MAX_VALUE_CHARS} character limit`, 3)
 	end
 	return copy
 end

@@ -901,3 +901,9 @@ Needed beyond the frames (also in `design/requests/G8_Server.md`); every item ha
 * GameService: a `sim:prepare` throw of `Sim.ERR_SCHEMA_TOO_NEW` kicks with the SchemaTooNew text (save untouched, released without a write).
 * Main: `DataService.init()` is still called without `maxDataVersion` until DataService refuses only versions `Migrations.isTooNew` refuses (requested from G7); Sim.prepare's refusal plus a no-write release already protect newer saves.
 * LeaderboardService: town-board name truncation uses "..." (U+2026 is not verified on the engine font).
+
+## Round E changes
+
+* No code change in G8 files. Time skips (ORCH decision 2026-12-13): a skip must equal the same real time away, including offline selling of finished animals under `policy.offlineSell` and the offline price rule. G8's part is unchanged: the pump runs `sim:fastForward` (ctx `offline = true`, `ctx.now` frozen) and Monetization adds no skip modifier. Market (G3, round E) now paces offline selling through skips too; `Monetization.spec` "a purchased time skip auctions finished animals instead of feeding them" passes (it failed at the start of the round). Abuse limits stay `Products.SKIP_DAILY_CAP` and Market's offline price rule.
+* `state.monetization.income.ref` (yen/min of organic online sales income) is read by G6a's Rewards.incomeRate; its name and meaning are frozen.
+* Main still calls `DataService.init()` without `maxDataVersion` (DataService's gap rule not landed yet; re-requested from G7).

@@ -21,3 +21,6 @@
 
 ## Round D
 - ACCEPT | BH | quest/daily/achievement yen is the economy: cut tutorial/side yenMinutes to ~1/4 and cap a single claim (~15 min of income) | QuestDefs.LINE_YEN_SCALE = 0.25 applied to every tutorial and side-line reward (r(): tutorial 0.25->15, side 0.75->15 yenMinutes); QuestDefs.MAX_CLAIM_YEN_MINUTES = 15 (re-exported by AchievementDefs/DailyRewards) clamps every claim after quests.rewardMult and the week bonus: Quests.scaleReward(reward, mult, capMinutes?) (additive arg) in grantScaled, Achievements/Daily local scaleReward in Claim, ClaimPlaytime and Daily.preview. Also cut achievement tiers 5/15/40 -> 2/5/12, feats 15 -> 5, DAILY_BONUS 20 -> 12, login day 7 25 -> 14 (dailies keep their pool, late stages hit the cap). Specs "Rewards stay a top-up (round D, BH)" in Quests, Achievements, Daily. Client previews: requested G12b to clamp to the cap.
+
+## Round E
+- ACCEPT | G5 | Pens L2 now needs run cows.finished >= 2: say so in tut.more_pens | QuestDefs tut.more_pens desc is now "Raise a second animal to finishing, then build the Pens and expand them to level 2."; objective, id and hint unchanged. Spec "tells the player to finish more cattle when a tutorial facility level needs them" (Quests) checks every tutorial facility step against Facilities level requirements.

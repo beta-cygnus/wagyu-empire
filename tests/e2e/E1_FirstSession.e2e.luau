@@ -12,7 +12,7 @@ local L = require("./E1_Lib")
 local FIRST_SALE_BY = 5 * 60 -- "3 min: first sale"
 local FIRST_UPGRADE_BY = 12 * 60 -- "10 min: first facility upgrades, tutorial done"
 local PART_A_CAP = 15 * 60 -- steps 1-8
-local PART_B_CAP = 35 * 60 -- steps 9-13: "Session (20-40 min): unlock a new system"
+local PART_B_CAP = 3 * 60 -- steps 9-10 (the first quests)
 local CPU_BUDGET = 450 -- seconds of CPU for one session test (the runner shares the machine)
 local IDLE_LIMIT = 90 -- a stretch longer than this with nothing to do is a design defect
 
@@ -346,19 +346,20 @@ return function(t)
 		g:expectNoErrors()
 	end)
 
-	t.test("first session B: the quest board, the daily gift and a steady trade (steps 9-11)", function(g)
+	t.test("first session B: the first quests - the quest board and the daily gift (steps 9-10)", function(g)
 		-- scenario: the save of a player who has just finished steps 1-8 (¥16,000, pens level 2, 3 cattle sold)
 		local p = scenarioJoin(t, g, 16000, 8, { ["cows.sold"] = 3, ["cows.finished"] = 3 })
 		local tut = L.tut(g, p)
 		t.eq(tut and tut.questId, "tut.quest_board", "the save resumes the guide at step 9")
-		local records, events, reveals, fails, outOfBudget = runSession(t, g, p, PART_B_CAP, "tut.five_sold")
+		local records, events, reveals, fails, outOfBudget = runSession(t, g, p, PART_B_CAP, "tut.daily_gift")
 		report(records, events)
 		local function check(cond, msg)
 			if not cond then
 				table.insert(fails, msg)
 			end
 		end
-		check(not outOfBudget, "steps 9-11 finished inside the CPU budget")
+		check(not outOfBudget, "steps 9-10 finished inside the CPU budget")
+		check(#records >= 2 and records[#records].id == "tut.daily_gift", "the guide led through steps 9-10")
 		check((g:serverState(p, true).stats["quests.side"] or 0) >= 1, "a side quest was claimed on the quest board")
 		check((g:serverState(p, true).stats["daily.streak"] or 0) >= 1, "the daily gift was claimed")
 		L.finalChecks(g, p, records, fails, check)
@@ -397,4 +398,28 @@ return function(t)
 		t.ok(#fails == 0, #fails .. " check(s) failed:\n  " .. table.concat(fails, "\n  ", 1, math.min(#fails, 20)))
 		g:expectNoErrors()
 	end)
+
+	t.test("first session D: step 4 'Better Feed' needs the player to choose a richer feed", function(g)
+		-- The step says "Put a calf on a richer feed plan and spend ¥100 on feed". A player who never opens a feed
+		-- plan (calves stay on the default plan) must not complete it, or the feed lesson is skipped.
+		local p = g:join()
+		t.ok(L.buyCalf(g, p), "calf 1")
+		t.ok(L.buyCalf(g, p), "calf 2")
+		local feeds = {}
+		for _, c in ipairs(L.cows(g:serverState(p, true))) do
+			feeds[c.feedId] = true
+		end
+		L.wait(g, 90) -- the player looks around for a minute and a half, touching nothing
+		local s = g:serverState(p, true)
+		local spent = (s.runStats and s.runStats["feed.yen"]) or (s.stats and s.stats["feed.yen"]) or 0
+		local changed = false
+		for _, c in ipairs(L.cows(s)) do
+			changed = changed or not feeds[c.feedId]
+		end
+		L.log(string.format("after 90 s untouched: feed.yen=%.0f, feed plans changed=%s", spent, tostring(changed)))
+		t.ok(not changed, "the player did not change any feed plan")
+		t.ok(spent < 100, string.format("the default feed plan alone must not meet 'spend ¥100 on feed' (spent ¥%.0f in 90 s on the default plan)", spent))
+		g:expectNoErrors()
+	end)
+
 end

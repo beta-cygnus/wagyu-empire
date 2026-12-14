@@ -1,5 +1,6 @@
 --!strict
--- ScreensBSeams (G11, round D): seams between the Screens B files and G4's round C processing changes.
+-- ScreensBSeams (G11, rounds D-E): seams between the Screens B files and G4's round C/D processing changes and
+-- G3's round D offline-sell policy (round E tests at the end).
 --   * A finished butchery job may wait at 100 % while derived.processing.blocked is true. The job row must say it
 --     is waiting for storage (not "Finishing..." forever): Processing.luau passes `blocked` into each job item and
 --     shows the waiting line for status "waiting".
@@ -62,6 +63,27 @@ return function(T: TestKit.T)
 			-- prices come from derived values that already include pedigree: no screen multiplies by it
 			T.expect(string.find(proc, "%*%s*Inventory%.pedigree") == nil).toBe(true)
 			T.expect(string.find(proc, "%*%s*tonumber%(job%.pedigree") == nil).toBe(true)
+		end)
+
+		-- Round E: G4's derived.processing.quotes next to the auction quote; G3's offlineSell policy and offline payloads.
+		T.it("Market and Processing show the butchery value next to the auction quote", function()
+			local market = source("src/client/UI/Screens/Market.luau")
+			T.expect(has(market, "butcheryQuote = butcheryQuotes[id]")).toBe(true)
+			T.expect(has(market, "\"🔪 Butchery ~\" .. F.yen(bq.value)")).toBe(true)
+			local proc = source("src/client/UI/Screens/Processing.luau")
+			T.expect(has(proc, "bquote = bquotes[id]")).toBe(true)
+			T.expect(has(proc, "\"Butchery ~\" .. F.yen(bv)")).toBe(true)
+			T.expect(has(proc, "butcheryValue(tbl(dproc(s).quotes)[row.cowId])")).toBe(true)
+		end)
+
+		T.it("Market edits policy.offlineSell and GradeReveal labels offline sales", function()
+			local market = source("src/client/UI/Screens/Market.luau")
+			T.expect(has(market, "setPolicy(\"offlineSell\", v)")).toBe(true)
+			T.expect(has(market, "offlineToggle.setValue(pol.offlineSell ~= false, true)")).toBe(true)
+			local reveal = source("src/client/UI/Screens/GradeReveal.luau")
+			T.expect(has(reveal, "p.offline == true")).toBe(true)
+			T.expect(has(reveal, "While you were away")).toBe(true)
+			T.expect(has(reveal, "fat = { icon = \"🥓\"")).toBe(true)
 		end)
 	end)
 end

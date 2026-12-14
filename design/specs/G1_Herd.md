@@ -180,8 +180,8 @@ Stats bumped: `cows.bought` (paid purchases only, price > 0), `cows.finished`, `
 * Feeds: `pasture`(free) `hay` `calf_starter` `grain` `barley` `soy_corn` `elite` `imperial`
   (fields of GAME_FRAME §12 plus `order`, `stageFit`, `bestFor`; `Feeds.FREE_ID = "pasture"`).
 * CareActions: `brush`(20 s) `massage`(45 s) `music`(60 s) `bedding`(90 s) `checkup`(120 s, gated). Icons are
-  single-codepoint emoji (no variation selectors: `bedding` uses U+1F9F9 since round C; `checkup` and
-  LIMITS.health use U+1F48A since round D, the stethoscope is Unicode 12). Cattle spec checks all G1 text with
+  single-codepoint emoji (no variation selectors: `bedding` uses U+1F9F9 since round C; `checkup` uses
+  U+1F489 since round E, the vet icon shared with G5's Veterinarian; LIMITS.health uses U+1F48A, the health icon). Cattle spec checks all G1 text with
   KitMath.glyphSafe.
 * CattleTuning: `list`/`byId`/`byStars` star rows `{ id, stars, cycleSeconds, calfPrice, feedBudget }`, constants, `LIMITS`.
 * CalfOffers: `list`/`byId` rep-tier rows `{ id, tier, quality, tierBias }`, constants.

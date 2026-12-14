@@ -23,6 +23,12 @@
         "src": {
           "shared": {
             "$path": "../../src/shared"
+          },
+          "client": {
+            "$path": "../../src/client"
+          },
+          "server": {
+            "$path": "../../src/server"
           }
         },
         "tests": {

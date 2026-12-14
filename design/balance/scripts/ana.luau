@@ -104,6 +104,9 @@ elseif mode == "sum" then
 	end
 	local f = run.final
 	print(string.format("final played=%s earnedLife=%s prestige=%d robux=%d", ts(f.played), y(f.earnedLife), f.prestige, run.purchases.robux))
+	local last = hist[#hist]
+	print(string.format("channels: auction=%s cuts=%s contracts=%s retail=%s feed=%s contractsDone=%d sold=%d processed=%d",
+		y(last.auction or 0), y(last.cuts or 0), y(last.contractYen or 0), y(last.retail or 0), y(last.feed or 0), last.contracts or 0, last.sold or 0, last.processed or 0))
 	print("valueByStars:")
 	for k, e in run.valueByStars do
 		print(string.format("  %s★ n=%d paid=%s value=%s ratio=%.2f secs=%.0f q=%s a/b=%d/%d", k, e.n, y(e.paid / e.n), y(e.value / e.n), e.value / math.max(e.paid, 1), e.seconds / e.n, table.concat(e.q, ","), e.auction, e.butchery))

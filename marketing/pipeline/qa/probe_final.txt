@@ -1,0 +1,23 @@
+play_001_min1_vs_hr5.mp4            1080x1920  30.00fps   18.0s  -14.0 LUFS   TP -2.0  sil 0.00s     dark 79@14.0s  bright 175@17.0s  PASS
+play_002_guess_grade.mp4            1080x1920  30.00fps   18.0s  -14.0 LUFS   TP -1.7  sil 0.00s     dark 93@15.0s  bright 177@15.5s  PASS
+play_003_subscores.mp4              1080x1920  30.00fps   23.1s  -15.4 LUFS   TP -1.7  sil 0.00s     dark 96@13.5s  bright 172@21.0s  PASS
+play_004_calm_cows.mp4              1080x1920  30.00fps   20.8s  -14.0 LUFS   TP -1.9  sil 0.00s     dark 95@12.5s  bright 165@4.5s  PASS
+play_005_feed_tip.mp4               1080x1920  30.00fps   20.6s  -15.1 LUFS   TP -1.6  sil 0.00s     dark 87@0.0s  bright 170@15.0s  PASS
+play_006_income.mp4                 1080x1920  30.00fps   14.4s  -14.0 LUFS   TP -1.9  sil 0.00s     dark 107@8.5s  bright 176@12.0s  PASS
+play_007_star_ladder.mp4            1080x1920  30.00fps   22.5s  -14.2 LUFS   TP -1.9  sil 0.00s     dark 99@11.5s  bright 179@20.0s  PASS
+play_010_tpl_feature.mp4            1080x1920  30.00fps   16.4s  -14.1 LUFS   TP -1.8  sil 0.00s     dark 91@13.5s  bright 160@11.5s  PASS
+play_011_tpl_market.mp4             1080x1920  30.00fps   16.6s  -14.1 LUFS   TP -1.6  sil 0.00s     dark 100@11.5s  bright 173@16.0s  PASS
+play_012_one_upgrade.mp4            1080x1920  30.00fps   18.2s  -14.0 LUFS   TP -2.0  sil 0.00s     dark 79@12.5s  bright 169@3.0s  PASS
+story_001_inherit.mp4               1080x1920  30.00fps   27.5s  -14.1 LUFS   TP -1.9  sil 0.00s     dark 96@11.5s  bright 173@24.5s  PASS
+story_002_first_sale.mp4            1080x1920  30.00fps   29.3s  -15.1 LUFS   TP -1.8  sil 0.00s     dark 97@14.0s  bright 177@26.5s  PASS
+story_003_chasing_a5.mp4            1080x1920  30.00fps   35.9s  -15.1 LUFS   TP -1.6  sil 0.00s     dark 91@5.0s  bright 169@18.0s  PASS
+story_005_bloodline.mp4             1080x1920  30.00fps   25.7s  -14.0 LUFS   TP -1.9  sil 0.00s     dark 98@19.5s  bright 176@23.0s  PASS
+story_006_legacy.mp4                1080x1920  30.00fps   28.1s  -14.9 LUFS   TP -1.0  sil 0.00s     dark 88@5.0s  bright 163@24.0s  PASS
+story_007_zero_yen.mp4              1080x1920  30.00fps   24.6s  -14.0 LUFS   TP -2.0  sil 0.00s     dark 80@2.5s  bright 162@12.0s  PASS
+story_008_slept.mp4                 1080x1920  30.00fps   27.3s  -15.3 LUFS   TP -1.8  sil 1.41s     dark 77@2.5s  bright 161@8.5s  PASS
+story_009_contract.mp4              1080x1920  30.00fps   25.6s  -15.3 LUFS   TP -1.8  sil 0.00s     dark 95@22.5s  bright 165@3.0s  PASS
+story_010_mutation.mp4              1080x1920  30.00fps   27.7s  -14.0 LUFS   TP -1.9  sil 0.00s     dark 90@1.5s  bright 172@20.0s  PASS
+story_011_hanas_line.mp4            1080x1920  30.00fps   30.7s  -14.1 LUFS   TP -1.7  sil 0.00s     dark 89@27.5s  bright 153@8.0s  PASS
+story_012_night_walk.mp4            1080x1920  30.00fps   24.6s  -14.0 LUFS   TP -1.9  sil 0.00s     dark 75@15.0s  bright 126@0.5s  PASS
+
+21/21 PASS (limits: 1080x1920, 30 fps, < 60s, audio, -16..-12 LUFS, silence <= 1.5s at -45 dB)

@@ -70,9 +70,9 @@ export async function mixAudio({ voice, music, effects, out, duration, hasVoice,
   ].join(';');
   const inputs = ['-i', voice, '-i', music, '-i', effects];
   // pass 1: measure
-  const p1 = await runFfmpeg(['-hide_banner', '-nostats', '-y', ...inputs, '-filter_complex', graph('loudnorm=I=-14:TP=-2:LRA=11:print_format=json[out]'), '-map', '[out]', '-f', 'null', '-'], { cwd, label: 'audio mix (measure)' });
+  const p1 = await runFfmpeg(['-hide_banner', '-nostats', '-y', ...inputs, '-filter_complex', graph('loudnorm=I=-14:TP=-2.5:LRA=11:print_format=json[out]'), '-map', '[out]', '-f', 'null', '-'], { cwd, label: 'audio mix (measure)' });
   const m = /\{[\s\S]*?"input_i"[\s\S]*?\}/.exec(p1.stderr);
-  let ln = 'loudnorm=I=-14:TP=-2:LRA=11';
+  let ln = 'loudnorm=I=-14:TP=-2.5:LRA=11';
   if (m) {
     const j = JSON.parse(m[0]);
     if (Number.isFinite(Number(j.input_i)) && Number(j.input_i) > -70) {
@@ -81,7 +81,24 @@ export async function mixAudio({ voice, music, effects, out, duration, hasVoice,
   }
   // pass 2: apply
   await runFfmpeg(['-hide_banner', '-nostats', '-y', ...inputs, '-filter_complex', graph(`${ln},aresample=48000[out]`), '-map', '[out]', '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', out], { cwd, label: 'audio mix' });
-  return out;
+  // PF: linear loudnorm cannot raise the gain past the true-peak ceiling, so a peaky mix landed at -15.4 LUFS.
+  // Check the result; when it misses -14 by more than 0.5 LU, apply again in dynamic mode (which hits the target).
+  let m2 = await measureAudio(out);
+  let mode = 'linear';
+  if (m2.I !== null && Math.abs(m2.I + 14) > 0.5) {
+    await runFfmpeg(['-hide_banner', '-nostats', '-y', ...inputs, '-filter_complex', graph('loudnorm=I=-14:TP=-2.5:LRA=11,aresample=48000[out]'), '-map', '[out]', '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', out], { cwd, label: 'audio mix (dynamic)' });
+    m2 = await measureAudio(out);
+    mode = 'dynamic';
+  }
+  return { file: out, ...m2, mode };
+}
+
+/** Integrated loudness, true peak and loudness range of a file's audio (ebur128 with true-peak metering). */
+export async function measureAudio(file) {
+  const r = await runFfmpeg(['-hide_banner', '-nostats', '-threads', '2', '-i', file, '-vn', '-af', 'ebur128=peak=true', '-f', 'null', '-'], { label: 'loudness check' });
+  const tail = r.stderr.slice(r.stderr.lastIndexOf('Summary:'));
+  const num = (re) => { const m = re.exec(tail); return m ? Number(m[1]) : null; };
+  return { I: num(/I:\s*(-?[\d.]+) LUFS/), LRA: num(/LRA:\s*(-?[\d.]+) LU/), TP: num(/Peak:\s*(-?[\d.]+|-inf) dBFS/) };
 }
 
 /** Integrated loudness (LUFS) of a media file, via the ebur128 filter. */

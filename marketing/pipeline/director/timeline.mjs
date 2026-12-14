@@ -6,10 +6,33 @@
 //   rect / roundRect / bar : x, y = top-left corner, w, h = size, r = corner radius (fraction of frame width)
 //   circle / ring          : x, y = centre, r = radius (fraction of frame WIDTH), w = ring stroke (fraction of width)
 //   color = "#RRGGBB", alpha 0..1
-import { EASE, clamp01, lerp, hash32 } from './util.mjs';
+import { EASE, clamp01, lerp, hash32, formatCompact, formatFull } from './util.mjs';
 import { LIMITS } from './vocab.mjs';
-import { wordTimings } from './narration.mjs';
+import { wordTimings, chunkWords } from './narration.mjs';
 import { estimateReadSeconds } from '../validate.mjs';
+import { DISCLOSURE, isDisclosureText } from './layout.mjs';
+
+/** Minimum time a caption chunk stays on screen, per character (PF rule). */
+export const CAPTION_SEC_PER_CHAR = 0.06;
+const INTERIOR_SETS = new Set(['auction_hall', 'butchery_shop', 'lab', 'barn_interior', 'title_card']);
+
+/** Reading time for a captions-only line, long enough that every caption chunk gets >= 0.065 s per character. */
+export function captionReadSeconds(text, mode = 'word') {
+  let span = estimateReadSeconds(text);
+  for (let i = 0; i < 6; i++) {
+    const chunks = chunkWords(wordTimings(text, 0, span), mode === 'line' ? 6 : 3, mode === 'line' ? 34 : 20);
+    const worst = Math.min(...chunks.map((c) => (c.end - c.start) / Math.max(1, c.words.map((w) => w.word).join(' ').length)));
+    if (worst >= 0.065) break;
+    span *= 0.066 / worst;
+  }
+  return span;
+}
+
+/** Counter text exactly as ass.mjs prints its final value. */
+export function counterText(o, v) {
+  const compact = o.compact ?? Math.max(Math.abs(o.from), Math.abs(o.to)) >= 1e6;
+  return `${o.prefix ?? ''}${compact ? formatCompact(v) : formatFull(v, o.decimals ?? 0)}${o.suffix ?? ''}`;
+}
 
 export const PALETTE = {
   washi: '#F5EEDC', ink: '#1F1B18', vermilion: '#C8372D', gold: '#D4A537', indigo: '#2B4162', green: '#6A994E',
@@ -26,7 +49,8 @@ export const gradeColor = (label) => GRADE_COLORS[Number(String(label).slice(-1)
 export function layoutFor(width, height) {
   const vertical = height > width;
   if (vertical) {
-    const safe = { x0: 0.06, x1: 0.86, y0: 0.14, y1: 0.78 };
+    // PF: top 12.5 % (platform status bar, search, tabs), bottom 22 % (caption, buttons), right 14 % (actions)
+    const safe = { x0: 0.06, x1: 0.86, y0: 0.125, y1: 0.78 };
     return { vertical, safe, cx: (safe.x0 + safe.x1) / 2, y: { top: 0.225, center: 0.43, bottom: 0.585 }, captionY: 0.695, playW: 1080, playH: 1920 };
   }
   const safe = { x0: 0.06, x1: 0.94, y0: 0.07, y1: 0.93 };
@@ -38,7 +62,7 @@ const norm = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' 
 /**
  * @param {object} sb          validated storyboard (normalized by validate.mjs)
  * @param {(object|null)[]} narr  per shot: { samples, duration } from narration.mjs, or null
- * @param {{ width:number, height:number, fps:number, shotOffset?:number }} opts
+ * @param {{ width:number, height:number, fps:number, shotOffset?:number, captions?:string, release?:object }} opts
  */
 export function buildTimeline(sb, narr, opts) {
   const { width, height, fps } = opts;
@@ -52,20 +76,37 @@ export function buildTimeline(sb, narr, opts) {
   sb.shots.forEach((shot, i) => {
     const n = narr[i];
     let speech = 0;
-    if (shot.narration && shot.narration.trim()) speech = n ? n.duration : voiceless ? estimateReadSeconds(shot.narration) : 0;
+    if (shot.narration && shot.narration.trim()) speech = n ? n.duration : voiceless ? captionReadSeconds(shot.narration, opts.captions ?? sb.captions) : 0;
     const dur = Math.max(shot.dur, speech ? speech + LIMITS.narrationPad : 0);
-    const s = { index: i, number: (opts.shotOffset ?? 0) + i + 1, start: t, dur, end: t + dur, src: shot, narration: null };
+    const s = { index: i, number: (opts.shotOffset ?? 0) + i + 1, start: t, dur, end: t + dur, src: shot, narration: null, real: Boolean(shot.real) };
+    // PF: per-video camera variation on the shared sets (same set, different angle per video), and the framing
+    // hints the layout pass fills in (frameY / maxFill keep the subject out of the text bands)
+    const h = hash32(`${sb.id}:${shot.scene}`);
+    const vary = !shot.real && INTERIOR_SETS.has(shot.scene);
+    s.cam = { azOffset: vary ? ((h % 2001) / 1000 - 1) * 11 : 0, elOffset: vary ? (((h >>> 11) % 1001) / 1000 - 0.4) * 5 : 0 };
     if (speech) {
       // narration starts with the shot (speech WAVs are trimmed, so the first word lands on the cut)
       const ns = t + 0.05;
       s.narration = { start: ns, end: ns + speech, text: shot.narration, samples: n ? n.samples : null, words: wordTimings(shot.narration, ns, ns + speech) };
     }
     shot.overlay.forEach((o, j) => {
-      const start = t + o.start;
+      // PF: disclosure badges are folded into the persistent corner tag (one label, every frame, never animated)
+      if (o.kind === 'badge' && isDisclosureText(o.text)) return;
+      // PF: the end card is complete on the first frame of its shot (no empty sun disc before a late pop-in)
+      const start = o.kind === 'cta' ? t : t + o.start;
       const end = Math.min(t + dur, o.dur !== undefined ? start + o.dur : t + dur);
       if (end - start < 0.1) return;
-      overlays.push({ ...o, shot: i, id: `${i}.${j}`, start, end });
+      const ov = { ...o, shot: i, id: `${i}.${j}`, start, end, toCut: end >= t + dur - 1e-6 };
+      if (o.kind === 'counter') ov._finalText = counterText(o, o.to);
+      if (o.kind === 'cta') {
+        const rel = opts.release ?? {};
+        ov.text = o.text ?? sb.post?.cta ?? 'Wagyu Empire';
+        ov._lines = rel.gamePublic ? [rel.searchLine, rel.availabilityLine].filter(Boolean) : (o.sub ? [o.sub] : []);
+      }
+      overlays.push(ov);
     });
+    // PF: a real shot's caption is a callout badge in the top band
+    if (shot.real?.caption) overlays.push({ kind: 'badge', text: shot.real.caption, at: 'top', color: 'ink', shot: i, id: `${i}.real`, start: t, end: t + dur, toCut: true });
     shot.fx.forEach((f, j) => fx.push({ ...f, shot: i, start: t + f.start, end: Math.min(t + dur, t + f.start + f.dur), seed: hash32(`${sb.id}:${i}:${j}`) % 100000 }));
     shot.sfx.forEach((e) => sfx.push({ name: e.name, time: t + e.at, gain: e.gain ?? 1 }));
     shots.push(s);
@@ -73,17 +114,30 @@ export function buildTimeline(sb, narr, opts) {
   });
   const total = t;
 
-  // The hook is "the first on-screen line": show it unless shot 1 already shows the same words.
+  // PF: the persistent disclosure tag, one segment per run of rendered or real-footage shots, frame 0 to the end
+  const disclosure = [];
+  for (const s of shots) {
+    const text = s.real ? DISCLOSURE.real : DISCLOSURE.animated;
+    const last = disclosure[disclosure.length - 1];
+    if (last && last.text === text) last.end = s.end; else disclosure.push({ text, start: s.start, end: s.end });
+  }
+
+  // The hook is "the first on-screen line": show it unless shot 1 already shows the same words. It starts on
+  // frame 0 at full size (frame 0 feeds autoplay previews); the layout pass drops it if no slot is free.
   let hook = null;
   if (opts.shotOffset === 0 || opts.shotOffset === undefined) {
     const s0 = shots[0];
     const first = overlays.filter((o) => o.shot === 0);
-    const shown = first.some((o) => norm(o.text) && norm(o.text) === norm(sb.hook));
-    if (!shown && sb.hook) {
+    const shown = first.some((o) => norm(o.text) && (norm(o.text) === norm(sb.hook) || norm(o.text).includes(norm(sb.hook))));
+    // PF: a hook that repeats the number a first-shot counter or text already shows is redundant (the same figure
+    // twice on the opening frame): the writer's overlay is the hook then.
+    const nums = (txt) => (String(txt ?? '').match(/\d[\d,.]*/g) ?? []).map((x) => x.replace(/[,.]/g, ''));
+    const hookNums = nums(sb.hook);
+    const repeatsNumber = hookNums.length > 0 && first.some((o) => o.start < 1.5 && nums(o.kind === 'counter' ? `${o._finalText} ${o.label ?? ''}` : `${o.text ?? ''} ${o.label ?? ''}`).some((n) => hookNums.includes(n)));
+    if (!shown && !repeatsNumber && sb.hook) {
       const hEnd = Math.min(s0.end, 2.6);
-      const busy = (at) => first.some((o) => o.at === at && o.start < hEnd && o.end > 0.1);
-      const at = ['top', 'center', 'bottom'].find((a) => !busy(a));
-      if (at) { hook = { kind: 'bigText', text: sb.hook, at, start: 0.08, end: hEnd, shot: 0, id: 'hook', auto: true }; overlays.unshift(hook); }
+      hook = { kind: 'bigText', text: sb.hook, at: 'top', start: 0, end: hEnd, shot: 0, id: 'hook', auto: true, toCut: hEnd >= s0.end - 1e-6 };
+      overlays.unshift(hook);
     }
   }
 
@@ -98,7 +152,7 @@ export function buildTimeline(sb, narr, opts) {
   return {
     id: sb.id, width, height, fps, layout, total,
     frames: Math.max(1, Math.round(total * fps)),
-    shots, overlays, fx, sfx, hook,
+    shots, overlays, fx, sfx, hook, disclosure,
   };
 }
 
@@ -192,7 +246,7 @@ export function frameArgs(tl, t, sceneAnchors = () => ({})) {
     shot, local,
     args: {
       t,
-      camera: { move: cam.move, target: cam.target ?? null, intensity: cam.intensity, progress: ease(clamp01(local / shot.dur)) },
+      camera: { move: cam.move, target: cam.target ?? null, intensity: cam.intensity, progress: ease(clamp01(local / shot.dur)), ...(shot.cam ?? {}) },
       actors, fx, hud: hudAt(tl, t),
     },
   };
@@ -201,46 +255,48 @@ export function frameArgs(tl, t, sceneAnchors = () => ({})) {
 // ------------------------------------------------------------------------------------------ HUD shapes
 export function hudAt(tl, t) {
   const { layout } = tl;
-  const { safe } = layout;
   const out = [];
   for (const o of tl.overlays) {
-    if (t < o.start || t >= o.end) continue;
+    if (t < o.start || t >= o.end || !o.layout) continue;
     const age = t - o.start;
     const left = o.end - t;
-    const fadeOut = clamp01(left / 0.15);
-    const y = layout.y[o.at] ?? layout.y.center;
+    // PF: an overlay that runs to the cut ends with the cut (no ghost over the next shot's first frames)
+    const fadeOut = o.toCut ? 1 : clamp01(left / 0.15);
+    const atZero = o.start <= 0.05;
+    const { cx, cy, m } = o.layout;
     if (o.kind === 'progress') {
-      const w = (safe.x1 - safe.x0) * 0.86;
-      const x = layout.cx - w / 2;
-      const h = layout.vertical ? 0.024 : 0.04;
+      const w = m.bw;
+      const x = cx - w / 2;
+      const h = m.barH;
+      const y = o.layout.box.y1 - 0.006 - h / 2;
       const k = EASE.outCubic(clamp01((age - 0.25) / Math.max(0.3, (o.end - o.start) * 0.6)));
       const v = clamp01(lerp(o.from, o.to, k));
-      const a = clamp01(age / 0.15) * fadeOut;
+      const a = (atZero ? 1 : clamp01(age / 0.15)) * fadeOut;
       out.push({ kind: 'roundRect', x: x - 0.006, y: y - h / 2 - 0.004, w: w + 0.012, h: h + 0.008, r: h * 0.6, color: PALETTE.ink, alpha: 0.75 * a });
       if (v > 0.005) out.push({ kind: 'roundRect', x, y: y - h / 2, w: w * v, h, r: h * 0.5, color: v >= 0.999 ? PALETTE.gold : PALETTE.green, alpha: a });
     } else if (o.kind === 'gradeStamp') {
       const slam = 0.16;
       const s = age < slam ? lerp(2.4, 1, EASE.in(age / slam)) : 1 + 0.06 * Math.sin(Math.min(1, (age - slam) / 0.25) * Math.PI);
       const a = clamp01(age / slam) * fadeOut;
-      const r = (layout.vertical ? 0.2 : 0.12) * s;
-      out.push({ kind: 'circle', x: layout.cx, y, r: r * 0.98, color: PALETTE.washi, alpha: 0.96 * a });
+      const r = m.r * s;
+      out.push({ kind: 'circle', x: cx, y: cy, r: r * 0.98, color: PALETTE.washi, alpha: 0.96 * a });
       // `thick` is the engine's name for the ring stroke (engine/hud.mjs); `w` is kept for the stub
-      const thick = layout.vertical ? 0.022 : 0.014;
-      out.push({ kind: 'ring', x: layout.cx, y, r, w: thick, thick, color: gradeColor(o.text), alpha: a });
+      const thick = (layout.vertical ? 0.022 : 0.014) * o.layout.scale;
+      out.push({ kind: 'ring', x: cx, y: cy, r, w: thick, thick, color: gradeColor(o.text), alpha: a });
     } else if (o.kind === 'lowerThird') {
-      const slide = EASE.outCubic(clamp01(age / 0.3));
-      const w = (safe.x1 - safe.x0) * 0.92;
-      const h = o.sub ? 0.085 : 0.06;
-      const hh = layout.vertical ? h : h * 1.6;
-      out.push({ kind: 'rect', x: safe.x0 - (1 - slide) * (w + safe.x0), y: y - hh / 2, w, h: hh, r: 0, color: PALETTE.vermilion, alpha: 0.94 * fadeOut });
-      out.push({ kind: 'rect', x: safe.x0 - (1 - slide) * (w + safe.x0), y: y - hh / 2, w: 0.012, h: hh, r: 0, color: PALETTE.gold, alpha: fadeOut });
+      const slide = atZero ? 1 : EASE.outCubic(clamp01(age / 0.3));
+      const { safe } = layout;
+      const w = o.layout.w;
+      const hh = o.layout.h;
+      out.push({ kind: 'rect', x: safe.x0 - (1 - slide) * (w + safe.x0), y: cy - hh / 2, w, h: hh, r: 0, color: PALETTE.vermilion, alpha: 0.94 * fadeOut });
+      out.push({ kind: 'rect', x: safe.x0 - (1 - slide) * (w + safe.x0), y: cy - hh / 2, w: 0.012, h: hh, r: 0, color: PALETTE.gold, alpha: fadeOut });
     } else if (o.kind === 'cta') {
-      const pop = age < 0.3 ? EASE.outBack(clamp01(age / 0.3)) : 1;
-      const w = (safe.x1 - safe.x0) * 0.98 * pop;
-      // integration fix: clamp the panel to the platform-safe box (a top-slot end card breached the top 14 %)
-      const h = Math.min(layout.vertical ? 0.2 : 0.36, 2 * (y - safe.y0), 2 * (safe.y1 - y)) * pop;
-      out.push({ kind: 'roundRect', x: layout.cx - w / 2, y: y - h / 2, w, h, r: 0.04, color: PALETTE.washi, alpha: 0.95 * fadeOut });
-      out.push({ kind: 'rect', x: layout.cx - w / 2, y: y + h / 2 - 0.012, w, h: 0.012, r: 0, color: PALETTE.vermilion, alpha: fadeOut });
+      // PF: the panel is there from the shot's first frame, with only a slight settle (92 % -> 100 %)
+      const pop = 0.92 + 0.08 * EASE.outCubic(clamp01(age / 0.25));
+      const w = o.layout.w * pop;
+      const h = o.layout.h * pop;
+      out.push({ kind: 'roundRect', x: cx - w / 2, y: cy - h / 2, w, h, r: 0.04, color: PALETTE.washi, alpha: 0.96 * fadeOut });
+      out.push({ kind: 'rect', x: cx - w / 2, y: cy + h / 2 - 0.012, w, h: 0.012, r: 0, color: PALETTE.vermilion, alpha: fadeOut });
     }
   }
   return out;

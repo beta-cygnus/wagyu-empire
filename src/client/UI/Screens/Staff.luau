@@ -250,17 +250,22 @@ function Screen.build(app: App): AppTypes.ScreenController
 		row.wage = Kit.text("", "caption", { autoSize = "y", color = C.ink })
 		row.wage.LayoutOrder = 3
 		row.wage.Parent = card.content
+		-- round E: what one more hire is worth (derived hireGainPerMin / hireNetPerMin / hirePaybackMin)
+		row.gain = Kit.text("", "caption", { autoSize = "y", color = C.ink })
+		row.gain.LayoutOrder = 4
+		row.gain.Visible = false
+		row.gain.Parent = card.content
 		row.capNote = Kit.text("", "caption", { autoSize = "y", color = C.inkMuted })
-		row.capNote.LayoutOrder = 4
+		row.capNote.LayoutOrder = 5
 		row.capNote.Parent = card.content
 		row.trainNote = Kit.text("", "caption", { autoSize = "y", color = C.inkMuted })
-		row.trainNote.LayoutOrder = 5
+		row.trainNote.LayoutOrder = 6
 		row.trainNote.Parent = card.content
 		row.req = Kit.text("", "caption", { autoSize = "y", color = C.vermilion })
-		row.req.LayoutOrder = 6
+		row.req.LayoutOrder = 7
 		row.req.Parent = card.content
 
-		local actions = Kit.frame({ name = "Actions", size = UDim2.new(1, 0, 0, 50), layoutOrder = 7 })
+		local actions = Kit.frame({ name = "Actions", size = UDim2.new(1, 0, 0, 50), layoutOrder = 8 })
 		Kit.list(actions, "horizontal", Theme.Space.sm, "start", "center")
 		actions.Parent = card.content
 		row.hire = Kit.Button({ text = "Hire", icon = "➕", subText = "", parent = actions, layoutOrder = 1,
@@ -338,6 +343,30 @@ function Screen.build(app: App): AppTypes.ScreenController
 			wageLine ..= ` · {app.Format.yen(d.wagePerMin)}/min for the team`
 		end
 		setLabel(row, "wage", row.wage, wageLine)
+
+		-- Value of the next hire (G5 round D). Automation is not priced in yen: such roles say they save
+		-- time instead; payback is shown only when it is measurable (never "never").
+		local gainLine = ""
+		if d.cap > 0 and not d.full then
+			local g = d.hireGainPerMin
+			local net = d.hireNetPerMin
+			local pb = d.hirePaybackMin
+			if type(g) == "number" and g >= 1 then
+				gainLine = `One more hire: about +{app.Format.yen(math.floor(g))}/min`
+				if type(net) == "number" then
+					gainLine ..= if net >= 0
+						then `, {app.Format.yen(math.floor(net))}/min after its wage`
+						else `, {app.Format.yen(math.ceil(-net))}/min less than its wage`
+				end
+				if type(pb) == "number" and pb > 0 then
+					gainLine ..= ` · pays back its hiring cost in about {app.Format.duration(pb * 60)}`
+				end
+				gainLine ..= "."
+			elseif d.automates == true then
+				gainLine = "One more hire saves you time: the work it automates is not counted in yen."
+			end
+		end
+		setLabel(row, "gain", row.gain, gainLine)
 
 		local capNote = ""
 		if d.cap <= 0 then
@@ -449,7 +478,12 @@ function Screen.build(app: App): AppTypes.ScreenController
 
 		idleBanner.instance.Visible = ds.idle == true
 		if ds.idle then
-			idleText.Text = `❗ Your crew is idle: wages could not be paid, so automation has stopped. `
+			-- round E: derived idleWorking lists the automation that keeps running while the crew is idle
+			local working = if type(ds.idleWorking) == "table" then ds.idleWorking else {}
+			local stopped = if #working > 0
+				then `so most automation has stopped (still running: {table.concat(working, " · ")}). `
+				else "so automation has stopped. "
+			idleText.Text = `❗ Your crew is idle: wages could not be paid, {stopped}`
 				.. `They return to work as soon as you hold {app.Format.yen(ds.resumeAt or 0)}.`
 		end
 		local effects = ds.effects or {}

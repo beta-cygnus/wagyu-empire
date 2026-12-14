@@ -316,13 +316,17 @@ export const SCENES = {
     bounds: { minX: -12, maxX: 12, minZ: -9, maxZ: 12 },
     anchors: { center: [0, 0, 0], lane: [0, 0, -2], pen1: [-7, 0, -1], pen2: [7, 0, -1], barn_door: [-9, 0, -8.6], trough: [7, 0, -3.4], hay: [-9.3, 0, -3.4], path: [6, 0, 9], front: [0, 0, 7] },
     camera: { target: [0, 0.8, -0.5], dist: 15, elev: 19, az: 6 }, shadowHalf: 26,
+    // PF: parts a shot can leave out ("set": { "omit": [...] }) so one ranch can visibly gain buildings shot by shot
+    optional: ['barn', 'pen_left', 'pen_right', 'troughs', 'hay'],
     build(B, ctx) {
+      const has = (k) => !ctx.omit.has(k);
       groundGrid(B, ctx, C('#6A994E'), C('#8DBA5E'));
       strip(B, [[14, 16], [7, 9], [1.5, 6], [0, 3], [0, -6], [-9, -8.5]], 1.8, DIRT);
-      barn(B, ctx, -9, -13, 7, 8, 4.2, { wall: C('#9C4A36') });
-      fenceRect(B, -11, -6, -3, 4, 'open'); fenceRect(B, 3, -6, 11, 4, 'open');
-      trough(B, 7, -4.4, 0, true); trough(B, -6, -4.6, 0, false, 2.0);
-      haybale(B, -9.6, -5.0, 0.2); haybale(B, -9.7, -4.2, -0.1); haybale(B, -9.6, -4.6, 0.1, 0.62);
+      if (has('barn')) barn(B, ctx, -9, -13, 7, 8, 4.2, { wall: C('#9C4A36') });
+      if (has('pen_left')) fenceRect(B, -11, -6, -3, 4, 'open');
+      if (has('pen_right')) fenceRect(B, 3, -6, 11, 4, 'open');
+      if (has('troughs')) { trough(B, 7, -4.4, 0, true); trough(B, -6, -4.6, 0, false, 2.0); }
+      if (has('hay')) { haybale(B, -9.6, -5.0, 0.2); haybale(B, -9.7, -4.2, -0.1); haybale(B, -9.6, -4.6, 0.1, 0.62); }
       haybale(B, 12.5, -6, 1.2);
       sakura(B, ctx, 13.5, -9, 1.0); sakura(B, ctx, -14, 4, 0.9);
       for (const [px, pz, s] of [[-17, -10, 1.2], [-15.5, -14, 1.5], [17, -13, 1.4], [19, -8, 1.1], [-20, -4, 1.3], [8, -19, 1.5], [2, -22, 1.3], [-24, -18, 1.6], [24, -18, 1.5]]) pine(B, px, pz, s);
@@ -408,6 +412,11 @@ export const SCENES = {
       B.box(0, 4.6, -11.0, 11.2, 4.4, 0.3, GOLD);
       B.box(0, 4.6, -10.82, 10.4, 3.6, 0.1, INDIGO);
       B.box(0, 6.62, -10.8, 11.2, 0.36, 0.12, VERM); B.box(0, 2.58, -10.8, 11.2, 0.36, 0.12, VERM);
+      // PF: a populated price board instead of an empty indigo field: a washi lot placard on the left, price rows
+      // (gold bars of different lengths) and a vermilion seal on the right. Purely decorative, no text.
+      B.box(-3.7, 4.6, -10.74, 2.2, 2.6, 0.06, WASHI); B.box(-3.7, 5.5, -10.7, 1.4, 0.3, 0.04, VERM); B.box(-3.7, 4.4, -10.7, 1.0, 1.0, 0.04, SUMI);
+      for (let i = 0; i < 4; i++) { const y = 5.65 - i * 0.68, len = [3.6, 2.9, 3.3, 2.4][i]; B.box(-1.9 + len / 2 + 0.3, y, -10.74, len, 0.26, 0.05, i === 0 ? GOLD : WASHI); }
+      B.push(); B.translate(3.85, 4.6, -10.74); B.rotX(Math.PI / 2); B.cyl(0, 0, 0, 0.95, 0.06, 18, VERM); B.cyl(0, 0.03, 0, 0.62, 0.06, 18, GOLD); B.pop();
       // pillars
       for (const x of [-11, -7.8, 7.8, 11]) { B.cyl(x, 0, -10.2, 0.4, 9, 10, VERM); B.cyl(x, 0, -10.2, 0.5, 0.5, 10, SUMI); }
       // podium
@@ -618,9 +627,9 @@ export const SCENES = {
 };
 export const SCENE_NAMES = Object.keys(SCENES);
 
-export function buildScene(B, name, T, seed) {
+export function buildScene(B, name, T, seed, omit = []) {
   const S = SCENES[name];
-  const ctx = { T, seed, glows: [], petals: [] };
+  const ctx = { T, seed, glows: [], petals: [], omit: new Set(omit ?? []) };
   const light = S.interior ? interiorLight(T) : { sun: T.sun, sunCol: T.sunCol, sky: T.sky, ground: T.ground };
   B.setLight(light);
   S.build(B, ctx);

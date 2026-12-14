@@ -61,7 +61,7 @@ state.market = {
   sat = { [channel] = { load: number (kg-equiv), t: number (unix) } },   -- decays lazily by the clock; step also decays time skips; pruned in step
   history = { SaleRecord },          -- newest first, cap 20: { cowId, name, breedId, stars, label, bms, total, at, auto }
   autoTimer = number,
-  clock = number?,                   -- ctx.now of the last step (paces offline sales); init drops NaN/negative, clamps future to now
+  -- round D's `clock` is retired (round E): offline sales are paced by simulated dt; init drops a saved clock
 }
 ```
 `init` repairs any missing / invalid field and treats loaded values as untrusted: clamps minQuality, drops unknown
@@ -90,12 +90,14 @@ worst-case estimate quality (`qualityMin`) ≥ `minQuality`, and not claimed by 
 estimate `bmsMax ≥ processing.auto.minBms`; minBms ≤ 0 = every finished cow). With `holdForEvent`, nothing sells while `Market.holdReason(now)`
 is non-nil (an active glut ends within 15 min, or no favourable auction event is running and one starts within 15 min).
 
-**Offline sales** (round D, BH "idling is respected"): during offline catch-up (`ctx.offline`) with `auto.sell <= 0`,
-the same auto-sell runs at strength 1 (one cow per 2 s of real time away) when `policy.enabled` and `policy.offlineSell`
-(default true) are on, with the same eligibility, quality bar, butchery claim and hold-for-event. Pacing uses the real
-time a step covers (`ctx.now - market.clock`, at most dt), so a time skip (`sim:fastForward`, clock frozen) does not sell
-without staff (the player is present and sells with the reveal); staff still sell during skips. Online play still needs
-Sales Agents. Payload `auto = true`, `offline = true`.
+**Offline sales** (round D, BH "idling is respected"; round E, ORCH decision 2026-12-13): in every offline sub-step
+(`ctx.offline`: offline catch-up AND a purchased time skip, `sim:fastForward`) with `auto.sell <= 0`, the same auto-sell
+runs at strength 1 (one cow per 2 s of simulated time) when `policy.enabled` and `policy.offlineSell` (default true) are
+on, with the same eligibility, keep / lock, quality bar, butchery claim and hold-for-event. A time skip is exactly the same
+amount of real time away (no extra field from G8 needed: the kernel's offline sub-steps carry dt). Offline price rule
+(both paths): priced at the market of the step's own `ctx.now` (catch-up: the moment of the absence it simulates; time
+skip: the present market, frozen, so a skip never reaches future festival prices). Abuse limits: G8's daily skip cap and
+this price rule. Staff sell during skips as before. Online play still needs Sales Agents. Payload `auto = true`, `offline = true`.
 
 ## 4. Events emitted
 
@@ -171,7 +173,8 @@ Channels (`MarketTuning.list`): `auction` (Live Auction 🔨; trend ±0.2/2 h, w
 | `market_glut` | Market Glut 📉 | 40 % of 3 h slots, 20 min, seeded start | auction ×0.82 |
 | `gourmet_fair` | Gourmet Fair 🍴 | 50 % of 4 h slots, 15 min, seeded start | cuts ×1.3 |
 
-Timers (ctx.now is frozen during `sim:fastForward`): `autoTimer` counts by dt in step (progresses in time skips);
+Timers (ctx.now is frozen during `sim:fastForward`): `autoTimer` counts by dt in step (progresses in time skips, also
+for offline selling without staff);
 saturation decays by the clock and step additionally decays simulated time the clock did not cover (progresses in
 time skips). Deliberately on the clock: price indices, market events, hold-for-event, derived trend, history `at`
 (one shared real-world market for every server).
@@ -199,6 +202,10 @@ marbling 🌸, colour 🎨, firmness 💪, fat 🥓 (`subScoreById[id].icon`). P
   events = { MarketEvent }, upcoming = { MarketEvent } (≤ 5, next 6 h),
   saturation = { auction, cuts } (factor), load = { auction, cuts } (kg), softKg,
   autoSell = { active (auto.sell > 0), strength, enabled, minQuality, holdForEvent, offlineSell, holding, holdReason ("" when not holding) },
-  quotes = { [cowId] = { total, pricePerKg, label, labelMin, labelMax, bmsMin, bmsMax, quality, limiting } } }  -- finisher + finished cows, ≤ 40
+  quotes = { [cowId] = { total, pricePerKg, label, labelMin, labelMax, bmsMin, bmsMax, quality, limiting } },  -- finisher + finished cows, ≤ 40
+  offerQuotes = { [offerId] = { <same fields as quotes>, finishes: boolean } } }   -- round E (G1/BH): expected auction value
 ```
+`offerQuotes[offerId]` = `Market.quoteCow(state, Herd.projectOffer(state, offer, config).cow, ctx)` in the compact quote
+shape plus `finishes` (projection finished within its limit); offers without a projection are absent. Projections are
+cached per offer table (weak keys) for `CattleTuning.PROJECTION_REFRESH` (15 s) of ctx.now; the quote is recomputed each derive.
 Clients may also call the pure functions directly (`Market.indexAt` for charts, `Market.eventsAt`, `Grading.estimate`).

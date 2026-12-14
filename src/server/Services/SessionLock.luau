@@ -72,6 +72,7 @@ end
 --   valid envelope            -> envelope, nil
 --   table without `schema`    -> envelope wrapping it as legacy data (unlocked), nil
 --   schema newer than ours    -> nil, "SchemaTooNew" (written by a newer game version: never overwrite)
+--   no data but savedAt > 0   -> nil, "Corrupt"      (data was written once and is gone: not a new player)
 --   anything else             -> nil, "Corrupt"
 -- A malformed `session` field is dropped (treated as unlocked) because data is what must be preserved.
 function SessionLock.normalize(raw: any): (Envelope?, string?)
@@ -100,6 +101,13 @@ function SessionLock.normalize(raw: any): (Envelope?, string?)
 	end
 	local data = raw.data
 	if data ~= nil and type(data) ~= "table" then
+		return nil, "Corrupt"
+	end
+	-- A never-saved player's envelope always has savedAt == 0 (claim and data-less unlock keep it; only a write
+	-- that carries data sets it). An envelope that records a data write (savedAt > 0) but has no data lost its
+	-- data: it is unreadable, never a new player (STUDIO saves/noData). Starting fresh here would overwrite a
+	-- ranch; Corrupt makes DataService preserve the value, try the backups and otherwise refuse.
+	if data == nil and isFiniteNumber(raw.savedAt) and raw.savedAt > 0 then
 		return nil, "Corrupt"
 	end
 	local session: Session? = nil
@@ -212,13 +220,42 @@ end
 -- Snapshot: deep copy + JSON validation + size measurement in one pass.
 -- ---------------------------------------------------------------------------------------------------------
 
-type Acc = { size: number }
+-- size: running JSON length estimate. repair: snapshot mode (invalid UTF-8 string VALUES are repaired instead
+-- of refused). repaired / firstRepair: how many were repaired and where the first one was.
+type Acc = { size: number, repair: boolean?, repaired: number?, firstRepair: string? }
 
 local function stringCost(s: string): number
 	-- Quotes plus one extra character for every character JSON must escape. Non-ASCII bytes are counted
 	-- once each (UTF-8 bytes), which matches or over-estimates the encoder's output.
 	local _, escapes = string.gsub(s, '[%c"\\]', "")
 	return #s + 2 + escapes * 5
+end
+
+-- The real engine refuses a whole write (error 104 CantStoreValue) when any string in it is not valid UTF-8
+-- (STUDIO engine probe, run 20261213-221945), so the mock and the snapshot must never accept one.
+function SessionLock.isValidUtf8(s: string): boolean
+	return utf8.len(s) ~= nil
+end
+
+-- Drops every byte that does not start a valid UTF-8 sequence (a byte-truncated multi-byte character loses
+-- its broken tail; valid text is untouched).
+function SessionLock.repairUtf8(s: string): string
+	local parts = {}
+	local i = 1
+	local n = #s
+	while i <= n do
+		local count, bad = utf8.len(s, i)
+		if count ~= nil then
+			table.insert(parts, string.sub(s, i))
+			break
+		end
+		local b = bad :: number
+		if b > i then
+			table.insert(parts, string.sub(s, i, b - 1))
+		end
+		i = b + 1
+	end
+	return table.concat(parts)
 end
 
 local copyValue: (v: any, path: string, depth: number, acc: Acc) -> (any, string?)
@@ -235,8 +272,19 @@ copyValue = function(v: any, path: string, depth: number, acc: Acc): (any, strin
 		acc.size += #tostring(v)
 		return v, nil
 	elseif t == "string" then
-		acc.size += stringCost(v)
-		return v, nil
+		local s = v :: string
+		if utf8.len(s) == nil then
+			if not acc.repair then
+				return nil, `invalid UTF-8 string at {path}`
+			end
+			s = SessionLock.repairUtf8(s)
+			acc.repaired = (acc.repaired or 0) + 1
+			if acc.firstRepair == nil then
+				acc.firstRepair = path
+			end
+		end
+		acc.size += stringCost(s)
+		return s, nil
 	elseif t == "boolean" then
 		acc.size += if v then 4 else 5
 		return v, nil
@@ -280,6 +328,10 @@ copyValue = function(v: any, path: string, depth: number, acc: Acc): (any, strin
 		local out = {}
 		for k, item in v do
 			local key = k :: string
+			if utf8.len(key) == nil then
+				-- Keys are never repaired: a repaired key could collide with another one.
+				return nil, `invalid UTF-8 key at {path}`
+			end
 			acc.size += stringCost(key) + 1
 			local c, err = copyValue(item, `{path}/{key}`, depth + 1, acc)
 			if err then
@@ -308,18 +360,23 @@ end
 
 -- Deep copy of a player state ready to store: the top-level `derived` slice is dropped (it is recomputed on
 -- load and must never be trusted), the caller's table is never mutated, and the value is validated as
--- JSON-storable. Returns (copy, bytes) or (nil, bytes, errCode, detail) with errCode "BadState" |
--- "Unserializable" | "TooLarge".
+-- JSON-storable. Returns (copy, bytes, nil, note?) or (nil, bytes, errCode, detail) with errCode "BadState" |
+-- "Unserializable" | "TooLarge". A string value that is not valid UTF-8 (e.g. a name cut inside a multi-byte
+-- character) would make the engine refuse the whole save forever, so the COPY gets it repaired (invalid bytes
+-- dropped) and `note` says how many and where; the caller's table is untouched. Invalid UTF-8 keys are refused.
 function SessionLock.snapshot(state: any, maxBytes: number?): (any, number, string?, string?)
 	if type(state) ~= "table" then
 		return nil, 0, "BadState", "state is not a table"
 	end
-	local acc: Acc = { size = SessionLock.ENVELOPE_OVERHEAD + 2 }
+	local acc: Acc = { size = SessionLock.ENVELOPE_OVERHEAD + 2, repair = true }
 	local out = {}
 	local count = 0
 	for k, v in state do
 		if type(k) ~= "string" then
 			return nil, acc.size, "Unserializable", "non-string top-level key"
+		end
+		if utf8.len(k) == nil then
+			return nil, acc.size, "Unserializable", "invalid UTF-8 top-level key"
 		end
 		if k == "derived" then
 			continue
@@ -336,7 +393,11 @@ function SessionLock.snapshot(state: any, maxBytes: number?): (any, number, stri
 	if acc.size > limit then
 		return nil, acc.size, "TooLarge", `{acc.size} bytes > limit {limit}`
 	end
-	return out, acc.size, nil, nil
+	local note: string? = nil
+	if acc.repaired then
+		note = `repaired {acc.repaired} string(s) with invalid UTF-8 (first at {acc.firstRepair})`
+	end
+	return out, acc.size, nil, note
 end
 
 -- Deep copy of an arbitrary JSON-able value (used by the mock store); errors on unstorable values.

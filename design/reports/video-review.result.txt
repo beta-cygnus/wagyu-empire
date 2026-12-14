@@ -1,0 +1,1080 @@
+{
+  "summary": "Review every rendered marketing video frame by frame against the current game and the platform rules, fix the storyboards, then fix what is systemic in the render pipeline",
+  "agentCount": 7,
+  "logs": [
+    "Review: marketing/content/storyboards/play_001_minute1_vs_hour5.json: cut; marketing/content/storyboards/play_002_guess_the_grade.json: ready-after-rerender; marketing/content/storyboards/play_003_four_subscores.json: ready-after-rerender; marketing/content/storyboards/play_004_calm_cows.json: ready-after-rerender; marketing/content/storyboards/play_005_feed_tip.json: ready-after-rerender; marketing/content/storyboards/play_006_income_montage.json: cut; marketing/content/storyboards/play_007_star_ladder.json: ready-after-rerender; marketing/content/storyboards/play_010_teaser_template_feature.json: ready-after-rerender; marketing/content/storyboards/play_011_teaser_template_market.json: ready-after-rerender; marketing/content/storyboards/play_012_one_upgrade_at_a_time.json: needs-work; marketing/content/storyboards/story_001_inheritance.json (render marketing/out/final/story_001_inherit.mp4, she",
+    "Systemic problems reported: 57"
+  ],
+  "result": {
+    "reviews": [
+      {
+        "role": "R1: reviewer and editor of play_001 to play_004",
+        "startedAt": "2026-12-13T22:16:37.4796877-08:00",
+        "finishedAt": "2026-12-13T22:20:48.1449879-08:00",
+        "summary": "I reviewed 4 videos and cut play_001. Its premise is yen figures and playtime claims. STRATEGY bans these while GAME_STATUS.md is missing, and some don't match the config. Without them it repeats play_012 and story_012. I fixed the play_002, play_003 and play_004 storyboards. Changes: score labels moved off the cow into big readable text; claims corrected against Grades.luau and CattleTuning; David voice removed; duplicate hook caption dropped. All files pass validation. Not rendered. The worst remaining problems are renderer-side: the disclosure badge and grade stamp sit on top of the cow.",
+        "videos": [
+          {
+            "storyboard": "marketing/content/storyboards/play_001_minute1_vs_hour5.json",
+            "verdict": "cut",
+            "hookSeconds": "0-1.5 s: bright low-poly ranch with a gold crowned cow, a truck driving through, big top text 'Minute 1 vs hour 5', the caption 'Hour five.' and the disclosure badge across the cows. It is readable and has motion, but the hook is a playtime claim.",
+            "problems": [
+              "Core premise is yen figures and time counts: ¥3,000→¥2,400 'after first calf', ¥3,200 first sale 'three minutes in', ¥5M 'income per minute', ¥6M 'one sale', 'Hour 5'. STRATEGY §3 and the §5 lint ban any yen figure or minute count while marketing/GAME_STATUS.md is missing, and it is missing.",
+              "Figures do not match the config: CattleTuning.luau star1 calfPrice = 700, not the ¥600 the storyboard note assumes. ¥5M/min at hour 5 and first Legacy at hour 5 are GAME_FRAME §9 design targets, not values in any config file. ¥6M for one 5★ A5 depends on MarketTuning STAR_PREMIUM[5] = 65 times breed priceMult and BMS, so it is unverifiable.",
+              "With the numbers removed, it is the same before/after ranch glow-up as play_012 ('Two pens. Watch it grow.') and story_012 ('From two pens to this.'), so it would look like a duplicate in the feed.",
+              "Craft: the 'HOUR 5' payoff shot (t 7.2-10 s) shows an almost empty sunset field with tiny cows, so it looks less grand than the opening shot. The progress label overflows into its percentage ('Lifetime earnings to Legac90%', t≈13.5 s). The disclosure badge covers the cows in every shot.",
+              "The end card only says 'In development', with no next step."
+            ],
+            "fixesApplied": [
+              "None. The verdict is cut, so I left the storyboard unchanged. Its id must stay: it is referenced in calendar/launch_calendar.json and RENDER_QUEUE.json. The calendar slots for play_001_min1_vs_hr5 (launch_calendar.json lines ~1095 and ~1124) should be removed by the calendar owner."
+            ],
+            "claimsChecked": [
+              "Start ¥3,000: Balance.luau START_YEN = 3000 (true; matches the Studio HUD screenshot)",
+              "Two pens: Balance.luau BASE_PEN_CAPACITY = 2 (true)",
+              "Calf ≈ ¥600: CattleTuning.luau star1 calfPrice = 700 × (0.85 + 0.3 × score/100); starter offer = 0.65 × that (CalfOffers STARTER_DISCOUNT). ¥2,400 left is only approximate.",
+              "First sale B3 ≈ ¥3,200: MarketTuning BASE_PRICE_PER_KG = 5.6, comment B3 ≈ ¥4.0k, B2 ≈ ¥2.4k at index 1, ±30 % index (plausible but a yen figure)",
+              "¥5M income/min at hour 5: not in any config (GAME_FRAME §9 target is at 4 h)",
+              "¥6M one 5★ A5 sale: MarketTuning STAR_PREMIUM = {1,3,10,30,65}, Grades QUALITY_MULT[5] = 8, BMS 12 ×2.0 (order of magnitude only)",
+              "Staff and Legacy exist: StaffRoles.luau and PrestigePerks.luau present"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/play_002_guess_the_grade.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: auction hall, a black wagyu with a ribbon, the camera pushing in, the judge walking in, and big top text 'Guess the grade before the stamp' over 3 lines. Caption 'Four scores.' then 'Guess the grade.' A clear question that works with the sound off.",
+            "problems": [
+              "The sub-score cards 'Marbling 5', 'Colour 5', 'Firmness 5' and 'Fat 4' were small badges drawn on the cow's forehead (t 2-8 s). They are hard to read on a phone and cover the subject's face. The payoff of a guess-the-grade video depends on reading them.",
+              "The four 1.3 s sub-score shots use near-identical framing with only the card changing.",
+              "The last narration repeated the big text almost word for word.",
+              "The disclosure badge sits over Hana's body for the whole video (systemic). The A4 stamp at t≈11-13 s hides the cow (systemic).",
+              "The end card says only 'Wagyu Empire / In development', with no next step. That is correct while the game is not public, but the payoff is weaker (systemic and owner).",
+              "Same lesson as play_003 (and story_002): post at least 7 days apart. The calendar already says so."
+            ],
+            "fixesApplied": [
+              "Sub-score badges turned into bigText at the top, in grade colours (gold for 5, purple for Fat 4), lasting each shot (1.15-1.45 s, above 0.06 s per character).",
+              "BMS progress label changed to 'Marbling plate (BMS)'.",
+              "Explain shot: narration changed to 'In the game, the weakest score sets the grade.' Big text changed to 'Fat 4 capped it', so the caption and big text no longer duplicate.",
+              "Validated: 0 errors. The only warning is the id/file-name mismatch, which is kept because the id is referenced in the calendar and render queue and has to stay short because of the Windows path limit."
+            ],
+            "claimsChecked": [
+              "Grade = lowest of four sub-scores: Grades.luau header and GAME_FRAME §4 'quality = min of the four sub-scores' (true)",
+              "Three 5s + Fat 4 → A4: Grades QUALITY 4 with yield A (YIELDS A minPct 72) (true if yield A)",
+              "Sub-score names marbling/colour/firmness/fat: Grades.luau SUBSCORES (true)",
+              "Grade colours gold = 5, purple = 4: Grades.luau colorHex #D4A537 / #7B4BA8 (true)",
+              "Marbling 5 needs BMS ≥ 8; the plate at 75 % ≈ BMS 9: Grades.luau BMS table score 5 from bms 8 (consistent)"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/play_003_four_subscores.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: auction hall, a black wagyu with sparkles, the camera pushing in, big top text 'A5 needs four perfect scores', word captions 'In the game, an A5 needs'. A clear number and stakes with the sound off. The cow is small and the disclosure badge covers it.",
+            "problems": [
+              "It used the David TTS voice. STRATEGY C18 and §9 say voice: none until the owner confirms the Windows TTS terms.",
+              "The sub-score cards '1 Marbling' to '4 Fat' were small badges, hard to read on a phone.",
+              "Firmness was only named ('Three. Firmness.'), even though Grades.luau defines what drives it.",
+              "The payoff 'Your grade is the lowest of the four' repeated the play_002 twist. It was also then stamped A5, which reads as a contradiction.",
+              "The firmness shot (t≈11-13.5 s) shows a small cow walking in a wide field, which holds the eye only weakly.",
+              "Disclosure badge and A5 stamp over the cow; the end card starts with an empty red disc (systemic).",
+              "Loudness -15.4 LUFS integrated against -14 on the others. The voice is gone now, so recheck after rerender."
+            ],
+            "fixesApplied": [
+              "voice changed to none. Captions still come from the narration, the same way play_004 renders with word captions and no voice.",
+              "Sub-score badges turned into gold bigText at the top for each shot's full length.",
+              "Firmness narration changed to 'Three. Firmness, from selling at the right age.'",
+              "Payoff narration changed to 'Hit all four, and the stamp reads A5.' with big text 'All four at 5'.",
+              "End narration changed to 'The game tells you which one to fix.'",
+              "Validated: 0 errors. The id/file-name warning is kept: the id is referenced in the calendar and render queue."
+            ],
+            "claimsChecked": [
+              "A5 = quality 5 = all four sub-scores at 5 (plus yield A): Grades.luau q5 desc 'Every sub-score is perfect', YIELDS A minPct 72",
+              "Marbling built up over its life: CattleTuning MARBLING_K and stage multipliers, cow.marbling accumulated (true)",
+              "Colour from calm and health: Grades.COLOR HEALTH_W 0.55, CALM_W 0.45, STRESS_PENALTY 0.3 (true)",
+              "Firmness from the right age: Grades.FIRMNESS IDEAL_AGE_BY_STARS {180,300,480,720,900}, window 0.7-2.0 × ideal age, plus frame/temperament genes (true)",
+              "Fat = what it ate: Grades SUBSCORES fat desc 'a running record of what the animal has eaten'; GAME_FRAME §4 cow.fat (true)",
+              "Game tells you which to fix: Grades SUBSCORES[].tip 'shown when this is the limiting sub-score'; GAME_FRAME §5 Grading.explain bestImprovement (true)"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/play_004_calm_cows.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: auction hall, a startled rancher pointing, an A2 stamp slamming in at 0.2 s, big top text 'Perfect marbling. Still graded A2?'. A strong question and a surprise that work with the sound off. But the stamp sits over the cow's face, and the caption repeated the big text word for word.",
+            "problems": [
+              "Truth: a stress counter peaking at 85 contradicts the A2 shown. By Grades.COLOR (0.55 health + 0.45 calm - 0.3 stress) and the CattleTuning health equilibrium (100 - 0.45 × stress × vitality factor), stress 85 gives about 18 colour points, which is colour 1, so A1 rather than A2. Stress 85 also cuts marbling gain by about 42 % (STRESS_MARBLING_PENALTY 0.5), which works against 'perfect marbling'.",
+              "Truth: 'calm sets the colour score' leaves out health, which weighs more (0.55).",
+              "The hook caption duplicated the big hook text.",
+              "The barn shot held about 5 s on a static cow (t 5-10 s), which is too long.",
+              "'Colour 2' was a small grey badge on dark wood, low contrast and hard to read.",
+              "The camera follow in shot 2 loses the running cow, leaving an empty field around t≈4.5 s (systemic).",
+              "The A2 stamp covers the cow (systemic). The disclosure badge sits over the cow in every shot (systemic)."
+            ],
+            "fixesApplied": [
+              "Removed the shot 1 narration so the hook text is not shown twice.",
+              "Stress counter now goes 20→60, and the care counter 60→10.",
+              "Barn narration changed to 'In the game, stress drags colour down.' and the shot shortened from 4.6 to 3.2 s.",
+              "'Colour 2' is now green bigText at the top (grade 2 colour), and 'Colour 5' is gold bigText.",
+              "Validated: 0 errors, 0 warnings."
+            ],
+            "claimsChecked": [
+              "Colour formula: Grades.luau COLOR HEALTH_W 0.55, CALM_W 0.45, STRESS_PENALTY 0.3; SCORE_THRESHOLDS {0,25,45,65,82}. Stress 60 gives about 35 points (colour 2); stress 10 with calm ≥ 73 and health about 95 reaches 82+ (colour 5).",
+              "Quality = min of sub-scores, so colour 2 caps the grade at A2: Grades.luau header (true)",
+              "Brush and massage exist and lower stress / raise calm: CareActions.luau brush (stress -4, calm +0.5), massage (stress -8, calm +1.5, health +1) (true)",
+              "Stress lowers health: CattleTuning HEALTH_STRESS 0.45 (true)",
+              "Stress slows marbling: CattleTuning STRESS_MARBLING_PENALTY 0.5 (noted; the 'perfect marbling' premise stays plausible at stress 60)"
+            ]
+          }
+        ],
+        "systemic": [
+          "Disclosure badge placement (director ass.mjs badge with layout y.bottom = 0.585): 'Animated concept, not gameplay' is drawn mid-frame on top of the subject in every shot. Examples: play_002 0-14 s across Hana's chest and legs; play_001 0-2.2 s over the cows; play_004 5-10 s over the cow's legs; on the title card it sits on the sun disc right above the mascot. It should be one persistent, fixed corner tag for the whole video, inside the safe area (for example top-left at about y 0.14-0.16, x 0.06, about 40-46 px) and never over the engine's subject zone (y about 0.35-0.6).",
+          "The disclosure badge is re-created per shot with a \\fscx0 scale-in, so at every cut it shrinks to nothing and pops back. It is unreadable for about 0.14 s at each cut (play_001 t≈2.2 s and 4.6 s; play_004 t≈13.2 s and 18.2 s). A persistent badge should be drawn once from t=0 to the end.",
+          "The grade stamp (gradeStamp at center y 0.43) sits exactly over the cow the engine frames at center. Examples: play_004 t 0.2-2.4 s, the A2 stamp hides the cow's face in the hook; play_002 t≈11-13 s A4; play_003 t≈16-18 s A5; play_001 t≈5 s B3 and 10.5 s A5. Either offset the stamp (for example to y about 0.30 and to the right of center) or have the engine frame the target lower or smaller when a stamp is active.",
+          "End card (title_card + cta): the first frame or two (about 0.2 s) show an empty full-size vermilion disc before the cta panel pops in (play_001 t≈15.2 s, play_002 t≈15.4 s, play_003 t≈20.1 s, play_004 t≈18.2 s). The cta has no next-step line. It needs a supported variant 'Search \"Wagyu Empire\" on Roblox' plus the availability line 'Ages 16+ on Roblox for now' (STRATEGY §5) for when the owner confirms the game is public.",
+          "Progress overlay: the label and the percentage readout share one baseline and overlap when the label is long. play_001 t≈13.5 s renders 'Lifetime earnings to Legac90%'. Measure the label and wrap or shrink it, or put the percentage on its own line.",
+          "Camera move 'follow' loses a fast-moving actor: play_004 shot 2 (t 2.4-5.0 s), the running cow leaves the frame and t≈4.5 s is an empty fence and field. The follow move should keep the target inside the center third.",
+          "The director shows a caption even when the narration is identical to the bigText on screen, so the same words appear twice (play_004 0-2.4 s as rendered). Suggest suppressing a caption chunk when it equals an active bigText.",
+          "Compliance lint (STRATEGY §5, C9) is not implemented in validate.mjs. play_001 passes with yen figures and minute counts, and play_003 passed with voice 'david' (C18 says voice none until the owner confirms the TTS terms). Separately, marketing/GAME_STATUS.md does not exist. Once the lint exists it will hard-block every grade and number claim until the owner creates it and assigns an owner (STRATEGY owner action 7).",
+          "Loudness: play_001, play_002 and play_004 measure -14.0 LUFS integrated, but play_003 measures -15.4 LUFS (true peak -1.7 dBTP on all). Use two-pass loudnorm so every video lands on -14 ±0.5 LU. No dead air was detected (silencedetect at -45 dB for 0.4 s) in any of the four.",
+          "Sameness across the batch: play_002, play_003 and play_004, plus story_002, all teach 'the weakest sub-score sets the grade' in the same auction hall with a black or brown cow and a stamp. The calendar should keep them at least 7 days apart, and the director could vary the auction_hall scene (time of day, camera height) to avoid templated-looking output."
+        ]
+      },
+      {
+        "role": "R2: reviewer and editor of play_005, play_006, play_007, play_010",
+        "startedAt": "2026-12-13T22:16:36.6083131-08:00",
+        "finishedAt": "2026-12-13T22:21:24.4128275-08:00",
+        "summary": "I reviewed four videos and fixed three storyboards. All three now validate with no errors; nothing was rendered. Recommend cutting play_006: its income figures are design targets that tonight's balance runs do not reproduce. play_007 used the old sale values; I updated them from the value probe run on tonight's config. play_005 and play_010 had small truth fixes, and grade stamps were covering the cow. Problems in every video: the \"Animated concept\" label sits on the cow, and the end card gives no next step. Loudness is -14 to -15 LUFS with no dead air.",
+        "videos": [
+          {
+            "storyboard": "marketing/content/storyboards/play_005_feed_tip.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: dark barn interior. The bold white two-line text 'Cheap feed at the end?' sits at about 18-27 % height and is readable with sound off. A rancher carries a hay bale next to a black cow seen from behind, and the disclosure badge sits on the cow. Word captions 'Switching to cheap...' appear at about 70 %. Audio is silent for the first 0.3 s, then the whoosh and narration start. It is a question and it reads, but the subject (the cow) is a dark block half hidden by the badge.",
+            "problems": [
+              "Truth: 'the fat score is the running average of every meal' is wrong. CattleTuning.FAT_TAU_FRACTION = 0.2 makes fat an exponential running average that leans on recent meals. The tip itself (a cheap last stretch hurts) is true, and matches the Grades fat tip ('whole life, not just at the end').",
+              "Truth: 'Grass: slow, no marbling' is overstated. Feeds.pasture has marbling 0.15, and its own description says 'almost no marbling'.",
+              "At 8.6-11 s the A3 grade stamp (at center, 43 %) covers the cow; at 14.5-17 s the A4 stamp covers the cow again.",
+              "At 0-7.5 s (shots 1-3) the disclosure badge sits on the cow's body in every barn frame. Systemic, see below.",
+              "Shots 0-2 are the same black cow in the same barn from nearly the same angle for about 9 s; shot 1 held 4.4 s on one badge.",
+              "End card reads 'Wagyu Empire / In development' and gives no next step."
+            ],
+            "fixesApplied": [
+              "Shot 1 narration is now 'In the game, fat quality remembers what it eats.' Its dur went 4.4 to 3.0, and its badge now reads 'Fat quality = what it ate'.",
+              "Shot 2 narration shortened to 'A cheap last stretch drags it down.'",
+              "Shots 3 and 5 grade stamps moved from center to top so they no longer cover the cow.",
+              "Shot 4 bigText now reads 'Grass: slow, little marbling'.",
+              "End card sub and post.cta now read 'Coming to Roblox' (the template's pre-launch wording).",
+              "Added a _reviewR2 note to the file. It validates with 0 errors and 0 warnings."
+            ],
+            "claimsChecked": [
+              "Grade quality is the lowest of 4 sub-scores, fat being one: src/shared/Config/Grades.luau header + SUBSCORES fat ('running record of what the animal has eaten'; tip 'whole life, not just at the end')",
+              "Fat is a running average with time constant 0.2 of the cycle: CattleTuning.FAT_TAU_FRACTION = 0.2",
+              "Cheap feed lowers fat: Feeds fatQuality grain 58 vs barley 70; Grades.SCORE_THRESHOLDS {0,25,45,65,82}, so 70 gives fat score 4 and 58 gives 3, i.e. 'lost a whole grade' is possible",
+              "At zero yen cows fall back to free pasture: Feeds.FREE_ID 'pasture', costPerKgMin 0; CattleTuning.LIMITS.hungry 'Out of money for its feed plan, so it is grazing'",
+              "Pasture is slow with little marbling: Feeds.pasture growth 0.55, marbling 0.15",
+              "A3/A4 are valid labels: Grades.YIELDS A + quality 3/4"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/play_006_income_montage.json",
+            "verdict": "cut",
+            "hookSeconds": "0-1.5 s: a gold counter '¥1,247/min' climbs to '¥2,000/min' with a tiny label 'minute 10'. Directly under it, the auto-inserted hook text '¥2,000 a minute. Then this.' repeats the same number and covers the rancher's body and a cow cropped at the left edge. The disclosure badge sits under that, and the caption 'Minute ten.' under the badge. No voice: music and coin sounds only. It is a number, but crowded and gold on pale sky.",
+            "problems": [
+              "Truth: every figure (10 min ¥2,000/min, 30 min ¥12,000, 1 h ¥60,000, 2 h ¥400,000, 4 h ¥5,000,000) and every unlock time is a GAME_FRAME §9 design target, not the game tonight. design/balance/RUNS.md measured 10 min ¥7.9-8.0k/min and 30 min ¥44-48k. It also measured the Butchery at about 5 min (gate Facilities butchery reqs cows.finished = 4, not 30 min), the Genetics Lab at 9-21 min, and 4 h at ¥0.3-4.6M. 'Thirty minutes: the butchery opens' and 'Hour one: Genetics Lab' are false tonight.",
+              "The whole video is a 'watch the money climb' counter montage aimed partly at kids, with no gameplay idea, no voice and no lesson.",
+              "Sameness: it duplicates play_007, with the same escalating ¥ counters at top, the same gold cow, the same title card and the same music energy. In one feed they read as the same video twice.",
+              "At 0-2.4 s the hook text sits on top of the counter and the subject.",
+              "At 2.4-4.6 s the butchery shot is an empty counter with crates.",
+              "At 4.6-6.8 s a white calf stands on a white lab floor, so contrast is low.",
+              "At 6.8-9 s the town shot buries the chef behind the counter.",
+              "At 9-11 s the ¥5M/min counter (at center) sits on the cows and runs into the badge."
+            ],
+            "fixesApplied": [
+              "No content changes, because the concept itself is untrue tonight and duplicates play_007.",
+              "Added a _reviewR2 note to the file recording the cut and why, so nobody renders or publishes it."
+            ],
+            "claimsChecked": [
+              "Income targets ¥2k/12k/60k/400k/5M per min: design/GAME_FRAME.md §9 (design targets only); measured 10 min ¥8.0k, 30 min ¥43.7-48.2k, 60 min ¥75.7-313k, 2 h ¥1.63M (optimizer): design/balance/RUNS.md 'Income and herd at played-time anchors'",
+              "Butchery at 30 min: false; src/shared/Config/Facilities.luau butchery reqs { run = { cows.finished = 4 } }, measured 5m23s-5m46s",
+              "Genetics Lab at 1 h: measured 9m07s-20m53s (RUNS.md)",
+              "'Mostly automated' at 4 h: staff and auto-sell exist (StaffRoles.luau, MarketTuning AUTO_INTERVAL), plausible but time unverified"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/play_007_star_ladder.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: a bright ranch. White bold text '3 min vs 15 min?' sits at about 18-27 % height. A small brown cow and a large sparkling gold cow stand in a pen, and the disclosure badge sits over the brown cow's legs. Caption 'Three minutes,' then 'or fifteen?'. It works as a question with numbers, readable with sound off, but nothing marks which cow is 1-star and which is 5-star.",
+            "problems": [
+              "Truth: the sale values were stale. The counters read ¥3,000 / ¥15,000 / ¥100K / ¥700K / ¥6M. The value probe on tonight's config (tools/balance/probe_value.luau, well-raised, ideal care, no upgrades) gives auction quotes of ¥2,376 / ¥23,261 / ¥112,178 / ¥757,049 / ¥3,679,485. RUNS.md measured 5-star sales averaging ¥3.1-3.8M. ¥6M and the 2,000x claim are not backed; the real ratio is about 1,550x.",
+              "At 15.2-20.3 s the lab shot holds about 5 s; the bigText leaves at 2.9 s and the last 2+ s show only a dark cow, hearts and captions. The hearts effect drifts up into the bigText at 15.5-17 s.",
+              "At 2.4-4.6 s the 1-star cow is shown from behind as a brown box.",
+              "The small counter labels ('1 star'...'5 stars') are about 30 px tall at 1080 wide, too small for a phone.",
+              "The disclosure badge sits on each cow (systemic).",
+              "End card reads 'In development' and gives no next step."
+            ],
+            "fixesApplied": [
+              "Counters now run 0 to 2,400, then 23,000, then 110,000, then 750,000, then 3,700,000. These are tonight's probe values, rounded.",
+              "Shot 6 narration is now 'Five times the time. Over a thousand times the value. So breed up.'",
+              "Shot 6 bigText now reads '5x the time, 1,000x+ value' and stays 4.2 s, so the end of the shot is no longer empty.",
+              "Removed the hearts effect from shot 6 so nothing drifts across the text.",
+              "Post caption changed from '2,000x' to 'over 1,000x' and fits 150 characters. The _note now records the new values and where they came from.",
+              "End card sub and post.cta now read 'Coming to Roblox'. It validates with 0 errors and 0 warnings."
+            ],
+            "claimsChecked": [
+              "Cycle times 3/5/8/12/15 min: src/shared/Config/CattleTuning.luau list cycleSeconds 165/275/440/660/825 at about 0.92 attentive speed gives about 180/300/480/720/900 s; Grades.FIRMNESS.IDEAL_AGE_BY_STARS {180,300,480,720,900}. With the best feed the probe finished in 192/285/410/582/657 s, so 15 min is the reference value, not a minimum",
+              "Star premium ladder: src/shared/Config/MarketTuning.luau STAR_PREMIUM {1,3,10,30,65}, BASE_PRICE_PER_KG 5.6",
+              "Sale values: tools/balance/probe_value.luau run tonight: 1★ ¥2,376 C3, 2★ ¥23,261 B4, 3★ ¥112,178 B4, 4★ ¥757,049 B5, 5★ ¥3,679,485 B5",
+              "Calf prices (breed up still pays): CattleTuning calfPrice 700/4,500/30,000/210,000/1,800,000; probe auction/calf 2.6-3.5x at every tier",
+              "Breeding exists: BreedingTuning.luau; Facilities genetics_lab grants sys.breeding (GAME_FRAME §12)"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/play_010_teaser_template_feature.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: a butchery interior with three crates and sparkles. The three-line text 'Coming soon: the dry-aging room' overlaps the signboard's own label 'Dry-aging room', so the words 'room' and 'Dry-aging' overprint into a garbled stack at about 25-33 % height. The disclosure badge sits on the middle crate; caption 'Coming soon:'. No face, no animal, no number, and the main text is partly unreadable: a weak hook.",
+            "problems": [
+              "At 0-2.4 s the signboard label and the hook bigText overprint each other, so the hook text is garbled.",
+              "The hook had no reason to stay: no number, no subject, only boxes.",
+              "At 2.4-5 s the narration says 'Your best animals go to the butchery' over the auction hall, and the A4 stamp at center covers the cow.",
+              "At 13.6-16 s the bigText 'Aged cuts sell higher' sits across the chef's face (push_in on the chef).",
+              "The payoff was vague ('sell higher'). The config supports a concrete honest number: ProcessingTuning.AGING MAX_BONUS 0.6 at full maturity in 1,200 s at base speed.",
+              "At 8-11 s shot 3 shows only crates and a thin bar with a tiny label.",
+              "At 16-16.4 s the end card's disclosure badge covers the small 'Dry aging' sign; it ends with 'In development' and gives no next step."
+            ],
+            "fixesApplied": [
+              "Hook and shot 0 bigText now read 'Aged 20 min: +60% per kg', and the signboard was removed from shot 0 so no text collides. Narration is now 'Coming soon: dry-aged wagyu.'",
+              "Shot 1 narration is now 'A graded cow goes to the butchery.' and the A4 stamp moved to top, off the cow.",
+              "Shot 3 narration is now 'Hang the cuts on aging racks for twenty minutes.'",
+              "Shot 4: the bigText became a counter from +0 to +60 '% per kg', labelled 'fully aged'. The camera is now pull_out so the chef's face is clear, the narration is 'Aged cuts sell for up to sixty percent more.' and dur is 3.2.",
+              "End card sub and post.cta now read 'Coming to Roblox' (the template's own pre-launch status). Added a _reviewR2 note to the file.",
+              "It validates with 0 errors; the only warning is the id/file-name mismatch. The id was shortened on purpose because of the path limit and is referenced in marketing/content/RENDER_QUEUE.json, so I left it."
+            ],
+            "claimsChecked": [
+              "Dry-aging exists: src/shared/Config/ProcessingTuning.luau AGING (racks in Cold Storage, unlock facility.cold_storage 1); src/shared/Core/Systems/Inventory.luau line 360 value multiplier 1 + MAX_BONUS x aging.bonus x progress",
+              "+60% per kg at full maturity: AGING.MAX_BONUS 0.6, Mods aging.bonus default 1 (Inventory.luau:356)",
+              "20 minutes: AGING.FULL_SECONDS 1200 at aging.speed 1 (Cold Storage upgrades speed it up, Facilities cold_storage aging.speed +8 %/level from L2)",
+              "Weight loss 10 % (AGING.WEIGHT_LOSS 0.1), so a whole lot nets about +44 %. That is why the claim says per kg",
+              "Cuts go to cold storage: MarketTuning cuts channel 'Boxed cuts sold to wholesalers from your cold storage'; Facilities cold_storage desc 'dry-age them into something special'",
+              "Only some cuts can be aged: Cuts.luau agingable flag (not claimed otherwise)"
+            ]
+          }
+        ],
+        "systemic": [
+          "The disclosure badge covers the subject in every video. The badge 'Animated concept, not gameplay' with at 'bottom' is placed at y = 0.585 (marketing/pipeline/director/timeline.mjs:30, layout.y.bottom), which is exactly where the scenes put the cow. It covers the cow in play_005 0-7.5 s, play_007 0-15 s (every cow), play_006 9-11.6 s, and the crates and rancher in play_010. Wanted: a dedicated small disclosure slot that is never at a subject anchor, for example a compact strip just above the caption band (about y 0.64, under the cow's feet) or at the top-left inside the 12 % margin line, plus an engine-side check that it does not overlap the target actor's screen box. The earlier draft's 'label on the cow' bug is not fixed.",
+          "On the end card of all four videos, the badge at at 'center' covers the title card's red disc and the actor or sign below it (play_010 16-19 s, the 'Dry aging' sign is half covered). It should sit below the platform disc or above the caption line.",
+          "The disclosure badge fades out with the shot transition. In play_005 at 2.0 s it shrinks to unreadable size, and it is semi-transparent at the end of play_006 at 6.6 s and 11.6 s, play_007 at 14.9 s, and play_010 at 11.6 s. The disclosure must stay fully legible on every frame where drawn art is shown.",
+          "The engine look is blocky low-poly 3D and very close to the real game (design/studio/shots/roundC-hud-2210.jpg: blocky 3D, same palette, torii, cherry trees). A viewer can easily take it for gameplay, so the disclosure is essential everywhere. Consider making the badge larger, or adding a persistent corner tag.",
+          "Signboard actors' label text collides with bigText at top. In play_010 at 0-2.4 s, the 'Dry-aging room' sign label is drawn at about 0.28-0.33 height right through the 3-line hook text. The director should keep sign labels out of overlay boxes, or drop them when a bigText is at top.",
+          "The automatic hook placement (timeline.mjs:76-86) picks the first free anchor, so when a counter holds top the hook goes to center over the subject and repeats the counter. Seen in play_006 at 0-2.4 s: '¥2,000/min' counter plus '¥2,000 a minute. Then this.' over the rancher. It should merge the hook with a top counter or shrink it.",
+          "Grade stamps at at 'center' (y 0.43) are drawn over the cow in every auction-hall shot (play_005 8.6 s and 14.5 s, play_010 2.4 s). I moved these to top in the storyboards, but the stamp's default position should avoid the target actor.",
+          "Counter labels such as '1 star', 'minute 10' and 'fully aged' render about 30 px tall on a 1080-wide frame, too small for a phone. They should be about 48 px or more.",
+          "bigText at top collides with a character's head on push_in (play_010 13.6-16 s, the chef's face). The camera framing should leave the top 0.2-0.32 band clear when a top overlay is active.",
+          "No end-card call to action is possible: the game is not live, so 'search Wagyu Empire on Roblox' would be untrue. The cta kind should take a pre-launch line ('Coming to Roblox', now set in the storyboards) and switch to 'Search Wagyu Empire on Roblox' when the game launches, with no link text.",
+          "Batch sameness: all four end on an identical title card with the same disc, platform and lanterns, and three of the four use the same auction-hall red-carpet shot. A per-video end-card variant (a different actor pose or background time) would help them read as different videos in one feed.",
+          "Audio measured fine: integrated loudness -14.0 to -15.1 LUFS, true peak -1.6 to -1.9 dBFS, and no silence over 0.6 s at -45 dB. play_005 opens with about 0.3 s of silence before the whoosh; start the sfx at 0.0 s."
+        ]
+      },
+      {
+        "role": "R3: reviewer and editor of play_011 and play_012",
+        "summary": "I reviewed both videos and edited both storyboards; both validate clean (only warnings: the id differs from the file name; I kept the ids because RENDER_QUEUE, the calendar and the index refer to them). play_011: the x1.30 figure was replaced by the real Auction Festival x1.25. I also removed a duplicate caption and freed the A5 stamp. It needs a re-render plus a renderer fix for where the disclosure badge sits. play_012: \"Hour 4\" can't be backed up, so I removed it. The renderer cannot show the ranch growing, so the video doesn't deliver its hook: needs-work.",
+        "videos": [
+          {
+            "storyboard": "marketing/content/storyboards/play_011_teaser_template_market.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: a cheering blocky crowd in a lantern-lit auction hall, the camera craning up. A big 3-line punch text 'Auction prices just moved. Everywhere.' sits at 14-31 % of the height. A signboard reads 'Market event'. The 'Animated concept, not gameplay' badge is at about 57 %. Under it, until my fix, a duplicate caption 'Auction prices just moved.' The first 0.3 s are silent, then a drum. It reads with the sound off, but the line is a vague tease with no number and no game name.",
+            "problems": [
+              "Counter claimed 'x1.30 auction index' (described in _slots as illustrative). The real scheduled event is the Auction Festival at x1.25 (MarketTuning EVENTS.auction_festival). The live index ranges from 0.7 to 1.4.",
+              "Shot 1 showed the same sentence twice: the bigText at the top and the caption generated from the narration ('Auction prices just moved.').",
+              "Shot 3 (about 5.3-7.7 s): the board is empty and dark for about 0.2 s before the counter appears and about 0.6 s after it ends. Nobody explains what the x number means.",
+              "The disclosure badge (badge at 'bottom' = 58.5 % of the height) covers the subject: the cow's legs and body in shot 3 (6.6 s), the judge in shot 1 (0.3 s), the golden cow and rancher in shot 4, and the lower rim of the A5 stamp in shot 5. This is the same fault as the earlier draft where the badge sat on the cow.",
+              "The end card signboard 'Market event' means nothing and sits half under the disclosure badge.",
+              "The crowned gold cow plus the title_card end card plus the same 'Wagyu Empire / In development' card make the ending look the same as play_012.",
+              "The auction_hall scene is used three times out of six shots (shots 1, 3, 5).",
+              "The end card says only 'In development', with no next step. This is correct under STRATEGY while the game is unreleased, but a stranger has nothing to do."
+            ],
+            "fixesApplied": [
+              "Shot 3: counter set to 1.00 -> 1.25 with the label 'Auction Festival' (was 'auction index', to 1.3). Counter starts at 0.1 s and lasts 2.8 s, shot dur 3.0, so the board is never empty. Added the narration and caption 'Auction Festival: buyers bid higher.' (true per the event's desc).",
+              "Shot 1: removed the duplicate narration so only the hook bigText shows. Signboard label changed from 'Market event' to 'Auction Festival'.",
+              "Shot 5: gradeStamp A5 moved from center to top, so the disclosure badge no longer covers it.",
+              "Shot 6 (end card): the meaningless 'Market event' signboard replaced with a happy black 4-star cow (not the crowned gold cow that play_012 ends on).",
+              "post.caption now names Festival x1.25 and stays at 145 characters, under the 150 limit. _slots.effect records the source value and says to re-check it after each rebalance.",
+              "Validated clean: 0 errors, 1 id/file-name warning kept on purpose."
+            ],
+            "claimsChecked": [
+              "'Same market on every server, at the same moment': src/shared/Config/MarketTuning.luau header comment ('Price indices are a pure function of time... every server... sees the same market') and SEED = 20261213. TRUE.",
+              "Auction index swing x1.30 -> corrected to x1.25: MarketTuning EVENTS.auction_festival.effect.auction = 1.25 (rep 1.5); live channel 'auction' min 0.7 / max 1.4. The real HUD screenshot (roundC-hud-2210.jpg) shows 'Auction x1.18', which confirms the index is visible in the game.",
+              "'Sell into the rise, or keep your best for later?': MarketTuning SELLABLE_STAGES grower/finisher/finished and HOLD_WINDOW = 900 (holding for events is a real mechanic). TRUE.",
+              "A5 grade on a 5-star animal: Grades.luau defines A5 (colorHex #D4A537); STAR_PREMIUM {1,3,10,30,65} makes 5 stars the top tier. Plausible, no figure shown.",
+              "'Buyers bid higher' during the Auction Festival: MarketTuning auction_festival desc. TRUE.",
+              "No Robux, real money or urgency: the event's timing (first 10 min of each UTC hour) is deliberately not shown, so there is no countdown or FOMO."
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/play_012_one_upgrade_at_a_time.json",
+            "verdict": "needs-work",
+            "hookSeconds": "0-1.5 s: a dawn ranch with a red barn, pines and empty fences. Punch text 'Two pens. Watch it grow.' at 17-28 % of the height. A tiny distant black calf is half under the 'Animated concept, not gameplay' badge (about 55-62 %). A 'Pens' signboard. No voice, lofi music, a moo at 0.6 s. Almost no motion (slow crane). The subject is tiny, so there is little reason to stop scrolling.",
+            "problems": [
+              "The hook promises growth that the video never shows. Shots 1-3 are the same ranch_small scene from the same camera. The barn is already standing in shot 1 before '+ Barn' appears in shot 2. Shots 4-6 then cut to other locations (butchery interior, lab, town), so the ranch never visibly gains a building. The renderer has no way to add facility geometry to the ranch (see systemic).",
+              "The Barn shot (2.4-4.4 s) and the Feed mill shot (4.4-6.4 s) look identical apart from the badge text: a repeated shot.",
+              "Shot 7 claimed 'Same ranch. Hour 4.'. That figure is a design target (GAME_FRAME §9 economy table), not a measured result. Farm Shop L1 costs 6,000,000 and needs research_institute plus rep tier 4. STRATEGY forbids time claims until GAME_STATUS confirms them.",
+              "Butchery shot (6.4-8.4 s): the 'Butchery' signboard is cut off at the left edge ('utchery'). In the lab shot the 'Genetics Lab' sign is also clipped ('enetics Lab').",
+              "The disclosure badge (58.5 %) covers the calf in shot 1 and the cows in shots 2-3. It also sits across the sleeping herd in shot 7.",
+              "The post caption implied that pens, barn, feed mill, butchery, lab and farm shop are consecutive upgrades. In Facilities.luau, cold_storage, sales_office, bunkhouse and research_institute sit between them.",
+              "No voice and no captions: on mute the only information is 1-2-word badges, so a viewer cannot tell what the game is until the end card.",
+              "The end card ('Wagyu Empire / In development' with a crowned gold cow on the title_card) looked the same as play_011's. I changed play_011's end card instead."
+            ],
+            "fixesApplied": [
+              "Shot 7 bigText 'Same ranch. Hour 4.' changed to 'Same ranch. Much later.' (no time claim that can't be checked).",
+              "post.caption rewritten to 'built up over time: pens, barn, feed mill, butchery, lab, farm shop and more' (146 characters), so it no longer implies consecutive upgrades.",
+              "Validated clean: 0 errors, 1 id/file-name warning kept on purpose (RENDER_QUEUE, the calendar and index_play refer to the short id).",
+              "Not fixable in the storyboard: a visible build-up of the ranch (needs a new kind of shot, or real Studio capture later). Until then this concept should not ship. If it can't get one, rewrite it as a voiced 'what each building does' tips video, or cut it."
+            ],
+            "claimsChecked": [
+              "'Two pens': src/shared/Config/Balance.luau BASE_PEN_CAPACITY = 2 (pen slots) and GAME_FRAME §9 '0 min: 2 pens, ¥3,000'. TRUE.",
+              "Facility names and order: Facilities.luau DEFS order pens(1), barn(2), feed_mill(3), butchery(4), cold_storage(5), sales_office(6), bunkhouse(7), genetics_lab(8), research_institute(9), farm_shop(10), ranch_house(11). The shown sequence is in unlock order but skips 4 facilities, so the caption was corrected.",
+              "'Genetics Lab' name: Facilities genetics_lab name = 'Genetics Lab' (base cost 250,000, requires bunkhouse and rep tier 2). TRUE.",
+              "'Farm shop': Facilities farm_shop name = 'Farm Shop' (level 1 is named 'Farm Stall'), base cost 6,000,000, requires research_institute and rep tier 4. The name is TRUE. 'Hour 4' is NOT verified and was removed.",
+              "4-5 star crowned cows in the final herd: MarketTuning STAR_PREMIUM {1,3,10,30,65} has stars 1-5. Plausible, no figures shown."
+            ]
+          }
+        ],
+        "systemic": [
+          "Disclosure badge on the subject (both videos, every shot): overlay 'badge' at 'bottom' is drawn at y = 0.585 (timeline.mjs layout y.bottom). That is where the engine frames the subject, so it covers the subject. play_011 at 0.3 s covers the judge, at 6.6 s the cow's legs and body, at about 9-11 s the gold cow, at about 12.5 s the A5 stamp rim. play_012 at 0.3 s covers the calf. It should be a dedicated, smaller (about 44 px), semi-transparent disclosure pill in a fixed slot that never collides: for example top-left inside the safe area (x 0.06, y 0.14) or just above the caption line (y about 0.76). Writers should not have to repeat it in every shot; the director should inject it automatically.",
+          "No way to show the ranch growing (play_012, the whole video): ranch_small always contains the full red barn and the fences, so '+ Barn' at 2.4 s appears over a barn already shown at 0 s. The engine needs a scene parameter (for example ranch_small 'facilities':['pens','barn',...] or a 'build' fx that raises a building with dust) so one ranch can visibly gain buildings shot by shot.",
+          "Signboard labels clipped at the frame edge: in play_012 the Butchery shot (6.4-8.4 s) shows 'utchery' and the Lab shot (8.4-10.4 s) shows 'enetics Lab'. The director should skip or clamp a label whose projected box leaves the safe area, or the engine should keep anchor actors inside the camera frustum for that scene/camera move.",
+          "Captions without a voice: with voice 'none' the narration still becomes on-screen captions and shots are stretched as if spoken (play_011 renders 16.6 s against 14.6 s of shot durations). The validator should warn when narration duplicates a bigText in the same shot (play_011 shot 1 showed 'Auction prices just moved.' twice).",
+          "Silent start: play_011 has digital silence from 0-0.3 s before the first drum hit. The music bed should start at frame 0 so the hook has sound from the first frame.",
+          "End cards across the batch all use the same title_card, the same 'Wagyu Empire / In development' card, and a badge at center sitting on the red sun and the props. Offer 2-3 end-card variants (scene/time/prop) so videos from one account don't look like duplicates in a feed."
+        ],
+        "startedAt": "2026-12-13T22:16:36.6409201-08:00",
+        "finishedAt": "2026-12-13T22:19:21.2969248-08:00"
+      },
+      {
+        "role": "R4: reviewer and editor of storyboards story_001 to story_004",
+        "summary": "I reviewed three rendered videos and the unrendered 004, and edited all four storyboards. All four now validate clean; 001 still gives one id warning, which is intended. Removed: every yen figure and minute count (no GAME_STATUS.md exists), the false 'eighty minutes', and a fix in 003 that did not address its own problem. Grade stamps no longer cover the cow. Mei's look is now the same in every video. Hooks are now questions, and 004 no longer opens in the auction hall. Main blocker the storyboards cannot fix: the disclosure badge covers the subject and is missing on frame 0. Voices still need the owner's TTS confirmation. Nothing was rendered.",
+        "startedAt": "2026-12-13T22:16:36.6830315-08:00",
+        "finishedAt": "2026-12-13T22:21:16.2909895-08:00",
+        "videos": [
+          {
+            "storyboard": "marketing/content/storyboards/story_001_inheritance.json (render marketing/out/final/story_001_inherit.mp4, sheet marketing/out/review/story_001_inherit_sheet.png)",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "As rendered: frame 0 is a signboard reading 'Hill Ranch' with the hook 'Grandpa left her two empty pens.' popping in from a tiny size. There is no disclosure badge until about 0.2 s, the rancher is a dot in the distance, and there is no question or stakes. After the fix: the question 'Can one calf build an empire?' over a push-in on the calf with Mei walking in.",
+            "claimsChecked": [
+              "Start with ¥3,000: Balance.luau START_YEN=3000 (true, but removed: STRATEGY §3 bans yen figures until marketing/GAME_STATUS.md exists, and it does not)",
+              "First calf ¥600: CattleTuning star1 calfPrice=700 × breed 1.0 × (0.85..1.15); the starter offer is ×0.65 (CalfOffers STARTER_DISCOUNT). Plausible, but removed (yen rule)",
+              "Fully grown in 3 minutes: CattleTuning star1 cycleSeconds=165. Roughly true; changed to 'Soon' (no minute counts)",
+              "Two pens at the start: Balance BASE_PEN_CAPACITY=2 (true)",
+              "Care changes the grade: Grades.COLOR health 0.55 / calm 0.45 / stress penalty 0.3; brush is in CareActions (true)",
+              "Ranch in the Mizuho hills, inherited: GAME_FRAME line 9 (true)",
+              "The auction grades her: Grades.luau and Market (true)"
+            ],
+            "problems": [
+              "Hook was weak: a signboard and a statement, no question, no number, no face; the hook text is unreadable on frame 0 because it scales in from 0",
+              "Yen figures (¥3,000 badge, ¥600, a 3000→2400 wallet counter) and 'three minutes' broke STRATEGY §3 (no yen or minute counts until GAME_STATUS.md exists)",
+              "The disclosure badge ('bottom' slot, y≈0.585) sits on the signboard and rancher (0–3 s) and on the cow (about 20 s); it is absent on frame 0",
+              "Shot 2 (3.2–7.2 s): the rancher is about 40 px tall in an almost empty field; an empty frame",
+              "About 9–10 s: a foreground fence post covers the calf",
+              "19.5–24 s: the pull_out camera starts inside the crowd; huge crowd heads fill the bottom half and cover the cow",
+              "End card (24–27.5 s): the 'In development' line is tiny; the disclosure badge overlaps the panel and the red sun; captions sit white-on-white on the disc",
+              "'Every round' is game jargon a stranger would not follow",
+              "No 'search it on Roblox' ending is possible honestly: the game is not live, so 'In development' stays (STRATEGY §3)",
+              "Voice is Windows TTS: STRATEGY C18 says voice 'none' until the owner confirms the TTS terms"
+            ],
+            "fixesApplied": [
+              "Hook is now 'Can one calf build an empire?' (bigText at 0 s, 2.6 s on screen); shot 0 pushes in on a walking calf with Mei",
+              "All yen and minute figures removed: badges 'TWO EMPTY PENS' and 'FIRST CALF'; 'a little money', 'Her savings bought one tiny black calf', 'Soon, the calf was fully grown'",
+              "Care line reworded: 'Mei brushed her, fed her, and kept her calm.'",
+              "Auction shot: crowd removed, camera changed to orbit so nothing stands between the camera and the cow; 'judges' changed to 'grades'",
+              "Mei is vermilion/straw in every video; voice zira",
+              "id 'story_001_inherit' kept on purpose: it was shortened for the Windows path limit (see _idNote), and RENDER_QUEUE.json and the calendar refer to it"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/story_002_first_sale.json (render marketing/out/final/story_002_first_sale.mp4, sheet marketing/out/review/story_002_first_sale_sheet.png)",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "As rendered: a static auction hall with a small cow, the disclosure badge on the cow's body, and 'Her first grade decides everything.' (an overclaim) over an empty dark-blue scoreboard. After the fix: 'B2 or B3? Watch the stamp.', a question readable with the sound off.",
+            "claimsChecked": [
+              "Four sub-scores (marbling, colour, firmness, fat); quality = the lowest: Grades.luau SUBSCORES and header comment (true)",
+              "Colour is weakest when the cow is stressed: Grades.COLOR STRESS_PENALTY=0.3; colour desc 'spoiled by stress at sale time' (true)",
+              "B2 first sale for ¥2,800: MarketTuning BASE_PRICE_PER_KG=5.6, comment 'B2 ≈ ¥2.4k at index 1, ±30 %'. Plausible, but removed (yen rule). Balance runs show C3 as typical and B1 seen",
+              "First sale unlocks Facilities: Facilities.luau GATE_FLAG='sys.facilities', Core/Systems/Facilities 'granted on the first sale' (true)",
+              "Every grade tells you why: Grades SUBSCORES.tip, 'advice shown when this is the limiting sub-score' (true)",
+              "'Decides everything': not true of any system; removed"
+            ],
+            "problems": [
+              "The hook overclaimed ('decides everything') and the opening shot is near-static",
+              "0–19 s: the same auction-hall framing for 4 shots in a row, with an empty dark-blue scoreboard filling the top third: repeated, dead-looking frames",
+              "The 'Marbling plate' progress bar filled only to 35 % and vanished, which does not match 'Four scores, one by one'",
+              "7.6–11.4 s: the B2 stamp at center covers the cow completely; the shocked rancher is off frame",
+              "16–18 s: the ¥2,800 counter covers the rancher's face; a yen figure",
+              "'She was stressed' was ambiguous (Mei or the cow?)",
+              "The disclosure badge sits on the subject throughout",
+              "The end card is identical to 001 and 003 (sameness in one feed); white captions on the white disc",
+              "Voice is TTS (C18, needs the owner's confirmation)"
+            ],
+            "fixesApplied": [
+              "Hook 'B2 or B3? Watch the stamp.'; title updated",
+              "Shot 1: camera changed from static to orbit; progress now reads 'Four sub-scores' 0→1",
+              "B2 stamp moved to the top slot (over the empty scoreboard); redundant 'COLOR: TOO STRESSED' badge dropped (the caption carries it); narration 'B2. Color was the weakest score: the cow was stressed.'",
+              "Yen counter replaced by a bigText 'FIRST SALE'; narration 'Still, it sold. Mei's first sale.'",
+              "'Watch her color' changed to 'Watch the color'; post caption 'judges' changed to 'grader'; voice zira to match parts 1 and 3"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/story_003_chasing_a5.json (render marketing/out/final/story_003_chasing_a5.mp4, sheet marketing/out/review/story_003_chasing_a5_sheet.png)",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "As rendered: 'Eighty minutes chasing one stamp: A5.' (an unverifiable time claim) over a small cow; at 0.8 s an A3 stamp covers the cow. After the fix: the question 'What turns an A4 into A5?', with the A3 stamp landing in the top slot at 2.3 s.",
+            "claimsChecked": [
+              "Eighty minutes to A5 / thirty minutes to A3: design/balance/RUNS.md measured the first exact A5 at 1h09m to 3h58m, with newcomers never reaching it (before tonight's rebalances). Not verifiable; removed",
+              "A5 needs 5/5/5/5: Grades quality = min of sub-scores; q5 'every sub-score is perfect'; yield A needs ≥72 % (true)",
+              "Richer feed plan raises marbling: Grades marbling tip 'finish on a richer feed plan' (true)",
+              "Firmness held her back, fixed by calm care: false logic. Firmness depends on finishing age and frame/temperament genes (Grades.FIRMNESS); calm fixes colour. Changed to colour",
+              "Sold at the right time: Grades.FIRMNESS window 0.7–2.0 × ideal age (true)",
+              "A 3★ cycle of 8 minutes: CattleTuning star3 cycleSeconds=440 (7.3 min). Removed (no minute counts)",
+              "A5 sale of ¥128,000: STAR_PREMIUM 3★=10, QUALITY_MULT q5=8, yield A 1.15, BMS premium 1.0–2.0 gives roughly ¥139k–278k at index 1. Not exact; removed",
+              "The whole server saw the A5: SocialService onA5 sends a server-wide A5Landed shout, always delivered for a player's first A5; Loading tip 'Every A5 is announced to the whole server' (true)"
+            ],
+            "problems": [
+              "The hook and ending were built on an unverifiable 'eighty minutes'; also 'thirty minutes', 'eight minutes' and a ¥128,000 counter",
+              "Logic error: the A4 was blamed on firmness, but the fix shown (calm care) improves colour",
+              "Grade stamps at center cover the cow at 0.8–3 s, 7–10 s and 31–33 s; at the A5 payoff the cow is never visible",
+              "31–35 s: the shake camera with the crowd at z=6 fills the bottom half with crowd heads",
+              "Shots 0, 2 and 5 are the same wide auction framing; 'FIVE. FIVE. FIVE. FIVE.' holds about 5.5 s on a static frame",
+              "3.3–6.7 s: dark barn, the cow cut off at the right edge, the rancher half visible",
+              "About 11–13 s: a foreground fence post covers the calf",
+              "Mei wore an indigo outfit and cap here, vermilion and straw hat in 001–002: a continuity break in a serial",
+              "At 35.9 s it was the longest of the batch; the end card is the same as the others"
+            ],
+            "fixesApplied": [
+              "Hook 'What turns an A4 into A5?'; title 'A3. A4. Then the stamp she wanted'; post caption without minutes",
+              "All minute and yen figures removed; the ¥128,000 counter removed",
+              "Logic fixed: 'But color held her back'; shot 4 'Rich feed, calm days, sold right on time.' (covers marbling, colour and firmness)",
+              "All stamps moved to the top slot (A3 after the hook ends, at 2.3 s); 'FIRMNESS: 4 OF 5' badge dropped",
+              "Barn shot camera changed to push_in on the cow; the five-fives shot changed to orbit; the A5 shot changed to push_in with the crowd moved behind the cow ([0,-5], count 12)",
+              "Mei is vermilion/straw; voice zira; ending 'One stamp. Worth the chase.'"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/story_004_the_rival.json (not rendered)",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "As written: 'Her neighbor got A5. She didn't.' over the auction hall with confetti, the third video in a row to open in the auction hall. After the fix: the same hook text over a push-in on Mei's shocked face in her crowded pen, so the viewer sees a face and motion. It still needs a real render and a look at the first frames.",
+            "claimsChecked": [
+              "Ranches are open to visit: SocialService Server.Visit, Social.luau 'Visit' button, PlotService.teleport; GAME_FRAME 'can be visited' (true)",
+              "Server-wide A5 shout: SocialService onA5 (true)",
+              "Crowded pens raise stress: CattleTuning CROWD_STRESS=0.2 above CROWD_FREE=0.5 occupancy (true)",
+              "Brushing and calm raise colour: Grades.COLOR and CareActions brush (true)",
+              "'An hour later' to A5: unverified (RUNS.md first exact A5 at 1h09m to 3h58m); changed to 'Later'",
+              "No player-vs-player bidding is shown: matches the _note and the design"
+            ],
+            "problems": [
+              "Opening shot was the same location and grammar as 002 and 003 (auction hall, push-in, celebration): they would look like duplicates in one feed",
+              "The B3 and A5 stamps at center would cover the cow (the same defect seen in 002 and 003)",
+              "'An hour later' is a time claim with no source",
+              "The neighbour's A5 was never shown as a stamp, so viewers did not see what 'A5' looks like",
+              "Third person, a fictional neighbour, friendly tone, no pressure to spend: compliant"
+            ],
+            "fixesApplied": [
+              "New shot 0: Mei shocked at her own crowded ranch (5 actors, push_in on her) with the hook; the old shot 0 became shot 1, an orbit on the neighbour's cow with the A5 stamp at the top and no crowd in front",
+              "All stamps moved to the top slot; 'An hour later' changed to 'Later'",
+              "8 shots, about 31.6 s by the validator's estimate; validates clean. Must be rendered in draft and reviewed before publishing"
+            ]
+          }
+        ],
+        "systemic": [
+          "DISCLOSURE BADGE (all videos): the 'Animated concept, not gameplay' badge uses the 'bottom' slot (timeline.mjs vertical y.bottom=0.585), which is exactly where the subject sits. Examples: story_001 0–3 s on the signboard and rancher, about 20 s on the cow's chest; story_002 0–11 s on the cow's body; story_003 0–3 s and 7–11 s on the cow. It is also not on frame 0 (it scales in from 0), and on the title card it overlaps the CTA panel and the sun. Wanted: a director-level persistent corner badge (for example top-left inside the safe box, x≈0.06, y≈0.14, about 40 px tall at 1080 wide), fully drawn from frame 0 to the last frame, so writers stop adding it per shot. Also important: the renderer draws blocky low-poly 3D that closely resembles the real Roblox build (compare design/studio/shots/roundC-hud-2210.jpg), not flat drawn art, so the label cannot be dropped anywhere.",
+          "GRADE STAMP / CENTER SLOT: gradeStamp and counter at 'center' (y=0.43) land on the cow in every auction_hall framing (story_002 7.6–11.4 s; story_003 0.8–3 s, 7–10 s, 31–33 s; the story_002 counter at 16–18 s covers the rancher's face). I moved stamps to 'top' in the storyboards as a workaround. Wanted: the director places stamps and counters off the projected bounding box of the camera target, or checks overlap.",
+          "POP-IN ON FRAME 0: bigText and badges animate from scale 0 (ass.mjs \\fscx0 \\t(0,140...)). At story_001 t=0 the hook is about 10 % size and unreadable, and frame 0 is what feeds autoplay and preview. Wanted: hook overlays starting at t≤0.05 render at full size on frame 0, or start the pop at 80 %.",
+          "CAMERA OCCLUSION: in auction_hall, the crowd at z≈6 sits between camera and stage, so pull_out and shake fill the bottom half with crowd heads (story_001 19.5–24 s, story_003 31–35 s). In ranch_small follow and push_in shots, foreground fence posts cross the cow (story_001 about 9–10 s, story_003 about 11–13 s). Wanted: the engine hides or fades geometry between camera and target, or place crowd anchors behind the stage.",
+          "AUCTION_HALL SET: a large blank dark-blue board fills the top third of every auction_hall shot (story_002 0–19 s, story_003). It reads as an empty frame. Wanted: a populated board (lot number, lanterns, a price board) or a lower default framing.",
+          "END CARD: the title_card is the same in all three videos (sameness in one feed). The 'In development' sub line is about 30 px at 1080 wide, too small for phones. Word captions at captionY 0.695 sit on the white podium disc (white text on white, story_001 24–27.5 s, story_002 26–29 s). Wanted: a larger sub line, captions moved or darkened on title_card, and some per-video variation (time of day, props).",
+          "TRANSITIONS: between shots, overlays from the previous shot ghost over a near-blank or greyed frame (story_003 about 3.0–3.3 s, A3 stamp ghosting over a washed-out frame; story_001 about 7.0–7.3 s). Wanted: overlays fully out before the crossfade, or a hard cut.",
+          "SMALL SUBJECTS: ranch_small wide shots render the rancher about 40 px tall (story_001 3.2–7.2 s); push_in at intensity 0.4–0.6 never brings the subject to a readable size. Wanted: a minimum on-screen subject height when a target is given.",
+          "POLICY GATES THE STORYBOARDS CANNOT CLOSE: (a) STRATEGY C18 requires voice 'none' until the owner confirms the Windows TTS terms. All four still use TTS voices, so the owner must confirm or the voices must be set to none before publishing. (b) marketing/GAME_STATUS.md does not exist, so no yen or minute figures may appear; the other storyboards (play_* and story_005–012) should be checked for the same. (c) The end card cannot say 'search it on Roblox' honestly until the game is live; 'In development' stays.",
+          "BATCH SAMENESS AND STALE FILES: all four videos are the rags_to_ranch pillar with the same rancher, and 002 and 003 share the opening grammar (auction hall, push-in, stamp). Space them out in calendar/launch_calendar.json. The out/final/*.post.json files and covers are stale until re-render. Pre-edit copies of the four storyboards are in C:/Users/JHNgo/AppData/Local/Temp/claude/s/858390834560/scratchpad/orig/."
+        ]
+      },
+      {
+        "role": "R5: reviewer and editor of story_005 to story_008",
+        "startedAt": "2026-12-13T22:16:35.8928285-08:00",
+        "finishedAt": "2026-12-13T22:24:43.1457843-08:00",
+        "summary": "All four storyboards are rewritten and pass validation; none were rendered. 007 and 008 made false claims (an always-free calf, a B3 grade from pasture feed, ¥46k offline earnings, 70% automation from one hire), and 006 claimed a third-faster second run. Those claims are now fixed. 006 and 008 now use voice none, per STRATEGY C18. Camera framing was fixed where subjects were seen from behind or out of frame. The fixes need a rerender, plus a renderer fix for where the disclosure badge sits. Sheets are in marketing/out/review/.",
+        "videos": [
+          {
+            "storyboard": "marketing/content/storyboards/story_005_legendary_bloodline.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: a gold crowned 5-star cow orbiting in the lab with sparkles. Top bigText 'Five generations to breed this cow.' and word captions repeating the same sentence ('Five generations to... breed this one'). The 'Animated concept, not gameplay' badge sits on the cow's legs. After the fix the captions read 'Five stars. Bred, not bought.' so the text no longer repeats.",
+            "problems": [
+              "Captions-only cut: the shot-1 narration was the hook sentence itself, so the same words showed twice (bigText plus captions) for 3 s.",
+              "Gen 1 (3-6 s): pan_left with no target, so both parents are tiny in the distance.",
+              "Gen 2 (9.5-12.4 s): the walking calf crosses the pen fence and is hidden behind a post; the counter sits on the fence.",
+              "Gen 4 (15.6-19 s): pan_right with no target. The disclosure badge covers the whole cow and the rancher is cut by the right edge.",
+              "Gen 5 (19-22.4 s): the calf (size 0.6) is hidden behind the centre 'FIVE STARS' bigText and confetti.",
+              "End card (22.4-25.7 s): empty pedestal. 'Her line is in Mei's collection' is inaccurate: the collection tracks bloodlines (breeds), not one cow's line.",
+              "The id differs from the file name (warning). This is deliberate (Windows path limit), and RENDER_QUEUE.json uses the short id, so it was left. launch_calendar.json still uses the old id story_005_legendary_bloodline.",
+              "Audio: -14.0 LUFS, true peak -1.9 dBFS, no dead air. OK."
+            ],
+            "fixesApplied": [
+              "Shot-1 narration changed to 'Five stars. Bred, not bought.'",
+              "Every subject now has a camera target: gen 1 push_in on the sire; gen 2 is a stationary eating calf in the lane with push_in; gen 4 push_in on the cow with the rancher moved in.",
+              "Gen 5: 'GEN 5: FIVE STARS' moved to the top slot (replacing the GEN 5 badge), the cow made bigger and turned to face the camera.",
+              "The MUTATION text is limited to 1.4 s so the cow is visible again; the line is now 'a rare mutation'.",
+              "Gold cow placed on the end-card pedestal; the end line is now 'A five-star line, bred from scratch.'",
+              "Post caption: 'one five-star cow'."
+            ],
+            "claimsChecked": [
+              "Breeding preview shows the exact offspring trait ranges, star bounds and mutation odds before you commit: src/shared/Core/Systems/Breeding.luau (Breeding.Preview), Genetics.offspringRanges. TRUE.",
+              "A mutation is rare and upward: BreedingTuning MUTATION_BASE_CHANCE 0.03, +6..18 on one trait. TRUE ('rare' added).",
+              "Stars come from the gene score: BreedingTuning.STAR_THRESHOLDS {30,45,60,75}. Going from 2-star parents to 5 stars over five generations, with good sire straws (STRAW_PRICE_BY_TIER up to tier 5), is plausible.",
+              "Sire straws exist: BreedingTuning straw lots and catalogue. TRUE.",
+              "Marbling gene 48 to 61: genes are 0..100 and the child is the mid-parent ±10 noise plus a lift, so this is plausible.",
+              "'Collection' of one cow's line: BreedingTuning milestones count breeds. INACCURATE, removed."
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/story_006_legacy_handover.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: the rancher's back and straw hat at sunset, 'SHE GAVE IT AWAY' (top), caption 'One billion yen.', and a ¥ counter appearing over her head at 1.0 s. No face; the cows are barely visible.",
+            "problems": [
+              "Shot 1 (0-5.5 s): crane_up loses the subject. From 3.5 s the frame is only a straw hat on the ground, while the line names 30 cows and a steakhouse that are not shown.",
+              "The ¥1B lifetime-earnings counter breaks the STRATEGY section 5 lint (no yen figure while marketing/GAME_STATUS.md is missing) and covers Mei's head.",
+              "'A steakhouse in town' is false: the steakhouse is the farm_shop facility on the ranch (WorldLayout farm_shop at x -53, z -50).",
+              "Shot 2 (5.5-8.5 s): a wide town shot with tiny people; the 'Steakhouse' board is unreadable.",
+              "Shot 3 (8.5-12.5 s): an empty ranch with a tiny unreadable 'Two pens' board.",
+              "Shot 4 (12.5-16.5 s): the camera sits on the back of the heir's head. Mei waving is never seen, so the handover itself is missing; the counter '10' covers the head.",
+              "Shot 5 (16.5-20 s): the back of the heir's head again; the calf is not visible.",
+              "'The second run went about a third faster' with a 66 % bar: this is a GAME_FRAME design target only. No balance run (design/balance/RUNS.md) measures run two, and the 66 % bar contradicts 'a third faster'.",
+              "Voice David breaks STRATEGY C18 (voice none until the owner confirms the TTS terms).",
+              "Audio: -14.9 LUFS, true peak -1.0 dBFS (spec -2 dBTP; the other videos measure -1.9).",
+              "Sameness: 'SHE ...' bigText over a lone rancher at dusk, like 007 and 008."
+            ],
+            "fixesApplied": [
+              "Voice set to none (line captions); shot durations set for reading time (total about 24.6 s).",
+              "Shot 1: push_in on Mei facing the camera with cows nearby; line 'Thirty cows. Her own steakhouse. A national name.'; yen counter removed.",
+              "Shot 2 moved to ranch_big with a Steakhouse board, chef and visitors, push_in on the board; 'offered her a Legacy'.",
+              "Shot 3: Mei stands by the 'Two pens' board, with the camera targeting the board.",
+              "Shot 4: static camera on the waving Mei while the heir walks in. The Legacy-points counter moved to the top slot; 'Ten Legacy points.'",
+              "Shot 5: the heir faces the camera with the calf beside him; 'But her perks are permanent.'",
+              "Shot 6: 'Faster growth. Better prices. A head start.' with a RUN TWO badge; the progress bar was removed.",
+              "Mei and the heir placed on the end-card pedestal.",
+              "Post caption: billion-yen figure removed."
+            ],
+            "claimsChecked": [
+              "Legacy needs reputation tier 4: PrestigePerks.RESET_REQUIREMENT run rep.tier = 4; ReputationTiers tier 4 = 'National'. TRUE ('a national name').",
+              "About 10 Legacy Points at ¥1B earnings: PrestigePerks LEGACY_SCALE 10, LEGACY_REF 1e9, EXP 0.2386. TRUE.",
+              "Back to two pens: Balance.BASE_PEN_CAPACITY 2, START_YEN 3000 after a reset. TRUE.",
+              "Perks are permanent: growth +10 %/rank (h_growth), sell +5 %/rank (c_sell), start yen (e_startyen). TRUE.",
+              "Thirty cows: herd 30/30-32/32 at the 1-4 h anchors in design/balance/RUNS.md; Pens maxLevel 14 at +2 slots each. TRUE.",
+              "Own steakhouse: Facilities farm_shop, tier name 'Steakhouse' at level 5; located on the ranch (WorldLayout). 'In town' FALSE, fixed.",
+              "Second run 'a third faster': GAME_FRAME section 9 target only, not measured. Removed."
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/story_007_zero_yen.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: night ranch, the rancher seen from behind with arms flung out (shocked), 'She hit zero yen. Then this.' (top), a ¥1,200 to ¥0 'wallet' counter over her head, caption 'Mei upgraded too fast.' After the fix she faces the camera and the hook reads 'Zero yen. Now what?'",
+            "problems": [
+              "FALSE: 'the calf market always has a free starter calf'. CalfOffers.STARTER_FREE_TEXT says 'free while your pens are empty', and only when the player cannot afford it; Mei still had two cows.",
+              "FALSE: the free calf raised on no money then sells as a B3 for ¥3,400. Pasture fatQuality 15 scores 1 on the fat sub-score, and quality is the lowest sub-score (Grades), so it grades quality 1. The idler balance bot sold B1/B1/B1. The ¥ figure also breaks the yen lint.",
+              "'No marbling': the config says almost none (pasture marbling 0.15).",
+              "The hook shows Mei's back; the counter covers her head.",
+              "Shot 2 (3-6.4 s): a dark wide night shot with tiny cows and no target.",
+              "Shot 2 line runs at 0.058 s per character (under 0.06).",
+              "The 'Growth, slow' progress label is tiny.",
+              "The calf-market shot: Mei enters cut by the left edge only at the end.",
+              "Audio: -14.0 LUFS, -2.0 dBTP, no dead air. OK."
+            ],
+            "fixesApplied": [
+              "Story rebuilt around the true payoff: free pasture, slower growth, almost no marbling, no debt. She sells at a B1 grade ('A low grade, but real yen'), then 'Enough for a new calf, and proper feed this time.'",
+              "The free-calf shot and the B3 / ¥3,400 shot were removed; 6 shots, about 21.8 s.",
+              "Hook changed to the question 'Zero yen. Now what?'; Mei turned to face the camera; the counter is limited to 1.6 s.",
+              "Shot 2 now push_in on the cows, 4.0 s for reading time.",
+              "Progress bar replaced by a 'NO DEBT' badge.",
+              "Mei and the calf placed on the end-card pedestal."
+            ],
+            "claimsChecked": [
+              "Free pasture fallback at zero yen: Feeds.FREE_ID 'pasture', costPerKgMin 0, 'the fallback when the wallet is empty'; CattleTuning.LIMITS.hungry. TRUE.",
+              "Slow growth, almost no marbling: Feeds pasture growth 0.55, marbling 0.15. TRUE (wording changed to 'almost no').",
+              "No debt / no dead ends: GAME_FRAME section 9; StaffRoles IDLE_WORKING_KEYS; staff go idle instead of negative balances. TRUE.",
+              "Always a free starter calf: CalfOffers STARTER_DISCOUNT 0.65; free only with empty pens and an empty wallet. FALSE, removed.",
+              "B3 at ¥3,400 from a pasture-raised calf: Grades.SCORE_THRESHOLDS, fat 15 gives score 1, quality is the minimum. FALSE, replaced with a B1 sale.",
+              "A new calf is affordable after a sale: CattleTuning star1 calfPrice 700. TRUE."
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/story_008_while_i_slept.json",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: a dark night ranch, a green-capped ranch hand from behind brushing a black cow at close range, 'SHE LOGGED OFF' (top), caption 'Mei logged off.'. The subject on screen is not 'she', and from 0.97 s there is dead air (no music). After the fix the hook reads 'Who feeds the cows at night?' over the ranch hand carrying feed.",
+            "problems": [
+              "FALSE: 'Staff handle most of the feeding and brushing' with a 'Care automated 70 %' bar after one ranch hand. The Ranch Hand automates feeding only; the Groomer brushes, and '70 % as good as you' is a full trained groomer crew.",
+              "FALSE: '¥46,000 offline earnings, money waiting'. Nothing sells offline without a Sales Agent (auto.sell), offline efficiency is 0.5, and the yen figure breaks the lint. 'Calm' is not supported without a groomer.",
+              "Voice David breaks STRATEGY C18.",
+              "Music 'none': silencedetect shows dead air at 0.97-1.87, 7.45-8.87, 11.16-12.28, 20.83-21.71 and 25.50-26.43 s. -15.3 LUFS, under the -14 target.",
+              "Shot 2 (3.2-8.8 s): crane_up pushes Mei to the bottom-left edge and the hire off the right edge; it holds 5.6 s.",
+              "Shot 4: a static wide shot with tiny cows.",
+              "Shot 5: the counter covers Mei's face.",
+              "Sameness: a 'SHE ...' hook with a rancher at night, like 006 and 007."
+            ],
+            "fixesApplied": [
+              "Voice none; music upbeat_festival, so the cut has no dead air and the batch has four different music presets; durations set for reading time (about 23.2 s).",
+              "Hook changed to the question 'Who feeds the cows at night?' over the ranch hand carrying feed.",
+              "Shot 2: push_in on the Bunkhouse board with Mei and the hire close; 4.0 s.",
+              "Shot 3: 'He keeps every trough filled.' with a 'FEEDING: AUTOMATED' badge; the follow camera stays on the hand.",
+              "Shot 4: push_in on the cows.",
+              "Shot 5: 'WELCOME BACK' (the in-game screen title), 'Both cows fed and finished. Ready to sell.'; no yen counter; Mei faces the camera.",
+              "The bell cow placed on the end-card pedestal.",
+              "Post caption: 'comes back two hours later'."
+            ],
+            "claimsChecked": [
+              "Bunkhouse opens staff: Facilities gates (bunkhouse grants sys.staff). TRUE.",
+              "The Ranch Hand automates feeding: StaffRoles ranch_hand auto.feed, 'Keeps every trough topped up'. TRUE.",
+              "Care at about 70 %: StaffRoles groomer, 'a full trained crew is about 70 % as good as you'. Not true of a first hire; removed.",
+              "Two hours offline: Balance.OFFLINE_CAP_BASE 7200 s; OFFLINE_EFFICIENCY_BASE 0.5. TRUE.",
+              "The return screen: src/client/UI/Screens/OfflineSummary.luau, title 'Welcome back'. TRUE.",
+              "Offline earnings ¥46,000: needs StaffRoles sales_agent auto.sell. FALSE, removed.",
+              "2-star cows finish within 2 h: CattleTuning star2 cycleSeconds 275, at half offline speed. TRUE.",
+              "Hand care grades best: GAME_FRAME pillar 2; groomer at 70 %. TRUE."
+            ]
+          }
+        ],
+        "systemic": [
+          "Disclosure badge placement (all four videos, every shot): the 'Animated concept, not gameplay' badge is drawn in the bottom slot (y 0.585), on top of the subject. Examples: story_005 at 0-3 s over the gold cow's legs, at 15.6-19 s covering the whole silver cow, at 22 s over the gold calf; story_006 at 0-4 s over Mei's torso; story_008 at 0-3 s over the ranch hand. It also fades out with the other overlays at every cut (story_005 at 15.6 s shows it half-transparent). It should be a persistent corner label that does not fade at cuts, inside the safe area but away from the subject: for example top-left at x 0.06, y 0.13-0.17, at least 40 px text with an opaque indigo box.",
+          "Centre overlays cover the subject: counter and bigText at 'center' (y 0.43) sit on the head of a centred actor. Examples: story_006 at 1-3.4 s (¥ counter on Mei's head), story_007 at 0.3-1.5 s (¥ counter on Mei's head), story_008 at 20-22 s (¥46,000 over Mei's face). Either offset the camera so the target sits at y 0.6, or add an 'upper' text slot.",
+          "Small secondary text: counter labels ('lifetime earnings', 'marbling gene', 'wallet', 'Legacy points'), progress labels ('Growth, slow', 'Care automated', 'Run two') and signboard labels in wide shots render at about 20-28 px on a 1080x1920 frame, which is unreadable on a phone. Examples: story_005 at 10 s, story_007 at 7 s, story_006 at 6-8 s ('Steakhouse' board). The minimum should be about 44 px; drop a signboard label below that size.",
+          "Heading convention trap: heading 0 faces the camera and 180 shows the actor's back. Several writer storyboards used 180 and got back-of-head hero shots (story_006 at 0-5 s and 13-23 s; story_007 at 0-3 s; story_008 at 20-23 s). The validator could warn when the camera target is a rancher whose heading is within ±60° of 180.",
+          "crane_up on a near target loses the subject: story_006 at 3.5-5.5 s and story_008 at 5-8.8 s end with only a straw hat at the bottom edge. crane_up should keep the target inside the safe box.",
+          "Loudness: story_006_legacy.mp4 measured true peak -1.0 dBFS (spec -2 dBTP; the other three measure -1.8 to -2.0). story_008 with music 'none' measured -15.3 LUFS with five gaps of 0.9-1.4 s under -40 dB, including 0.97-1.87 s inside the hook. The director could refuse music 'none' when voice is 'none', or fill gaps with room tone.",
+          "Voice A/B conflict: marketing/content/storyboards/index_story.md plans David/Zira narration, but STRATEGY section 9 and C18 require voice 'none' until the owner confirms the TTS terms. The validator does not flag it, and 006 and 008 were rendered with David; the compliance lint should block it.",
+          "Yen-figure lint missing: STRATEGY section 5 says any yen figure is a hard error while marketing/GAME_STATUS.md is missing. The validator only warns on yen far outside the economy, so story_006 (¥1B), story_007 (¥3,400) and story_008 (¥46,000) passed. Owner or engineering need to create GAME_STATUS.md or the lint needs implementing.",
+          "End-card sameness and next step: all four videos end on the same title_card (red sun, 'Wagyu Empire / In development', badge over the disc). Before cta pops in, the first 0.2 s shows an empty red disc (story_006 at 24.7 s). With the game not public there is no clickable or searchable next step. When the game goes live, the cta sub should become 'Search Wagyu Empire on Roblox' plus 'Ages 16+ on Roblox for now' (STRATEGY C5).",
+          "Batch sameness and calendar: all four stories star 'Mei' with the same badge and end card. Do not schedule 006, 007 and 008 back to back. launch_calendar.json references story_005_legendary_bloodline while RENDER_QUEUE.json uses story_005_bloodline (calendar owner to align).",
+          "Look vs game: the renderer is blocky low-poly 3D, close to the real game's blocky Roblox look (design/studio/shots/roundC-hud-2210.jpg), not flat drawn art. The persistent badge is therefore essential on every frame, end cards included."
+        ]
+      },
+      {
+        "role": "R6: reviewer and editor of story_009 to story_012",
+        "startedAt": "2026-12-13T22:16:36.0329075-08:00",
+        "finishedAt": "2026-12-13T22:21:48.6154336-08:00",
+        "summary": "None of the four can be published as rendered. They had false claims (an A4 first contract, a silver calf from black parents, yen and hour figures, \"all night\"), TTS voice the runbook forbids, crowds covering the subject, and actors with their backs to the camera. I fixed all of that in the storyboards. All four validate (only warning: the intended id/filename mismatch). Nothing was re-rendered. The renderer still needs fixes: the disclosure badge covers the subject, and the end card opens on a blank disc. 011 and 012 still need a draft check.",
+        "videos": [
+          {
+            "storyboard": "marketing/content/storyboards/story_009_first_contract.json (render marketing/out/final/story_009_contract.mp4, 25.6 s; sheet marketing/out/review/story_009_contract_sheet.png, detail story_009_contract_detail.png)",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: a town street in daylight with a torii, a chef seen from BEHIND (heading -150), the text 'Chef wants 12 kg of A4.' over the chef's hat, a 'Hoshizora Grill' sign cut off at the right edge, and the indigo badge 'Animated concept, not gameplay' on the chef's torso. Has a number but no face.",
+            "problems": [
+              "Truth: the first contract cannot ask for A4. First contracts come from tier-1 buyers, whose maxQuality is 2-3 (Buyers.luau: Hinode Diner, Kumo Izakaya, Mizuho Canteen). Quality 4 first appears at tier 2 (Riverside Ryokan).",
+              "Truth: the story order is impossible. Contracts open with the Sales Office, which needs Butchery level 1 (Facilities.luau reqs). A chef could not order from a ranch that had no butchery yet.",
+              "Truth: '¥24k at auction vs ¥52k contract' compares a whole cow with 12 kg of cuts, and no tier-1 multiplier gives x2.2 (wholesale x1.25 x payMult 1.3-1.45 = about x1.6-1.8 per kg). STRATEGY and RUNBOOK 3.7 also allow no yen figures while marketing/GAME_STATUS.md is missing.",
+              "Truth: 'now known as Local' after one order. A tier-1 order gives 5-8 rep (Buyers.luau) and Local needs 100 (ReputationTiers.luau).",
+              "Truth: 'Hoshizora Grill' is not a buyer in the game.",
+              "Compliance: voice 'david' breaks STRATEGY C18 / RUNBOOK step 2 (voice none until the owner confirms the TTS terms).",
+              "Craft: at 19-22.5 s the crowd's huge heads fill the lower half of the frame in front of the rancher. Mei has her back to the camera at 3.0 s and 19-22 s (heading 180).",
+              "Craft: the butchery shot holds 5.4 s of static crates while the narration describes things that are never shown ('Her A4 cow went in').",
+              "Craft: the counter covers the truck in the payout shot.",
+              "End card at 23 s: the badge is centred over the end-card panel's red disc. There is no search line (acceptable while the game is not live)."
+            ],
+            "fixesApplied": [
+              "Changed to voice none.",
+              "New hook 'First order: 12 kg of wagyu.' with narration 'Mei's first restaurant order: twelve kilos of wagyu cuts.' The chef now faces the camera (heading -15). The sign is now 'Kumo Izakaya', a real tier-1 buyer in the game, moved inside the frame.",
+              "Removed the impossible 'never ran a butchery' shot. The butchery shot is cut to 3.6 s with narration 'Her butchery turns finished cattle into crates of cuts.' and the bigText 'BUTCHERY: OPEN'.",
+              "Replaced the yen counter with the badge 'MORE PER KILO THAN AUCTION' and narration 'Per kilo, the order paid well above the auction price.'",
+              "Removed the crowd. Mei and the chef now cheer facing the camera. New narration 'Plus reputation. Better-known ranches get better orders.' (Local gives contracts.quality +1 and bigger orders.)",
+              "End narration is now 'Next order: bigger.' The CTA starts at 0 s.",
+              "Rewrote the post caption without the false 'double' claim. Added a _reviewNote with the sources. Shot durations now allow about 0.06 s per character."
+            ],
+            "claimsChecked": [
+              "Tier-1 buyers maxQuality 2-3, kg 4-14 per line, payMult 1.3-1.45, rep 5-8 (src/shared/Config/Buyers.luau)",
+              "sales_office level 1 requires facility.butchery 1; butchery requires cows.finished 4 (Facilities.luau)",
+              "CUTS_VALUE_ADD 1.25 (MarketTuning.luau)",
+              "Local = 100 points, mods contracts.quality +1, contracts.rewardMult +5% (ReputationTiers.luau)",
+              "QUALITY_SIZE_STEP 0.06: bigger orders with reputation (ProcessingTuning.luau CONTRACTS)",
+              "No GAME_STATUS.md, so no yen figures (STRATEGY section 3, calendar/RUNBOOK.md step 3.7)"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/story_010_first_mutation.json (render marketing/out/final/story_010_mutation.mp4, 27.7 s; sheet marketing/out/review/story_010_mutation_sheet.png)",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: a dark brown barn wall at night with a tiny grey calf (size 0.5) asleep, the calf almost hidden under the 'Animated concept' badge, a few sparkles, and the text 'Two 3-star parents. Then this calf.' The question is good; the picture is nearly empty.",
+            "problems": [
+              "Truth: the calf is silver while both parents are black. Offspring breed = the higher-tier parent (Breeding.luau), so a black parent pair gives a black calf. A silver coat means another breed.",
+              "Truth: 'A long wait in the barn.' Gestation is 150-540 s at speed 1 (BreedingTuning.GESTATION_SECONDS).",
+              "Compliance: voice 'zira' breaks C18.",
+              "Craft: the subject is covered by the badge at 0-4 s. The counter '81' sits on the calf's head at 18.5-20 s. The lab shot holds 5.5 s, the rancher has his back to the camera, and the cows are cut by the frame edges.",
+              "Craft: at 24.5 s a bare red disc shows before the end-card panel pops in (cta start 0.2).",
+              "Sameness: the lab and barn shots are framed the same as in story_011."
+            ],
+            "fixesApplied": [
+              "Changed to voice none.",
+              "Calf coat black in every shot; calf size 0.5 to 0.7; hook shot changed to dawn with action happy so the subject is visible and moving.",
+              "Lab shot cut to 4.0 s with narration 'The lab showed trait ranges and mutation odds first.' The rancher turned toward the camera.",
+              "Gestation line is now 'Then a few minutes of gestation.' (2.6 s).",
+              "Marbling counter moved from center to top. CTA starts at 0 s. Added a _reviewNote."
+            ],
+            "claimsChecked": [
+              "Mutation: base chance 3%, +6..18 points to one trait (BreedingTuning.luau), so the marbling gene 62 -> 81 is reachable",
+              "Star thresholds 30/45/60/75 (BreedingTuning.STAR_THRESHOLDS): 3-star parents can produce a 4-star calf",
+              "Preview shows trait ranges and mutation odds before committing (Breeding.luau header; GAME_FRAME 10)",
+              "keep flag: never auto-sell (GAME_FRAME 4 Cow.keep)",
+              "Offspring breed = the higher-tier parent (Breeding.luau line 66)",
+              "GESTATION_SECONDS {150,210,300,420,540}"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/story_011_hanas_line.json (render marketing/out/final/story_011_hanas_line.mp4, 30.7 s; sheet marketing/out/review/story_011_hanas_line_sheet.png)",
+            "verdict": "ready-after-rerender",
+            "hookSeconds": "0-1.5 s: an auction hall. The bottom half of the frame is a wall of crowd faces in front of the camera. An A5 stamp slams onto the cow's head, so the cow is hidden. The text 'BMS 11. One step from perfect.' is jargon a stranger cannot place.",
+            "problems": [
+              "Truth: yen counter '¥1.3M' and 'Over a million yen'. Yen figures are banned until GAME_STATUS.md exists, and the figure has not been checked against the rebalanced STAR_PREMIUM (MarketTuning: 1/3/10/30/65).",
+              "Truth: 'Brushed every single day.' A cow's cycle is minutes (4-star about 12 min).",
+              "Truth: a living breeding dam has a BMS estimate, not a grade. Grading happens at sale or processing; Grading.estimate gives a range.",
+              "Compliance: voice 'zira' breaks C18.",
+              "Craft: the crowd blocks the hook. The lowerThird 'Hana' covers the cow at 4.5-7.5 s, and its sub line is tiny. In the lab shot the cow is cut by the left edge and the rancher stands in the right 14% (under the platform buttons).",
+              "Craft: the rancher has his back to the camera at 20-24 s. The calf is a tiny dot at 24.5-27 s. There is a bare red disc before the end card at 27.5 s."
+            ],
+            "fixesApplied": [
+              "Changed to voice none.",
+              "New hook 'BMS 11 of 12. Three generations.' (gives the scale) with matching narration. Removed the crowd. The stamp now lasts 1.5 s.",
+              "lowerThird moved to top, sub 'Generation 1, est. BMS 8'. Narration changed to 'Estimated BMS eight' and 'Her daughter: estimated BMS ten.'",
+              "'Brushed every single day' changed to 'brushed and fed with care'.",
+              "Replaced the yen counter with a BMS 10 -> 11 counter at top; narration 'Graded A5, BMS eleven. The best in the line so far.' The rancher faces the camera.",
+              "Moved the lab actors inside the frame; calf size 0.7; CTA starts at 0 s; rewrote the post caption; added a _reviewNote."
+            ],
+            "claimsChecked": [
+              "BMS ladder 1..12, BMS 12 'Perfect snowflake marbling', BMS 11 premium x1.7 (Grades.luau)",
+              "MAX_BMS_FOR_QUALITY {1,2,4,7,12}: BMS 11 needs quality 5 = A5 with yield A (Grades.luau)",
+              "STAR_PREMIUM {1,3,10,30,65} (MarketTuning.luau): no yen claim kept",
+              "Care actions brush/massage exist (CareActions.luau; Grades colour tip)",
+              "Cycle 4-star about 12 min (GAME_FRAME 9; Grades FIRMNESS IDEAL_AGE_BY_STARS 720 s)"
+            ]
+          },
+          {
+            "storyboard": "marketing/content/storyboards/story_012_night_walk.json (render marketing/out/final/story_012_night_walk.mp4, 24.6 s; sheet marketing/out/review/story_012_night_walk_sheet.png)",
+            "verdict": "needs-work",
+            "hookSeconds": "0-1.5 s: a ranch lane at dawn with a tiny calf covered by the badge, and the text 'From two pens to this.' with the caption 'Minute one.' There is no motion and no face. The promised 'this' arrives at 2.6 s as a dark, wide night shot where the cows are dots.",
+            "problems": [
+              "Truth/compliance: 'Minute one', 'Hour four' and '¥5M per minute' are minute counts and yen figures that are not allowed without GAME_STATUS.md. The 5M figure is a design target, not a measured number.",
+              "Truth: 'fills crates all night'. Offline progress is capped at 2 h at 50% (Balance OFFLINE_CAP_BASE 7200, OFFLINE_EFFICIENCY_BASE 0.5).",
+              "Craft: the glow-up payoff fails. The after-shot is dark and wide, with 4 cows as specks. Five night shots in a row look the same.",
+              "Craft: the crowd's heads fill the steakhouse shot (15-16.5 s). The rancher has his back to the camera under a yen counter (18-21 s). There is a bare red disc at 21.5 s.",
+              "Sameness: the butchery crate shot is almost identical to story_009's. The ending 'It all started with one calf' repeats story_010's 'one calf' ending."
+            ],
+            "fixesApplied": [
+              "Opening narration 'The start: two pens, one calf.' After-shot changed to sunset with 'SAME RANCH, LATER' and 7 cows instead of 4.",
+              "'all night' changed to 'keeps filling crates of cuts'.",
+              "Crowd moved behind the sign. Badge 'FARM SHOP, NOW A STEAKHOUSE'.",
+              "Replaced the yen-per-minute shot with a push-in on a gold 5-star cow (moo, sparkles), narration 'And the best cow on the ranch: five stars.'",
+              "End line is now 'All of it, from two pens.' CTA starts at 0 s. Rewrote the post caption without the hour count; added a _reviewNote."
+            ],
+            "claimsChecked": [
+              "START: 2 pens, ¥3,000 (Balance.luau BASE_PEN_CAPACITY 2, START_YEN 3000)",
+              "26 cows fits pens max level 14 x2 + 2 = 30 (Facilities.luau pens)",
+              "Feed Hand auto.feed (StaffRoles.luau); groomers about 70% of manual care",
+              "farm_shop level 5 = 'Steakhouse' (Facilities.luau levelNames; needs research_institute + rep tier 4)",
+              "Offline cap 7200 s at 0.5 efficiency (Balance.luau)",
+              "A gold coat breed exists (Breeds.luau line 241)"
+            ]
+          }
+        ],
+        "systemic": [
+          "Disclosure badge placement (all four videos, every shot, e.g. story_009 at 0.4 s, story_010 at 0-4 s, story_011 at 5-7 s, story_012 at 0-2 s): the per-shot 'Animated concept, not gameplay' badge at:'bottom' renders at y about 0.585, right on the subject's body, which actor-targeted cameras put at y 0.5. In story_010 it hides the calf entirely. Expected: one persistent corner badge outside the subject's area (for example top-left just below the 12-14% unsafe band, or bottom-left above the 22% band), drawn by the director for the whole video, so writers do not need a badge overlay in every shot.",
+          "End-card pop-in (story_010 at 24.5 s, story_011 at 27.5 s, story_012 at 21.5 s): for 0.2-0.5 s the title_card shows only the bare red sun disc, with no panel and no game name, before the cta panel scales in. Expected: the panel is visible from the first frame of the last shot, or the disc fades in together with it. (I set cta start 0 in my four storyboards, but the scale-in animation still starts from nothing.)",
+          "Crowd geometry: a crowd actor placed at a positive z (story_009 shot 5 at [0,5], story_011 shot 0 at [0,7], story_012 shot 5 at [-3,3]) builds its rows toward the camera, so giant faces fill the bottom half of the frame (story_011 0-3 s, story_009 19-22.5 s, story_012 15-16.5 s). Expected: the validator warns when crowd rows fall between the camera and its target, or the rows build away from the camera; README should say which way 'behind the anchor' goes.",
+          "Heading convention trap: many writer storyboards use heading 180 for 'facing the viewer', but in the engine 0 faces the camera. The result is the rancher's back in story_009 (3 s, 19-22 s), story_011 (20-24 s), story_012 (18-21 s), and the lab shots. Expected: the validator warns when a person actor who is the camera target has heading 120-240.",
+          "Signboard labels outside the safe area: story_009 at 0-3 s, the 'Hoshizora Grill' board and label are cut by the right frame edge and sit inside the right 14% band. Expected: labels clamped to the safe box (x <= 0.86), or a validator warning.",
+          "Voice-none timing is not verifiable without a render: captions-only shots rely on the director's reading-time estimate. Please confirm by draft render that every caption chunk stays up at least 0.06 s per character (my revised shots are sized for this). Integrated loudness of story_009 is -15.3 LUFS against the -14 target (the others are -14.0 to -14.1); recheck loudnorm on the re-render.",
+          "Batch sameness: story_009 and story_012 share an almost identical butchery_shop crate shot (same counter, same 3-4 crates, same angle), and story_010 and story_011 share identical lab and barn_interior framings. The engine has one camera setup per set. Expected: anchor-based alternative angles (for example a counter-side view) so a feed does not show the same frame twice. Do not schedule 010 and 011 within a fortnight (RUNBOOK already limits bloodline posts to one per fortnight).",
+          "The end card cannot say 'Search Wagyu Empire on Roblox' until the game is live. All four end on 'In development', which is honest but gives no next step. A post-launch cta variant is needed, as RUNBOOK step 2 notes."
+        ]
+      }
+    ],
+    "systemic": [
+      "[R1: reviewer and editor of play_001 to play_004] Disclosure badge placement (director ass.mjs badge with layout y.bottom = 0.585): 'Animated concept, not gameplay' is drawn mid-frame on top of the subject in every shot. Examples: play_002 0-14 s across Hana's chest and legs; play_001 0-2.2 s over the cows; play_004 5-10 s over the cow's legs; on the title card it sits on the sun disc right above the mascot. It should be one persistent, fixed corner tag for the whole video, inside the safe area (for example top-left at about y 0.14-0.16, x 0.06, about 40-46 px) and never over the engine's subject zone (y about 0.35-0.6).",
+      "[R1: reviewer and editor of play_001 to play_004] The disclosure badge is re-created per shot with a \\fscx0 scale-in, so at every cut it shrinks to nothing and pops back. It is unreadable for about 0.14 s at each cut (play_001 t≈2.2 s and 4.6 s; play_004 t≈13.2 s and 18.2 s). A persistent badge should be drawn once from t=0 to the end.",
+      "[R1: reviewer and editor of play_001 to play_004] The grade stamp (gradeStamp at center y 0.43) sits exactly over the cow the engine frames at center. Examples: play_004 t 0.2-2.4 s, the A2 stamp hides the cow's face in the hook; play_002 t≈11-13 s A4; play_003 t≈16-18 s A5; play_001 t≈5 s B3 and 10.5 s A5. Either offset the stamp (for example to y about 0.30 and to the right of center) or have the engine frame the target lower or smaller when a stamp is active.",
+      "[R1: reviewer and editor of play_001 to play_004] End card (title_card + cta): the first frame or two (about 0.2 s) show an empty full-size vermilion disc before the cta panel pops in (play_001 t≈15.2 s, play_002 t≈15.4 s, play_003 t≈20.1 s, play_004 t≈18.2 s). The cta has no next-step line. It needs a supported variant 'Search \"Wagyu Empire\" on Roblox' plus the availability line 'Ages 16+ on Roblox for now' (STRATEGY §5) for when the owner confirms the game is public.",
+      "[R1: reviewer and editor of play_001 to play_004] Progress overlay: the label and the percentage readout share one baseline and overlap when the label is long. play_001 t≈13.5 s renders 'Lifetime earnings to Legac90%'. Measure the label and wrap or shrink it, or put the percentage on its own line.",
+      "[R1: reviewer and editor of play_001 to play_004] Camera move 'follow' loses a fast-moving actor: play_004 shot 2 (t 2.4-5.0 s), the running cow leaves the frame and t≈4.5 s is an empty fence and field. The follow move should keep the target inside the center third.",
+      "[R1: reviewer and editor of play_001 to play_004] The director shows a caption even when the narration is identical to the bigText on screen, so the same words appear twice (play_004 0-2.4 s as rendered). Suggest suppressing a caption chunk when it equals an active bigText.",
+      "[R1: reviewer and editor of play_001 to play_004] Compliance lint (STRATEGY §5, C9) is not implemented in validate.mjs. play_001 passes with yen figures and minute counts, and play_003 passed with voice 'david' (C18 says voice none until the owner confirms the TTS terms). Separately, marketing/GAME_STATUS.md does not exist. Once the lint exists it will hard-block every grade and number claim until the owner creates it and assigns an owner (STRATEGY owner action 7).",
+      "[R1: reviewer and editor of play_001 to play_004] Loudness: play_001, play_002 and play_004 measure -14.0 LUFS integrated, but play_003 measures -15.4 LUFS (true peak -1.7 dBTP on all). Use two-pass loudnorm so every video lands on -14 ±0.5 LU. No dead air was detected (silencedetect at -45 dB for 0.4 s) in any of the four.",
+      "[R1: reviewer and editor of play_001 to play_004] Sameness across the batch: play_002, play_003 and play_004, plus story_002, all teach 'the weakest sub-score sets the grade' in the same auction hall with a black or brown cow and a stamp. The calendar should keep them at least 7 days apart, and the director could vary the auction_hall scene (time of day, camera height) to avoid templated-looking output.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] The disclosure badge covers the subject in every video. The badge 'Animated concept, not gameplay' with at 'bottom' is placed at y = 0.585 (marketing/pipeline/director/timeline.mjs:30, layout.y.bottom), which is exactly where the scenes put the cow. It covers the cow in play_005 0-7.5 s, play_007 0-15 s (every cow), play_006 9-11.6 s, and the crates and rancher in play_010. Wanted: a dedicated small disclosure slot that is never at a subject anchor, for example a compact strip just above the caption band (about y 0.64, under the cow's feet) or at the top-left inside the 12 % margin line, plus an engine-side check that it does not overlap the target actor's screen box. The earlier draft's 'label on the cow' bug is not fixed.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] On the end card of all four videos, the badge at at 'center' covers the title card's red disc and the actor or sign below it (play_010 16-19 s, the 'Dry aging' sign is half covered). It should sit below the platform disc or above the caption line.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] The disclosure badge fades out with the shot transition. In play_005 at 2.0 s it shrinks to unreadable size, and it is semi-transparent at the end of play_006 at 6.6 s and 11.6 s, play_007 at 14.9 s, and play_010 at 11.6 s. The disclosure must stay fully legible on every frame where drawn art is shown.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] The engine look is blocky low-poly 3D and very close to the real game (design/studio/shots/roundC-hud-2210.jpg: blocky 3D, same palette, torii, cherry trees). A viewer can easily take it for gameplay, so the disclosure is essential everywhere. Consider making the badge larger, or adding a persistent corner tag.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] Signboard actors' label text collides with bigText at top. In play_010 at 0-2.4 s, the 'Dry-aging room' sign label is drawn at about 0.28-0.33 height right through the 3-line hook text. The director should keep sign labels out of overlay boxes, or drop them when a bigText is at top.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] The automatic hook placement (timeline.mjs:76-86) picks the first free anchor, so when a counter holds top the hook goes to center over the subject and repeats the counter. Seen in play_006 at 0-2.4 s: '¥2,000/min' counter plus '¥2,000 a minute. Then this.' over the rancher. It should merge the hook with a top counter or shrink it.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] Grade stamps at at 'center' (y 0.43) are drawn over the cow in every auction-hall shot (play_005 8.6 s and 14.5 s, play_010 2.4 s). I moved these to top in the storyboards, but the stamp's default position should avoid the target actor.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] Counter labels such as '1 star', 'minute 10' and 'fully aged' render about 30 px tall on a 1080-wide frame, too small for a phone. They should be about 48 px or more.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] bigText at top collides with a character's head on push_in (play_010 13.6-16 s, the chef's face). The camera framing should leave the top 0.2-0.32 band clear when a top overlay is active.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] No end-card call to action is possible: the game is not live, so 'search Wagyu Empire on Roblox' would be untrue. The cta kind should take a pre-launch line ('Coming to Roblox', now set in the storyboards) and switch to 'Search Wagyu Empire on Roblox' when the game launches, with no link text.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] Batch sameness: all four end on an identical title card with the same disc, platform and lanterns, and three of the four use the same auction-hall red-carpet shot. A per-video end-card variant (a different actor pose or background time) would help them read as different videos in one feed.",
+      "[R2: reviewer and editor of play_005, play_006, play_007, play_010] Audio measured fine: integrated loudness -14.0 to -15.1 LUFS, true peak -1.6 to -1.9 dBFS, and no silence over 0.6 s at -45 dB. play_005 opens with about 0.3 s of silence before the whoosh; start the sfx at 0.0 s.",
+      "[R3: reviewer and editor of play_011 and play_012] Disclosure badge on the subject (both videos, every shot): overlay 'badge' at 'bottom' is drawn at y = 0.585 (timeline.mjs layout y.bottom). That is where the engine frames the subject, so it covers the subject. play_011 at 0.3 s covers the judge, at 6.6 s the cow's legs and body, at about 9-11 s the gold cow, at about 12.5 s the A5 stamp rim. play_012 at 0.3 s covers the calf. It should be a dedicated, smaller (about 44 px), semi-transparent disclosure pill in a fixed slot that never collides: for example top-left inside the safe area (x 0.06, y 0.14) or just above the caption line (y about 0.76). Writers should not have to repeat it in every shot; the director should inject it automatically.",
+      "[R3: reviewer and editor of play_011 and play_012] No way to show the ranch growing (play_012, the whole video): ranch_small always contains the full red barn and the fences, so '+ Barn' at 2.4 s appears over a barn already shown at 0 s. The engine needs a scene parameter (for example ranch_small 'facilities':['pens','barn',...] or a 'build' fx that raises a building with dust) so one ranch can visibly gain buildings shot by shot.",
+      "[R3: reviewer and editor of play_011 and play_012] Signboard labels clipped at the frame edge: in play_012 the Butchery shot (6.4-8.4 s) shows 'utchery' and the Lab shot (8.4-10.4 s) shows 'enetics Lab'. The director should skip or clamp a label whose projected box leaves the safe area, or the engine should keep anchor actors inside the camera frustum for that scene/camera move.",
+      "[R3: reviewer and editor of play_011 and play_012] Captions without a voice: with voice 'none' the narration still becomes on-screen captions and shots are stretched as if spoken (play_011 renders 16.6 s against 14.6 s of shot durations). The validator should warn when narration duplicates a bigText in the same shot (play_011 shot 1 showed 'Auction prices just moved.' twice).",
+      "[R3: reviewer and editor of play_011 and play_012] Silent start: play_011 has digital silence from 0-0.3 s before the first drum hit. The music bed should start at frame 0 so the hook has sound from the first frame.",
+      "[R3: reviewer and editor of play_011 and play_012] End cards across the batch all use the same title_card, the same 'Wagyu Empire / In development' card, and a badge at center sitting on the red sun and the props. Offer 2-3 end-card variants (scene/time/prop) so videos from one account don't look like duplicates in a feed.",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] DISCLOSURE BADGE (all videos): the 'Animated concept, not gameplay' badge uses the 'bottom' slot (timeline.mjs vertical y.bottom=0.585), which is exactly where the subject sits. Examples: story_001 0–3 s on the signboard and rancher, about 20 s on the cow's chest; story_002 0–11 s on the cow's body; story_003 0–3 s and 7–11 s on the cow. It is also not on frame 0 (it scales in from 0), and on the title card it overlaps the CTA panel and the sun. Wanted: a director-level persistent corner badge (for example top-left inside the safe box, x≈0.06, y≈0.14, about 40 px tall at 1080 wide), fully drawn from frame 0 to the last frame, so writers stop adding it per shot. Also important: the renderer draws blocky low-poly 3D that closely resembles the real Roblox build (compare design/studio/shots/roundC-hud-2210.jpg), not flat drawn art, so the label cannot be dropped anywhere.",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] GRADE STAMP / CENTER SLOT: gradeStamp and counter at 'center' (y=0.43) land on the cow in every auction_hall framing (story_002 7.6–11.4 s; story_003 0.8–3 s, 7–10 s, 31–33 s; the story_002 counter at 16–18 s covers the rancher's face). I moved stamps to 'top' in the storyboards as a workaround. Wanted: the director places stamps and counters off the projected bounding box of the camera target, or checks overlap.",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] POP-IN ON FRAME 0: bigText and badges animate from scale 0 (ass.mjs \\fscx0 \\t(0,140...)). At story_001 t=0 the hook is about 10 % size and unreadable, and frame 0 is what feeds autoplay and preview. Wanted: hook overlays starting at t≤0.05 render at full size on frame 0, or start the pop at 80 %.",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] CAMERA OCCLUSION: in auction_hall, the crowd at z≈6 sits between camera and stage, so pull_out and shake fill the bottom half with crowd heads (story_001 19.5–24 s, story_003 31–35 s). In ranch_small follow and push_in shots, foreground fence posts cross the cow (story_001 about 9–10 s, story_003 about 11–13 s). Wanted: the engine hides or fades geometry between camera and target, or place crowd anchors behind the stage.",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] AUCTION_HALL SET: a large blank dark-blue board fills the top third of every auction_hall shot (story_002 0–19 s, story_003). It reads as an empty frame. Wanted: a populated board (lot number, lanterns, a price board) or a lower default framing.",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] END CARD: the title_card is the same in all three videos (sameness in one feed). The 'In development' sub line is about 30 px at 1080 wide, too small for phones. Word captions at captionY 0.695 sit on the white podium disc (white text on white, story_001 24–27.5 s, story_002 26–29 s). Wanted: a larger sub line, captions moved or darkened on title_card, and some per-video variation (time of day, props).",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] TRANSITIONS: between shots, overlays from the previous shot ghost over a near-blank or greyed frame (story_003 about 3.0–3.3 s, A3 stamp ghosting over a washed-out frame; story_001 about 7.0–7.3 s). Wanted: overlays fully out before the crossfade, or a hard cut.",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] SMALL SUBJECTS: ranch_small wide shots render the rancher about 40 px tall (story_001 3.2–7.2 s); push_in at intensity 0.4–0.6 never brings the subject to a readable size. Wanted: a minimum on-screen subject height when a target is given.",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] POLICY GATES THE STORYBOARDS CANNOT CLOSE: (a) STRATEGY C18 requires voice 'none' until the owner confirms the Windows TTS terms. All four still use TTS voices, so the owner must confirm or the voices must be set to none before publishing. (b) marketing/GAME_STATUS.md does not exist, so no yen or minute figures may appear; the other storyboards (play_* and story_005–012) should be checked for the same. (c) The end card cannot say 'search it on Roblox' honestly until the game is live; 'In development' stays.",
+      "[R4: reviewer and editor of storyboards story_001 to story_004] BATCH SAMENESS AND STALE FILES: all four videos are the rags_to_ranch pillar with the same rancher, and 002 and 003 share the opening grammar (auction hall, push-in, stamp). Space them out in calendar/launch_calendar.json. The out/final/*.post.json files and covers are stale until re-render. Pre-edit copies of the four storyboards are in C:/Users/JHNgo/AppData/Local/Temp/claude/s/858390834560/scratchpad/orig/.",
+      "[R5: reviewer and editor of story_005 to story_008] Disclosure badge placement (all four videos, every shot): the 'Animated concept, not gameplay' badge is drawn in the bottom slot (y 0.585), on top of the subject. Examples: story_005 at 0-3 s over the gold cow's legs, at 15.6-19 s covering the whole silver cow, at 22 s over the gold calf; story_006 at 0-4 s over Mei's torso; story_008 at 0-3 s over the ranch hand. It also fades out with the other overlays at every cut (story_005 at 15.6 s shows it half-transparent). It should be a persistent corner label that does not fade at cuts, inside the safe area but away from the subject: for example top-left at x 0.06, y 0.13-0.17, at least 40 px text with an opaque indigo box.",
+      "[R5: reviewer and editor of story_005 to story_008] Centre overlays cover the subject: counter and bigText at 'center' (y 0.43) sit on the head of a centred actor. Examples: story_006 at 1-3.4 s (¥ counter on Mei's head), story_007 at 0.3-1.5 s (¥ counter on Mei's head), story_008 at 20-22 s (¥46,000 over Mei's face). Either offset the camera so the target sits at y 0.6, or add an 'upper' text slot.",
+      "[R5: reviewer and editor of story_005 to story_008] Small secondary text: counter labels ('lifetime earnings', 'marbling gene', 'wallet', 'Legacy points'), progress labels ('Growth, slow', 'Care automated', 'Run two') and signboard labels in wide shots render at about 20-28 px on a 1080x1920 frame, which is unreadable on a phone. Examples: story_005 at 10 s, story_007 at 7 s, story_006 at 6-8 s ('Steakhouse' board). The minimum should be about 44 px; drop a signboard label below that size.",
+      "[R5: reviewer and editor of story_005 to story_008] Heading convention trap: heading 0 faces the camera and 180 shows the actor's back. Several writer storyboards used 180 and got back-of-head hero shots (story_006 at 0-5 s and 13-23 s; story_007 at 0-3 s; story_008 at 20-23 s). The validator could warn when the camera target is a rancher whose heading is within ±60° of 180.",
+      "[R5: reviewer and editor of story_005 to story_008] crane_up on a near target loses the subject: story_006 at 3.5-5.5 s and story_008 at 5-8.8 s end with only a straw hat at the bottom edge. crane_up should keep the target inside the safe box.",
+      "[R5: reviewer and editor of story_005 to story_008] Loudness: story_006_legacy.mp4 measured true peak -1.0 dBFS (spec -2 dBTP; the other three measure -1.8 to -2.0). story_008 with music 'none' measured -15.3 LUFS with five gaps of 0.9-1.4 s under -40 dB, including 0.97-1.87 s inside the hook. The director could refuse music 'none' when voice is 'none', or fill gaps with room tone.",
+      "[R5: reviewer and editor of story_005 to story_008] Voice A/B conflict: marketing/content/storyboards/index_story.md plans David/Zira narration, but STRATEGY section 9 and C18 require voice 'none' until the owner confirms the TTS terms. The validator does not flag it, and 006 and 008 were rendered with David; the compliance lint should block it.",
+      "[R5: reviewer and editor of story_005 to story_008] Yen-figure lint missing: STRATEGY section 5 says any yen figure is a hard error while marketing/GAME_STATUS.md is missing. The validator only warns on yen far outside the economy, so story_006 (¥1B), story_007 (¥3,400) and story_008 (¥46,000) passed. Owner or engineering need to create GAME_STATUS.md or the lint needs implementing.",
+      "[R5: reviewer and editor of story_005 to story_008] End-card sameness and next step: all four videos end on the same title_card (red sun, 'Wagyu Empire / In development', badge over the disc). Before cta pops in, the first 0.2 s shows an empty red disc (story_006 at 24.7 s). With the game not public there is no clickable or searchable next step. When the game goes live, the cta sub should become 'Search Wagyu Empire on Roblox' plus 'Ages 16+ on Roblox for now' (STRATEGY C5).",
+      "[R5: reviewer and editor of story_005 to story_008] Batch sameness and calendar: all four stories star 'Mei' with the same badge and end card. Do not schedule 006, 007 and 008 back to back. launch_calendar.json references story_005_legendary_bloodline while RENDER_QUEUE.json uses story_005_bloodline (calendar owner to align).",
+      "[R5: reviewer and editor of story_005 to story_008] Look vs game: the renderer is blocky low-poly 3D, close to the real game's blocky Roblox look (design/studio/shots/roundC-hud-2210.jpg), not flat drawn art. The persistent badge is therefore essential on every frame, end cards included.",
+      "[R6: reviewer and editor of story_009 to story_012] Disclosure badge placement (all four videos, every shot, e.g. story_009 at 0.4 s, story_010 at 0-4 s, story_011 at 5-7 s, story_012 at 0-2 s): the per-shot 'Animated concept, not gameplay' badge at:'bottom' renders at y about 0.585, right on the subject's body, which actor-targeted cameras put at y 0.5. In story_010 it hides the calf entirely. Expected: one persistent corner badge outside the subject's area (for example top-left just below the 12-14% unsafe band, or bottom-left above the 22% band), drawn by the director for the whole video, so writers do not need a badge overlay in every shot.",
+      "[R6: reviewer and editor of story_009 to story_012] End-card pop-in (story_010 at 24.5 s, story_011 at 27.5 s, story_012 at 21.5 s): for 0.2-0.5 s the title_card shows only the bare red sun disc, with no panel and no game name, before the cta panel scales in. Expected: the panel is visible from the first frame of the last shot, or the disc fades in together with it. (I set cta start 0 in my four storyboards, but the scale-in animation still starts from nothing.)",
+      "[R6: reviewer and editor of story_009 to story_012] Crowd geometry: a crowd actor placed at a positive z (story_009 shot 5 at [0,5], story_011 shot 0 at [0,7], story_012 shot 5 at [-3,3]) builds its rows toward the camera, so giant faces fill the bottom half of the frame (story_011 0-3 s, story_009 19-22.5 s, story_012 15-16.5 s). Expected: the validator warns when crowd rows fall between the camera and its target, or the rows build away from the camera; README should say which way 'behind the anchor' goes.",
+      "[R6: reviewer and editor of story_009 to story_012] Heading convention trap: many writer storyboards use heading 180 for 'facing the viewer', but in the engine 0 faces the camera. The result is the rancher's back in story_009 (3 s, 19-22 s), story_011 (20-24 s), story_012 (18-21 s), and the lab shots. Expected: the validator warns when a person actor who is the camera target has heading 120-240.",
+      "[R6: reviewer and editor of story_009 to story_012] Signboard labels outside the safe area: story_009 at 0-3 s, the 'Hoshizora Grill' board and label are cut by the right frame edge and sit inside the right 14% band. Expected: labels clamped to the safe box (x <= 0.86), or a validator warning.",
+      "[R6: reviewer and editor of story_009 to story_012] Voice-none timing is not verifiable without a render: captions-only shots rely on the director's reading-time estimate. Please confirm by draft render that every caption chunk stays up at least 0.06 s per character (my revised shots are sized for this). Integrated loudness of story_009 is -15.3 LUFS against the -14 target (the others are -14.0 to -14.1); recheck loudnorm on the re-render.",
+      "[R6: reviewer and editor of story_009 to story_012] Batch sameness: story_009 and story_012 share an almost identical butchery_shop crate shot (same counter, same 3-4 crates, same angle), and story_010 and story_011 share identical lab and barn_interior framings. The engine has one camera setup per set. Expected: anchor-based alternative angles (for example a counter-side view) so a feed does not show the same frame twice. Do not schedule 010 and 011 within a fortnight (RUNBOOK already limits bloodline posts to one per fortnight).",
+      "[R6: reviewer and editor of story_009 to story_012] The end card cannot say 'Search Wagyu Empire on Roblox' until the game is live. All four end on 'In development', which is honest but gives no next step. A post-launch cta variant is needed, as RUNBOOK step 2 notes."
+    ],
+    "pipeline": {
+      "role": "PF: renderer maintainer (marketing/pipeline/**)",
+      "startedAt": "2026-12-13T22:25:47.0416231-08:00",
+      "finishedAt": "2026-12-13T22:50:17.9729624-08:00",
+      "summary": "Director 2.0 is done. The renderer now draws one corner disclosure tag on every frame and places all text with measured boxes that stay inside the safe area and off other text, the captions and the subject. Hooks are full size on frame 0, end cards are complete on their first frame, captions get at least 0.06 s per character, and the compliance lint is a publish gate. Also added: TTS retry, batch result table, --still/--changed/--dry-run, probe.mjs, sheet.mjs, real-screenshot shots, ranch set.omit. All 22 storyboards validate. Probe: 21/21 PASS. Nothing re-rendered in final.",
+      "filesWritten": [
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\director\\layout.mjs (new)",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\director\\realshot.mjs (new)",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\director\\release.mjs (new)",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\release.json (new, owner switches)",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\probe.mjs (new)",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\sheet.mjs (new)",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\samples\\sample_real.json (new)",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\director\\director.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\director\\timeline.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\director\\ass.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\director\\narration.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\director\\ffmpeg.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\director\\util.mjs (version 2.0.0)",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\render.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\validate.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\engine\\index.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\engine\\actors.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\engine\\scenes.mjs",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\README.md",
+        "C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-2026-12-13-eb48a2\\marketing\\pipeline\\qa\\ (before/_strip1.png, before/_strip2.png = frames from the old videos; after/_p004.png _p001.png _p012.png _s1.png _s2.png _misc.png _real2.png _selftest.png = fixed stills; after/sample_real_draft_3s.mp4 and its _sheet.jpg; probe_final.txt; tile.sh)"
+      ],
+      "fixed": [
+        "Disclosure badge on the subject, shrinking at every cut and fading (1, 2, 11-14, 23, 29, 39, 49, 50): the director now draws one persistent tag at top-left (x 0.06, y 0.135, 46 px, opaque indigo box) from frame 0 to the end, with no animation. Per-shot disclosure badges are folded into it. Checked: play_004 at 0 s, 1 s and 18.3 s; play_002 at 5 s; play_005 at 1.99 s (last frame before a cut).",
+        "Overlays covering the subject: grade stamp, counter and bigText at centre, top text over heads on push_in, and on the title card (3, 17, 19, 30, 40). layout.mjs scores candidate slots against the target's projected box (engine.project now returns a box) and against the other text. Before that, planFraming lowers and sizes the target into the free band (new engine camera.frameY / maxFill). Checked: play_004 at 1.0 s (A2 stamp moved beside the cow), play_002 at 12 s (A4 at top-left), story_003 at 3.1 s and 32 s, play_010 at 14.5 s.",
+        "Hook collisions (16): the hook is placed by the same layout. It is dropped when it repeats a number a first-shot counter already shows. Checked: play_006 at 1.0 s (the counter alone, no duplicate).",
+        "Frame-0 pop-in (31): overlays that start at 0.05 s or earlier are full size on frame 0, and the others pop from 80 %. Checked: story_001 at 0 s and play_004 at 0 s.",
+        "Ghosting at cuts (35): an overlay that runs to its shot's end now ends with the cut, with no fade. Checked: story_003 at 3.1 s.",
+        "End card (4, 12, 20, 34, 47, 51, 57): the cta starts with its shot, so there is no empty disc first. The panel grows for extra lines. CtaSub is now 64 px. Captions on title_card and real shots sit on an ink box. When release.json has gamePublic true, the card shows 'Search \"Wagyu Empire\" on Roblox' and 'Ages 16+ on Roblox for now'. Until then, the validator errors on untrue 'search/now on Roblox' wording. Checked: play_001 at 15.3 s, play_004 at 17.0 s, story_002 at 27 s.",
+        "Progress label overlapping the percentage (5): the label is fitted to leave a separate column for the percentage, and wraps to 2 lines if needed. Checked: play_001 at 13.5 s ('Lifetime earnings / to Legacy' with 40 %).",
+        "Caption repeating a bigText (7, 26): a caption chunk is skipped while a bigText shows the same words, and the validator warns. Checked: play_004 at 1.0 s.",
+        "Small text (18, 41): counter and progress labels are now 64 px. Signboard labels under 40 px are dropped. Checked: play_006 at 1.0 s ('minute 10').",
+        "Signboard labels clipped or colliding (15, 25, 54): a label is dropped when its box leaves the safe area or touches other text. Checked: play_010 at 1.0 s, play_012 at 7.0 s and 9.0 s (no 'utchery' / 'enetics Lab'), story_009 at 0.5 s.",
+        "follow losing the actor (6): follow now keeps the actor centred and looks over fences (elevation at least 24 degrees outdoors). Checked: play_004 at 4.5 s (cow in frame).",
+        "crane_up losing the subject (43): it rises around the target instead of lifting the look-at point. Checked: story_006 at 4.8 s and story_008 at 7.5 s.",
+        "Crowd faces filling the frame (32 crowd part, 52): crowd members between the lens and the target, or within 1.6 m of it, are not drawn, and the validator warns about a crowd in front of the target. Checked: story_011 at 1.5 s.",
+        "Empty auction board (33): the board now has a placard, price rows and a seal. Checked: play_004 at 0 s and story_001 at 20.5 s.",
+        "Small subjects with a target (36): an actor target fills at least 16 % of the frame height (camera.minFill). Seen in the play_004 and story stills.",
+        "Sameness on shared sets and end cards (10, 21, 28, 56; partial): interiors and title_card get a camera angle offset per video, up to plus or minus 11 degrees. Visible in the auction-hall stills of play_004, story_001 and story_003.",
+        "Ranch cannot grow (24): new shot key set.omit (barn, pen_left, pen_right, troughs, hay) for ranch_small, in the engine, director and validator. Checked: sample_real at 7.8 s (no barn).",
+        "Loudness (9, 44, 55): when the linear loudnorm pass misses -14 by more than 0.5 LU it is redone in dynamic mode. The TP target is now -2.5, and the encoded MP4 is measured and a miss is warned. Checked by draft: play_003 -14.1 LUFS (was -15.4), story_006 -14.0 LUFS with TP -1.1 (was -14.9 / -1.0).",
+        "Captions at least 0.06 s per character (55): voice-none reading time is computed from the caption chunks, and TTS lines read too fast are voiced again one step slower. Any chunk still under the limit is reported. Checked: story_001 reported 7 such chunks before the change and none after.",
+        "Compliance lint C9 missing (8, 37, 45, 46): validate.mjs now has a publish gate covering phrases, Roblox wording, first person, yen and minute figures while GAME_STATUS.md is missing, TTS voices before the owner confirms, the caption first and last lines, hashtags and the end-card name. --publish exits 1, and post.json lists the gates as publishBlockers. Music none with voice none is an error. A person target with heading 120-240 gets a warning (42, 53).",
+        "TTS timeout (story_004 ETIMEDOUT): the timeout is now 45 s + 0.12 s per character + 3 s per line, with one retry at twice that and a clear error giving both attempts. Every video prints a RESULT line, the batch ends with a summary table, and the exit code is 1 if anything failed.",
+        "Overflow and safe-area rules: text is clamped to x 0.06-0.86, y 0.125-0.78. Text that overflows at its minimum size, or overlaps other text, is a LAYOUT ERROR (--strict fails the render). Remaining issues are printed loudly and stored in post.json qa.layout.",
+        "Real footage (task 4): new real shot kind (crop, fit, push_in/pan, focus, highlight, caption). It carries the label 'Real game footage, in development' and the panel sits below the top text. Proof: marketing/pipeline/qa/after/sample_real_draft_3s.mp4 (roundC-hud-2210.jpg, cropped to remove the Studio title bar with local paths, the toolbars and the Roblox menu button) plus its contact sheet. Documented in the README.",
+        "Review tools (task 3): probe.mjs and sheet.mjs, plus render --still T,T for single frames with text (about 8 s per video at draft)."
+      ],
+      "notFixed": [
+        "Static scenery between the camera and the subject (fence posts in ranch_small, 32) is not hidden; only crowds are. follow now looks over the fences.",
+        "People in wide shots without a camera target (story_001 at 3.2-7.2 s, 36) stay small: the minimum size only applies to an actor target.",
+        "Some 'covers N % of the subject' warnings remain in busy close-ups (play_001 shot 3 counter 54 %, play_010 shot 5 counter 48 %, story_002 shot 4 bigText 38 %). Writers should trim or stagger the text; the render logs these LAYOUT WARN lines.",
+        "End-card variety is only a camera angle per video. There are no prop, pose or time variants (21, 28, 34, 47).",
+        "A dropped signboard label leaves an empty board (play_012 Butchery and Lab shots). Writers should move those boards inside the frame.",
+        "Publish gates the owner or writers must close: 13 storyboards are blocked. Reasons: GAME_STATUS.md does not exist (any yen or minute figure), TTS voices are not confirmed (C18: 7 storyboards), 'Coming to Roblox' wording, captions missing 'Made with code and AI tools.'. The renders are still made, as drafts for owner review.",
+        "Calendar spacing (10, 38, 48, 56) and the story_005 id mismatch belong to the calendar owner.",
+        "The silent start (22, 27) was not reproduced: play_011 and play_005 peak at -2 dBFS in the first 0.1 s. probe now reports any leading silence.",
+        "True peak after AAC stays around -1.1 dBFS (the encoder adds about 1.2 dB): inside -1, but with little margin.",
+        "All out/final videos, covers and post.json files are stale until the batch re-renders them (22 of 22 need it: 20 storyboards changed, play_001 was made by director 1.0.0, story_004 is missing).",
+        "Side effect outside pipeline/**: engine/selftest.mjs (--only scenes --no-png) rewrote its raw test frames and timings.json in marketing/out/engine_selftest."
+      ],
+      "results": "Probe of the 21 current (old) renders in marketing/out/final: 21/21 PASS (limits: 1080x1920, 30 fps, under 60 s, audio, -16 to -12 LUFS, no silence over 1.5 s at -45 dB). All files are 1080x1920 at 30.00 fps.\nvideo | len | LUFS | TP | longest silence | darkest@t / brightest@t\nplay_001 | 18.0 | -14.0 | -2.0 | 0 | 79@14.0 / 175@17.0\nplay_002 | 18.0 | -14.0 | -1.7 | 0 | 93@15.0 / 177@15.5\nplay_003 | 23.1 | -15.4 | -1.7 | 0 | 96@13.5 / 172@21.0\nplay_004 | 20.8 | -14.0 | -1.9 | 0 | 95@12.5 / 165@4.5\nplay_005 | 20.6 | -15.1 | -1.6 | 0 | 87@0.0 / 170@15.0\nplay_006 | 14.4 | -14.0 | -1.9 | 0 | 107@8.5 / 176@12.0\nplay_007 | 22.5 | -14.2 | -1.9 | 0 | 99@11.5 / 179@20.0\nplay_010 | 16.4 | -14.1 | -1.8 | 0 | 91@13.5 / 160@11.5\nplay_011 | 16.6 | -14.1 | -1.6 | 0 | 100@11.5 / 173@16.0\nplay_012 | 18.2 | -14.0 | -2.0 | 0 | 79@12.5 / 169@3.0\nstory_001 | 27.5 | -14.1 | -1.9 | 0 | 96@11.5 / 173@24.5\nstory_002 | 29.3 | -15.1 | -1.8 | 0 | 97@14.0 / 177@26.5\nstory_003 | 35.9 | -15.1 | -1.6 | 0 | 91@5.0 / 169@18.0\nstory_005 | 25.7 | -14.0 | -1.9 | 0 | 98@19.5 / 176@23.0\nstory_006 | 28.1 | -14.9 | -1.0 | 0 | 88@5.0 / 163@24.0\nstory_007 | 24.6 | -14.0 | -2.0 | 0 | 80@2.5 / 162@12.0\nstory_008 | 27.3 | -15.3 | -1.8 | 1.41 s | 77@2.5 / 161@8.5\nstory_009 | 25.6 | -15.3 | -1.8 | 0 | 95@22.5 / 165@3.0\nstory_010 | 27.7 | -14.0 | -1.9 | 0 | 90@1.5 / 172@20.0\nstory_011 | 30.7 | -14.1 | -1.7 | 0 | 89@27.5 / 153@8.0\nstory_012 | 24.6 | -14.0 | -1.9 | 0 | 75@15.0 / 126@0.5\nFull table: marketing/pipeline/qa/probe_final.txt. Six videos are outside -14 +-0.5 LU (play_003, play_005, story_002, story_003, story_008, story_009); the re-render corrects this through the loudnorm fallback.\n\nValidation: node marketing/pipeline/validate.mjs marketing/content/storyboards gives 22/22 valid, with 13 of them blocked for publishing by the gate. The samples (including the new sample_real.json) and director_selftest.json are also valid.\n\nBatch command for the orchestrator (final preset, one video at a time, idle priority, summary table, exit 1 if anything fails; about 22 x 4 min):\nnode marketing/pipeline/render.mjs marketing/content/storyboards --changed --out marketing/out/final\nPreview what will render first (renders nothing): add --dry-run. It currently lists all 22.\nAfter the batch: node marketing/pipeline/probe.mjs marketing/out/final and node marketing/pipeline/sheet.mjs marketing/out/final"
+    }
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Review"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Pipeline"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "R1 play_001_minute1_vs_hour5, play_002_guess_the_grade, play_00",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "a5b89d7ef47e847db",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797228992759,
+      "queuedAt": 1797228992604,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "R1: reviewer and editor of play_001 to play_004",
+      "promptPreview": "You work on the marketing of \"Wagyu Empire\", a Roblox business simulator (raise wagyu cattle, grade and sell beef, breed bloodlines, build a ranch empire). Short vertical videos were rendered tonight by the project's own renderer from storyboard files; nothing has been published and nothing will be without the owner's approval.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Cl…",
+      "promptFramed": true,
+      "lastProgressAt": 1797229299550,
+      "tokens": 187126,
+      "toolCalls": 43,
+      "durationMs": 306788,
+      "resultPreview": "{\"role\":\"R1: reviewer and editor of play_001 to play_004\",\"startedAt\":\"2026-12-13T22:16:37.4796877-08:00\",\"finishedAt\":\"2026-12-13T22:20:48.1449879-08:00\",\"summary\":\"I reviewed 4 videos and cut play_001. Its premise is yen figures and playtime claims. STRATEGY bans these while GAME_STATUS.md is missing, and some don't match the config. Without them it repeats play_012 and story_012. I fixed the pl…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "R2 play_005_feed_tip, play_006_income_montage, play_007_star_la",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "a44e62dd6e960b644",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797228992760,
+      "queuedAt": 1797228992604,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "R2: reviewer and editor of play_005, play_006, play_007, pl…",
+      "promptPreview": "You work on the marketing of \"Wagyu Empire\", a Roblox business simulator (raise wagyu cattle, grade and sell beef, breed bloodlines, build a ranch empire). Short vertical videos were rendered tonight by the project's own renderer from storyboard files; nothing has been published and nothing will be without the owner's approval.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Cl…",
+      "promptFramed": true,
+      "lastProgressAt": 1797229343625,
+      "tokens": 171561,
+      "toolCalls": 33,
+      "durationMs": 349950,
+      "resultPreview": "{\"role\":\"R2: reviewer and editor of play_005, play_006, play_007, play_010\",\"startedAt\":\"2026-12-13T22:16:36.6083131-08:00\",\"finishedAt\":\"2026-12-13T22:21:24.4128275-08:00\",\"summary\":\"I reviewed four videos and fixed three storyboards. All three now validate with no errors; nothing was rendered. Recommend cutting play_006: its income figures are design targets that tonight's balance runs do not re…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "R3 play_011_teaser_template_market, play_012_one_upgrade_at_a_t",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "a1d55564b86be202d",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797228992760,
+      "queuedAt": 1797228992604,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "R3: reviewer and editor of play_011 and play_012",
+      "promptPreview": "You work on the marketing of \"Wagyu Empire\", a Roblox business simulator (raise wagyu cattle, grade and sell beef, breed bloodlines, build a ranch empire). Short vertical videos were rendered tonight by the project's own renderer from storyboard files; nothing has been published and nothing will be without the owner's approval.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Cl…",
+      "promptFramed": true,
+      "lastProgressAt": 1797229200488,
+      "tokens": 137098,
+      "toolCalls": 33,
+      "durationMs": 206812,
+      "resultPreview": "{\"role\":\"R3: reviewer and editor of play_011 and play_012\",\"summary\":\"I reviewed both videos and edited both storyboards; both validate clean (only warnings: the id differs from the file name; I kept the ids because RENDER_QUEUE, the calendar and the index refer to them). play_011: the x1.30 figure was replaced by the real Auction Festival x1.25. I also removed a duplicate caption and freed the A5…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "R4 story_001_inheritance, story_002_first_sale, story_003_chasi",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "ad1b33c9dbc5f5586",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797228992761,
+      "queuedAt": 1797228992604,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "R4: reviewer and editor of storyboards story_001 to story_0…",
+      "promptPreview": "You work on the marketing of \"Wagyu Empire\", a Roblox business simulator (raise wagyu cattle, grade and sell beef, breed bloodlines, build a ranch empire). Short vertical videos were rendered tonight by the project's own renderer from storyboard files; nothing has been published and nothing will be without the owner's approval.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Cl…",
+      "promptFramed": true,
+      "lastProgressAt": 1797229334435,
+      "tokens": 164041,
+      "toolCalls": 34,
+      "durationMs": 340758,
+      "resultPreview": "{\"role\":\"R4: reviewer and editor of storyboards story_001 to story_004\",\"summary\":\"I reviewed three rendered videos and the unrendered 004, and edited all four storyboards. All four now validate clean; 001 still gives one id warning, which is intended. Removed: every yen figure and minute count (no GAME_STATUS.md exists), the false 'eighty minutes', and a fix in 003 that did not address its own pr…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "R5 story_005_legendary_bloodline, story_006_legacy_handover, st",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "a457c4b6db72e7a33",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797228992761,
+      "queuedAt": 1797228992604,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "R5: reviewer and editor of story_005 to story_008",
+      "promptPreview": "You work on the marketing of \"Wagyu Empire\", a Roblox business simulator (raise wagyu cattle, grade and sell beef, breed bloodlines, build a ranch empire). Short vertical videos were rendered tonight by the project's own renderer from storyboard files; nothing has been published and nothing will be without the owner's approval.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Cl…",
+      "promptFramed": true,
+      "lastProgressAt": 1797229543262,
+      "tokens": 231179,
+      "toolCalls": 64,
+      "durationMs": 549584,
+      "resultPreview": "{\"role\":\"R5: reviewer and editor of story_005 to story_008\",\"startedAt\":\"2026-12-13T22:16:35.8928285-08:00\",\"finishedAt\":\"2026-12-13T22:24:43.1457843-08:00\",\"summary\":\"All four storyboards are rewritten and pass validation; none were rendered. 007 and 008 made false claims (an always-free calf, a B3 grade from pasture feed, ¥46k offline earnings, 70% automation from one hire), and 006 claimed a th…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 6,
+      "label": "R6 story_009_first_contract, story_010_first_mutation, story_01",
+      "phaseIndex": 1,
+      "phaseTitle": "Review",
+      "agentId": "a6e1a64e495537ef9",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797228992761,
+      "queuedAt": 1797228992604,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "R6: reviewer and editor of story_009 to story_012",
+      "promptPreview": "You work on the marketing of \"Wagyu Empire\", a Roblox business simulator (raise wagyu cattle, grade and sell beef, breed bloodlines, build a ranch empire). Short vertical videos were rendered tonight by the project's own renderer from storyboard files; nothing has been published and nothing will be without the owner's approval.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Cl…",
+      "promptFramed": true,
+      "lastProgressAt": 1797229361003,
+      "tokens": 183916,
+      "toolCalls": 40,
+      "durationMs": 367325,
+      "resultPreview": "{\"role\":\"R6: reviewer and editor of story_009 to story_012\",\"startedAt\":\"2026-12-13T22:16:36.0329075-08:00\",\"finishedAt\":\"2026-12-13T22:21:48.6154336-08:00\",\"summary\":\"None of the four can be published as rendered. They had false claims (an A4 first contract, a silver calf from black parents, yen and hour figures, \\\"all night\\\"), TTS voice the runbook forbids, crowds covering the subject, and acto…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 7,
+      "label": "PF renderer",
+      "phaseIndex": 2,
+      "phaseTitle": "Pipeline",
+      "agentId": "a6fe31237cf48d639",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797229543271,
+      "queuedAt": 1797229543267,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "PF: renderer maintainer (marketing/pipeline/**)",
+      "promptPreview": "You work on the marketing of \"Wagyu Empire\", a Roblox business simulator (raise wagyu cattle, grade and sell beef, breed bloodlines, build a ranch empire). Short vertical videos were rendered tonight by the project's own renderer from storyboard files; nothing has been published and nothing will be without the owner's approval.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Cl…",
+      "promptFramed": true,
+      "lastProgressAt": 1797231081009,
+      "tokens": 359343,
+      "toolCalls": 99,
+      "durationMs": 1537737,
+      "resultPreview": "{\"role\":\"PF: renderer maintainer (marketing/pipeline/**)\",\"startedAt\":\"2026-12-13T22:25:47.0416231-08:00\",\"finishedAt\":\"2026-12-13T22:50:17.9729624-08:00\",\"summary\":\"Director 2.0 is done. The renderer now draws one corner disclosure tag on every frame and places all text with measured boxes that stay inside the safe area and off other text, the captions and the subject. Hooks are full size on fram…"
+    }
+  ],
+  "totalTokens": 1434264,
+  "totalToolCalls": 346
+}

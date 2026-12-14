@@ -5,7 +5,10 @@
 // PlayRes is fixed (1080x1920 vertical, 1920x1080 wide) so layouts are resolution independent; libass scales
 // to the real output size. Positions come from timeline.layoutFor() and stay inside the platform-safe box.
 import { EASE, clamp01, formatCompact, formatFull } from './util.mjs';
-import { PALETTE, gradeColor } from './timeline.mjs';
+import { PALETTE, gradeColor, CAPTION_SEC_PER_CHAR } from './timeline.mjs';
+import { chunkWords } from './narration.mjs';
+
+export { chunkWords };
 
 // Fonts by family name (installed set, MARKETING_FRAME section 2).
 export const FONTS = { punch: 'Arial Black', caption: 'Segoe UI Black', label: 'Segoe UI Bold', ui: 'Bahnschrift' };
@@ -115,112 +118,146 @@ export function buildAss(tl, sb, opts = {}) {
     `Style: ${name},${font},${Math.round(size * k)},${assColor(primary)},${assColor(PALETTE.gold)},${assColor(outlineCol)},${assColor(back, backAlpha)},${bold},0,0,0,100,100,0,0,${borderStyle},${outline},${shadow},${align},40,40,40,1`;
   const styles = [
     style('Caption', FONTS.caption, 96, PALETTE.white, ink, 8, 3),
-    style('Big', FONTS.punch, 150, PALETTE.white, ink, 11, 5),
+    // PF: captions on busy backgrounds (title card podium, real screenshots) sit on an ink box
+    style('CaptionBox', FONTS.caption, 92, PALETTE.white, ink, 14, 0, 5, 3),
+    style('Big', FONTS.punch, 140, PALETTE.white, ink, 11, 5),
     style('Counter', FONTS.punch, 170, PALETTE.gold, ink, 11, 5),
-    style('CounterLabel', FONTS.caption, 56, PALETTE.washi, ink, 6, 2),
+    style('CounterLabel', FONTS.caption, 64, PALETTE.washi, ink, 7, 2), // PF: was 56 (read as ~30 px on a phone)
     style('Badge', FONTS.caption, 74, PALETTE.white, PALETTE.vermilion, 16, 0, 5, 3),
     style('Stamp', FONTS.punch, 250, PALETTE.gold, ink, 12, 6),
-    style('Label', FONTS.caption, 66, PALETTE.white, ink, 7, 2),
+    style('Label', FONTS.caption, 64, PALETTE.white, ink, 7, 2),
     style('Lower', FONTS.caption, 74, PALETTE.white, ink, 3, 0, 4),
-    style('LowerSub', FONTS.caption, 54, PALETTE.washi, ink, 3, 0, 4), // 42 px was unreadable on a phone
+    style('LowerSub', FONTS.caption, 58, PALETTE.washi, ink, 3, 0, 4),
     style('Cta', FONTS.punch, 112, PALETTE.ink, PALETTE.washi, 2, 0),
-    style('CtaSub', FONTS.caption, 56, PALETTE.vermilion, PALETTE.washi, 2, 0),
+    style('CtaSub', FONTS.caption, 64, PALETTE.vermilion, PALETTE.washi, 2, 0),
+    style('CtaAvail', FONTS.caption, 56, PALETTE.ink, PALETTE.washi, 2, 0),
     style('Sign', FONTS.caption, 46, PALETTE.ink, PALETTE.washi, 3, 0),
+    // PF: the persistent disclosure tag: opaque indigo box, white text, top-left, never animated
+    style('Disclosure', FONTS.caption, 46, PALETTE.white, PALETTE.indigo, 12, 0, 7, 3),
+    style('RealCaption', FONTS.caption, 60, PALETTE.white, ink, 12, 0, 5, 3),
   ];
+  const qa = opts.qa ?? [];
 
-  // ---- overlays
+  // ---- the disclosure tag (one Dialogue per segment, full opacity from its first frame to its last)
+  for (const d of opts.tags ?? []) {
+    push(20, d.start, d.end, 'Disclosure', `{\\an7\\pos(${d.px},${d.py})\\fs${Math.round(d.size)}}${assEscape(d.text)}`);
+  }
+
+  // ---- overlays (positions come from layout.mjs: o.layout.cx / cy in 0..1, o.layout.m = measured fit)
+  const popIn = (o, from = 80) => (o.start <= 0.05 ? '' : `\\fscx${from}\\fscy${from}\\t(0,90,\\fscx108\\fscy108)\\t(90,180,\\fscx100\\fscy100)`);
   for (const o of tl.overlays) {
-    const y = py(L.y[o.at] ?? L.y.center);
+    if (!o.layout) continue;
+    const x = px(o.layout.cx);
+    const y = py(o.layout.cy);
+    const m = o.layout.m;
     const dur = o.end - o.start;
-    const outMs = Math.min(180, Math.round(dur * 300));
+    const outMs = o.toCut ? 0 : Math.min(150, Math.round(dur * 300));
+    const fad = outMs ? `\\fad(0,${outMs})` : '';
     if (o.kind === 'bigText') {
-      const fit = fitText(o.text, { size: 150 * k, font: FONTS.punch, maxWidth: safeW, maxLines: 3, minSize: 72 * k });
       const color = o.color ? `\\1c${tagColor(PALETTE[o.color] ?? PALETTE.white)}` : '';
-      const fs = `\\fs${fit.size}`;
-      push(5, o.start, o.end, 'Big', `{\\an5\\pos(${cx},${y})${fs}${color}\\fscx30\\fscy30\\t(0,110,\\fscx118\\fscy118)\\t(110,200,\\fscx100\\fscy100)\\fad(0,${outMs})}${fit.lines.join('\\N')}`);
+      push(5, o.start, o.end, 'Big', `{\\an5\\pos(${x},${y})\\fs${m.fit.size}${color}${popIn(o)}${fad}}${m.fit.lines.join('\\N')}`);
     } else if (o.kind === 'badge') {
-      const fit = fitText(o.text, { size: 74 * k, font: FONTS.caption, maxWidth: safeW * 0.9, maxLines: 2, minSize: 40 * k });
       const box = o.color ? `\\3c${tagColor(PALETTE[o.color] ?? PALETTE.vermilion)}` : '';
-      push(6, o.start, o.end, 'Badge', `{\\an5\\pos(${cx},${y})\\fs${fit.size}${box}\\frz3\\fscx0\\fscy0\\t(0,140,\\fscx112\\fscy112)\\t(140,230,\\fscx100\\fscy100)\\fad(0,${outMs})}${fit.lines.join('\\N')}`);
+      push(6, o.start, o.end, 'Badge', `{\\an5\\pos(${x},${y})\\fs${m.fit.size}${box}\\frz3${popIn(o)}${fad}}${m.fit.lines.join('\\N')}`);
     } else if (o.kind === 'gradeStamp') {
       const col = tagColor(gradeColor(o.text));
-      const size = Math.round((L.vertical ? 250 : 200) * k);
-      push(8, o.start, o.end, 'Stamp', `{\\an5\\pos(${cx},${y})\\fs${size}\\1c${col}\\alpha&HFF&\\frz-16\\fscx260\\fscy260\\t(0,160,\\alpha&H00&\\fscx100\\fscy100\\frz-8)\\t(160,240,\\fscx110\\fscy110)\\t(240,330,\\fscx100\\fscy100)\\fad(0,${outMs})}${assEscape(o.text)}`);
+      const size = Math.round((L.vertical ? 250 : 200) * k * o.layout.scale);
+      push(8, o.start, o.end, 'Stamp', `{\\an5\\pos(${x},${y})\\fs${size}\\bord${Math.max(6, Math.round(12 * o.layout.scale))}\\1c${col}\\alpha&HFF&\\frz-16\\fscx260\\fscy260\\t(0,160,\\alpha&H00&\\fscx100\\fscy100\\frz-8)\\t(160,240,\\fscx110\\fscy110)\\t(240,330,\\fscx100\\fscy100)${fad}}${assEscape(o.text)}`);
     } else if (o.kind === 'counter') {
-      counterEvents(o, { push, cx, y, fps: tl.fps, k, safeW, L, H });
+      counterEvents(o, { push, x, y, fps: tl.fps, m, H, fad, outMs });
     } else if (o.kind === 'progress') {
-      const bw = safeW * 0.86;
-      const barH = (L.vertical ? 0.024 : 0.04) * H;
-      const labelY = Math.round(y - barH / 2 - 44 * k);
-      push(6, o.start, o.end, 'Label', `{\\an1\\pos(${Math.round(cx - bw / 2)},${labelY})\\fad(120,${outMs})}${assEscape(o.label)}`);
-      // percent readout ticks with the bar (same easing as timeline.hudAt)
+      const bw = m.bw * W;
+      const barY = (o.layout.box.y1 - 0.006 - m.barH / 2) * H;
+      const labelBottom = Math.round(barY - (m.barH * H) / 2 - 14);
+      const lx = Math.round(x - bw / 2);
+      const rx = Math.round(x + bw / 2);
+      const fadIn = o.start <= 0.05 ? '' : `\\fad(120,${outMs})`;
+      push(6, o.start, o.end, 'Label', `{\\an1\\pos(${lx},${labelBottom})\\fs${m.fit.size}${fadIn || fad}}${m.fit.lines.join('\\N')}`);
+      // the percent readout has its own column at the right end; the label was fitted to leave room for it
       const step = 1 / Math.min(tl.fps, 30);
       let prev = null;
       let segStart = o.start;
       for (let t = o.start; t < o.end + 1e-6; t += step) {
         const kk = EASE.outCubic(clamp01((t - o.start - 0.25) / Math.max(0.3, dur * 0.6)));
         const pct = `${Math.round((o.from + (o.to - o.from) * kk) * 100)}%`;
-        if (prev !== null && pct !== prev) { push(6, segStart, t, 'Label', `{\\an3\\pos(${Math.round(cx + bw / 2)},${labelY})\\1c${tagColor(PALETTE.gold)}}${prev}`); segStart = t; }
+        if (prev !== null && pct !== prev) { push(6, segStart, t, 'Label', `{\\an3\\pos(${rx},${labelBottom})\\fs${m.fit.size}\\1c${tagColor(PALETTE.gold)}}${prev}`); segStart = t; }
         prev = pct;
       }
-      if (prev !== null) push(6, segStart, o.end, 'Label', `{\\an3\\pos(${Math.round(cx + bw / 2)},${labelY})\\1c${tagColor(PALETTE.gold)}\\fad(0,${outMs})}${prev}`);
+      if (prev !== null) push(6, segStart, o.end, 'Label', `{\\an3\\pos(${rx},${labelBottom})\\fs${m.fit.size}\\1c${tagColor(PALETTE.gold)}${fad}}${prev}`);
     } else if (o.kind === 'lowerThird') {
       const x0 = px(L.safe.x0) + Math.round(34 * k);
       const hasSub = Boolean(o.sub);
-      const fit = fitText(o.text, { size: 74 * k, font: FONTS.caption, maxWidth: safeW * 0.85, maxLines: 1, minSize: 40 * k });
-      const ty = hasSub ? y - Math.round(24 * k) : y;
-      push(7, o.start, o.end, 'Lower', `{\\an4\\fs${fit.size}\\move(${x0 - 80},${ty},${x0},${ty},0,260)\\fad(80,${outMs})}${fit.lines.join(' ')}`);
-      if (hasSub) push(7, o.start + 0.1, o.end, 'LowerSub', `{\\an4\\move(${x0 - 80},${y + Math.round(34 * k)},${x0},${y + Math.round(34 * k)},0,260)\\fad(80,${outMs})}${assEscape(o.sub)}`);
+      const fit = fitText(o.text, { size: 74 * k, font: FONTS.caption, maxWidth: safeW * 0.85, maxLines: 1, minSize: 48 * k });
+      const ty = hasSub ? y - Math.round(26 * k) : y;
+      const mv = (yy) => (o.start <= 0.05 ? `\\pos(${x0},${yy})` : `\\move(${x0 - 80},${yy},${x0},${yy},0,260)`);
+      push(7, o.start, o.end, 'Lower', `{\\an4\\fs${fit.size}${mv(ty)}${o.start <= 0.05 ? fad : `\\fad(80,${outMs})`}}${fit.lines.join(' ')}`);
+      if (hasSub) push(7, o.start, o.end, 'LowerSub', `{\\an4${mv(y + Math.round(36 * k))}${fad}}${assEscape(o.sub)}`);
     } else if (o.kind === 'cta') {
-      const text = o.text ?? sb.post?.cta ?? '';
-      const fit = fitText(text, { size: 112 * k, font: FONTS.punch, maxWidth: safeW * 0.88, maxLines: 2, minSize: 56 * k });
-      // stack main text and sub line around the panel centre so they never overlap
-      const mainH = fit.lines.length * fit.size * 1.05;
-      const subH = o.sub ? 56 * k * 1.3 : 0;
-      // lifted by half the vermilion foot strip (0.012 of height) so the sub line never touches it
+      // main line(s), then the sub lines (pre-launch line, or the search line plus the availability line)
+      const { fit, subs } = m;
+      const total = fit.lines.length * fit.size * 1.05 + subs.reduce((s, f) => s + f.size * 1.3, 0);
       const lift = Math.round(0.006 * H);
-      const ty = Math.round(y - (mainH + subH) / 2 + mainH / 2) - lift;
-      const subY = Math.round(y - (mainH + subH) / 2 + mainH + subH / 2) - lift;
-      // pop in, then a gentle heartbeat pulse every 1.2 s
+      let yy = y - total / 2 - lift;
+      const mainY = Math.round(yy + (fit.lines.length * fit.size * 1.05) / 2);
+      yy += fit.lines.length * fit.size * 1.05;
       let pulse = '';
       const ms = Math.round(dur * 1000);
-      for (let t = 600; t + 600 < ms && pulse.length < 900; t += 1200) pulse += `\\t(${t},${t + 300},\\fscx106\\fscy106)\\t(${t + 300},${t + 600},\\fscx100\\fscy100)`;
-      push(9, o.start + 0.05, o.end, 'Cta', `{\\an5\\pos(${cx},${ty})\\fs${fit.size}\\fscx20\\fscy20\\t(0,220,\\fscx100\\fscy100)${pulse}\\fad(0,${outMs})}${fit.lines.join('\\N')}`);
-      if (o.sub) push(9, o.start + 0.2, o.end, 'CtaSub', `{\\an5\\pos(${cx},${subY})\\fad(150,${outMs})}${assEscape(o.sub)}`);
+      for (let t = 900; t + 600 < ms && pulse.length < 900; t += 1200) pulse += `\\t(${t},${t + 300},\\fscx105\\fscy105)\\t(${t + 300},${t + 600},\\fscx100\\fscy100)`;
+      push(9, o.start, o.end, 'Cta', `{\\an5\\pos(${x},${mainY})\\fs${fit.size}\\fscx92\\fscy92\\t(0,250,\\fscx100\\fscy100)${pulse}${fad}}${fit.lines.join('\\N')}`);
+      subs.forEach((f, i) => {
+        const sy = Math.round(yy + (f.size * 1.3) / 2);
+        yy += f.size * 1.3;
+        push(9, o.start, o.end, i === 0 ? 'CtaSub' : 'CtaAvail', `{\\an5\\pos(${x},${sy})\\fs${f.size}${fad}}${f.lines.join(' ')}`);
+      });
     }
   }
 
   // ---- signboard labels (positions supplied by the director when the engine can project points)
-  // When the engine reports the board's panel size, the label is fitted inside it (it shrinks and grows with
-  // the camera); otherwise the fixed Sign style size is used.
+  // PF: a label is dropped (not clamped) when it would leave the safe area, touch other text or the tag, or be
+  // smaller than 40 px; consecutive drops are reported once per board.
+  const dropped = new Map();
   for (const s of opts.signboards ?? []) {
-    let fsTag = '';
-    let text = assEscape(s.text);
+    let size = 46;
+    let lines = [assEscape(s.text)];
     if (s.w > 0 && s.h > 0) {
       const fit = fitText(s.text, { size: Math.min(110, s.h * H * 0.42), font: FONTS.caption, maxWidth: s.w * W * 0.88, maxLines: 2, minSize: 14 });
-      if (fit.size < 16) continue; // too small to read: skip rather than draw a smudge
-      fsTag = `\\fs${fit.size}\\bord${Math.max(1, Math.round(fit.size / 22))}`;
-      text = fit.lines.join('\\N');
+      size = fit.size;
+      lines = fit.lines;
     }
-    push(3, s.start, s.end, 'Sign', `{\\an5\\pos(${px(s.x)},${py(s.y)})${fsTag}}${text}`);
+    const bw = Math.max(...lines.map((l) => textWidth(l, size, FONTS.caption))) / W;
+    const bh = (lines.length * size * 1.05) / H;
+    const box = { x0: s.x - bw / 2, x1: s.x + bw / 2, y0: s.y - bh / 2, y1: s.y + bh / 2 };
+    const why = size < 40 ? `smaller than 40 px (${size})` : opts.collides ? opts.collides(box, s.start, s.end) : null;
+    if (why) { if (!dropped.has(s.text)) dropped.set(s.text, { why, t: s.start }); continue; }
+    push(3, s.start, s.end, 'Sign', `{\\an5\\pos(${px(s.x)},${py(s.y)})\\fs${size}\\bord${Math.max(2, Math.round(size / 22))}}${lines.join('\\N')}`);
   }
+  for (const [text, d] of dropped) qa.push({ level: 'info', msg: `signboard label "${text}" dropped from ${d.t.toFixed(1)}s while ${d.why}` });
 
   // ---- captions
   const mode = opts.captions ?? sb.captions ?? 'word';
   if (mode !== 'none') {
     const capY = py(L.captionY);
+    const nrm = (t) => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
     for (const shot of tl.shots) {
       const n = shot.narration;
       if (!n) continue;
+      const boxed = shot.real || shot.src.scene === 'title_card';
+      const capStyle = boxed ? 'CaptionBox' : 'Caption';
       const chunks = chunkWords(n.words, mode === 'line' ? 6 : 3, mode === 'line' ? 34 : 20);
       for (const [ci, chunk] of chunks.entries()) {
         // linger 0.12 s, but never into the next chunk: two caption events on screen at once overprint
         const next = chunks[ci + 1];
         const cEnd = Math.min(shot.end, chunk.end + 0.12, next ? next.start : Infinity);
-        const fit = fitText(chunk.words.map((w) => w.word).join(' '), { size: 96 * k, font: FONTS.caption, maxWidth: safeW, maxLines: 2, minSize: 60 * k });
+        const text = chunk.words.map((w) => w.word).join(' ');
+        // PF: no caption for words already on screen as bigText (the same words twice read as a mistake)
+        const onScreen = tl.overlays.some((o) => o.kind === 'bigText' && o.start < cEnd && o.end > chunk.start && nrm(o.text).includes(nrm(text)));
+        if (onScreen) continue;
+        const perChar = (cEnd - chunk.start) / Math.max(1, text.length);
+        if (perChar < CAPTION_SEC_PER_CHAR - 1e-3) qa.push({ level: 'warn', msg: `shot ${shot.number} caption "${text}" is up ${(cEnd - chunk.start).toFixed(2)}s, ${perChar.toFixed(3)}s/char (< ${CAPTION_SEC_PER_CHAR})` });
+        const fit = fitText(text, { size: 96 * k, font: FONTS.caption, maxWidth: safeW, maxLines: 2, minSize: 60 * k });
         const words = chunk.words.map((w) => assEscape(w.word));
         if (mode === 'line') {
-          push(4, chunk.start, cEnd, 'Caption', `{\\an5\\pos(${cx},${capY})\\fs${fit.size}\\fad(60,60)}${fit.lines.join('\\N')}`);
+          push(4, chunk.start, cEnd, capStyle, `{\\an5\\pos(${cx},${capY})\\fs${fit.size}\\fad(60,60)}${fit.lines.join('\\N')}`);
           continue;
         }
         // word mode: one event per spoken word with that word highlighted gold and slightly larger
@@ -232,8 +269,8 @@ export function buildAss(tl, sb, opts = {}) {
             const sep = j === 0 ? '' : breaks.has(j) ? '\\N' : ' ';
             return j === i ? `${sep}{\\1c${tagColor(PALETTE.gold)}\\fscx108\\fscy108}${ww}{\\r}` : `${sep}${ww}`;
           }).join('');
-          const intro = i === 0 ? '\\fscx88\\fscy88\\t(0,90,\\fscx100\\fscy100)' : '';
-          push(4, s, e, 'Caption', `{\\an5\\pos(${cx},${capY})\\fs${fit.size}${intro}}${body.replace(/\{\\r\}/g, `{\\r\\fs${fit.size}}`)}`);
+          const intro = i === 0 && chunk.start > 0.05 ? '\\fscx88\\fscy88\\t(0,90,\\fscx100\\fscy100)' : '';
+          push(4, s, e, capStyle, `{\\an5\\pos(${cx},${capY})\\fs${fit.size}${intro}}${body.replace(/\{\\r\}/g, `{\\r${capStyle === 'Caption' ? '' : capStyle}\\fs${fit.size}}`)}`);
         });
       }
     }
@@ -260,21 +297,6 @@ export function buildAss(tl, sb, opts = {}) {
   return `${header.join('\n')}\n${ev.map((e) => e.line).join('\n')}\n`;
 }
 
-/** Group timed words into caption chunks: <= maxWords, <= maxChars, break after sentence punctuation. */
-export function chunkWords(words, maxWords = 3, maxChars = 20) {
-  const chunks = [];
-  let cur = [];
-  const flush = () => { if (cur.length) chunks.push({ words: cur, start: cur[0].start, end: cur[cur.length - 1].end }); cur = []; };
-  for (const w of words) {
-    const len = cur.map((x) => x.word).join(' ').length + w.word.length + 1;
-    if (cur.length && (cur.length >= maxWords || len > maxChars)) flush();
-    cur.push(w);
-    if (/[.!?;:]$/.test(w.word) || (/,$/.test(w.word) && cur.length >= 2)) flush();
-  }
-  flush();
-  return chunks;
-}
-
 function lineBreakIndices(lines) {
   const set = new Set();
   let idx = 0;
@@ -285,15 +307,16 @@ function lineBreakIndices(lines) {
   return set;
 }
 
-function counterEvents(o, { push, cx, y, fps, k, safeW, H, L }) {
+function counterEvents(o, { push, x, y, fps, m, H, fad, outMs }) {
   const dur = o.end - o.start;
   const countDur = Math.min(2.5, Math.max(0.4, dur * 0.7));
   const decimals = o.decimals ?? 0;
   const compact = o.compact ?? Math.max(Math.abs(o.from), Math.abs(o.to)) >= 1e6;
   const fmt = (v) => `${o.prefix ?? ''}${compact ? formatCompact(v) : formatFull(v, decimals)}${o.suffix ?? ''}`;
   const finalText = assEscape(fmt(o.to));
-  const size = Math.min(170 * k, (safeW / Math.max(1, textWidth(finalText, 1, FONTS.punch))) * 0.95);
-  const fs = `\\fs${Math.round(size)}`;
+  const fs = `\\fs${Math.round(m.size)}`;
+  // number on top, label underneath, both inside the measured box
+  const ny = Math.round(y - (m.labelH * H) / 2);
   const step = 1 / Math.min(fps, 30);
   let prev = null;
   let segStart = o.start;
@@ -301,12 +324,11 @@ function counterEvents(o, { push, cx, y, fps, k, safeW, H, L }) {
   for (let t = o.start; t < tEnd; t += step) {
     const v = o.from + (o.to - o.from) * EASE.outCubic(clamp01((t - o.start) / countDur));
     const txt = assEscape(fmt(v));
-    if (prev !== null && txt !== prev) { push(6, segStart, t, 'Counter', `{\\an5\\pos(${cx},${y})${fs}}${prev}`); segStart = t; }
+    if (prev !== null && txt !== prev) { push(6, segStart, t, 'Counter', `{\\an5\\pos(${x},${ny})${fs}}${prev}`); segStart = t; }
     prev = txt;
   }
-  if (prev !== null && prev !== finalText) push(6, segStart, tEnd, 'Counter', `{\\an5\\pos(${cx},${y})${fs}}${prev}`);
+  if (prev !== null && prev !== finalText) push(6, segStart, tEnd, 'Counter', `{\\an5\\pos(${x},${ny})${fs}}${prev}`);
   // landing: final value pops
-  push(6, prev !== null && prev !== finalText ? tEnd : segStart, o.end, 'Counter', `{\\an5\\pos(${cx},${y})${fs}\\t(0,90,\\fscx115\\fscy115)\\t(90,200,\\fscx100\\fscy100)\\fad(0,150)}${finalText}`);
-  if (o.label) push(6, o.start, o.end, 'CounterLabel', `{\\an5\\pos(${cx},${Math.round(y + size * 0.62 + 30 * k)})\\fad(120,150)}${assEscape(o.label)}`);
-  void H; void L;
+  push(6, prev !== null && prev !== finalText ? tEnd : segStart, o.end, 'Counter', `{\\an5\\pos(${x},${ny})${fs}\\t(0,90,\\fscx115\\fscy115)\\t(90,200,\\fscx100\\fscy100)${fad}}${finalText}`);
+  if (o.label) push(6, o.start, o.end, 'CounterLabel', `{\\an5\\pos(${x},${Math.round(ny + m.size * 0.5 + (m.labelH * H) / 2 + 4)})\\fs${Math.round(m.labelSize)}${o.start <= 0.05 ? fad : `\\fad(120,${outMs})`}}${assEscape(o.label)}`);
 }

@@ -137,7 +137,8 @@ function L.pointed(g, p)
 		if okR and r then
 			local rx, ry = (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2
 			local rw, rh = math.max(r.Width + 14, 52), math.max(r.Height + 14, 52)
-			local dist = math.abs(rx - cx) + math.abs(ry - cy) + math.abs(rw - w) + math.abs(rh - h)
+			-- the ring is centred on its target; its size follows the target loosely (padding, pulse, smoothing)
+			local dist = math.abs(rx - cx) + math.abs(ry - cy) + 0.25 * (math.abs(rw - w) + math.abs(rh - h))
 			if dist < bestD then
 				bestD, bestId, bestInst = dist, lib.rec(d).attrs.HintId, d
 			end

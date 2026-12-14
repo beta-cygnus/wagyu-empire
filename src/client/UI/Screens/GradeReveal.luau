@@ -43,7 +43,7 @@ local SUBSCORE_FALLBACK: { [string]: { icon: string, name: string } } = {
 	marbling = { icon = "🌸", name = "Marbling" },
 	color = { icon = "🎨", name = "Colour" },
 	firmness = { icon = "💪", name = "Firmness" },
-	fat = { icon = "💧", name = "Fat Quality" },
+	fat = { icon = "🥓", name = "Fat Quality" }, -- matches config.Grades (G3 round D) and CowDetail
 }
 
 ------------------------------------------------------------------------------------------------ helpers
@@ -105,9 +105,12 @@ function Screen.init(app: any)
 			return
 		end
 		local F = app.Format
-		local sold, soldYen, processed = 0, 0, 0
+		local sold, soldYen, processed, away = 0, 0, 0, 0
 		local best = list[1]
 		for _, p in list do
+			if p.offline == true then
+				away += 1
+			end
 			if isButchery(p) then
 				processed += 1
 			else
@@ -119,6 +122,10 @@ function Screen.init(app: any)
 			end
 		end
 		local parts = {}
+		-- G3 round D: offline catch-up / time-skip sales arrive with offline = true (always auto = true).
+		if away == #list then
+			table.insert(parts, "💤 While you were away")
+		end
 		if sold == 1 and processed == 0 then
 			table.insert(parts, "🤖 Auto-sold " .. cowName(best) .. " (" .. best.grade.label .. ") for " .. F.yen(soldYen))
 		elseif sold > 0 then
@@ -653,7 +660,7 @@ function Screen.build(app: any): any
 		local breed = type(p.cow) == "table" and breeds and breeds.byId and breeds.byId[p.cow.breedId]
 		local starsN = math.clamp(math.floor(tonumber(type(p.cow) == "table" and p.cow.stars or 1) or 1), 1, 5)
 		nameLabel.setText(cowName(p))
-		subLabel.setText((if breed then breed.name else "Cattle") .. " · " .. tostring(starsN) .. "⭐" .. " · " .. (if butchery then "Sent to the butchery" else "Sold at auction") .. (if p.auto then " (auto)" else ""))
+		subLabel.setText((if breed then breed.name else "Cattle") .. " · " .. tostring(starsN) .. "⭐" .. " · " .. (if butchery then "Sent to the butchery" else "Sold at auction") .. (if p.offline == true then " (while you were away)" elseif p.auto then " (auto)" else ""))
 		viewButcheryBtn.instance.Visible = butchery
 
 		-- reset visuals

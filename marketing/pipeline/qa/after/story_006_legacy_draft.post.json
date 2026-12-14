@@ -1,0 +1,114 @@
+{
+  "id": "story_006_legacy",
+  "title": "She gave away her empire. On purpose.",
+  "format": "story",
+  "pillar": "ranch_glowup",
+  "status": "draft - needs owner approval before any posting",
+  "video": "story_006_legacy_draft.mp4",
+  "cover": "story_006_legacy_draft.cover.png",
+  "durationSec": 24.72,
+  "resolution": "540x960",
+  "fps": 15,
+  "caption": "Animated concept, not gameplay. Wagyu Empire: thirty cows, a steakhouse, then Mei hands the ranch to the next generation. Made with code and AI tools.",
+  "hashtags": [
+    "#wagyuempire",
+    "#roblox",
+    "#tycoon",
+    "#prestige",
+    "#wagyu"
+  ],
+  "captionWithHashtags": "Animated concept, not gameplay. Wagyu Empire: thirty cows, a steakhouse, then Mei hands the ranch to the next generation. Made with code and AI tools.\n\n#wagyuempire #roblox #tycoon #prestige #wagyu",
+  "cta": "Wagyu Empire. In development.",
+  "aiDisclosure": true,
+  "platformNotes": {
+    "tiktok": "Turn ON the \"AI-generated content\" label (synthetic voice and generated visuals). Under 60 s. Captions are burned in; keep TikTok auto-captions off to avoid doubles.",
+    "instagram": "Post as a Reel; use the cover PNG as the cover image. Apply the \"AI info\" label if Meta prompts for it. The first line of the caption is what shows in the feed.",
+    "general": "Original synthesized music and Windows TTS narration; no third-party audio or footage. Nothing was posted by the pipeline."
+  },
+  "narrationScript": "Thirty cows. Her own steakhouse. A national name. Then the game offered her a Legacy. Hand the ranch to the next generation, and start over. She said yes. Ten Legacy points. Back to two pens. But her perks are permanent. Faster growth. Better prices. A head start. Some empires are meant to be handed down.",
+  "music": "calm_koto (original, synthesized in pipeline)",
+  "voice": {
+    "name": "none",
+    "rate": 1
+  },
+  "qa": {
+    "layout": [
+      {
+        "level": "info",
+        "msg": "shot 1 bigText \"SHE GAVE IT AWAY\" at 0.0s: placed top at 72 % (asked top)"
+      },
+      {
+        "level": "info",
+        "msg": "shot 4 counter \"Legacy points\" at 11.7s: placed top-left (asked top)"
+      },
+      {
+        "level": "warn",
+        "msg": "shot 5 badge \"PERMANENT PERKS\" at 15.1s: covers 30 % of its box over the shot's subject"
+      },
+      {
+        "level": "info",
+        "msg": "shot 5 badge \"PERMANENT PERKS\" at 15.1s: placed top-left at 72 % (asked top)"
+      },
+      {
+        "level": "info",
+        "msg": "shot 6 badge \"RUN TWO\" at 18.2s: placed top-left at 86 % (asked top)"
+      }
+    ],
+    "audio": {
+      "I": -14,
+      "LRA": 2.5,
+      "TP": -1.1
+    }
+  },
+  "publishBlockers": [],
+  "render": {
+    "engine": "real",
+    "director": "2.0.0",
+    "preset": "draft",
+    "renderedAt": "2026-12-14T06:48:51.540Z",
+    "shots": [
+      {
+        "n": 1,
+        "start": 0,
+        "dur": 3.8,
+        "scene": "ranch_big"
+      },
+      {
+        "n": 2,
+        "start": 3.8,
+        "dur": 3,
+        "scene": "ranch_big"
+      },
+      {
+        "n": 3,
+        "start": 6.8,
+        "dur": 4.12,
+        "scene": "ranch_small"
+      },
+      {
+        "n": 4,
+        "start": 10.92,
+        "dur": 3.4,
+        "scene": "ranch_big"
+      },
+      {
+        "n": 5,
+        "start": 14.32,
+        "dur": 3.6,
+        "scene": "ranch_small"
+      },
+      {
+        "n": 6,
+        "start": 17.92,
+        "dur": 3.4,
+        "scene": "ranch_small"
+      },
+      {
+        "n": 7,
+        "start": 21.32,
+        "dur": 3.4,
+        "scene": "title_card"
+      }
+    ]
+  }
+}

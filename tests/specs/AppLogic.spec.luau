@@ -465,4 +465,32 @@ return function(T: TestKit.T)
 			expect((v :: AppLogic.RepView).progress).toBe(0.5)
 		end)
 	end)
+
+	T.describe("AppLogic.incomeRate (HUD income per minute)", function()
+		local Wallet = require("../../src/shared/Core/Wallet")
+		T.it("shows the slow 30-min average, not the fast EMA", function()
+			local state = { wallet = { yen = 100, incomeEma = 9000, incomePending = 0, incomeAvg = 1200 } }
+			expect(AppLogic.incomeRate(Wallet, state)).toBe(1200)
+			expect(AppLogic.incomeRate(Wallet, state)).toBe(Wallet.incomeAvgPerMin(state))
+		end)
+		T.it("reads 0 for a fresh wallet, a missing wallet slice or a bad value", function()
+			expect(AppLogic.incomeRate(Wallet, { wallet = { yen = 0, incomeEma = 0, incomePending = 0, incomeAvg = 0 } })).toBe(0)
+			expect(AppLogic.incomeRate(Wallet, {})).toBe(0)
+			expect(AppLogic.incomeRate({ incomeAvgPerMin = function()
+				return 0 / 0
+			end }, {})).toBe(0)
+			expect(AppLogic.incomeRate({ incomeAvgPerMin = function()
+				return math.huge
+			end }, {})).toBe(0)
+			expect(AppLogic.incomeRate({ incomeAvgPerMin = function()
+				error("boom")
+			end }, {})).toBe(0)
+			expect(AppLogic.incomeRate(nil, {})).toBe(0)
+		end)
+		T.it("falls back to incomePerMin only when incomeAvgPerMin does not exist", function()
+			expect(AppLogic.incomeRate({ incomePerMin = function()
+				return 42
+			end }, {})).toBe(42)
+		end)
+	end)
 end

@@ -1,7 +1,8 @@
 --!strict
 -- Facilities screen (G12a). One card per building of Config.Facilities: current level and level name,
 -- exactly what the next level changes (every modifier before -> after, unlocks, staff caps), price,
--- requirement with the reason when locked, a payback hint in minutes of current income, an Upgrade
+-- requirement with the reason when locked, a payback hint in minutes of current income plus (round E)
+-- the next level's estimated yen/min and payback time from state.derived.facilities, an Upgrade
 -- button (tap = one level) and a Max button (press and hold = buy every consecutive level you can
 -- afford right now). Data: state.facilities.levels + Config.Facilities (G5 AS-BUILT), Requirements,
 -- Wallet. Commands: Facilities.Upgrade { facilityId }.
@@ -50,7 +51,7 @@ local Screen = {
 	icon = "🏭",
 	order = 50,
 	unlock = "sys.facilities",
-	slices = { "facilities", "wallet", "runStats", "stats", "unlocks", "reputation" },
+	slices = { "facilities", "wallet", "runStats", "stats", "unlocks", "reputation", "derived" },
 	lockedText = "🔒 Facilities open after your first sale — finish a calf and sell it at the Market.",
 }
 
@@ -417,13 +418,19 @@ function Screen.build(app: App): AppTypes.ScreenController
 		effects.Parent = card.content
 		row.effects = effects
 
+		-- round E: estimated return of the next level (derived nextGainPerMin / nextPaybackMin)
+		row.gain = Kit.text("", "caption", { autoSize = "y", color = C.green })
+		row.gain.LayoutOrder = 5
+		row.gain.Visible = false
+		row.gain.Parent = card.content
+
 		row.req = Kit.text("", "caption", { autoSize = "y", color = C.vermilion })
-		row.req.LayoutOrder = 5
+		row.req.LayoutOrder = 6
 		row.req.Parent = card.content
 
 		local actions = Kit.frame({ name = "Actions" })
 		actions.Size = UDim2.new(1, 0, 0, 50)
-		actions.LayoutOrder = 6
+		actions.LayoutOrder = 7
 		Kit.list(actions, "horizontal", Theme.Space.sm, "start", "center")
 		actions.Parent = card.content
 		row.actions = actions
@@ -551,6 +558,27 @@ function Screen.build(app: App): AppTypes.ScreenController
 				label.Parent = row.effects
 			end
 		end
+
+		-- estimated return of the next level (G5 round D). Payback is nil when the level is not measurable in
+		-- yen (automation, storage, unlock-only levels): then nothing is printed, never "never".
+		local gainText = ""
+		local fd = state.derived and state.derived.facilities
+		local db = if type(fd) == "table" and type(fd.byId) == "table" then fd.byId[f.id] else nil
+		if nxt and type(db) == "table" and db.nextLevel == lv + 1 then
+			local g = db.nextGainPerMin
+			local pb = db.nextPaybackMin
+			if type(g) == "number" and g >= 1 then
+				gainText = `Adds about {app.Format.yen(math.floor(g))}/min to your income`
+				if type(pb) == "number" and pb > 0 then
+					gainText ..= ` · pays for itself in about {app.Format.duration(pb * 60)}`
+				end
+				gainText ..= "."
+			end
+		end
+		setText(row, "gain", function(t)
+			row.gain.Text = t
+			row.gain.Visible = t ~= ""
+		end, gainText)
 
 		-- requirement line
 		local reqText = ""

@@ -851,8 +851,12 @@ return function(T: TestKit.T)
 				} :: any)
 				local game = Helpers.newGame({ yen = 1e6, systems = systems })
 				local cowId = buyStarter(game)
+				-- A time skip sells finished animals like real time away (orchestrator decision, round E).
+				-- This test is about care, so keep the animal in the pen.
+				T.expect((game:cmd("Market.SetPolicy", { offlineSell = false }))).toBe(true)
 				game:advance(2, 1)
 				game:fastForward(400)
+				T.expect(game.state.herd.cows[cowId]).never.toBeNil()
 				T.expect(game.state.herd.cows[cowId].comfort).toBeGreaterThan(25)
 			end)
 

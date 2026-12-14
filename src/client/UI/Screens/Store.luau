@@ -2,7 +2,8 @@
 -- Store screen (G12a). Game passes and developer products from Config.Products with honest, exact
 -- descriptions: every perk / content line, the exact yen a pack gives right now (yenMinutes × your income
 -- reference), time skips in simulated time, boosts with durations. States: Owned / Purchased (one-time,
--- sold out) / "Not available yet" (id 0 or not on sale) / Buy with the live Robux price. Products marked
+-- sold out) / "Daily limit reached" (time skips past Products.SKIP_DAILY_CAP today, round E) / "Not
+-- available yet" (id 0 or not on sale) / Buy with the live Robux price. Products marked
 -- hideWhenRestricted are not rendered at all while the player's policy restricts paid random items.
 -- VIP owners get a daily-gift button; a running time skip shows its progress. Purchase prompts open only
 -- from a tap on Buy (never automatically, never from the tutorial).
@@ -29,6 +30,26 @@ local PROMPT_ERRORS = {
 	Cooldown = "One moment…",
 	NotFound = "That item does not exist.",
 }
+
+-- Time skips: `Limit` means today's skip allowance (Products.SKIP_DAILY_CAP) is used up (G8 round D).
+local DAILY_LIMIT_TEXT = "Daily limit reached - back tomorrow"
+local SKIP_PROMPT_ERRORS = table.clone(PROMPT_ERRORS)
+SKIP_PROMPT_ERRORS.Limit = DAILY_LIMIT_TEXT .. "."
+
+local function isSkipProduct(def: any): boolean
+	local fx = def.effects
+	return type(fx) == "table" and type(fx.timeSkip) == "number" and fx.timeSkip > 0
+end
+
+-- Skip seconds still purchasable today from the live derived table (nil when absent or unlimited).
+local function skipLeftToday(state: any): number?
+	local d = state.derived and state.derived.monetization
+	local left = if type(d) == "table" then d.skipLeftToday else nil
+	if type(left) == "number" and left >= 0 and left < 1e9 then
+		return left
+	end
+	return nil
+end
 
 local Screen = {
 	id = "Store",
@@ -229,7 +250,13 @@ function Screen.build(app: App): AppTypes.ScreenController
 						app.Toasts.show("Studio test purchase granted.", "info")
 					end
 				else
-					local ok, result = app.Net.command("Server.PromptProduct", { productId = def.id }, { errors = PROMPT_ERRORS })
+					local skip = isSkipProduct(def)
+					local ok, result = app.Net.command("Server.PromptProduct", { productId = def.id },
+						{ errors = if skip then SKIP_PROMPT_ERRORS else PROMPT_ERRORS })
+					if not ok and skip then
+						cache.dirty = true -- the allowance may have changed: show the server's dailyCapped state
+						fetch(true)
+					end
 					if ok and type(result) == "table" then
 						if type(result.quoteYen) == "number" and result.quoteYen > 0 then
 							quotes[def.id] = result.quoteYen
@@ -334,8 +361,26 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local quote = quotes[def.id]
 		local limited = type(def.limit) == "number" and def.limit > 0
 		local count = if info and type(info.count) == "number" then info.count else 0
-		local soldOut = (info and info.soldOut) or (limited and count >= def.limit)
-		if soldOut then
+		-- Time skips (G8 round D): the live derived skipLeftToday decides first (it follows the day change
+		-- without waiting for the 30 s store cache); the cached `dailyCapped` is the fallback. A capped skip
+		-- reports soldOut too, which must not read "Purchased".
+		local skip = isSkipProduct(def)
+		local left = if skip then skipLeftToday(state) else nil
+		local dailyCapped = false
+		if skip then
+			if left ~= nil then
+				dailyCapped = fx.timeSkip > left
+			else
+				dailyCapped = info ~= nil and info.dailyCapped == true
+			end
+		end
+		local soldOut = (info and info.soldOut and info.dailyCapped ~= true) or (limited and count >= def.limit)
+		if dailyCapped then
+			setPill(row, "Daily limit", "neutral")
+			row.card.setAccent(nil)
+			row.note.Text = DAILY_LIMIT_TEXT .. "."
+			setBuy(row, false, "", true, DAILY_LIMIT_TEXT)
+		elseif soldOut then
 			setPill(row, "Purchased", "success")
 			row.card.setAccent(C.gold)
 			row.note.Text = "Already purchased — this one is offered once."
@@ -346,6 +391,9 @@ function Screen.build(app: App): AppTypes.ScreenController
 			local note = if quote then `Purchase window opened — you receive at least {app.Format.yen(quote)}.` else ""
 			if count > 0 and not limited then
 				note = (if note ~= "" then note .. " " else "") .. `Bought {count}×.`
+			end
+			if left ~= nil then
+				note = (if note ~= "" then note .. " " else "") .. `Leaps left today: {app.Format.duration(left)}.`
 			end
 			row.note.Text = note
 			setBuy(row, true, priceText(info.price), false, nil)

@@ -47,6 +47,44 @@ local FLAG_TEXT: { [string]: string } = {
 	["sys.prestige"] = "Reach National reputation (tier 4)",
 }
 
+-- BEGIN PURE RewardPreview
+-- G6b (round D): every claim pays at most MAX_CLAIM_YEN_MINUTES yenMinutes after quests.rewardMult (and, for the
+-- login calendar, the week bonus). The preview mirrors the server's scaleReward exactly (yen rounded to whole yen,
+-- yenMinutes to hundredths, then capped) so the "about ¥X now" figure matches what the claim pays. Plain tables
+-- only (no Roblox API); the same block lives in Quests, Daily and Achievements and is loaded headlessly by
+-- tests/specs/ScreensDRewards.spec.luau.
+local RewardPreview = {}
+
+-- The per-claim yenMinutes cap of a defs table (QuestDefs / AchievementDefs / DailyRewards); nil = uncapped.
+function RewardPreview.cap(defs: any): number?
+	local c = if type(defs) == "table" then defs.MAX_CLAIM_YEN_MINUTES else nil
+	if type(c) == "number" and c == c and c ~= math.huge and c >= 0 then
+		return c
+	end
+	return nil
+end
+
+-- Copy of `reward` with yen / yenMinutes multiplied by `mult` and yenMinutes clamped to `capMinutes`.
+function RewardPreview.scale(reward: any, mult: number, capMinutes: number?): any
+	if type(reward) ~= "table" then
+		return reward
+	end
+	local m = if type(mult) == "number" and mult == mult and mult ~= math.huge and mult ~= -math.huge then mult else 1
+	local out = table.clone(reward)
+	if type(out.yen) == "number" then
+		out.yen = math.max(0, math.floor(out.yen * m + 0.5))
+	end
+	if type(out.yenMinutes) == "number" then
+		local v = math.max(0, math.floor(out.yenMinutes * m * 100 + 0.5) / 100)
+		if type(capMinutes) == "number" and capMinutes == capMinutes and capMinutes >= 0 then
+			v = math.min(v, capMinutes)
+		end
+		out.yenMinutes = v
+	end
+	return out
+end
+-- END PURE RewardPreview
+
 local Screen = {
 	id = "Quests",
 	title = "Quests",
@@ -203,11 +241,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 			return ""
 		end
 		local mult = rewardMult(state)
-		local scaled = reward
-		local okScale, s = pcall(Rewards.scaled, reward, mult)
-		if okScale and type(s) == "table" then
-			scaled = s
-		end
+		-- what the claim pays: × rewardMult, yenMinutes capped at QuestDefs.MAX_CLAIM_YEN_MINUTES (G6b round D)
+		local scaled = RewardPreview.scale(reward, mult, RewardPreview.cap(config.QuestDefs))
 		local okDesc, text = pcall(Rewards.describe, scaled, config)
 		local out = if okDesc and type(text) == "string" and text ~= "" then text else "Reward"
 		local okYen, yen = pcall(Rewards.yenValue, state, scaled, config)

@@ -498,8 +498,9 @@ function Sim.createState(self: any, now: number, seed: number?): State
 end
 
 -- After load: migrate -> sanitize -> repair kernel slices -> init all -> modifiers -> derive. Counts a login.
--- Mutates and returns the same table. Unusable data (not a ranch: no `meta` table) is replaced in place by a
--- fresh state; a ranch with a corrupted version field is repaired, never replaced (see Migrations).
+-- Mutates and returns the same table. Unusable data (not a ranch: no `meta` table and no non-empty table slice,
+-- see Migrations.isRanch) is replaced in place by a fresh state; a ranch with a corrupted version field or a lost
+-- meta table is repaired (meta rebuilt by ensureKernel and init), never replaced (see Migrations).
 -- A save written by a newer build (integral v > Migrations.CURRENT) is refused BEFORE anything is changed:
 -- prepare throws the message Sim.ERR_SCHEMA_TOO_NEW ("SchemaTooNew", raised with level 0 so it is the exact
 -- error text) and the caller must abandon the session without saving.

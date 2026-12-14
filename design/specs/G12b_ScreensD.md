@@ -5,8 +5,10 @@ Client only: no state slice, no simulation command, no modifier, no stat, no unl
 Every module follows TECH_FRAME §6.3 + G9b §6 (`build` never yields; `update` reconciles keyed `Kit.ScrollList` /
 `Kit.Grid` rows; Kit from `script.Parent.Parent.Kit.Kit`). Pure modules: none; two pure blocks inside screen files
 (`-- BEGIN PURE <Name>` … `-- END PURE <Name>`: Tutorial `CalloutLayout`, Achievements `FilterLayout`) are cut out and
-loaded headlessly by `tests/specs/ScreensDSeams.spec.luau` (round D).
-Shared code required: `Core/Lib/Rewards` (`describe`, `scaled`, `yenValue`), `Core/Requirements.missing`,
+loaded headlessly by `tests/specs/ScreensDSeams.spec.luau` (round D); the identical block `RewardPreview`
+(`cap(defs)`, `scale(reward, mult, capMinutes)` = the server's `Quests.scaleReward`) in Quests, Daily and
+Achievements is pinned by `tests/specs/ScreensDRewards.spec.luau` (round E).
+Shared code required: `Core/Lib/Rewards` (`describe`, `yenValue`), `Core/Requirements.missing`,
 `Core/Mods.get`, `Core/Unlocks.has`, `Core/Systems/Facilities.{level,maxLevel}`; optional `World/WorldApi`
 (loaded lazily in `pcall`; absent → features hide).
 
@@ -69,7 +71,7 @@ line, a Gold / Feat achievement tier and the Day 7 gift.
 
 * **Quests** — Tabs `Story` / `Side quests` / `Daily` (tab badges = claimables). Story: current step card
   (`Step n of 30`, title, desc, progress `a / b` by objective unit, reward line = `Rewards.describe` of the reward
-  scaled by `derived.quests.rewardMult` + "(about ¥X now)", Claim / "Show me" / "Hide guide"·"Show guide"), a segmented
+  scaled by `derived.quests.rewardMult` and capped at `QuestDefs.MAX_CLAIM_YEN_MINUTES` + "(about ¥X now)", Claim / "Show me" / "Hide guide"·"Show guide"), a segmented
   chain bar and every step (✅ done, 👉 current, ⬜ upcoming). Side: header (ready count, achievement bonus), one
   card per side line: claimable first, then active, finished, locked (reason from `Requirements.missing`, `sys.*`
   flags in words). Daily: reset countdown to `derived.quests.daily.resetsAt`, re-rolls left, three slot cards
@@ -80,10 +82,12 @@ line, a Gold / Feat achievement tier and the Day 7 gift.
   width change); summary bar
   `unlockedTiers / totalTiers`, claimed tiers and the `+x%` reward bonus (`bonusPct`), "Claim all (n)". Grid cells:
   icon, name, medals (`TIER_ICONS` / `FEAT_ICON`, fallback 🏅, lit per reached tier, ⚪ otherwise), "Next: Silver", goal text (`desc` with `{n}`
-  = next target in its unit), progress bar, next reward, gold-highlighted "Claim <tier>" while claimable.
+  = next target in its unit), progress bar, next reward (× `rewardMult`, capped at `AchievementDefs.MAX_CLAIM_YEN_MINUTES`, + "(about ¥X now)"),
+  gold-highlighted "Claim <tier>" while claimable.
   Ready cells sort first.
 * **Daily** — Calendar panel: streak / best / week bonus / achievement bonus, seven day cells (✅ Claimed,
-  pulsing Today!, Tomorrow, upcoming; amount = `Rewards.yenValue` of the week- and bonus-scaled reward, ⚡ for
+  pulsing Today!, Tomorrow, upcoming; amount = `Rewards.yenValue` of the week- and bonus-scaled reward,
+  capped at `DailyRewards.MAX_CLAIM_YEN_MINUTES` after each step as the server does, ⚡ for
   boosts), "Claim Day N" (sub-text = reward) or "Next gift in …" (to next UTC midnight), restart / grace note.
   Playtime gifts: one card per `DailyRewards.playtime` gift with session progress, a live countdown
   (`State.stamp() + remaining`) and "Open gift".
@@ -172,3 +176,5 @@ app.player:SetAttribute("WE_TutorialPaused", nil)           -- resume the guide 
 * Round D: the tutorial callout never covers another interactive element (rail neighbours, HUD chips, ticker,
   tracker) and the Achievements header stacks on phones; both pinned by `tests/specs/ScreensDSeams.spec.luau`.
   No HintId, screen id, command or derived field changed.
+* Round E: every reward preview shows what the claim pays (G6b's per-claim yenMinutes cap after `rewardMult` and
+  the week bonus); no HintId, screen id, command or derived field changed.

@@ -1,0 +1,8 @@
+{
+  "_note": "Owner switches. gamePublic: true only once the game is public on Roblox (the end card then says the search line and the availability line). ttsTermsConfirmed: true only after the owner confirms the Windows TTS terms (STRATEGY C18). Read by director/release.mjs and validate.mjs.",
+  "gamePublic": false,
+  "ttsTermsConfirmed": false,
+  "gameStatusFile": "marketing/GAME_STATUS.md",
+  "searchLine": "Search \"Wagyu Empire\" on Roblox",
+  "availabilityLine": "Ages 16+ on Roblox for now"
+}

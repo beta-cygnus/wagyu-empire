@@ -1,0 +1,105 @@
+{
+  "id": "play_011_tpl_market",
+  "title": "Every server, same market",
+  "format": "story",
+  "pillar": "update_drop",
+  "status": "draft - needs owner approval before any posting",
+  "video": "play_011_tpl_market_draft_4s.mp4",
+  "cover": "play_011_tpl_market_draft_4s.cover.png",
+  "durationSec": 4,
+  "resolution": "540x960",
+  "fps": 15,
+  "caption": "Animated concept, not gameplay. In Wagyu Empire the auction moves for every server at once. Festival: x1.25. Sell or hold? Made with code and AI.",
+  "hashtags": [
+    "#WagyuEmpire",
+    "#roblox",
+    "#tycoon",
+    "#simulator",
+    "#wagyu"
+  ],
+  "captionWithHashtags": "Animated concept, not gameplay. In Wagyu Empire the auction moves for every server at once. Festival: x1.25. Sell or hold? Made with code and AI.\n\n#WagyuEmpire #roblox #tycoon #simulator #wagyu",
+  "cta": "Wagyu Empire. In development.",
+  "aiDisclosure": true,
+  "platformNotes": {
+    "tiktok": "Turn ON the \"AI-generated content\" label (synthetic voice and generated visuals). Under 60 s. Captions are burned in; keep TikTok auto-captions off to avoid doubles.",
+    "instagram": "Post as a Reel; use the cover PNG as the cover image. Apply the \"AI info\" label if Meta prompts for it. The first line of the caption is what shows in the feed.",
+    "general": "Original synthesized music and Windows TTS narration; no third-party audio or footage. Nothing was posted by the pipeline."
+  },
+  "narrationScript": "Same market on every server, at the same moment. Auction Festival: buyers bid higher. Sell into the rise, or keep your best for later? Your call.",
+  "music": "upbeat_festival (original, synthesized in pipeline)",
+  "voice": {
+    "name": "none",
+    "rate": 1
+  },
+  "qa": {
+    "layout": [
+      {
+        "level": "info",
+        "msg": "shot 5 gradeStamp \"A5\" at 13.0s: placed top-left at 56 % (asked top)"
+      }
+    ],
+    "audio": {
+      "I": -14.2,
+      "LRA": 0.8,
+      "TP": -1.6
+    }
+  },
+  "publishBlockers": [
+    {
+      "severity": "gate",
+      "path": "post.caption",
+      "line": null,
+      "col": null,
+      "message": "caption must end with \"Made with code and AI tools.\" (section 9)"
+    }
+  ],
+  "render": {
+    "engine": "real",
+    "director": "2.0.0",
+    "preset": "draft",
+    "renderedAt": "2026-12-14T06:42:26.629Z",
+    "shots": [
+      {
+        "n": 1,
+        "start": 0,
+        "dur": 2.2,
+        "scene": "auction_hall"
+      },
+      {
+        "n": 2,
+        "start": 2.2,
+        "dur": 3.71,
+        "scene": "town"
+      },
+      {
+        "n": 3,
+        "start": 5.91,
+        "dur": 3,
+        "scene": "auction_hall"
+      },
+      {
+        "n": 4,
+        "start": 8.91,
+        "dur": 3.78,
+        "scene": "ranch_big"
+      },
+      {
+        "n": 5,
+        "start": 12.69,
+        "dur": 2.2,
+        "scene": "auction_hall"
+      },
+      {
+        "n": 6,
+        "start": 14.89,
+        "dur": 2.6,
+        "scene": "title_card"
+      }
+    ],
+    "partial": {
+      "fromShot": 1,
+      "toShot": 6,
+      "seconds": 4
+    }
+  }
+}

@@ -30,6 +30,7 @@ export function describe() {
       description: S.desc, interior: Boolean(S.interior), bounds: { ...S.bounds }, anchors, anchors3d,
       defaultCamera: { target: S.camera.target.slice(), distance: S.camera.dist, elevationDeg: S.camera.elev, azimuthDeg: S.camera.az },
       panels: S.panels ? Object.keys(S.panels) : [],
+      optional: S.optional ? S.optional.slice() : [],
       raisedFloor: name === 'auction_hall' ? 'stage x -8..8, z -10.7..-2.5 at y 0.7' : name === 'title_card' ? 'pedestal radius 3 at y 0.5' : null,
     };
   }
@@ -66,13 +67,13 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
   let last = { actors: {}, panels: {} };
   const engine = { stats: { ms: 0, tris: 0, staticTris: 0, dynTris: 0 } };
 
-  function setScene({ scene, time = 'day' } = {}) {
+  function setScene({ scene, time = 'day', omit = [] } = {}) {
     if (!SCENES[scene]) throw new Error(`unknown scene "${scene}" (have: ${SCENE_NAMES.join(', ')})`);
     if (!TIMES[time]) throw new Error(`unknown time "${time}" (have: ${TIME_NAMES.join(', ')})`);
     sceneName = scene; timeName = time; S = SCENES[scene]; T = TIMES[time];
     staticList.reset(); Bs.reset();
     Bs.cast = true; Bs.recv = true; Bs.ao = true; Bs.fog = true; Bs.emit = 0; Bs.aoBase = 0;
-    ({ ctx, light } = buildScene(Bs, scene, T, (seed * 7 + 13) >>> 0));
+    ({ ctx, light } = buildScene(Bs, scene, T, (seed * 7 + 13) >>> 0, Array.isArray(omit) ? omit : []));
     const c = S.anchors.center ?? [0, 0, 0];
     R.setLight(light.sun, [c[0], 0, c[2] - 2], S.shadowHalf ?? 26);
     R.shadowClear(); R.shadowDraw(staticList); R.shadowSaveStatic();
@@ -124,16 +125,21 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
     const def = S.camera;
     let target = def.target.slice(), dist = def.dist, az = def.az, el = def.elev;
     const tg = cam.target;
+    let actorTarget = null;
     if (typeof tg === 'string' && states.has(tg)) {
       const st = states.get(tg), a = castById.get(tg), h = actorHeight(a) * (st.scale ?? 1);
       target = [st.x, st.y + h * 0.48, st.z];
       dist = a.type === 'crowd' ? 11 : a.type === 'truck' ? 8 : a.type === 'cow' ? 6.4 * Math.max(0.75, h / 1.85) : ['rancher', 'judge', 'chef'].includes(a.type) ? 3.7 : clamp(h * 2 + 3, 4, 10);
       el = Math.min(el, 14);
+      actorTarget = { h, type: a.type };
     } else if (Array.isArray(tg) && tg.length >= 2) {
       target = tg.length === 2 ? [tg[0], 1.0, tg[1]] : [tg[0], tg[1], tg[2]];
       dist = def.dist * 0.6;
     }
     if (typeof cam.distance === 'number') dist = cam.distance;
+    // PF: per-video angle variation (director passes small offsets derived from the video id) so two videos
+    // that use the same set do not show the identical frame.
+    az += num(cam.azOffset, 0); el += num(cam.elOffset, 0);
     const I = clamp(num(cam.intensity, 0.5), 0, 1.5), p = clamp(num(cam.progress, 0), 0, 1);
     let side = 0, roll = 0, shake = [0, 0, 0];
     switch (cam.move ?? 'static') {
@@ -144,8 +150,12 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
       // (3.7 m away, ~1.5 m half-width visible) completely out of frame. Wide shots keep the original 9 m.
       case 'pan_left': side = (0.5 - p) * Math.min(9, dist * 0.6) * I; break;
       case 'pan_right': side = (p - 0.5) * Math.min(9, dist * 0.6) * I; break;
-      case 'follow': az += (p - 0.5) * 24 * I; dist *= 0.92; break;
-      case 'crane_up': el = el - 9 * I + p * 34 * I; target[1] += p * 1.2 * I; dist *= 1 + 0.15 * p * I; break;
+      // PF: follow looks over fences and props (a low camera lost a running cow behind the fence) and keeps the
+      // actor centred: the target IS the actor, so only the elevation and the gentle swing change.
+      case 'follow': az += (p - 0.5) * 16 * I; dist *= 0.92; if (actorTarget && !S.interior) el = Math.max(el, 24); break;
+      // PF: crane_up on an actor no longer raises the look-at point (the subject slid out of the bottom edge and
+      // only the hat was left); it rises around the subject and keeps it framed.
+      case 'crane_up': el = el - 9 * I + p * 34 * I; if (!actorTarget) target[1] += p * 1.2 * I; dist *= 1 + 0.15 * p * I; break;
       case 'shake': {
         const k = 0.06 * I * Math.max(1, dist / 8);
         shake = [Math.sin(t * 31) * 0.6 + Math.sin(t * 17.3) * 0.4, Math.sin(t * 27.1 + 1) * 0.6 + Math.sin(t * 13.7) * 0.4, Math.sin(t * 23.3 + 2) * 0.5].map((v) => v * k);
@@ -153,6 +163,16 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
       }
     }
     el = clamp(el, -4, 82); dist = Math.max(1.2, dist);
+    if (actorTarget) {
+      // PF: minimum on-screen subject size: the subject is at least `minFill` of the frame height (default 0.16)
+      const minFill = clamp(num(cam.minFill, 0.16), 0.05, 0.6);
+      dist = Math.min(dist, actorTarget.h / (2 * tanV * minFill));
+      // PF: frameY puts the subject's middle at that screen height (0.5 = centre). The director lowers the subject
+      // when text sits in the upper band so the two never overlap. Shifting the look-at point up by the visible
+      // half-height times the offset moves the subject down on screen.
+      const fy = clamp(num(cam.frameY, 0.5), 0.3, 0.72);
+      target = [target[0], target[1] + (fy - 0.5) * 2 * tanV * dist * Math.cos(el * DEG), target[2]];
+    }
     const ca = az * DEG, ce = el * DEG;
     let eye = [target[0] + Math.sin(ca) * Math.cos(ce) * dist, target[1] + Math.sin(ce) * dist, target[2] + Math.cos(ca) * Math.cos(ce) * dist];
     const rx = Math.cos(ca), rz = -Math.sin(ca); // horizontal right vector of the orbit
@@ -185,7 +205,11 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
     dynList.reset(); Bd.reset(); Bd.setLight(light);
     Bd.cast = true; Bd.recv = true; Bd.ao = true; Bd.fog = true; Bd.emit = 0;
     const sprites = [];
-    const fxCtx = { sprites };
+    // PF: the camera pose is handed to actors so a crowd can drop the members that stand between the lens and the
+    // subject (giant faces filled the bottom half of auction shots on pull_out and shake).
+    const tgtId = typeof camera?.target === 'string' ? camera.target : null;
+    const tgtDepth = (cam.target[0] - cam.eye[0]) * cam.f[0] + (cam.target[1] - cam.eye[1]) * cam.f[1] + (cam.target[2] - cam.eye[2]) * cam.f[2];
+    const fxCtx = { sprites, cam: { eye: cam.eye, f: cam.f, targetId: tgtId, targetDepth: tgtDepth } };
     // clouds
     if (clouds.length) {
       Bd.cast = false; Bd.recv = false; Bd.ao = false; Bd.fog = false; Bd.emit = 0.3;
@@ -218,6 +242,7 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
     for (const [id, st] of states) {
       if (!st.visible || !(st.scale > 0)) continue;
       const a = castById.get(id);
+      fxCtx.selfId = id;
       info[id] = buildActor(Bd, a, st, t, fxCtx, T.night && !S.interior);
     }
     // effects
@@ -323,7 +348,16 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
             return p ? { ...p, visible: p.visible && st.visible !== false, panel: pr } : null;
           }
           const p = proj([st.x, st.y, st.z]);
-          return p ? { ...p, visible: p.visible && st.visible !== false } : null;
+          if (!p) return null;
+          // PF: screen box of the actor (feet to top, approximate width) so the director can keep text off it
+          const s = st.scale ?? 1, h = actorHeight(a) * s;
+          const n = a.type === 'crowd' ? clamp(Math.round(a.count ?? 12), 1, 200) : 1;
+          const ww = ({ cow: 2.4 * clamp(a.size ?? 1, 0.5, 1.5), rancher: 0.9, judge: 0.9, chef: 0.9, crowd: Math.min(n, n > 40 ? 12 : 8) * 0.82, truck: 4.6, crate: 0.9, trophy: 0.8 }[a.type] ?? 1.2) * s;
+          const top = proj([st.x, st.y + h, st.z]), mid = [st.x, st.y + h / 2, st.z];
+          const pl = proj([mid[0] - cam.r[0] * ww / 2, mid[1], mid[2] - cam.r[2] * ww / 2]), pr = proj([mid[0] + cam.r[0] * ww / 2, mid[1], mid[2] + cam.r[2] * ww / 2]);
+          let box = null;
+          if (top && pl && pr) box = { x0: Math.min(pl.x, pr.x, p.x), x1: Math.max(pl.x, pr.x, p.x), y0: Math.min(top.y, p.y), y1: Math.max(top.y, p.y) };
+          return { ...p, visible: p.visible && st.visible !== false, box };
         }
       }
       if (!R.eye) return null;

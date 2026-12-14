@@ -642,12 +642,25 @@ function H.pressAll(g, p, id, opts)
 			end
 			trace("  clicked")
 			local cancelBtn = nil
+			local holdHint = false
+			local tipsBefore = {}
+			for s in pairs(H.tooltipsSeen) do
+				tipsBefore[s] = true
+			end
 			H.settle(g, kind == "destroy" and 0.6 or 0.3, function()
 				cancelBtn = findConfirmCancel(g, p)
-				return cancelBtn ~= nil or openPrompts(g, p) > promptsBefore
+				-- checked before the guard hides a tooltip: a hold-to-confirm hint is a Kit tooltip
+				holdHint = holdHint or holdHintShown(g, p, textsBefore)
+				return cancelBtn ~= nil or holdHint or openPrompts(g, p) > promptsBefore
 			end)
+			for s in pairs(H.tooltipsSeen) do
+				local l = string.lower(s)
+				if not tipsBefore[s] and (string.find(l, "hold", 1, true) or string.find(l, "confirm", 1, true)) then
+					holdHint = true
+				end
+			end
 			trace("  waited")
-			local confirmed = cancelBtn ~= nil or holdHintShown(g, p, textsBefore)
+			local confirmed = cancelBtn ~= nil or holdHint or holdHintShown(g, p, textsBefore)
 			local prompted = openPrompts(g, p) > promptsBefore
 			if prompted then
 				g:answerPrompt(p, false)
@@ -750,7 +763,8 @@ function H.open(g, p, info)
 end
 
 ---------------------------------------------------------------- the per-device, per-save sweep
-local function sweep(g, t, device, saveKind)
+local function sweep(g, t, device, saveKind, only)
+	only = only or H.ONLY
 	local p = g:join({ viewport = device.viewport, touch = device.touch })
 	H.guard = function()
 		H.dismissTooltip(g, p)
@@ -770,7 +784,7 @@ local function sweep(g, t, device, saveKind)
 	for _, info in ipairs(app.Screens.list()) do
 		local id = info.id
 		trace("screen", id)
-		if H.ONLY and not H.ONLY[id] then
+		if only and not only[id] then
 			continue
 		end
 		seen += 1
@@ -855,7 +869,14 @@ local function sweep(g, t, device, saveKind)
 		end
 		H.closeAll(g, p)
 	end
-	t.ok(H.ONLY ~= nil or seen >= 23, "every registered screen visited (" .. seen .. ")")
+	local want = 23
+	if only then
+		want = 0
+		for _ in pairs(only) do
+			want += 1
+		end
+	end
+	t.ok(seen >= want, string.format("every screen of the group is registered and visited (%d of %d)", seen, want))
 	if #problems > 0 then
 		error(string.format("%s / %s save: %d problem(s):\n    %s", device.name, saveKind, #problems, table.concat(problems, "\n    ")), 0)
 	end
@@ -899,7 +920,8 @@ end
 H.LEAK_CYCLES = 30
 H.LEAK_TOLERANCE = 12 -- HUD noise (toasts, ticker) between two measurements; a leak grows by >= 1 per cycle
 
-function H.leakSweep(g, t, device)
+function H.leakSweep(g, t, device, only)
+	only = only or H.ONLY
 	local p = g:join({ viewport = device.viewport, touch = device.touch })
 	H.guard = function()
 		H.dismissTooltip(g, p)
@@ -910,7 +932,7 @@ function H.leakSweep(g, t, device)
 	local problems = {}
 	for _, info in ipairs(app.Screens.list()) do
 		local id = info.id
-		if (H.ONLY and not H.ONLY[id]) or id == "Tutorial" or id == "GradeReveal" or not app.Screens.isUnlocked(id) then
+		if (only and not only[id]) or id == "Tutorial" or id == "GradeReveal" or not app.Screens.isUnlocked(id) then
 			continue
 		end
 		local mk = H.OVERLAY_PARAMS[id]
@@ -1032,17 +1054,36 @@ end
 return function(t)
 	t.E2_helpers = H
 
+	-- The 23 registered screens in four groups (one fresh world per group keeps each run short).
+	local GROUPS = {
+		{ "A", { "Herd", "Market", "CalfShop", "Quests", "CowDetail", "GradeReveal" } },
+		{ "B", { "Facilities", "Processing", "Contracts", "Staff", "Breeding" } },
+		{ "C", { "Research", "Retail", "Collection", "Prestige", "Daily" } },
+		{ "D", { "Achievements", "Leaderboard", "Social", "Store", "Settings", "OfflineSummary", "Tutorial" } },
+	}
 	for _, device in ipairs(DEVICES) do
 		for _, saveKind in ipairs({ "new", "rich" }) do
-			t.test(string.format("every screen and button: %s, %s save", device.name, saveKind), function(g)
-				sweep(g, t, device, saveKind)
-			end, { viewport = device.viewport, touch = device.touch })
+			for _, group in ipairs(GROUPS) do
+				local only = {}
+				for _, id in ipairs(group[2]) do
+					only[id] = true
+				end
+				t.test(string.format("every screen and button: %s, %s save, group %s (%s)", device.name, saveKind, group[1], table.concat(group[2], " ")), function(g)
+					sweep(g, t, device, saveKind, only)
+				end, { viewport = device.viewport, touch = device.touch })
+			end
 		end
 	end
 
-	t.test("no leaks: every screen opened and closed 30 times (rich save, desktop)", function(g)
-		H.leakSweep(g, t, { name = "desktop", viewport = { 1920, 1080 }, touch = false })
-	end, { viewport = { 1920, 1080 } })
+	for _, group in ipairs(GROUPS) do
+		local only = {}
+		for _, id in ipairs(group[2]) do
+			only[id] = true
+		end
+		t.test(string.format("no leaks: open/close 30 times, rich save, desktop, group %s (%s)", group[1], table.concat(group[2], " ")), function(g)
+			H.leakSweep(g, t, { name = "desktop", viewport = { 1920, 1080 }, touch = false }, only)
+		end, { viewport = { 1920, 1080 } })
+	end
 
 	-- G9a Kit/Tooltip: the Arrow is a child of the AutomaticSize holder and is moved to the holder's bottom
 	-- edge on every holder AbsoluteSize change, so the holder grows by the arrow every frame (and the bubble,

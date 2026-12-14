@@ -49,11 +49,30 @@ local function scanNumbers(v: any, path: string, out: { string }, depth: number,
 	end
 end
 
+-- RTM round D speed-up: true when scanNumbers would report something (same walk, same depth limit, same
+-- per-slice `seen` rule) without building a path string per node; paths are only built when this is true.
+local function anyNonFinite(v: any, depth: number, seen: { [any]: boolean }): boolean
+	if type(v) == "number" then
+		return not finite(v)
+	elseif type(v) == "table" then
+		if seen[v] or depth > 40 then
+			return false
+		end
+		seen[v] = true
+		for _, x in v do
+			if anyNonFinite(x, depth + 1, seen) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Every money / stock invariant of the persisted state. Returns a list of violations (empty = healthy).
 local function moneyProblems(state: any): { string }
 	local out: { string } = {}
 	for k, v in state do
-		if k ~= "derived" then
+		if k ~= "derived" and anyNonFinite(v, 0, {}) then
 			scanNumbers(v, tostring(k), out, 0, {})
 		end
 	end
@@ -1223,6 +1242,102 @@ return function(T: TestKit.T)
 			} do
 				g:cmd(call[1], call[2])
 				expectHealthy(g.state, call[1])
+			end
+		end)
+	end)
+
+	-------------------------------------------------------------------------------- round D attack pass
+	-- RTM round D: attacks on the fixes of rounds B and C (the starter rescue that counts parked research,
+	-- Wallet.refund taking a refund back off yen.spent, the slow income reference that caps minute rewards).
+	T.describe("RT money: round D attacks on the round B/C fixes", function()
+		T.it("the free starter calf is not free for a player whose wealth sits in cold storage", function()
+			local g = Helpers.newGame({ unlockAll = true, yen = 0 })
+			local starterId = firstKey(g.state.herd.offers, function(_k, o)
+				return o.starter == true
+			end)
+			assert(starterId ~= nil, "no starter offer")
+			local list = g.state.herd.offers[starterId].price
+			-- an empty herd and an empty wallet, but 20 kg of A5 ribeye in storage (one sale away from yen)
+			T.expect(addCuts(g, "ribeye", 5, 20)).toBe(20)
+			local value = Market.quoteCuts(g.state, "ribeye", 5, 20, plainCtx(g))
+			T.expect(value).toBeGreaterThan(list)
+			local before = yen(g)
+			local okBuy, code = g:cmd("Herd.BuyCalf", { offerId = starterId })
+			if not okBuy then
+				T.expect(code).toBe("InsufficientFunds")
+			end
+			local sold = mustCmd(g, "Processing.SellCuts", { cutId = "ribeye", quality = 5 })
+			if okBuy and yen(g) > before + sold.yen - list then
+				T.fail(string.format("the 'broke' starter calf (list %d) was free for a player holding %d yen of A5 ribeye: bought for 0, then sold the meat for %d (Herd.rescueActive counts only research)", list, value, sold.yen))
+			end
+		end)
+
+		T.it("parking yen in research cannot complete a spend objective (Big Spender) without spending", function()
+			local g = Helpers.newGame({ unlockAll = true, yen = 0 })
+			mutate(g, function(state, _ctx)
+				state.facilities.levels.research_institute = 8
+				Mods.invalidate(state)
+			end)
+			g.sim:prepare(g.state, g.now)
+			g:events()
+			local target = nil
+			for _, def in g.sim.config.AchievementDefs.list do
+				if def.id == "big_spender" then
+					target = def.tiers[1].target
+				end
+			end
+			assert(target ~= nil, "no big_spender achievement")
+			g.state.wallet.yen = target * 5
+			local w0 = yen(g)
+			local started: { string } = {}
+			for _, tech in g.sim.config.ResearchTree.list do
+				if Stats.get(g.state, "yen.spent") >= target then
+					break
+				end
+				if (g:cmd("Research.Start", { techId = tech.id })) then
+					table.insert(started, tech.id)
+				end
+			end
+			T.expect(Stats.get(g.state, "yen.spent")).toBeGreaterThanOrEqual(target)
+			local w1 = yen(g)
+			local ok = g:cmd("Achievements.Claim", { id = "big_spender" })
+			local reward = yen(g) - w1
+			for i = #started, 1, -1 do
+				g:cmd("Research.Cancel", { techId = started[i] })
+			end
+			T.expect(#g.state.research.queue).toBe(0)
+			if ok and yen(g) >= w0 then
+				T.fail(string.format("queued %d techs (yen.spent reached %d), claimed Big Spender (+%d yen), cancelled them all for a full refund: net %+d yen, nothing was ever spent", #started, target, reward, yen(g) - w0))
+			end
+		end)
+
+		T.it("reward minutes claimed a few minutes after one lump sale never pay more than that sale", function()
+			local g = Helpers.newGame({ unlockAll = true, yen = 0 })
+			mustCmd(g, "Monetization.GrantPass", { passId = "vip" }, true)
+			setStat(g, "cows.bought", 10)
+			setStat(g, "cows.finished", 10)
+			setStat(g, "care.actions", 100)
+			addCow(g, { id = "lump", stars = 5, breedIndex = 13, marbling = 95 })
+			local before = yen(g)
+			mustCmd(g, "Market.SellCow", { cowId = "lump" })
+			local x = yen(g) - before
+			-- no other income at all; the fast average peaks a few minutes after the sale, when the claim-in-
+			-- the-same-second guard of round B no longer applies
+			g:advance(480, 1)
+			local w = yen(g)
+			local minutes = 0
+			local d = mustCmd(g, "Daily.Claim", {})
+			minutes += d.reward.yenMinutes
+			for _, id in { "cattle_buyer", "finishing_school", "gentle_hands" } do
+				local a = mustCmd(g, "Achievements.Claim", { id = id })
+				minutes += a.reward.yenMinutes
+			end
+			mustCmd(g, "Monetization.ClaimVipDaily", {})
+			minutes += g.sim.config.Products.VIP_DAILY_YEN_MINUTES
+			local rewards = yen(g) - w
+			local bound = math.max(x, minutes * g.sim.config.Balance.REWARD_MIN_INCOME_PER_MIN)
+			if rewards > bound then
+				T.fail(string.format("one sale of %d yen, 8 minutes later %.1f reward-minutes (login, 3 achievements, VIP gift) paid %d yen (%.2fx the only income of the last 8 minutes)", x, minutes, rewards, rewards / x))
 			end
 		end)
 	end)

@@ -181,8 +181,9 @@ local tutorial = line("tutorial", "First Steps", "🚩", "Learn the ranch one st
 		objective = reach({ "facilities.levels" }, 1), reward = r(4, 10), hint = hint("Facilities", "Upgrade") },
 	{ id = "tut.more_pens", title = "Room to Grow", icon = "🌳",
 		-- Pens start unbuilt (level 0; the two starting pens are Balance.BASE_PEN_CAPACITY), so level 2 means
-		-- building the Pens and then expanding them once (G5 round B).
-		desc = "Build the Pens and expand them to level 2 so you can keep more cattle.",
+		-- building the Pens and then expanding them once (G5 round B). Pens level 2 requires 2 finished
+		-- animals this run (Facilities reqs, G5 round D), so the step tells the player to raise a second one.
+		desc = "Raise a second animal to finishing, then build the Pens and expand them to level 2.",
 		objective = reach({ "facility.pens" }, 2, "count"), reward = r(5, 10), hint = hint("Facilities", "pens", "World.Facility.pens") },
 	{ id = "tut.quest_board", title = "The Quest Board", icon = "📜",
 		desc = "Open the Quest board and claim the reward of any side quest.",

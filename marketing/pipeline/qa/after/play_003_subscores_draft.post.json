@@ -1,0 +1,98 @@
+{
+  "id": "play_003_subscores",
+  "title": "What A5 actually takes",
+  "format": "tips",
+  "pillar": "wagyu_explained",
+  "status": "draft - needs owner approval before any posting",
+  "video": "play_003_subscores_draft.mp4",
+  "cover": "play_003_subscores_draft.cover.png",
+  "durationSec": 23.58,
+  "resolution": "540x960",
+  "fps": 15,
+  "caption": "Animated concept, not gameplay. What A5 takes in Wagyu Empire: four sub-scores, and the lowest one sets the grade. Made with code and AI tools.",
+  "hashtags": [
+    "#WagyuEmpire",
+    "#roblox",
+    "#tycoon",
+    "#wagyu",
+    "#A5wagyu"
+  ],
+  "captionWithHashtags": "Animated concept, not gameplay. What A5 takes in Wagyu Empire: four sub-scores, and the lowest one sets the grade. Made with code and AI tools.\n\n#WagyuEmpire #roblox #tycoon #wagyu #A5wagyu",
+  "cta": "Wagyu Empire. In development.",
+  "aiDisclosure": true,
+  "platformNotes": {
+    "tiktok": "Turn ON the \"AI-generated content\" label (synthetic voice and generated visuals). Under 60 s. Captions are burned in; keep TikTok auto-captions off to avoid doubles.",
+    "instagram": "Post as a Reel; use the cover PNG as the cover image. Apply the \"AI info\" label if Meta prompts for it. The first line of the caption is what shows in the feed.",
+    "general": "Original synthesized music and Windows TTS narration; no third-party audio or footage. Nothing was posted by the pipeline."
+  },
+  "narrationScript": "In the game, an A5 needs four perfect scores. One. Marbling, built up over its whole life. Two. Colour, from a calm and healthy cow. Three. Firmness, from selling at the right age. Four. Fat, the quality of everything it ate. Hit all four, and the stamp reads A5. The game tells you which one to fix.",
+  "music": "calm_koto (original, synthesized in pipeline)",
+  "voice": {
+    "name": "none",
+    "rate": 1
+  },
+  "qa": {
+    "layout": [
+      {
+        "level": "info",
+        "msg": "shot 6 gradeStamp \"A5\" at 18.7s: placed stack-left at 56 % (asked center)"
+      }
+    ],
+    "audio": {
+      "I": -14.1,
+      "LRA": 2.5,
+      "TP": -1.1
+    }
+  },
+  "publishBlockers": [],
+  "render": {
+    "engine": "real",
+    "director": "2.0.0",
+    "preset": "draft",
+    "renderedAt": "2026-12-14T06:48:27.227Z",
+    "shots": [
+      {
+        "n": 1,
+        "start": 0,
+        "dur": 3.51,
+        "scene": "auction_hall"
+      },
+      {
+        "n": 2,
+        "start": 3.51,
+        "dur": 3.44,
+        "scene": "barn_interior"
+      },
+      {
+        "n": 3,
+        "start": 6.95,
+        "dur": 3.24,
+        "scene": "ranch_small"
+      },
+      {
+        "n": 4,
+        "start": 10.19,
+        "dur": 3.65,
+        "scene": "ranch_big"
+      },
+      {
+        "n": 5,
+        "start": 13.84,
+        "dur": 3.44,
+        "scene": "barn_interior"
+      },
+      {
+        "n": 6,
+        "start": 17.28,
+        "dur": 3.15,
+        "scene": "auction_hall"
+      },
+      {
+        "n": 7,
+        "start": 20.43,
+        "dur": 3.15,
+        "scene": "title_card"
+      }
+    ]
+  }
+}

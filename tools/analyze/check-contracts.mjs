@@ -18,7 +18,21 @@
 //             toggle / isOpen / close / enqueue, hint.screen in config, OpenScreen fields)
 //   config    aggregated (fields of Config/Config.luau)  vs used (ctx.config.X, app.Config.X, sim.config.X)
 //   hints     set (SetAttribute("HintId"), HintId = fields, Hints.register, WorldHints.set, Kit.hint, synthesized
-//             Hud.<id> / <id>.Close per screen)  vs referenced (hintId fields in config / tutorial, Hints.find …)
+//             Hud.<id> / <id>.Close per screen)  vs referenced (hintId / world fields in config / tutorial, Hints.find,
+//             hint fallback maps, end-to-end tests g:tap / g:click / g:findHint)
+//   payloads  fields every emit site of an event sends  vs  payload.<f> read by subscribers (Net.onEvent("X", fn),
+//             "if name == X then … payload.f" branches of sim / server onEvent handlers)   PAYLOAD-FIELD-UNSENT
+//   cmdargs   args fields the client sends (Net.command("X", { … }))  vs  args.<f> read by the handler (system
+//             commands / serverCommands, GameService.registerCommand; through same-file helpers)   CMDARG-UNREAD
+//   catalog   entries of Config tables of records / texts  vs  literal-key lookups into them   CONFIG-KEY-MISSING
+//
+// Round D modelling (no name lists): event names compared with module constants or another module's export;
+// Net.onEvent("*") as the all-events subscription, its string.sub(name, 1, k) prefix guard and a dispatcher called
+// with the stripped name (HudData.globalLine(string.sub(name, 8)) -> "Global.<kind>"); server-to-client forwarding
+// detected from the code (drainEvents -> appender -> queue field -> RemoteEvent:FireClient), forwarded events are
+// listed once per forwarder instead of as EVENT-UNHANDLED; unlocks[<constant>] / stats[<key>] index reads and their
+// helpers; screens opened by autoOpen; loops over constant tables bind their keys / values; specs asserting
+// UnknownCommand are deliberate. Inventory notes (HINT-/STAT-UNREFERENCED) print once per file when >= 3.
 //
 // Keys built by concatenation / interpolation are prefix wildcards ("facility." .. id  ->  facility.*). Values that
 // come from locals, module constants, other modules (string and instance requires), ctx.config.<X> and small local
@@ -131,7 +145,7 @@ const GAP = {
   commands: { demand: ['COMMAND-UNDEFINED', true, 'is used but no system defines it'], supply: ['COMMAND-UNUSED', false, 'is defined but never used by client, server or tests'] },
   events: { demand: ['EVENT-UNEMITTED', true, 'is handled but nothing emits it'], supply: ['EVENT-UNHANDLED', false, 'is emitted but no handler (sim, server or client) subscribes to it and no forwarder carries it to the client'] },
   mods: { demand: ['MOD-UNCONTRIBUTED', true, 'is read with Mods.get but nothing contributes it'], supply: ['MOD-UNREAD', true, 'is contributed but never read with Mods.get (the bonus has no effect)'] },
-  stats: { demand: ['STAT-UNBUMPED', true, 'is required / tracked but never bumped with Stats.inc / Stats.max'], supply: ['STAT-UNREFERENCED', false, 'is bumped but no requirement, quest or achievement references it'] },
+  stats: { demand: ['STAT-UNBUMPED', true, 'is required / tracked but never bumped with Stats.inc / Stats.max'], supply: ['STAT-UNREFERENCED', false, 'is bumped but no requirement, quest, achievement, screen or service reads it'] },
   unlocks: { demand: ['UNLOCK-UNGRANTED', true, 'is checked but never granted'], supply: ['UNLOCK-UNCHECKED', false, 'is granted but never checked'] },
   screens: { demand: ['SCREEN-MISSING', true, 'is opened but no screen module has that id'], supply: ['SCREEN-UNREACHABLE', false, 'has order <= 0 (no HUD button) and is never opened'] },
   config: { demand: ['CONFIG-UNKNOWN', true, 'is read from the config aggregator but the aggregator has no such module'], supply: ['CONFIG-UNUSED', false, 'is aggregated but never read through ctx.config / app.Config / sim.config'] },
@@ -619,7 +633,7 @@ class Analyzer {
     const ms = members(v);
     const hasUnknown = ms.some((x) => !['str', 'prefix', 'nil', 'num', 'bool'].includes(x.k));
     for (const x of ms) {
-      if (x.k === 'str') this.items.push({ contract, side, key: x.v, mode: 'exact', guess: hasUnknown || !!opts.guess, weak: !!opts.weak, file: fc.rel, line, via, server: !!opts.server, client: fc.isClient, test: fc.isTest, forwardEntry: opts.forwardEntry || null });
+      if (x.k === 'str') this.items.push({ contract, side, key: x.v, mode: 'exact', guess: hasUnknown || !!opts.guess, weak: !!opts.weak, file: fc.rel, line, via, server: !!opts.server, client: fc.isClient, test: fc.isTest, forwardEntry: opts.forwardEntry || null, negativeTest: !!opts.negativeTest });
       else if (x.k === 'prefix') this.items.push({ contract, side, key: x.v, mode: 'prefix', guess: hasUnknown || !!opts.guess, weak: !!opts.weak, file: fc.rel, line, via, client: fc.isClient, test: fc.isTest, forwardEntry: opts.forwardEntry || null });
     }
     if (hasUnknown && !opts.noDynamic) this.items.push({ contract, side, key: via || '?', mode: 'dynamic', file: fc.rel, line, via, client: fc.isClient, test: fc.isTest });
@@ -897,6 +911,15 @@ class Analyzer {
     };
     for (const st of fn.body) go(st);
   }
+  assertsUnknownCommand(fn) {
+    if (!this._negMemo) this._negMemo = new Map();
+    if (this._negMemo.has(fn)) return this._negMemo.get(fn);
+    let yes = false;
+    const go = (n) => { if (yes || !n) return; if ((n.type === 'String' && n.value === 'UnknownCommand') || (n.type === 'Index' && n.key.type === 'String' && n.key.value === 'UnknownCommand')) { yes = true; return; } forEachChild(n, go); };
+    for (const st of fn.body) go(st);
+    this._negMemo.set(fn, yes);
+    return yes;
+  }
   // does a wildcard handler look at the event name at all (compare, index, pass on)? If not it consumes every event
   wildcardUsesName(fn, info) {
     let used = false;
@@ -978,7 +1001,11 @@ class Analyzer {
     const e0 = this.ev(x, sc, fc, 0);
     const it = e0.k === 'iter' ? e0 : { t: e0, arrOnly: false };
     const ms = members(it.t);
-    if (!ms.length || !ms.every((m) => m.k === 'tbl')) return [];
+    if (!ms.length || !ms.every((m) => m.k === 'tbl' && !m.open)) return [];
+    // only constant data: lists of names, or tables built by a Config module (a runtime registry such as
+    // SIM.systems may hold entries the evaluator never saw)
+    const constant = (t) => (t.file && /(^|\/)shared\/Config\//.test(t.file)) || [...t.arr, ...t.fields.values()].every((v) => members(v).every((m) => m.k === 'str' || m.k === 'num'));
+    if (!ms.every(constant)) return [];
     const keys = [], vals = [];
     for (const t of ms) {
       t.arr.forEach((v, i) => { keys.push(N(i + 1)); vals.push(v); });
@@ -1095,7 +1122,9 @@ class Analyzer {
       // GameService.notify; match() asks the detected forwarders whether that path reaches the client
       const forwardEntry = sk.contract === 'events' && sk.side === 'supply' && !sk.keyPrefix
         ? (/(^|\/)shared\/Core\//.test(fc.rel) ? 'sim' : `${ci.objName || ''}.${ci.fname}`) : null;
-      this.record(sk.contract, sk.side, sk.keyPrefix ? concat(S(sk.keyPrefix), av) : av, fc, e.line, via, { guess: sk.guess, noDynamic: KERNEL_FILES.has(fc.base) || paramDerived(sa), forwardEntry });
+      // a spec that sends a name and asserts UnknownCommand in the same test is a deliberate negative test
+      const negativeTest = fc.isTest && sk.contract === 'commands' && sk.side === 'demand' && !!info.fn && this.assertsUnknownCommand(info.fn);
+      this.record(sk.contract, sk.side, sk.keyPrefix ? concat(S(sk.keyPrefix), av) : av, fc, e.line, via, { guess: sk.guess, noDynamic: KERNEL_FILES.has(fc.base) || paramDerived(sa), forwardEntry, negativeTest });
       if (sk.contract === 'events' && sk.side === 'supply' && !fc.isTest) this.notePayloadSite(sk.keyPrefix ? concat(S(sk.keyPrefix), av) : av, ci.args[sk.arg + 1], sc, fc, e.line);
     }
   }
@@ -1538,6 +1567,7 @@ class Analyzer {
           let [kind, problem, msg] = GAP[c][mine];
           // verifier: a spec calling a command of a namespace no system has ("Nope.Nothing", "Counter") is a
           // deliberate unknown-command test, not a broken contract: keep it as a note
+          if (c === 'commands' && mine === 'demand' && g.every((x) => x.negativeTest)) continue; // asserted UnknownCommand
           if (c === 'commands' && mine === 'demand' && allTest && it.mode === 'exact') {
             const ns = it.key.includes('.') ? it.key.slice(0, it.key.indexOf('.') + 1) : null;
             if (ns === null || !otherStaticAll.some((i) => i.key.startsWith(ns))) { problem = false; msg += ' (test-only name in an unknown namespace: likely a deliberate negative test)'; }

@@ -9,11 +9,15 @@ import {
 import { ENGINE_ENTRY, engineOnDisk, normalizeDescribe, loadVocab, LIMITS } from './vocab.mjs';
 import { validateStoryboard, formatIssue } from '../validate.mjs';
 import { synthesizeLines } from './narration.mjs';
-import { buildTimeline, frameArgs, shotCast } from './timeline.mjs';
+import { buildTimeline, frameArgs, shotCast, hudAt } from './timeline.mjs';
 import { buildAss } from './ass.mjs';
+import { layoutTimeline, tagLayout, measure } from './layout.mjs';
+import { realFrame, realSubjectBox } from './realshot.mjs';
+import { drawHud } from '../engine/hud.mjs';
+import { loadRelease } from './release.mjs';
 import { SR, SYNTH_VERSION, music as synthMusic, sfx as synthSfx } from './synth.mjs';
 import { writeWav, readWav, mixInto } from './wav.mjs';
-import { requireFfmpeg, mixAudio, startEncoder, extractFrame } from './ffmpeg.mjs';
+import { requireFfmpeg, mixAudio, startEncoder, extractFrame, measureAudio, runFfmpeg, filterPath } from './ffmpeg.mjs';
 
 export const PRESETS = {
   final: { width: 1080, height: 1920, fps: 30, preset: 'medium', crf: 18, ssaa: 2, suffix: '' },
@@ -70,6 +74,82 @@ function musicTrack(preset, seconds, seed, log) {
   return [L, R];
 }
 
+/**
+ * PF: framing hints per shot. With an actor camera target the subject is centred in the free band between the
+ * top text (tag + top-slot overlays) and the caption band, and kept small enough to fit in it.
+ */
+function planFraming(tl, sb, captionsOn) {
+  const L = tl.layout;
+  const tagBottom = tagLayout(L, 'Animated concept, not gameplay').box.y1;
+  const bandTop = tagBottom + 0.012;
+  for (const s of tl.shots) {
+    const cam = s.src.camera ?? {};
+    if (!s.real && typeof cam.target !== 'string') continue;
+    const tops = tl.overlays.filter((o) => o.shot === s.index && o.kind !== 'cta' && (o.at === 'top' || o.auto) && o.kind !== 'gradeStamp');
+    let upper = bandTop;
+    for (const o of tops) upper = Math.max(upper, bandTop + measure(o, L).h + 0.012);
+    const lower = captionsOn && s.narration ? L.captionY - 0.05 - 0.01 : L.safe.y1;
+    if (s.real) {
+      // the screenshot panel sits in the free band under the top text, at least 0.24 of the frame tall
+      if (!L.vertical) continue;
+      const y0 = Math.max(0.235, Math.min(upper, 0.7 - 0.24));
+      s.src.real._panel = { y0, y1: Math.max(Math.min(lower, 0.7), y0 + 0.24) };
+      continue;
+    }
+    const band = Math.max(0.22, lower - upper);
+    const mid = upper + (lower - upper) / 2;
+    s.cam = { ...(s.cam ?? {}), frameY: Math.max(0.42, Math.min(0.62, mid)), maxFill: band * 0.9 };
+  }
+}
+
+/** PF: sample the camera target's screen box per shot, so the layout keeps text off the subject. */
+function subjectSampler(tl, engine, engineKind, anchors) {
+  const samples = new Map();
+  return {
+    prepare() {
+      for (const s of tl.shots) {
+        const list = [];
+        if (s.real) {
+          for (let t = s.start; t < s.end; t += 0.25) {
+            const b = realSubjectBox(s.src.real, tl.width, tl.height, (t - s.start) / s.dur);
+            if (b) list.push({ t, box: b });
+          }
+        } else if (engineKind === 'real' && typeof s.src.camera?.target === 'string' && typeof engine.project === 'function') {
+          engine.setScene({ scene: s.src.scene, time: s.src.time, omit: s.src.set?.omit });
+          engine.setActors(shotCast(s));
+          for (let t = s.start; t < s.end - 1e-6; t += 0.2) {
+            const { args } = frameArgs(tl, t + 1e-6, anchors);
+            const r = engine.project(s.src.camera.target, args.camera, t, args.actors);
+            if (r && r.box) list.push({ t, box: { x0: Math.max(0, r.box.x0), y0: Math.max(0, r.box.y0), x1: Math.min(1, r.box.x1), y1: Math.min(1, r.box.y1) } });
+          }
+        }
+        samples.set(s.index, list);
+      }
+    },
+    box(shotIndex, t0, t1) {
+      const list = (samples.get(shotIndex) ?? []).filter((x) => x.t >= t0 - 0.2 && x.t <= t1);
+      if (!list.length) return null;
+      return list.reduce((u, { box: b }) => ({ x0: Math.min(u.x0, b.x0), y0: Math.min(u.y0, b.y0), x1: Math.max(u.x1, b.x1), y1: Math.max(u.y1, b.y1) }), { ...list[0].box });
+    },
+  };
+}
+
+/** PF: one composed RGBA frame (engine or real screenshot, plus HUD shapes). */
+function composeFrame(tl, t, engine, anchors, state) {
+  const { shot, args } = frameArgs(tl, t, anchors);
+  if (shot.real) {
+    const px = realFrame(shot.src.real, tl.width, tl.height, (t - shot.start) / shot.dur, t);
+    if (args.hud.length) drawHud(px, tl.width, tl.height, args.hud);
+    return { shot, px };
+  }
+  if (shot.index !== state.cur) {
+    engine.setScene({ scene: shot.src.scene, time: shot.src.time, omit: shot.src.set?.omit });
+    engine.setActors(shotCast(shot));
+    state.cur = shot.index;
+  }
+  return { shot, px: engine.frame(args) };
+}
+
 function postJson(sb, tl, paths, preset, meta) {
   const tags = sb.post.hashtags ?? [];
   return {
@@ -97,6 +177,8 @@ function postJson(sb, tl, paths, preset, meta) {
     narrationScript: sb.shots.map((s) => s.narration).filter(Boolean).join(' '),
     music: sb.music === 'none' ? 'none' : `${sb.music} (original, synthesized in pipeline)`,
     voice: sb.voice,
+    qa: meta.qa ?? null,
+    publishBlockers: meta.blockers ?? [],
     render: {
       engine: meta.engineKind, director: DIRECTOR_VERSION, preset: meta.presetName, renderedAt: new Date().toISOString(),
       shots: tl.shots.map((s) => ({ n: s.number, start: Math.round(s.start * 100) / 100, dur: Math.round(s.dur * 100) / 100, scene: s.src.scene })),
@@ -154,7 +236,9 @@ export async function renderStoryboard(file, opts = {}) {
   try {
     // ---- narration (measured) -> timeline
     const narr = await synthesizeLines(sb.shots.map((s) => ({ text: s.narration })), sb.voice, log);
-    const tl = buildTimeline(sb, narr, { width: preset.width, height: preset.height, fps: preset.fps, shotOffset: from - 1 });
+    const release = loadRelease();
+    const capMode = opts.captions ?? sb.captions;
+    const tl = buildTimeline(sb, narr, { width: preset.width, height: preset.height, fps: preset.fps, shotOffset: from - 1, captions: capMode, release });
     if (tl.total > LIMITS.totalMax + 1e-6) throw new DirectorError(`after narration the video is ${tl.total.toFixed(1)}s, over the ${LIMITS.totalMax}s hard cap: shorten narration or shots`);
     // --seconds N (integrator addition): render only the first N seconds, e.g. to check the final preset cheaply
     if (opts.seconds && opts.seconds < tl.total) {
@@ -165,8 +249,18 @@ export async function renderStoryboard(file, opts = {}) {
     if (!partial && tl.total < LIMITS.totalMin) log.warn(`video is ${tl.total.toFixed(1)}s, under the ${LIMITS.totalMin}s minimum`);
     log.info(`  timeline: ${tl.shots.length} shots, ${tl.total.toFixed(2)}s, ${tl.frames} frames${tl.hook ? `, hook shown as ${tl.hook.at} text` : ''}`);
 
-    // ---- audio: narration track, effects track, music bed -> ffmpeg mix
+    // ---- layout (PF): framing hints -> subject boxes -> every text box placed and checked
+    const anchors = (scene) => vocab.scenes.get(scene)?.anchors ?? {};
+    const captionsOn = capMode !== 'none';
+    planFraming(tl, sb, captionsOn);
+    const subj = subjectSampler(tl, engine, engineKind, anchors);
+    subj.prepare();
+    const lay = layoutTimeline(tl, { subjectBox: (i, t0, t1) => subj.box(i, t0, t1), captions: captionsOn });
+    const qa = [...lay.issues];
     const total = tl.total;
+    if (opts.stills) return await renderStills({ tl, sb, opts, preset, engine, engineKind, anchors, lay, qa, capMode, paths, work, log, full });
+
+    // ---- audio: narration track, effects track, music bed -> ffmpeg mix
     const ns = Math.round((total + 0.1) * SR);
     const voiceTrack = new Float32Array(ns);
     for (const s of tl.shots) if (s.narration?.samples) mixInto(voiceTrack, s.narration.samples, s.narration.start * SR, 1);
@@ -184,43 +278,17 @@ export async function renderStoryboard(file, opts = {}) {
     writeWav(voiceWav, [voiceTrack], SR);
     writeWav(fxWav, [fxTrack], SR);
     writeWav(musicWav, [mL, mR], SR);
-    await mixAudio({ voice: voiceWav, music: musicWav, effects: fxWav, out: mixWav, duration: total, hasVoice: tl.shots.some((s) => s.narration?.samples), cwd: work });
-    log.info(`  audio: mixed (${tl.sfx.length} effects, music ${sb.music}, loudnorm -14 LUFS)`);
+    const mixed = await mixAudio({ voice: voiceWav, music: musicWav, effects: fxWav, out: mixWav, duration: total, hasVoice: tl.shots.some((s) => s.narration?.samples), cwd: work });
+    log.info(`  audio: mixed (${tl.sfx.length} effects, music ${sb.music}, loudnorm ${mixed.mode}: ${mixed.I} LUFS, TP ${mixed.TP} dBFS)`);
 
     // ---- text layer
-    // Signboard labels are text, so the director draws them; their screen position comes from the optional
-    // engine.project([x, y, z], camera, t) -> [sx, sy] (0..1). Sampled at up to 15 Hz so moving cameras track.
-    const anchors = (scene) => vocab.scenes.get(scene)?.anchors ?? {};
-    const signboards = [];
-    const signShots = tl.shots.filter((s) => s.src.actors.some((a) => a.type === 'signboard' && a.label));
-    if (signShots.length && typeof engine.project !== 'function') log.warn('signboard labels need engine.project(); labels skipped');
-    else for (const s of signShots) {
-      engine.setScene({ scene: s.src.scene, time: s.src.time });
-      engine.setActors(shotCast(s));
-      const step = 1 / Math.min(preset.fps, 15);
-      for (let t = s.start; t < s.end - 1e-6; t += step) {
-        const { args } = frameArgs(tl, t + 1e-6, anchors);
-        for (const a of s.src.actors) {
-          if (a.type !== 'signboard' || !a.label) continue;
-          const st = args.actors[a.id];
-          if (!st.visible) continue;
-          // Integration fix: the real engine projects an actor id with the frame's camera and returns
-          // { x, y, visible, panel: { w, h, ... } } (the board's text panel); the stub takes a world point and
-          // returns [sx, sy]. Both are normalized to { x, y, w?, h? } here.
-          const raw = engineKind === 'real'
-            ? engine.project(a.id, args.camera, t, args.actors)
-            : engine.project([st.x, 1.6 * (st.scale ?? 1), st.z], args.camera, t);
-          let p = null;
-          if (Array.isArray(raw)) p = { x: raw[0], y: raw[1] };
-          else if (raw && raw.visible !== false && Number.isFinite(raw.x)) p = { x: raw.panel?.cx ?? raw.x, y: raw.panel?.cy ?? raw.y, w: raw.panel?.w, h: raw.panel?.h };
-          if (p && p.x > 0.02 && p.x < 0.98 && p.y > 0.02 && p.y < 0.98) signboards.push({ start: t, end: Math.min(s.end, t + step), x: p.x, y: p.y, w: p.w, h: p.h, text: a.label });
-        }
-      }
-    }
-    const assText = buildAss(tl, sb, { captions: opts.captions ?? sb.captions, signboards });
+    const signboards = collectSignboards(tl, engine, engineKind, anchors, preset, log);
+    const assText = buildAss(tl, sb, { captions: capMode, signboards, tags: lay.tags.map((d) => ({ ...d })), collides: lay.collides, qa });
+    reportQa(qa, full.id, log);
     const assFile = path.join(work, 'text.ass');
     fs.writeFileSync(assFile, `\ufeff${assText}`, 'utf8');
     if (opts.keep) fs.copyFileSync(assFile, paths.ass);
+    if (opts.strict && qa.some((q) => q.level === 'error')) throw new DirectorError(`layout QA failed (--strict): ${qa.filter((q) => q.level === 'error').map((q) => q.msg).join('; ')}`);
 
     // ---- frames -> encoder
     encoder = startEncoder({
@@ -230,19 +298,13 @@ export async function renderStoryboard(file, opts = {}) {
     });
     const frameBytes = preset.width * preset.height * 4;
     const tty = process.stdout.isTTY && !log.quiet;
-    let cur = -1;
+    const state = { cur: -1 };
     let lastReport = Date.now();
     let lastPct = -1;
     const tf = Date.now();
     for (let f = 0; f < tl.frames; f++) {
       const t = f / preset.fps;
-      const { shot, args } = frameArgs(tl, t, anchors);
-      if (shot.index !== cur) {
-        engine.setScene({ scene: shot.src.scene, time: shot.src.time });
-        engine.setActors(shotCast(shot));
-        cur = shot.index;
-      }
-      const px = engine.frame(args);
+      const { shot, px } = composeFrame(tl, t, engine, anchors, state);
       if (!px || px.length !== frameBytes) throw new DirectorError(`engine.frame() returned ${px ? px.length : 'nothing'} bytes; expected ${frameBytes}`);
       await encoder.write(px);
       const pct = Math.floor(((f + 1) / tl.frames) * 100);
@@ -263,11 +325,17 @@ export async function renderStoryboard(file, opts = {}) {
     // ---- cover + post
     const coverT = Math.min(total - 0.05, sb.cover ?? Math.min(tl.shots[0].end - 0.05, 1.3));
     await extractFrame(paths.mp4, Math.max(0, coverT), paths.cover);
-    const post = postJson(full, tl, paths, preset, { engineKind, presetName, partial });
+    // PF: measure what was actually encoded (AAC can overshoot the true peak)
+    const audio = await measureAudio(paths.mp4);
+    if (audio.I !== null && (Math.abs(audio.I + 14) > 0.5 || audio.TP > -1.0)) {
+      qa.push({ level: 'warn', msg: `audio ${audio.I} LUFS / TP ${audio.TP} dBFS is outside -14 +-0.5 LU / -1 dBTP` });
+      log.warn(`  audio QA: ${audio.I} LUFS, true peak ${audio.TP} dBFS (target -14 +-0.5, <= -1)`);
+    } else log.info(`  audio QA: ${audio.I} LUFS, true peak ${audio.TP} dBFS`);
+    const post = postJson(full, tl, paths, preset, { engineKind, presetName, partial, blockers: v.gates ?? [], qa: { layout: qa, audio } });
     fs.writeFileSync(paths.post, `${JSON.stringify(post, null, 2)}\n`, 'utf8');
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     log.info(`  done in ${secs}s -> ${paths.mp4}`);
-    return { ok: true, file, out: paths.mp4, cover: paths.cover, post: paths.post, duration: total, frames: tl.frames, preset: presetName, engine: engineKind, warnings: v.warnings };
+    return { ok: true, file, id: full.id, out: paths.mp4, cover: paths.cover, post: paths.post, duration: total, frames: tl.frames, preset: presetName, engine: engineKind, warnings: v.warnings, qa, audio, blockers: v.gates ?? [], seconds: (Date.now() - t0) / 1000 };
   } catch (e) {
     if (encoder) encoder.kill();
     throw e;
@@ -275,4 +343,72 @@ export async function renderStoryboard(file, opts = {}) {
     if (!opts.keep) rmrf(work);
     else log.info(`  work files kept in ${work}`);
   }
+}
+
+function collectSignboards(tl, engine, engineKind, anchors, preset, log) {
+  // Signboard labels are text, so the director draws them; their screen position comes from the optional
+  // engine.project(...). Sampled at up to 15 Hz so moving cameras track.
+  const signboards = [];
+  const signShots = tl.shots.filter((s) => !s.real && s.src.actors.some((a) => a.type === 'signboard' && a.label));
+  if (signShots.length && typeof engine.project !== 'function') { log.warn('signboard labels need engine.project(); labels skipped'); return signboards; }
+  for (const s of signShots) {
+    engine.setScene({ scene: s.src.scene, time: s.src.time, omit: s.src.set?.omit });
+    engine.setActors(shotCast(s));
+    const step = 1 / Math.min(preset.fps, 15);
+    for (let t = s.start; t < s.end - 1e-6; t += step) {
+      const { args } = frameArgs(tl, t + 1e-6, anchors);
+      for (const a of s.src.actors) {
+        if (a.type !== 'signboard' || !a.label) continue;
+        const st = args.actors[a.id];
+        if (!st.visible) continue;
+        const raw = engineKind === 'real'
+          ? engine.project(a.id, args.camera, t, args.actors)
+          : engine.project([st.x, 1.6 * (st.scale ?? 1), st.z], args.camera, t);
+        let p = null;
+        if (Array.isArray(raw)) p = { x: raw[0], y: raw[1] };
+        else if (raw && raw.visible !== false && Number.isFinite(raw.x)) p = { x: raw.panel?.cx ?? raw.x, y: raw.panel?.cy ?? raw.y, w: raw.panel?.w, h: raw.panel?.h };
+        if (p && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1) signboards.push({ start: t, end: Math.min(s.end, t + step), x: p.x, y: p.y, w: p.w, h: p.h, text: a.label });
+      }
+    }
+  }
+  return signboards;
+}
+
+/** Print the layout QA loudly: errors and warnings always, placement notes only without --quiet. */
+function reportQa(qa, id, log) {
+  const bad = qa.filter((q) => q.level !== 'info');
+  for (const q of qa) {
+    if (q.level === 'info') log.info(`  layout: ${q.msg}`);
+    else log.warn(`LAYOUT ${q.level.toUpperCase()} ${id}: ${q.msg}`);
+  }
+  log.info(`  layout QA: ${bad.length ? `${bad.length} issue(s)` : 'clean'} (${qa.length - bad.length} placement note(s))`);
+}
+
+/**
+ * PF: render single frames (text burned in) instead of a video: `--still 1.0,4.5` -> <name>_t1.0.png ...
+ * No audio, no cover, no post.json. TTS still runs (cached) because narration decides the timing.
+ */
+async function renderStills({ tl, sb, opts, preset, engine, engineKind, anchors, lay, qa, capMode, paths, work, log, full }) {
+  const signboards = collectSignboards(tl, engine, engineKind, anchors, preset, log);
+  const assText = buildAss(tl, sb, { captions: capMode, signboards, tags: lay.tags.map((d) => ({ ...d })), collides: lay.collides, qa });
+  reportQa(qa, full.id, log);
+  const assFile = path.join(work, 'text.ass');
+  fs.writeFileSync(assFile, `\ufeff${assText}`, 'utf8');
+  if (opts.keep) fs.copyFileSync(assFile, paths.ass);
+  const outs = [];
+  const state = { cur: -1 };
+  const base = paths.mp4.replace(/\.mp4$/i, '');
+  for (const t0 of opts.stills) {
+    const t = Math.max(0, Math.min(tl.total - 1 / preset.fps, t0));
+    const { px } = composeFrame(tl, t, engine, anchors, state);
+    const raw = path.join(work, 'still.rgba');
+    fs.writeFileSync(raw, px);
+    const png = `${base}_t${t0.toFixed(2)}.png`;
+    // the ass filter renders text at the input's timestamp: shift the single frame to time t
+    await runFfmpeg(['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${preset.width}x${preset.height}`, '-i', raw,
+      '-vf', `setpts=PTS+${t.toFixed(3)}/TB,ass=filename=${filterPath(assFile)}${fs.existsSync(FONTS_DIR) ? `:fontsdir=${filterPath(FONTS_DIR)}` : ''}`, '-frames:v', '1', '-update', '1', png], { cwd: work, label: 'still' });
+    outs.push(png);
+    log.info(`  still ${t.toFixed(2)}s -> ${png}`);
+  }
+  return { ok: true, stills: outs, qa, id: full.id, duration: tl.total };
 }
