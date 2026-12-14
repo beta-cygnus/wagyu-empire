@@ -126,12 +126,16 @@ function Genetics.random(breed: any, quality: number, rng: Rng, tuning: any?): G
 	return out :: Genes
 end
 
--- Noise half-width and upward lift for a given gene bonus (Mods "breeding.geneBonus").
+-- Noise half-width and upward lift for a given gene bonus (Mods "breeding.geneBonus", in gene points:
+-- boosts +3, perks +1 per rank, research +2, facilities +1, collection +0.2 per owned breed).
+--   half = max(NOISE_MIN_HALF_WIDTH, NOISE_HALF_WIDTH * S / (S + bonus))   with S = NOISE_BONUS_SCALE
+--   lift = min(MAX_LIFT, bonus * LIFT_PER_BONUS)
 function Genetics.noise(bonus: number, tuning: any?): (number, number)
 	local t = tuningOf(tuning)
 	local b = math.max(0, num(bonus, 0))
-	local half = math.max(num(t.NOISE_MIN_HALF_WIDTH, 3), num(t.NOISE_HALF_WIDTH, 10) / (1 + b))
-	local lift = math.min(num(t.MAX_LIFT, 6), b * num(t.LIFT_PER_BONUS, 3))
+	local scale = math.max(1e-6, num(t.NOISE_BONUS_SCALE, 6))
+	local half = math.max(num(t.NOISE_MIN_HALF_WIDTH, 3), num(t.NOISE_HALF_WIDTH, 10) * scale / (scale + b))
+	local lift = math.min(num(t.MAX_LIFT, 10), b * num(t.LIFT_PER_BONUS, 1))
 	return half, lift
 end
 

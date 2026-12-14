@@ -14,7 +14,6 @@ export type QualityEntry = {
 	icon: string,
 	colorHex: string, -- GAME_FRAME §11 grade colours
 	priceMult: number, -- price per kg multiplier (GAME_FRAME §9: ×1 / ×1.6 / ×2.6 / ×4.5 / ×8)
-	repBase: number, -- reputation for selling one animal of this quality (before stars / modifiers)
 }
 
 export type BmsEntry = {
@@ -50,7 +49,6 @@ local QUALITIES: { QualityEntry } = {
 		icon = "▫️",
 		colorHex = "#8A8A8A",
 		priceMult = 1.0,
-		repBase = 2,
 	},
 	{
 		id = "q2",
@@ -60,7 +58,6 @@ local QUALITIES: { QualityEntry } = {
 		icon = "🟩",
 		colorHex = "#6A994E",
 		priceMult = 1.6,
-		repBase = 4,
 	},
 	{
 		id = "q3",
@@ -70,7 +67,6 @@ local QUALITIES: { QualityEntry } = {
 		icon = "🟦",
 		colorHex = "#2B4162",
 		priceMult = 2.6,
-		repBase = 8,
 	},
 	{
 		id = "q4",
@@ -80,7 +76,6 @@ local QUALITIES: { QualityEntry } = {
 		icon = "🟪",
 		colorHex = "#7B4BA8",
 		priceMult = 4.5,
-		repBase = 16,
 	},
 	{
 		id = "q5",
@@ -90,7 +85,6 @@ local QUALITIES: { QualityEntry } = {
 		icon = "🥇",
 		colorHex = "#D4A537",
 		priceMult = 8.0,
-		repBase = 32,
 	},
 }
 

@@ -22,6 +22,7 @@ export type FacilitiesState = { levels: { [string]: number } }
 local GATE_FLAG_DEFAULT = "sys.facilities"
 local GATE_STAT_DEFAULT = "cows.sold"
 local MAX_ID_LEN = 64
+local PERM_START_PREFIX = "perm.start." -- G6a Legacy perk flags: perm.start.<facilityId>
 
 local Facilities = {}
 Facilities.name = "Facilities"
@@ -186,6 +187,39 @@ local function grantReached(state: State, ctx: Ctx)
 	end
 end
 
+-- Legacy perks (G6a): flag "perm.start.<facilityId>" means the facility starts every run at level 1 for free.
+-- Raises an unbuilt facility to level 1, records the facility.<id> max-stat and grants its flags (via
+-- grantReached). facilities.built / facilities.levels are NOT bumped: they count purchases.
+-- Runs in init (after prestige / load) and in step (a perk bought mid-run applies at once; then it emits
+-- Facilities.Upgraded with cost 0 so the world renderer and toasts react). Returns true when anything changed.
+local function applyPermStarts(state: State, ctx: Ctx, announce: boolean): boolean
+	local cfg = cfgOf(ctx)
+	local slice = sliceOf(state)
+	local changed = false
+	for _, f in cfg.list do
+		if Facilities.level(state, f.id) < 1 and Unlocks.has(state, PERM_START_PREFIX .. f.id) then
+			local first = f.levels[1]
+			if first then
+				slice.levels[f.id] = 1
+				Stats.max(state, "facility." .. f.id, 1)
+				changed = true
+				if announce then
+					ctx.emit("Facilities.Upgraded", {
+						facilityId = f.id,
+						level = 1,
+						name = first.name,
+						cost = 0,
+						built = true,
+						visualTier = first.visualTier,
+						unlocks = table.clone(first.unlocks),
+					})
+				end
+			end
+		end
+	end
+	return changed
+end
+
 --------------------------------------------------------------------------------------------------
 -- System hooks
 --------------------------------------------------------------------------------------------------
@@ -216,6 +250,9 @@ function Facilities.init(state: State, ctx: Ctx)
 			slice.levels[k] = nil
 		end
 	end
+	if applyPermStarts(state, ctx, false) then
+		Mods.invalidate(state)
+	end
 	checkGate(state, ctx)
 	grantReached(state, ctx)
 end
@@ -236,6 +273,11 @@ function Facilities.contribute(state: State, add: ModAdder, ctx: Ctx)
 end
 
 function Facilities.step(state: State, _dt: number, ctx: Ctx)
+	-- No timers here: nothing in Facilities depends on ctx.now, so time skips need no special handling.
+	if applyPermStarts(state, ctx, true) then
+		grantReached(state, ctx)
+		Mods.invalidate(state)
+	end
 	checkGate(state, ctx)
 end
 

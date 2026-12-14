@@ -91,7 +91,9 @@ export type BreedingState = {
 	nextRefreshAt: number,
 	jobs: { [string]: Job },
 	nursery: { [string]: NurseryCalf },
-	unlockCheckAt: number,
+	-- Seconds until the next breed.<id> requirement check. Counts down by dt in step (sim time), so it keeps
+	-- running during sim:fastForward / catch-up where ctx.now stays frozen.
+	unlockCheckIn: number,
 }
 
 local Breeding: any = { name = "Breeding" }
@@ -505,16 +507,16 @@ function Breeding.init(state: any, ctx: any)
 	if not isFinite(b.nextRefreshAt) then
 		b.nextRefreshAt = 0
 	end
-	if not isFinite(b.unlockCheckAt) then
-		b.unlockCheckAt = 0
-	end
-	-- Clock moved backwards (server change): never wait longer than one period.
+	-- Old saves stored a wall-clock timestamp here; the check is now a sim-time countdown.
+	(b :: any).unlockCheckAt = nil
 	local T = tuning(ctx)
+	if not isFinite(b.unlockCheckIn) then
+		b.unlockCheckIn = 0
+	end
+	b.unlockCheckIn = math.clamp(b.unlockCheckIn, 0, math.max(0, T.UNLOCK_CHECK_SECONDS))
+	-- Clock moved backwards (server change): never wait longer than one period.
 	if b.nextRefreshAt > ctx.now + T.CATALOGUE_REFRESH_SECONDS then
 		b.nextRefreshAt = ctx.now + T.CATALOGUE_REFRESH_SECONDS
-	end
-	if b.unlockCheckAt > ctx.now + T.UNLOCK_CHECK_SECONDS then
-		b.unlockCheckAt = 0
 	end
 
 	-- Sanitize persisted entities (old / corrupted saves).
@@ -626,8 +628,12 @@ function Breeding.step(state: any, dt: number, ctx: any)
 			end
 		end
 	end
-	if ctx.now >= b.unlockCheckAt then
-		b.unlockCheckAt = ctx.now + tuning(ctx).UNLOCK_CHECK_SECONDS
+	-- Timers: the unlock check is a sim-time throttle (counts down by dt, so it progresses during time skips).
+	-- The sire catalogue rotation deliberately stays on the real clock (ctx.now vs nextRefreshAt): it is a
+	-- shop rotation, and a paid time skip must not double as a free catalogue re-roll.
+	b.unlockCheckIn -= dt
+	if b.unlockCheckIn <= 0 then
+		b.unlockCheckIn = math.max(0, tuning(ctx).UNLOCK_CHECK_SECONDS)
 		grantBreedUnlocks(state, ctx)
 		if Unlocks.has(state, "sys.breeding") and ctx.now >= b.nextRefreshAt then
 			refreshCatalogue(state, b, ctx)
@@ -704,7 +710,7 @@ function Breeding.onPrestige(state: any, ctx: any)
 	b.nursery = {}
 	b.catalogue = {}
 	b.nextRefreshAt = 0
-	b.unlockCheckAt = 0
+	b.unlockCheckIn = 0
 end
 
 ----------------------------------------------------------------------------------------------------

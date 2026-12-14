@@ -26,11 +26,28 @@ export function install(rt) {
 
   D.set('traceback', function traceback(...a) {
     let args = a;
-    if (args.length && rt.type(args[0]) === 'thread') args = args.slice(1);
+    let thread = null;
+    if (args.length && rt.type(args[0]) === 'thread') { thread = args[0]; args = args.slice(1); }
     const msg = args[0];
     if (msg !== undefined && typeof msg !== 'string' && typeof msg !== 'number') return [msg];
     const level = args[1] === undefined ? 1 : h.checkInt(args, 2, 'traceback');
     let tb;
+    if (thread !== null && thread !== rt.current) {
+      // Another thread: its frames are not on the JS stack. A thread that died with an error keeps the
+      // frames captured when the error was raised (like Luau, whose dead coroutine keeps its stack);
+      // for a suspended thread we have no frames, so report none rather than the caller's stack.
+      const e = thread.error;
+      tb = '';
+      if (e && typeof e === 'object') {
+        if (typeof e.luaTraceback === 'string') tb = e.luaTraceback;
+        else if (typeof e.stack === 'string') {
+          tb = e.stack.split('\n').map((l) => /at (?:(.*?) \()?(.*?\.(?:luau|lua)):(\d+):\d+\)?$/.exec(l.trim())).filter(Boolean)
+            .map((m) => `${m[2]}:${m[3]}`).join('\n');
+        }
+      }
+      if (tb !== '' && !tb.endsWith('\n')) tb += '\n';
+      return [(msg !== undefined ? h.tostr(msg) + '\n' : '') + tb];
+    }
     if (typeof rt.traceback === 'function') tb = rt.traceback(level);
     else tb = frames(level).map((f) => `${f.source}:${f.line}${f.name ? ' function ' + f.name : ''}`).join('\n') + '\n';
     if (typeof tb !== 'string') tb = String(tb);

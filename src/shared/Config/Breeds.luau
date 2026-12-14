@@ -20,7 +20,8 @@ export type Breed = {
 	name: string,
 	tier: number, -- 1..5
 	icon: string,
-	priceMult: number, -- multiplier on calf and sale prices
+	priceMult: number, -- multiplier on calf and sale prices (in-tier flavour; the rarity ladder lives on stars)
+	sizeMult: number?, -- multiplier on finished target weight (G1 Cattle.targetWeight, default 1)
 	coat: string, -- "black" | "brown" | "red" | "white" | "silver" | "gold"
 	horns: string, -- "none" | "nub" | "short" | "long"
 	look: Look, -- hex colours + pattern for the world renderer (G13b BreedLook)
@@ -44,7 +45,7 @@ local list: { Breed } = {
 	-- Tier 1: the valley lines every ranch starts with
 	----------------------------------------------------------------------------------------------
 	{
-		id = "mizuho_black", name = "Mizuho Black", tier = 1, icon = "🐄", priceMult = 1.0,
+		id = "mizuho_black", name = "Mizuho Black", tier = 1, icon = "🐄", priceMult = 1.0, sizeMult = 1.0,
 		coat = "black", horns = "short",
 		look = { coat = "#2A2420", accent = "#4A403A", pattern = "solid", horns = "short" },
 		ranges = {
@@ -59,7 +60,7 @@ local list: { Breed } = {
 		desc = "The patient black cattle of the Mizuho lowlands. Forgiving of a beginner's mistakes, they are the breed every ranch in the province starts with.",
 	},
 	{
-		id = "hillside_brown", name = "Hillside Brown", tier = 1, icon = "🐂", priceMult = 1.0,
+		id = "hillside_brown", name = "Hillside Brown", tier = 1, icon = "🐂", priceMult = 1.0, sizeMult = 1.02,
 		coat = "brown", horns = "short",
 		look = { coat = "#8A4B2D", accent = "#C98B5E", pattern = "solid", horns = "short" },
 		ranges = {
@@ -74,7 +75,7 @@ local list: { Breed } = {
 		desc = "Raised on the steep terraces above the rice paddies, Hillside Browns are tough, cheerful grazers. Their beef is lean, but they almost never fall ill.",
 	},
 	{
-		id = "riverbend_polled", name = "Riverbend Polled", tier = 1, icon = "🐮", priceMult = 1.05,
+		id = "riverbend_polled", name = "Riverbend Polled", tier = 1, icon = "🐮", priceMult = 1.05, sizeMult = 0.98,
 		coat = "black", horns = "none",
 		look = { coat = "#1F1B18", accent = "#F5EEDC", pattern = "blaze", horns = "none" },
 		ranges = {
@@ -92,7 +93,7 @@ local list: { Breed } = {
 	-- Tier 2
 	----------------------------------------------------------------------------------------------
 	{
-		id = "kasumi_red", name = "Kasumi Red", tier = 2, icon = "🌫️", priceMult = 1.2,
+		id = "kasumi_red", name = "Kasumi Red", tier = 2, icon = "🌫️", priceMult = 1.2, sizeMult = 1.05,
 		coat = "red", horns = "short",
 		look = { coat = "#7A3E34", accent = "#E7D7C9", pattern = "brindle", horns = "short" },
 		ranges = {
@@ -107,7 +108,7 @@ local list: { Breed } = {
 		desc = "Red cattle from a valley where the morning mist never quite lifts. Big, broad and proud, they carry more beef than any valley line.",
 	},
 	{
-		id = "tsuru_belted", name = "Tsuru Belted", tier = 2, icon = "🕊️", priceMult = 1.25,
+		id = "tsuru_belted", name = "Tsuru Belted", tier = 2, icon = "🕊️", priceMult = 1.25, sizeMult = 0.97,
 		coat = "black", horns = "nub",
 		look = { coat = "#1F1B18", accent = "#F5EEDC", pattern = "belt", horns = "nub" },
 		ranges = {
@@ -122,7 +123,7 @@ local list: { Breed } = {
 		desc = "Named for the cranes that winter in the same wetlands, these belted cattle are famously gentle. Breeders say they stand still for a brushing like a statue.",
 	},
 	{
-		id = "shirakawa_cream", name = "Shirakawa Cream", tier = 2, icon = "🥛", priceMult = 1.3,
+		id = "shirakawa_cream", name = "Shirakawa Cream", tier = 2, icon = "🥛", priceMult = 1.3, sizeMult = 1.0,
 		coat = "white", horns = "short",
 		look = { coat = "#E9E0CC", accent = "#8A4B2D", pattern = "patch", horns = "short" },
 		ranges = {
@@ -140,7 +141,7 @@ local list: { Breed } = {
 	-- Tier 3
 	----------------------------------------------------------------------------------------------
 	{
-		id = "akane_ridge", name = "Akane Ridge", tier = 3, icon = "🌄", priceMult = 1.5,
+		id = "akane_ridge", name = "Akane Ridge", tier = 3, icon = "🌄", priceMult = 1.5, sizeMult = 1.08,
 		coat = "red", horns = "long",
 		look = { coat = "#8A4B2D", accent = "#E7D7C9", pattern = "socks", horns = "long" },
 		ranges = {
@@ -155,7 +156,7 @@ local list: { Breed } = {
 		desc = "Long-horned red giants from the ridge that glows crimson at sunset. They make enormous carcasses, if you can keep them calm long enough to finish.",
 	},
 	{
-		id = "kurogane", name = "Kurogane", tier = 3, icon = "⚙️", priceMult = 1.6,
+		id = "kurogane", name = "Kurogane", tier = 3, icon = "⚙️", priceMult = 1.6, sizeMult = 1.0,
 		coat = "black", horns = "long",
 		look = { coat = "#262B3D", accent = "#7C8BB0", pattern = "solid", horns = "long" },
 		ranges = {
@@ -170,7 +171,7 @@ local list: { Breed } = {
 		desc = "Bred by the smiths of the old forge hills, who swore that iron-black cattle made the finest beef. The first serious marbling line most breeders meet.",
 	},
 	{
-		id = "hoshizora", name = "Hoshizora", tier = 3, icon = "✨", priceMult = 1.55,
+		id = "hoshizora", name = "Hoshizora", tier = 3, icon = "✨", priceMult = 1.55, sizeMult = 1.02,
 		coat = "black", horns = "short",
 		look = { coat = "#1F1B18", accent = "#D9DADF", pattern = "patch", horns = "short" },
 		ranges = {
@@ -188,7 +189,7 @@ local list: { Breed } = {
 	-- Tier 4
 	----------------------------------------------------------------------------------------------
 	{
-		id = "ginrei_silver", name = "Ginrei Silver", tier = 4, icon = "🥈", priceMult = 1.9,
+		id = "ginrei_silver", name = "Ginrei Silver", tier = 4, icon = "🥈", priceMult = 1.9, sizeMult = 1.03,
 		coat = "silver", horns = "long",
 		look = { coat = "#8D8F94", accent = "#D9DADF", pattern = "socks", horns = "long" },
 		ranges = {
@@ -203,7 +204,7 @@ local list: { Breed } = {
 		desc = "Silver-grey cattle from the high passes, prized by connoisseurs for clean, sweet fat. They take their time, and they are worth the wait.",
 	},
 	{
-		id = "momiji_royal", name = "Momiji Royal", tier = 4, icon = "🍁", priceMult = 2.0,
+		id = "momiji_royal", name = "Momiji Royal", tier = 4, icon = "🍁", priceMult = 2.0, sizeMult = 1.05,
 		coat = "red", horns = "short",
 		look = { coat = "#6B3A22", accent = "#C8372D", pattern = "blaze", horns = "short" },
 		ranges = {
@@ -218,7 +219,7 @@ local list: { Breed } = {
 		desc = "Once raised only for the temple's autumn festival, the Royal line marbles like lace. Small, elegant, and the pride of any show ring.",
 	},
 	{
-		id = "yamabuki", name = "Yamabuki", tier = 4, icon = "🌼", priceMult = 1.85,
+		id = "yamabuki", name = "Yamabuki", tier = 4, icon = "🌼", priceMult = 1.85, sizeMult = 1.08,
 		coat = "brown", horns = "long",
 		look = { coat = "#9C6A2E", accent = "#E2C879", pattern = "brindle", horns = "long" },
 		ranges = {
@@ -236,7 +237,7 @@ local list: { Breed } = {
 	-- Tier 5: the legends
 	----------------------------------------------------------------------------------------------
 	{
-		id = "kinsei_imperial", name = "Kinsei Imperial", tier = 5, icon = "👑", priceMult = 2.6,
+		id = "kinsei_imperial", name = "Kinsei Imperial", tier = 5, icon = "👑", priceMult = 2.6, sizeMult = 1.06,
 		coat = "gold", horns = "long",
 		look = { coat = "#C9A24A", accent = "#F2E2B0", pattern = "socks", horns = "long" },
 		ranges = {
@@ -251,7 +252,7 @@ local list: { Breed } = {
 		desc = "A golden-coated line said to descend from the herd of an old provincial lord. Kinsei beef is the benchmark every A5 is measured against.",
 	},
 	{
-		id = "tsukiyo", name = "Tsukiyo Moonlit", tier = 5, icon = "🌙", priceMult = 2.4,
+		id = "tsukiyo", name = "Tsukiyo Moonlit", tier = 5, icon = "🌙", priceMult = 2.4, sizeMult = 0.98,
 		coat = "white", horns = "nub",
 		look = { coat = "#D9DADF", accent = "#262B3D", pattern = "blaze", horns = "nub" },
 		ranges = {
@@ -266,7 +267,7 @@ local list: { Breed } = {
 		desc = "Pale cattle that graze the lake shore by night. Nothing disturbs them, and their beef has a colour and shine that judges call perfect.",
 	},
 	{
-		id = "ryujin_sumi", name = "Ryujin Sumi", tier = 5, icon = "🐉", priceMult = 2.5,
+		id = "ryujin_sumi", name = "Ryujin Sumi", tier = 5, icon = "🐉", priceMult = 2.5, sizeMult = 1.12,
 		coat = "black", horns = "long",
 		look = { coat = "#1F1B18", accent = "#D4A537", pattern = "belt", horns = "long" },
 		ranges = {

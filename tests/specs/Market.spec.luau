@@ -4,6 +4,7 @@ local Helpers = require("../Helpers")
 local Market = require("../../src/shared/Core/Systems/Market")
 local Grading = require("../../src/shared/Core/Lib/Grading")
 local Herd = require("../../src/shared/Core/Systems/Herd")
+local Reputation = require("../../src/shared/Core/Systems/Reputation")
 local Cattle = require("../../src/shared/Core/Lib/Cattle")
 local Sim = require("../../src/shared/Core/Sim")
 local Registry = require("../../src/shared/Core/Registry")
@@ -84,13 +85,19 @@ local function registryList(): { any }
 	return table.clone(r)
 end
 
--- A sim whose only difference from the real one is a test system contributing auto.sell = 1.
-local function autoSellSim(): any
+-- A sim whose only difference from the real one is a test system contributing auto.sell = 1
+-- (plus any extra flat modifiers given).
+local function autoSellSim(extra: { [string]: number }?): any
 	local systems = registryList()
 	table.insert(systems, {
 		name = "TestAutoSell",
 		contribute = function(_state: any, add: any, _ctx: any)
 			add("auto.sell", "flat", 1)
+			if extra then
+				for key, value in extra do
+					add(key, "flat", value)
+				end
+			end
 		end,
 	})
 	return Sim.new({ systems = systems })
@@ -262,6 +269,30 @@ return function(T: TestKit.T)
 			T.expect(game.state.market.sat).toEqual(before)
 		end)
 
+		T.it("decays during a time skip although ctx.now stands still", function()
+			local game = Helpers.newGame({ now = T0 })
+			local config = game.sim.config
+			Market.recordSale(game.state, "auction", 2000, plainCtx(game))
+			local hit = Market.saturation(game.state, "auction", plainCtx(game))
+			game.sim:fastForward(game.state, 1800, game.now)
+			-- 1800 s = 6 half-lives of 300 s: 2000 kg -> 31.25 kg
+			T.expect(Market.load(game.state, "auction", game.now, config)).toBeCloseTo(31.25, 1)
+			T.expect(Market.saturation(game.state, "auction", plainCtx(game))).toBeGreaterThan(hit)
+		end)
+
+		T.it("decays the same online for any step size", function()
+			local a = Helpers.newGame({ now = T0 })
+			local b = Helpers.newGame({ now = T0 })
+			Market.recordSale(a.state, "auction", 2000, plainCtx(a))
+			Market.recordSale(b.state, "auction", 2000, plainCtx(b))
+			a:advance(600, 1)
+			b:advance(600, 10)
+			local la = Market.load(a.state, "auction", a.now, a.sim.config)
+			local lb = Market.load(b.state, "auction", b.now, b.sim.config)
+			T.expect(la).toBeCloseTo(500, 1)
+			T.expect(lb).toBeCloseTo(la, 0.5)
+		end)
+
 		T.it("decays the same whatever the step size", function()
 			local a = Helpers.newGame({ now = T0, seed = 3 })
 			local b = Helpers.newGame({ now = T0, seed = 3 })
@@ -417,6 +448,37 @@ return function(T: TestKit.T)
 			T.expect(game.state.stats["cows.sold"]).toBe(2)
 		end)
 
+		T.it("credits sale reputation exactly once (Reputation.onEvent skips a payload with numeric rep)", function()
+			local game = Helpers.newGame({ now = T0 + 1800, seed = 5 })
+			addCow(game.state, game.sim.config, game.now, { id = "rp1", stars = 2 })
+			local before = Reputation.points(game.state)
+			local ok, res = game:cmd("Market.SellCow", { cowId = "rp1" })
+			T.expect(ok).toBe(true)
+			game:advance(1, 1) -- make sure queued events have been dispatched
+			local expected = Reputation.saleValue(res.grade, res.total, "auction", game.sim.config)
+				* game:mod("reputation.gain", 1)
+			T.expect(res.repMult).toBe(1)
+			T.expect(res.rep).toBeCloseTo(expected, 0.02)
+			T.expect(Reputation.points(game.state) - before).toBeCloseTo(res.rep, 0.02)
+		end)
+
+		T.it("adds the Auction Festival reputation bonus on top", function()
+			local now = T0 + 3600 + 60 -- minute 1 of the hour: festival running
+			local game = Helpers.newGame({ now = now, seed = 5 })
+			addCow(game.state, game.sim.config, game.now, { id = "rp2", stars = 2 })
+			local before = Reputation.points(game.state)
+			local ok, res = game:cmd("Market.SellCow", { cowId = "rp2" })
+			T.expect(ok).toBe(true)
+			game:advance(1, 1)
+			local mult = Market.eventMult("rep", now, game.sim.config)
+			T.expect(mult).toBeGreaterThan(1)
+			T.expect(res.repMult).toBe(mult)
+			local base = Reputation.saleValue(res.grade, res.total, "auction", game.sim.config)
+				* game:mod("reputation.gain", 1)
+			T.expect(res.rep).toBeCloseTo(base * mult, 0.05)
+			T.expect(Reputation.points(game.state) - before).toBeCloseTo(res.rep, 0.05)
+		end)
+
 		T.it("is deterministic for the same seed and inputs", function()
 			local function run(): any
 				local game = Helpers.newGame({ now = T0 + 1800, seed = 77 })
@@ -529,6 +591,52 @@ return function(T: TestKit.T)
 			sim:command(state, "Market.SetPolicy", { minQuality = 1 }, now + 12)
 			sim:step(state, 6, now + 18)
 			T.expect(Herd.getCow(state, "y1")).toBeNil()
+		end)
+
+		T.it("leaves cows to the butchery auto-queue when its policy would take them", function()
+			local sim = autoSellSim({ ["auto.process"] = 1 })
+			local now = T0 + 1800
+			local state: any = sim:createState(now, 12)
+			local cow = addCow(state, sim.config, now, { id = "bu1", marbling = 40 })
+			local ctx: any = { now = now, dt = 0, offline = false, server = true, config = sim.config, emit = function() end }
+			if type(state.processing) ~= "table" then
+				state.processing = {}
+			end
+			state.processing.auto = { enabled = true, minBms = 0 }
+			-- butchery not unlocked yet: auto-sell still takes the cow
+			state.unlocks["sys.processing"] = nil
+			local ok0, why0 = Market.autoSellEligible(state, cow, ctx)
+			T.expect(ok0).toBe(true)
+			T.expect(why0).toBe("ok")
+			state.unlocks["sys.processing"] = true
+			local ok1, why1 = Market.autoSellEligible(state, cow, ctx)
+			T.expect(ok1).toBe(false)
+			T.expect(why1).toBe("butchery")
+			local est = Grading.estimate(cow, state, ctx)
+			state.processing.auto.minBms = est.bmsMax
+			T.expect(Market.butcheryClaims(state, cow, ctx)).toBe(true)
+			if est.bmsMax < 12 then
+				state.processing.auto.minBms = est.bmsMax + 1
+				T.expect(Market.butcheryClaims(state, cow, ctx)).toBe(false)
+				T.expect((Market.autoSellEligible(state, cow, ctx))).toBe(true)
+			end
+			state.processing.auto = { enabled = false, minBms = 0 }
+			T.expect(Market.butcheryClaims(state, cow, ctx)).toBe(false)
+		end)
+
+		T.it("ignores the butchery policy while auto.process is off", function()
+			local sim = autoSellSim()
+			local now = T0 + 1800
+			local state: any = sim:createState(now, 12)
+			local cow = addCow(state, sim.config, now, { id = "bu2" })
+			local ctx: any = { now = now, dt = 0, offline = false, server = true, config = sim.config, emit = function() end }
+			if type(state.processing) ~= "table" then
+				state.processing = {}
+			end
+			state.processing.auto = { enabled = true, minBms = 0 }
+			state.unlocks["sys.processing"] = true
+			T.expect(Market.butcheryClaims(state, cow, ctx)).toBe(false)
+			T.expect((Market.autoSellEligible(state, cow, ctx))).toBe(true)
 		end)
 
 		T.it("is idle without the auto.sell modifier", function()

@@ -1,0 +1,492 @@
+{
+  "summary": "Reconciliation round: each team applies the requests other teams addressed to it and clears the mechanical findings in its own files",
+  "agentCount": 12,
+  "logs": [
+    "Reconciliation round for: K G7 G1 G2 G3 G4 G5 G6a G6b G8 G9a G13a"
+  ],
+  "result": [
+    {
+      "key": "K",
+      "summary": "Handled all 4 new requests: 3 accepted, 1 already done, 0 declined. G5: added Wallet.refund (no yen.earned, no income EMA, lowers yen.spent). G6b: reward reasons quest:/daily:/achievement:/collection. no longer feed the income EMA. G8: sim:catchUp takes an optional opts {yield, yieldEvery} so a long catch-up can be spread over frames; the result is the same either way. G6a: Config already aggregates their modules. Added specs, K.resolved.md, updated K_Kernel.md, appended requests to G8 and G5. Syntax check is clean and check-names finds 0 problems in the changed files. SettingsDefs now exists, so nothing is blocked. All my specs pass; the 6 remaining failures are in other teams' specs.",
+      "files": 7,
+      "loc": 175,
+      "openIssues": [
+        "ANALYZER: check-contracts reports COMMAND-UNDEFINED for tests/specs/Sim.spec.luau:230 \"Nope.Nothing\" and :238 \"Counter\". Both are deliberate negative tests of UnknownCommand, so these are false positives.",
+        "ANALYZER: check-contracts, when given a list of paths, indexes only those files. Run that way it reports MOD-UNCONTRIBUTED for offline.capSeconds, offline.efficiency and prestige.startYen (Sim.luau:293/529/533). The full-tree run does not report them.",
+        "ANALYZER: check-contracts notes that the event \"Kernel.PrestigeReset\" (Prestige.luau:316) is unhandled. The kernel consumes it inside Sim's dispatch loop (by comparing ev.name), not through onEvent.",
+        "Specs failing in other teams' files (results changed between two runs while those teams are editing): Breeding.spec gestation/birth x2 (G2); Cattle.spec 'clamps hostile genes' (G1); Contracts.spec 'lets offers expire and refills over time' (G4); Market.spec:461 res.rep = 0 in the sale reputation test, plus the Auction Festival rep bonus test (G3/G6a). None of these involve kernel code.",
+        "Wall-clock cost of catchUp in Roblox cannot be measured headless. The new cooperative-yield option lets G8 bound the per-frame cost (250 sub-steps per yield by default), but GameService has to adopt it (request written to G8)."
+      ],
+      "requests": [
+        "-> G8 GameService: call sim:catchUp(state, now, { yield = function() task.wait() end }) at join, and keep the session out of stepping, commands and autosave until it returns",
+        "-> G5 Research: call Wallet.refund unconditionally in Research.Cancel"
+      ],
+      "tests": "RESULT passed=786 failed=6 files=40 brokenFiles=0 (node tools/luau-node/run.mjs --co tests/run.luau; all kernel specs pass: Sim 49, Wallet 20, Settings 13, ...; failures are in Breeding/Cattle/Contracts/Market specs owned by other groups)",
+      "startedAt": "2026-12-13T20:05:05.9996364-08:00",
+      "finishedAt": "2026-12-13T20:09:26.6727618-08:00"
+    },
+    {
+      "key": "G7",
+      "summary": "One new request (G8): ALREADY. Service.release with a nil state unlocks without writing. save and release write SessionLock.snapshot deep copies, so the caller's table is never changed. Error codes are the short strings in DataService.Errors, and _acquire runs one call per userId at a time. Syntax check: 0 failures; check-names and check-contracts: 0 problems in G7 files. G7 specs pass (DataService 33, SessionLock 31). The full run is blocked by the missing SettingsDefs. Timers: every DataService timer runs on the wall clock and deliberately does not advance during a time skip; DataService never reads ctx.now. G7_Data.md now says so. No code changes were needed; public names are unchanged.",
+      "files": 2,
+      "loc": 7,
+      "openIssues": [
+        "Full suite blocked by SettingsDefs: src/shared/Config/Config.luau requires ./SettingsDefs (G9b), which does not exist yet; 377 failures in other teams' specs. G7's own specs pass (DataService 33/33, SessionLock 31/31).",
+        "Seam (G8 side, already requested in design/requests/G7.md): GameService.doSave (src/server/Services/GameService.luau ~line 325) never calls DataService.isLockLost / lastError after a failed autosave. A session whose lock was taken by another server keeps playing, and progress made after that point cannot be saved. No data gets overwritten (DataService refuses the write with LockLost), but the player is not kicked with the 'opened on another server' message.",
+        "Seam (G8 side): GameService kicks with the raw error code for every load failure (loadFailedMessage). The code-specific kick texts requested earlier (SessionLocked / StoreUnavailable / Corrupt / SchemaTooNew) are not implemented. The message is safe but generic."
+      ],
+      "requests": [],
+      "tests": "RESULT passed=390 failed=377 files=40 brokenFiles=0 (blocked by SettingsDefs; G7 specs: DataService 33 PASS, SessionLock 31 PASS)",
+      "startedAt": "2026-12-13T20:05:06.6686053-08:00",
+      "finishedAt": "2026-12-13T20:05:58.6781925-08:00"
+    },
+    {
+      "key": "G1",
+      "summary": "I sorted all 10 inbox requests: 3 accepted, 7 already done, none declined. Herd.createCalf no longer bumps cows.born; Breeding counts births now. Stacked negative modifiers can no longer push multipliers below a floor (new Herd.mult and CattleTuning.MOD_FLOORS). Offer refresh, unlock check and auto-feed timers now count down by dt, so time skips progress them. Care cooldowns stay unix ready-times, the format the Herd screen reads, and are pulled forward when the clock is frozen. Cattle.newCow now turns NaN genes into 0, matching Genetics.sanitize. Specs added for these. Asked G3 to rescale its price per kg for my heavier weights and to lower the firmness floor. Herd and Cattle specs pass; the only 2 failures are in Market.",
+      "files": 8,
+      "loc": 220,
+      "openIssues": [
+        "Market spec failures (owned by G3 or G6a): 'Market.SellCow > awards sale reputation once (via Reputation's CowSold handler)' (expected 0 to be within 0.02 of 20.42) and 'adds the Auction Festival reputation bonus on top' (expected 11.02 to be within 0.05 of 33.06). These are about reputation handling, not Herd.",
+        "Economy seam with G3: my finished live weights (1-star about 400-485 kg) are about 1.5 times the 300 kg that MarketTuning.BASE_PRICE_PER_KG = 8 assumes, so the first sales pay about 50% more than GAME_FRAME section 9 targets until G3 rescales. Request written to design/requests/G1.md.",
+        "Firmness seam with G3: Grades FIRMNESS gives full score only from 0.95 of the ideal age, but the best genes on the best stage feeds finish at about 0.72 of the ideal age, so top animals lose firmness. Asked G3 to lower the floor to about 0.7.",
+        "check-contracts reports MOD-UNCONTRIBUTED for cattle.comfort (Herd.luau line 176). The finding is correct: G5 has not yet carried out my earlier request for the Barn to contribute it. The key is optional (base 0), so nothing breaks.",
+        "The step counter herd.lastNow changes every step, adding one patch op per second per player. This is needed to detect fast-forward without breaking the client's unix care times.",
+        "Cattle.newCow now turns non-finite genes into 0 (matching Genetics.sanitize), which fixed the 'clamps hostile genes' spec. Cattle.repair still fills missing genes in old saves with a neutral 50."
+      ],
+      "requests": [
+        "-> G3 | src/shared/Config/MarketTuning.luau | rescale BASE_PRICE_PER_KG (about 5.4) for finished live weight = 0.95 x (380 + 3.2 x frame) x sizeMult",
+        "-> G3 | src/shared/Config/Grades.luau | lower the full-firmness age-ratio floor from 0.95 to about 0.7 (best genes and feed finish at about 0.72 of the reference)"
+      ],
+      "tests": "RESULT passed=796 failed=2 files=40 brokenFiles=0 (Herd 36 and Cattle 20 all pass; the 2 failures are in Market.SellCow, which G3 owns)",
+      "startedAt": "2026-12-13T20:05:04.4464835-08:00",
+      "finishedAt": "2026-12-13T20:13:20.1682201-08:00"
+    },
+    {
+      "key": "G2",
+      "summary": "Handled 6 inbox requests: accepted 3, marked 2 already done, declined 1 (G3 priceMult ladder). Breeds now carry sizeMult. breeding.geneBonus is now measured in gene points, to match Boosts, Perks, Research and Facilities, and Collection gives 0.2 per breed owned. The Breeding unlock check and Collection scan now count down by dt, so they keep running during time skips. Catalogue rotation stays on the clock on purpose. Added specs for these. The spec, resolved file and requests are updated. Syntax and name checks are clean. Full suite: 795 passed, 1 failed (Cattle, G1's code). Two Breeding failures seen in the first run cleared on a rerun with no change to my code, probably due to concurrent Herd edits.",
+      "files": 11,
+      "loc": 135,
+      "openIssues": [
+        "Failure in G1's code, not G2's: tests/specs/Cattle.spec.luau:85 'clamps hostile genes' expects a NaN gene to become 0, but Cattle.newCow (src/shared/Core/Lib/Cattle.luau, around line 289) turns it into 50. Cattle.newCow does not call Genetics.sanitize, which maps bad values to 0.",
+        "The first full run had 2 Breeding failures: cows.born counted 2 instead of 1. On a rerun with no change to Breeding.luau they passed. Debug prints showed exactly one delivery and one bump per birth. Most likely G1 was removing the cows.born bump from Herd.createCalf at the same moment (Herd.luau:511 now has a comment saying Breeding owns the bump).",
+        "Balance gap (G3): GAME_FRAME section 9 sale values (1-star about 3k yen up to 5-star about 6M yen) depend on G3 putting the rarity ladder into MarketTuning.STAR_PREMIUM. Request appended to design/requests/G2.md.",
+        "The meaning of the breeding.geneBonus number changed (old saves are unaffected). Clients reading state.derived.breeding.geneBonus or derived.collection.geneBonus now show gene points; G10 should label it 'points'.",
+        "Renamed state fields with no outside readers found: state.breeding.unlockCheckAt is now unlockCheckIn, and state.collection.scanAt is now scanIn (init drops the old fields)."
+      ],
+      "requests": [
+        "DECLINE G3: raise Breeds.priceMult to 1/2.5/8/25/60. G1 calf prices multiply priceMult onto a star-based calfPrice that already rises steeply, so tier-5 calves would cost over 100M yen. G3 should put the ladder in MarketTuning.STAR_PREMIUM (about 1/3/10/30/65) instead."
+      ],
+      "tests": "RESULT passed=795 failed=1 files=40 brokenFiles=0",
+      "startedAt": "2026-12-13T20:05:04.3085203-08:00",
+      "finishedAt": "2026-12-13T20:11:59.6215868-08:00"
+    },
+    {
+      "key": "G3",
+      "summary": "Handled 8 inbox requests: 2 accepted, 5 already done, 1 declined. G4: added Market.butcheryClaims so auto-sell leaves cows the butchery's auto-queue would take. K: saturation now also fades during fastForward time skips. G6a: Market credits sale reputation once, using Reputation.saleValue times the market-event bonus. G6a's own guard skips payloads that carry a numeric rep. Grades.repBase and MarketTuning.REP_STAR_MULT are gone. Payload adds repMult. Wrote G3.resolved.md, updated G3_Market.md (timer section included) and appended to requests/G3.md. All 40 spec files pass, 0 analyzer findings in G3 files.",
+      "files": 7,
+      "loc": 210,
+      "openIssues": [
+        "Reputation seam was unstable during this round. G6a edited Reputation.onEvent twice while I worked, flipping between 'onEvent is the only base source' and 'skip payloads with numeric rep'. The final code matches G6a's current version (skip on numeric payload.rep; Market credits once). If G6a removes that guard again, auction reputation will be counted twice. Market.spec 'credits sale reputation exactly once' will catch it. The binding line is in design/requests/G3.md.",
+        "ANALYZER: check-contracts.mjs with explicit paths only indexes those paths. Restricting it to the G3 files reported 8 false MOD-UNCONTRIBUTED findings (auto.sell, market.sellPrice and others). The full run shows no findings in G3 files.",
+        "Market.butcheryClaims mirrors Processing's auto-queue rule but not its temporary pause while processing output is uncollected. During that pause, finished cows claimed by the butchery wait instead of being auto-sold. This is intended: the butchery policy wins.",
+        "Unrelated to G3 and seen on an earlier run that round: Cattle.spec 'clamps hostile genes' failed once (owner G1). The final full run passed."
+      ],
+      "requests": [
+        "DECLINE G6a: 'do not call Reputation.add for whole-animal sales'. Superseded by G6a's current Reputation.onEvent guard, which skips payloads that carry a numeric rep. Market credits once with Reputation.saleValue x the market-event rep multiplier. The asker should keep that guard and keep Reputation.saleValue exported."
+      ],
+      "tests": "RESULT passed=798 failed=0 files=40 brokenFiles=0",
+      "startedAt": "2026-12-13T20:05:05.0136110-08:00",
+      "finishedAt": "2026-12-13T20:14:39.4693736-08:00"
+    },
+    {
+      "key": "G4",
+      "summary": "Closed all 8 inbox requests: 1 ACCEPT, 7 ALREADY. ACCEPT (G6a): contracts.quality now also makes orders bigger (kg x(1+0.06/pt)) and higher quality (+1 step per 3 points); a new spec covers it. Failed contracts now call Reputation.penalize if G6a exports it, otherwise Reputation.add with a negative amount. Fixed a gap where an expired board sat empty for 75 s: one offer is posted at once, and declining does not trigger this. Every G4 timer counts down by dt, so time skips progress them; G4 has no real-world gates. Spec, resolved file and requests updated. Analyzers report 0 problems in G4 files, and all 4 G4 specs pass.",
+      "files": 6,
+      "loc": 95,
+      "openIssues": [
+        "Failed contracts still cost no reputation until G6a lands the earlier request: Reputation.add ignores amounts <= 0 (src/shared/Core/Systems/Reputation.luau:177). Contracts already supports both a negative Reputation.add and a future Reputation.penalize.",
+        "The final run had 6 failures, none in G4 specs. Other teams were editing their files during this round, so these may be transient. src/shared/Core/Systems/Herd.luau:180 is G1 (Herd.mult indexes config.CattleTuning; a mid-round run hit a nil config there across 124 tests). Also Cattle 'clamps hostile genes' (G1), Herd 'createCalf ... nil when full' (G1), and two Market.SellCow reputation tests (G3/G6a seam).",
+        "ANALYZER: check-contracts MOD-UNCONTRIBUTED for aging.racks, aging.rackKg, retail.menuSlots and contracts.refreshMult is correct, but these are G4-consumed keys with sane bases, so nothing breaks. They are optional requests to G5. The EVENT-UNHANDLED notes for G4 events are expected, because those events are client-only feedback."
+      ],
+      "requests": [
+        "-> G5 (optional, appended to design/requests/G4.md): contribute contracts.refreshMult (pct) from sales_office levels or a staff role; earlier optional asks for retail.menuSlots / aging.racks still stand",
+        "-> G6a (earlier, still open): accept negative Reputation.add amounts or export Reputation.penalize(state, amount, reason, ctx)"
+      ],
+      "tests": "RESULT passed=786 failed=6 files=40 brokenFiles=0 (node tools/luau-node/run.mjs --co tests/run.luau; SettingsDefs present; G4 specs: Inventory 18, Processing 19, Contracts 21, Retail 14 all pass; the 6 failures are in Cattle, Herd and Market)",
+      "startedAt": "2026-12-13T20:05:04.3613168-08:00",
+      "finishedAt": "2026-12-13T20:10:08.6218379-08:00"
+    },
+    {
+      "key": "G5",
+      "summary": "I handled all 10 G5 inbox requests: 3 accepted, 6 already done, 1 declined. Facilities now honours perm.start.<id>, the Legacy perks that start a facility at level 1 for free, in both init and step. I added the mod keys other teams read: cattle.comfort, aging.racks, aging.rackKg, retail.menuSlots and contracts.refreshMult. Breeding values are now in G2's units; geneBonus was 4x too high and maxed out breeding. Research refunds now use the kernel's Wallet.refund. G5 has no wall-clock timers: wages and research advance by dt, so time skips progress them. Syntax and both analyzers are clean. All Facilities, Staff and Research specs pass; the 3 failing tests are in other teams' specs.",
+      "files": 8,
+      "loc": 120,
+      "openIssues": [
+        "Other teams' specs fail in the final run: tests/specs/Cattle.spec.luau 'Cattle > clamps hostile genes' (expected 50 to be 0; G1 owns Cattle lib), and two tests in tests/specs/Market.spec.luau (G3): 'Market.SellCow > awards sale reputation once (via Reputation's CowSold handler), not twice' (expected 0 to be within 0.02 of 20.42) and 'Market.SellCow > adds the Auction Festival reputation bonus on top' (expected 11.02 to be within 0.05 of 33.06). The run printed 'Total: ... 4 failed' while the RESULT line said failed=3, so the runner's two counts disagree.",
+        "During the first spec run, src/shared/Core/Systems/Herd.luau:180 (Herd.mult indexing config.CattleTuning with a nil config) broke every game-level spec while G1 was editing the file. By the second run it was fixed, so no action is needed from G5.",
+        "Balance changes that consumers should know about: genetics_lab breeding.geneBonus is now +0.25 at L4/L7 (was +1) and tech hus_selective_breeding gives +0.5 (was +2), both in G2 Genetics.combine units. Breeding slots are now +1 at L2/4/6/8, so up to 5 slots."
+      ],
+      "requests": [
+        "DECLINE G6b: pens start at level 1. The 2 starting pens are Balance.BASE_PEN_CAPACITY and Pens L1 is the first purchase. Quest facility.pens>=2 can still be reached by building the Pens and upgrading once; I asked G6b to reword the quest text."
+      ],
+      "tests": "RESULT passed=793 failed=3 files=40 brokenFiles=0",
+      "startedAt": "2026-12-13T20:05:04.7625221-08:00",
+      "finishedAt": "2026-12-13T20:10:58.8770094-08:00"
+    },
+    {
+      "key": "G6a",
+      "summary": "I accepted all six inbox requests or found them already done, plus G3's unrouted one. G2: Lucky Genes is now +0.03 mutation and +0.5 gene bonus, and perk h_genes is +0.25 per rank. G4: Reputation.add takes negative amounts and new Reputation.penalize exists; neither drops a tier, and both emit Reputation.Lost. G3: Reputation.onEvent skips sale events whose payload has a numeric rep, so a sale is never credited twice. G6b, G8 and K requests were already met; new specs check them. Timers: boost timers count down by dt; Legacy run length uses the dt-driven playtime stat; runStartedAt is a display-only clock timestamp. Syntax and name checks are clean, and all 798 specs pass.",
+      "files": 9,
+      "loc": 135,
+      "openIssues": [
+        "ANALYZER: check-contracts says \"Kernel.PrestigeReset\" (Prestige.luau:316) has no handler, but Sim.luau:61 compares it through the local constant PRESTIGE_RESET. The analyzer does not resolve that constant. This is a note only, not a counted problem.",
+        "Market (G3) changed its sale-reputation logic twice during this round. The agreed final contract: Market credits sale reputation itself and keeps a numeric `rep` in every Market.CowSold payload, and Reputation skips any payload carrying a numeric rep. If G3 later drops the rep field, sales get counted twice; if they stop calling Reputation.add while keeping the field, sales earn no reputation.",
+        "The Prestige history and fastest-run record use the kernel run stat `playtime`. If sim:fastForward does not count playtime, time skips do not lengthen the recorded run. That is intended: run time measures time played.",
+        "I accidentally started an interactive Python process with a stray heredoc. I stopped it with TaskStop (task bh3xzk1e4). It changed no files."
+      ],
+      "requests": [],
+      "tests": "RESULT passed=798 failed=0 files=40 brokenFiles=0",
+      "startedAt": "2026-12-13T20:05:04.4198921-08:00",
+      "finishedAt": "2026-12-13T20:13:02.1531636-08:00"
+    },
+    {
+      "key": "G6b",
+      "summary": "Two new K notes, both ALREADY handled, so no game code changed. Timer audit: playtime gift seconds count by dt during online steps only. The daily-quest reset, login calendar and session gap stay on the clock on purpose as real-world gates. I added one time-skip spec each to Quests and Daily, a timer section in the as-built summary, and G6b.resolved.md. Syntax and name checks are clean. All my Quests, Achievements and Daily specs pass. The contract analyzer still flags hints and screens because the client screens are not written yet. SettingsDefs now exists, so the specs ran.",
+      "files": 4,
+      "loc": 47,
+      "openIssues": [
+        "check-contracts reports 15 SCREEN-MISSING and 30 HINT-UNSET findings against src/shared/Config/QuestDefs.luau:104. They are real gaps on the client side: src/client/UI/Screens is still empty. The HintIds were already requested from G10, G11, G12a and G12b in design/requests/G6b.md. Nothing to change in G6b files.",
+        "Spec failures in other teams' files: tests/specs/Breeding.spec.luau, 'delivers a calf inside the previewed ranges and frees the dam' (expected 2 to be 1, G2). tests/specs/Cattle.spec.luau, 'clamps hostile genes' (expected 50 to be 0, G1). tests/specs/Contracts.spec.luau, 'lets offers expire and refills over time' (expected 0 > 0, G4). A run a moment earlier showed 8 failures, so other teams are still editing.",
+        "Strict Helpers.newGame (K note): my specs pass under the default strict mode. Production keeps per-hook isolation."
+      ],
+      "requests": [],
+      "tests": "RESULT passed=779 failed=3 files=40 brokenFiles=0 (Quests 25, Achievements 9 and Daily 12 tests all pass; the 3 failures are in Breeding, Cattle and Contracts specs)",
+      "startedAt": "2026-12-13T20:05:04.3075197-08:00",
+      "finishedAt": "2026-12-13T20:08:11.4456920-08:00"
+    },
+    {
+      "key": "G8",
+      "summary": "Handled 13 requests: 6 accepted, 7 already done, none declined. GameService now kicks with a message that matches each load error code. When the session lock is lost it stops the session without saving and kicks. It logs sim:takeErrors, throttled, and calls DataService.releaseAll after BindToClose. LeaderboardService adds an a5 board and fills the town boards through WorldBuilder.setBoard. lucky_genes now gives +0.05 mutation chance, and BOOST_IDS.sell was added (price kept). Timers: skips are consumed by slices; the VIP daily gift and praise limits deliberately stay on the clock. Spec, resolved file and requests were updated. All G8 specs pass. The 3 failing specs belong to other teams.",
+      "files": 7,
+      "loc": 230,
+      "openIssues": [
+        "Failing specs owned by other teams (latest run): Market.SellCow 'credits sale reputation exactly once' (40.84 vs 20.42) and 'Auction Festival reputation bonus' (55.1 vs 33.06) in tests/specs/Market.spec.luau, and Reputation 'does not double-count a sale whose emitter already credited reputation' (190 vs 0) in tests/specs/Reputation.spec.luau. Together these show G3 and G6a disagreeing on who credits sale reputation. An earlier run in this session instead failed Cattle 'clamps hostile genes' (G1), so those files are still changing.",
+        "K request: the join hitch from synchronous sim:catchUp (worst case 32,400 simulated seconds) could not be measured because Studio cannot run here. It runs once per join inside beginSession, not on Heartbeat.",
+        "The DataService.releaseAll safety net was put in GameService.onShutdown, not in Main.server.luau as G7 suggested, because GameService owns the BindToClose handler. It uses a 3 s timeout.",
+        "Accidentally started an interactive Python REPL inside one shell command. I stopped that background task (my own) at once; no files were affected.",
+        "tools/luau-node printed stray 'DBG before/after' lines during the Breeding specs (debug output inside the runtime or a spec, not G8 code)."
+      ],
+      "requests": [
+        "-> G12a | src/client/UI/Screens/Leaderboard.luau | build tabs from the `boards` array of Server.GetLeaderboard (now includes `a5`); never hardcode the board list",
+        "-> G13a | src/server/World/Town.luau | board rows from LeaderboardService are '<rank>. <name>  <value>' up to ~32 chars; scale text rather than clip"
+      ],
+      "tests": "RESULT passed=795 failed=3 files=40 brokenFiles=0 (Monetization 37/37 and RateLimiter 22/22 pass; failures are in Market and Reputation specs)",
+      "startedAt": "2026-12-13T20:05:03.6418514-08:00",
+      "finishedAt": "2026-12-13T20:12:48.5297118-08:00"
+    },
+    {
+      "key": "G9a",
+      "summary": "The inbox (design/inbox/G9a.md) did not exist, so no requests were routed to G9a. All 501 files parse. check-names reports 0 problems in the 15 Kit and Theme files, and check-contracts has no findings in them. The Kit's uses of app.Device, Input, Layers, Fx, Format, Sound and State match the APIs in the G9b spec. KitMath passes 22 of 22 tests; the full suite is blocked by the missing SettingsDefs. No code changed. I added one spec note on clocks: every Kit timer (Countdown, tooltips, hold, Stepper repeat, Tween.every) runs on the real clock, and the Kit owns no simulation timers. I also wrote the resolved file. All public names are unchanged.",
+      "files": 2,
+      "loc": 6,
+      "openIssues": [
+        "Full spec suite blocked by SettingsDefs: src/shared/Config/SettingsDefs.luau (G9b) still missing; Config.luau requires it, so 377 specs of other groups fail. G9a's own KitMath spec passes 22/22.",
+        "src/client/App and src/client/UI/Screens are still empty, so the consumer side of the Kit seams (screens calling Kit APIs, G9b wiring app.Kit/Kit.init) could not be checked by analyzer this round; desk-check against the G9b spec only.",
+        "Kit is Roblox-side code: it was syntax- and name-checked but not executed at runtime (no Roblox/Studio available)."
+      ],
+      "requests": [],
+      "tests": "RESULT passed=390 failed=377 files=40 brokenFiles=0 (blocked by SettingsDefs; G9a KitMath filter: RESULT passed=22 failed=0 files=1 brokenFiles=0)",
+      "startedAt": "2026-12-13T20:05:04.3326559-08:00",
+      "finishedAt": "2026-12-13T20:06:11.2169285-08:00"
+    },
+    {
+      "key": "G13a",
+      "summary": "Both new requests were already met, so the code did not change. G5's visualTier and level are read in PlotSummary.build (tier clamped 0..4). G8 asked about load order, publish rate and teleport: PlotService never requires GameService, publish takes any call rate and coalesces to one build per 2 s, and teleport returns false instead of throwing. Wrote G13a.resolved.md. In the spec, the timer classification is new (none of the timers are sim timers; all are real-world clocks) and coat is corrected to G2's names. Syntax and check-names are clean for my files. PlotSummary: 29 passed; the 3 real-game integration tests are blocked by the missing SettingsDefs.",
+      "files": 2,
+      "loc": 8,
+      "openIssues": [
+        "Blocked by SettingsDefs: the 3 PlotSummary integration specs ('with the real game') fail only because src/shared/Config/Config.luau:37 requires ./SettingsDefs (G9b), which does not exist yet. The 29 pure PlotSummary specs pass.",
+        "Until SettingsDefs exists, PlotService.loadConfig falls back to { WorldLayout } in Roblox (it requires the aggregator inside pcall and warns once). Summaries then use the 11 pinned facility ids and the stage-based size fallback.",
+        "ANALYZER: check-contracts misses OpenScreen values that src/server/World/Town.luau passes through the helper parameter in Parts.luau:195 (SetAttribute(\"OpenScreen\", openScreen)), so world-opened screens (Market, Contracts, Leaderboard, Daily, Quests, CalfShop, Social) are not counted as 'opened'. This is a gap, not a false positive.",
+        "G8 LeaderboardService does not call WorldBuilder.setBoard for the 'earnings' and 'grades' boards yet. The town boards show 'Tap to see the rankings' until it does (my earlier request is optional)."
+      ],
+      "requests": [],
+      "tests": "RESULT passed=390 failed=379 files=40 brokenFiles=0 (PlotSummary: 29 passed, 3 blocked by SettingsDefs)",
+      "startedAt": "2026-12-13T20:05:04.2737080-08:00",
+      "finishedAt": "2026-12-13T20:06:19.4207379-08:00"
+    }
+  ],
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Reconcile"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "reconcile:K",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "a5d736c76ddf5b4a3",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102402,
+      "queuedAt": 1797221102246,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "K",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221384467,
+      "tokens": 129490,
+      "toolCalls": 39,
+      "durationMs": 282062,
+      "resultPreview": "{\"group\":\"K\",\"stage\":\"reconciliation\",\"summary\":\"Handled all 4 new requests: 3 accepted, 1 already done, 0 declined. G5: added Wallet.refund (no yen.earned, no income EMA, lowers yen.spent). G6b: reward reasons quest:/daily:/achievement:/collection. no longer feed the income EMA. G8: sim:catchUp takes an optional opts {yield, yieldEvery} so a long catch-up can be spread over frames; the result is …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "reconcile:G7",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "a8f6c865edcf4b8a5",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102403,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G7",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221168698,
+      "tokens": 114149,
+      "toolCalls": 15,
+      "durationMs": 66293,
+      "resultPreview": "{\"group\":\"G7\",\"stage\":\"reconciliation\",\"summary\":\"One new request (G8): ALREADY. Service.release with a nil state unlocks without writing. save and release write SessionLock.snapshot deep copies, so the caller's table is never changed. Error codes are the short strings in DataService.Errors, and _acquire runs one call per userId at a time. Syntax check: 0 failures; check-names and check-contracts:…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "reconcile:G1",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "ac1093a786a37103d",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102403,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G1",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221620752,
+      "tokens": 203949,
+      "toolCalls": 69,
+      "durationMs": 518345,
+      "resultPreview": "{\"group\":\"G1\",\"stage\":\"reconciliation\",\"summary\":\"I sorted all 10 inbox requests: 3 accepted, 7 already done, none declined. Herd.createCalf no longer bumps cows.born; Breeding counts births now. Stacked negative modifiers can no longer push multipliers below a floor (new Herd.mult and CattleTuning.MOD_FLOORS). Offer refresh, unlock check and auto-feed timers now count down by dt, so time skips pr…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "reconcile:G2",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "ae2cb4f9ebe5c97a2",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102403,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G2",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221541149,
+      "tokens": 160764,
+      "toolCalls": 50,
+      "durationMs": 438743,
+      "resultPreview": "{\"group\":\"G2\",\"stage\":\"reconciliation\",\"summary\":\"Handled 6 inbox requests: accepted 3, marked 2 already done, declined 1 (G3 priceMult ladder). Breeds now carry sizeMult. breeding.geneBonus is now measured in gene points, to match Boosts, Perks, Research and Facilities, and Collection gives 0.2 per breed owned. The Breeding unlock check and Collection scan now count down by dt, so they keep runni…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "reconcile:G3",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "a285c1de52234e184",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102403,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G3",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221696171,
+      "tokens": 195665,
+      "toolCalls": 89,
+      "durationMs": 593765,
+      "resultPreview": "{\"group\":\"G3\",\"stage\":\"reconciliation\",\"summary\":\"Handled 8 inbox requests: 2 accepted, 5 already done, 1 declined. G4: added Market.butcheryClaims so auto-sell leaves cows the butchery's auto-queue would take. K: saturation now also fades during fastForward time skips. G6a: Market credits sale reputation once, using Reputation.saleValue times the market-event bonus. G6a's own guard skips payloads…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 6,
+      "label": "reconcile:G4",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "aaa2e3bbc57e95749",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102403,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G4",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221424145,
+      "tokens": 149123,
+      "toolCalls": 46,
+      "durationMs": 321738,
+      "resultPreview": "{\"group\":\"G4\",\"stage\":\"reconciliation\",\"summary\":\"Closed all 8 inbox requests: 1 ACCEPT, 7 ALREADY. ACCEPT (G6a): contracts.quality now also makes orders bigger (kg x(1+0.06/pt)) and higher quality (+1 step per 3 points); a new spec covers it. Failed contracts now call Reputation.penalize if G6a exports it, otherwise Reputation.add with a negative amount. Fixed a gap where an expired board sat emp…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 7,
+      "label": "reconcile:G5",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "a141481270db4b711",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102404,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G5",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221476350,
+      "tokens": 153433,
+      "toolCalls": 55,
+      "durationMs": 373943,
+      "resultPreview": "{\"group\":\"G5\",\"stage\":\"reconciliation\",\"summary\":\"I handled all 10 G5 inbox requests: 3 accepted, 6 already done, 1 declined. Facilities now honours perm.start.<id>, the Legacy perks that start a facility at level 1 for free, in both init and step. I added the mod keys other teams read: cattle.comfort, aging.racks, aging.rackKg, retail.menuSlots and contracts.refreshMult. Breeding values are now i…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 8,
+      "label": "reconcile:G6a",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "a981979f6ae9d91f9",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102404,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G6a",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221591703,
+      "tokens": 168286,
+      "toolCalls": 52,
+      "durationMs": 489296,
+      "resultPreview": "{\"group\":\"G6a\",\"stage\":\"reconciliation\",\"summary\":\"I accepted all six inbox requests or found them already done, plus G3's unrouted one. G2: Lucky Genes is now +0.03 mutation and +0.5 gene bonus, and perk h_genes is +0.25 per rank. G4: Reputation.add takes negative amounts and new Reputation.penalize exists; neither drops a tier, and both emit Reputation.Lost. G3: Reputation.onEvent skips sale eve…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 9,
+      "label": "reconcile:G6b",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "ad605782a93e873af",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102404,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G6b",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221302950,
+      "tokens": 122850,
+      "toolCalls": 23,
+      "durationMs": 200542,
+      "resultPreview": "{\"group\":\"G6b\",\"stage\":\"reconcile\",\"summary\":\"Two new K notes, both ALREADY handled, so no game code changed. Timer audit: playtime gift seconds count by dt during online steps only. The daily-quest reset, login calendar and session gap stay on the clock on purpose as real-world gates. I added one time-skip spec each to Quests and Daily, a timer section in the as-built summary, and G6b.resolved.md…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 10,
+      "label": "reconcile:G8",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "a2f716c0c364eea9f",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102404,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G8",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221579106,
+      "tokens": 172134,
+      "toolCalls": 50,
+      "durationMs": 476698,
+      "resultPreview": "{\"group\":\"G8\",\"stage\":\"reconciliation\",\"summary\":\"Handled 13 requests: 6 accepted, 7 already done, none declined. GameService now kicks with a message that matches each load error code. When the session lock is lost it stops the session without saving and kicks. It logs sim:takeErrors, throttled, and calls DataService.releaseAll after BindToClose. LeaderboardService adds an a5 board and fills the …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 11,
+      "label": "reconcile:G9a",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "a169aea5bd5a0bee7",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102404,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G9a",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221178248,
+      "tokens": 117947,
+      "toolCalls": 19,
+      "durationMs": 75840,
+      "resultPreview": "{\"group\":\"G9a\",\"stage\":\"reconciliation\",\"summary\":\"The inbox (design/inbox/G9a.md) did not exist, so no requests were routed to G9a. All 501 files parse. check-names reports 0 problems in the 15 Kit and Theme files, and check-contracts has no findings in them. The Kit's uses of app.Device, Input, Layers, Fx, Format, Sound and State match the APIs in the G9b spec. KitMath passes 22 of 22 tests; the…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 12,
+      "label": "reconcile:G13a",
+      "phaseIndex": 1,
+      "phaseTitle": "Reconcile",
+      "agentId": "a2af8e20e8475d035",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221102404,
+      "queuedAt": 1797221102247,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "G13a",
+      "promptPreview": "You are one of about eighteen engineers building \"Wagyu Empire\", a complete Roblox business simulator, in parallel. Nobody can see your work until you finish, so the written contract is everything.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3fbfe4d9-1015-444c-8cae-5e7371548e7e\\4fe9bc84-fe77-493e-a3ce-fbf5ed076488\\scratch-…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221187703,
+      "tokens": 119451,
+      "toolCalls": 20,
+      "durationMs": 85294,
+      "resultPreview": "{\"group\":\"G13a\",\"stage\":\"reconciliation\",\"summary\":\"Both new requests were already met, so the code did not change. G5's visualTier and level are read in PlotSummary.build (tier clamped 0..4). G8 asked about load order, publish rate and teleport: PlotService never requires GameService, publish takes any call rate and coalesces to one build per 2 s, and teleport returns false instead of throwing. W…"
+    }
+  ],
+  "totalTokens": 1807241,
+  "totalToolCalls": 527
+}

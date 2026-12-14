@@ -33,12 +33,23 @@ export type CalfOffer = {
 export type HerdState = {
 	cows: { [string]: Cow },
 	offers: { [string]: CalfOffer },
-	offersAt: number, -- unix seconds of the next automatic offer refresh
+	offersIn: number, -- seconds until the next automatic offer refresh (counts down by dt: progresses in time skips)
+	offersAt: number, -- display mirror: ctx.now + offersIn, rewritten every step / refresh (unix seconds)
 	rerolls: number, -- paid rerolls since the last automatic refresh
 	feedCarry: number, -- fractional yen of feed eaten but not yet charged (0 <= x < 1)
-	checkAt: number, -- next unlock check (unix seconds)
-	autoFeedAt: number, -- next auto-feed pass (unix seconds)
+	checkIn: number, -- seconds until the next unlock check (counts down by dt)
+	autoFeedIn: number, -- seconds until the next auto-feed pass (counts down by dt)
+	lastNow: number, -- ctx.now of the previous step; detects a frozen clock (sim:fastForward), 0 = unknown
 }
+
+-- TIMERS (K broadcast: ctx.now does not advance during sim:fastForward)
+--   Simulation timers count down by dt in step, so time skips progress them:
+--     offersIn (free offer refresh), checkIn (unlock check throttle), autoFeedIn (auto-feed throttle).
+--   Care cooldowns cow.care[actionId] stay unix "ready at" times (replicated; the screens compare them with
+--     App.State.serverNow()). Manual care is gated on the real clock, but whenever step sees the clock frozen
+--     (dt simulated while ctx.now advanced less than dt, i.e. a fast-forward), every ready time is pulled
+--     forward by the skipped seconds, so cooldowns and automated care progress through a time skip.
+--     Offline catch-up advances ctx.now itself (never faster than wall time), so nothing is shifted there.
 
 local Herd = {}
 Herd.name = "Herd"
@@ -90,11 +101,13 @@ local function newSlice(): HerdState
 	return {
 		cows = {},
 		offers = {},
+		offersIn = 0,
 		offersAt = 0,
 		rerolls = 0,
 		feedCarry = 0,
-		checkAt = 0,
-		autoFeedAt = 0,
+		checkIn = 0,
+		autoFeedIn = 0,
+		lastNow = 0,
 	}
 end
 
@@ -157,25 +170,31 @@ function Herd.careCooldown(state: State, action: any, config: any): number
 	return action.cooldown * mult
 end
 
+--- A multiplier modifier (base 1) floored at CattleTuning.MOD_FLOORS[key] (0 when not listed), so stacked
+--- negative pct sources (perks, research, facilities, staff, boosts) can never zero or invert it.
+function Herd.mult(state: State, key: string, config: any): number
+	local v = Mods.get(state, key, 1)
+	if not finite(v) then
+		v = 1
+	end
+	local floors = config.CattleTuning.MOD_FLOORS
+	local lo = if type(floors) == "table" and finite(floors[key]) then floors[key] else 0
+	return math.max(lo, v)
+end
+
 --- Shared per-step environment for every cow (modifiers + crowding). env.feed is filled per cow.
 function Herd.environment(state: State, config: any): Cattle.Env
-	local function m(key: string, base: number, lo: number): number
-		local v = Mods.get(state, key, base)
-		if not finite(v) then
-			return base
-		end
-		return math.max(lo, v)
-	end
+	local comfort = Mods.get(state, "cattle.comfort", 0)
 	return {
 		feed = config.Feeds.byId[config.Feeds.FREE_ID],
-		growthMult = m("cattle.growthRate", 1, 0),
-		marblingMult = m("cattle.marblingRate", 1, 0),
-		stressGainMult = m("cattle.stressGain", 1, 0),
-		stressDecayMult = m("cattle.stressDecay", 1, 0),
-		healthRegenMult = m("cattle.healthRegen", 1, 0),
-		comfortBonus = clamp(m("cattle.comfort", 0, 0), 0, 100),
+		growthMult = Herd.mult(state, "cattle.growthRate", config),
+		marblingMult = Herd.mult(state, "cattle.marblingRate", config),
+		stressGainMult = Herd.mult(state, "cattle.stressGain", config),
+		stressDecayMult = Herd.mult(state, "cattle.stressDecay", config),
+		healthRegenMult = Herd.mult(state, "cattle.healthRegen", config),
+		comfortBonus = if finite(comfort) then clamp(comfort, 0, 100) else 0,
 		crowd = Cattle.crowdFactor(Herd.count(state), Herd.capacity(state), config),
-		feedCostMult = m("feed.costMult", 1, 0),
+		feedCostMult = Herd.mult(state, "feed.costMult", config),
 	}
 end
 
@@ -184,7 +203,7 @@ end
 function Herd.bestFeed(state: State, cow: Cow, config: any, checkWallet: boolean): any
 	local feeds = config.Feeds
 	local tun = config.CattleTuning
-	local costMult = math.max(0, Mods.get(state, "feed.costMult", 1))
+	local costMult = Herd.mult(state, "feed.costMult", config)
 	local budget = Cattle.starRow(cow.stars, config).feedBudget
 	local balance = Wallet.balance(state)
 	local best = feeds.byId[feeds.FREE_ID]
@@ -286,7 +305,7 @@ function Herd.calfPrice(state: State, breed: any, genes: Genes, stars: number, s
 	local base = Cattle.starRow(stars, config).calfPrice
 	local breedMult = if finite(breed.priceMult) and breed.priceMult > 0 then breed.priceMult else 1
 	local score = clamp(Genetics.score(genes, config.BreedingTuning), 0, 100)
-	local mult = math.max(0, Mods.get(state, "calf.priceMult", 1))
+	local mult = Herd.mult(state, "calf.priceMult", config)
 	local price = base * breedMult * (0.85 + 0.3 * score / 100) * mult
 	if starter then
 		price *= offersCfg.STARTER_DISCOUNT
@@ -355,11 +374,13 @@ local function refreshOffers(state: State, ctx: Ctx, paid: boolean): boolean
 	local herd = slice(state)
 	local breeds = Herd.availableBreeds(state, config)
 	if not paid then
-		herd.offersAt = ctx.now + config.CalfOffers.REFRESH_SECONDS
+		herd.offersIn = config.CalfOffers.REFRESH_SECONDS
+		herd.offersAt = ctx.now + herd.offersIn
 		herd.rerolls = 0
 	end
 	if #breeds == 0 then
-		herd.offersAt = ctx.now + 1 -- no breed available yet (e.g. Breeding grants its flags later): retry soon
+		herd.offersIn = 1 -- no breed available yet (e.g. Breeding grants its flags later): retry soon
+		herd.offersAt = ctx.now + 1
 		return false
 	end
 	for _, id in sortedKeys(herd.offers) do
@@ -487,7 +508,7 @@ function Herd.createCalf(
 	}, config)
 	cow.feedId = Herd.bestFeed(state, cow, config, false).id
 	slice(state).cows[cow.id] = cow
-	Stats.inc(state, "cows.born", 1)
+	-- "cows.born" is bumped by Breeding at birth (a calf may wait in its nursery before createCalf runs).
 	Stats.max(state, "best.stars", cow.stars)
 	ctx.emit("Herd.CalfBorn", { cowId = cow.id, name = cow.name, breedId = cow.breedId, stars = cow.stars })
 	return cow
@@ -495,12 +516,8 @@ end
 
 -- care ----------------------------------------------------------------------------------------------
 
-local function carePower(state: State): number
-	local p = Mods.get(state, "care.power", 1)
-	if not finite(p) then
-		return 1
-	end
-	return math.max(0, p)
+local function carePower(state: State, config: any): number
+	return Herd.mult(state, "care.power", config)
 end
 
 -- Applies every ready, unlocked action to one cow. Returns the action ids performed.
@@ -528,19 +545,31 @@ function Herd.init(state: State, ctx: Ctx)
 		state.herd = newSlice()
 	end
 	local herd = state.herd :: any
+	-- saves from before the countdown timers: carry the remaining refresh time over from offersAt
+	if herd.offersIn == nil and finite(herd.offersAt) and finite(ctx.now) then
+		herd.offersIn = clamp(herd.offersAt - ctx.now, 0, config.CalfOffers.REFRESH_SECONDS)
+	end
+	herd.checkAt = nil -- replaced by checkIn
+	herd.autoFeedAt = nil -- replaced by autoFeedIn
 	local defaults = newSlice() :: any
 	for key, value in defaults do
 		if herd[key] == nil or type(herd[key]) ~= type(value) then
 			herd[key] = value
 		end
 	end
-	for _, key in { "offersAt", "rerolls", "feedCarry", "checkAt", "autoFeedAt" } do
+	for _, key in { "offersIn", "offersAt", "rerolls", "feedCarry", "checkIn", "autoFeedIn", "lastNow" } do
 		if not finite(herd[key]) then
 			herd[key] = 0
 		end
 	end
 	herd.rerolls = math.max(0, math.floor(herd.rerolls))
 	herd.feedCarry = clamp(herd.feedCarry, 0, 1)
+	herd.offersIn = clamp(herd.offersIn, 0, config.CalfOffers.REFRESH_SECONDS)
+	herd.checkIn = clamp(herd.checkIn, 0, 1)
+	herd.autoFeedIn = clamp(herd.autoFeedIn, 0, config.CattleTuning.AUTO_FEED_INTERVAL)
+	if finite(ctx.now) then
+		herd.offersAt = ctx.now + herd.offersIn
+	end
 	-- repair cows (old / partial saves)
 	for _, id in sortedKeys(herd.cows) do
 		local cow = herd.cows[id]
@@ -583,24 +612,43 @@ function Herd.step(state: State, dt: number, ctx: Ctx)
 	local config = ctx.config
 	local herd = slice(state)
 	local now = ctx.now
+	local tun = config.CattleTuning
 
-	if now >= herd.checkAt then
-		checkUnlocks(state, ctx)
-		herd.checkAt = now + 1
+	-- frozen clock (sim:fastForward keeps ctx.now fixed): pull care ready-times forward by the skipped time
+	local skipped = 0
+	if herd.lastNow > 0 then
+		skipped = clamp(dt - (now - herd.lastNow), 0, dt)
 	end
-	if now >= herd.offersAt then
+	herd.lastNow = now
+	if skipped > 0 then
+		for _, cow in herd.cows do
+			for actionId, readyAt in cow.care do
+				cow.care[actionId] = readyAt - skipped
+			end
+		end
+	end
+
+	-- countdown timers (progress by dt, also during time skips)
+	herd.checkIn -= dt
+	if herd.checkIn <= 0 then
+		checkUnlocks(state, ctx)
+		herd.checkIn = 1
+	end
+	herd.offersIn -= dt
+	if herd.offersIn <= 0 then
 		refreshOffers(state, ctx, false)
 	elseif not hasStarter(herd) then
 		ensureStarter(state, ctx)
 	end
+	herd.offersAt = now + math.max(0, herd.offersIn)
 
-	local tun = config.CattleTuning
 	local feeds = config.Feeds
 	local pasture = feeds.byId[feeds.FREE_ID]
 	local env = Herd.environment(state, config)
 
-	if Mods.get(state, "auto.feed", 0) > 0 and now >= herd.autoFeedAt then
-		herd.autoFeedAt = now + tun.AUTO_FEED_INTERVAL
+	herd.autoFeedIn = math.max(0, herd.autoFeedIn - dt)
+	if Mods.get(state, "auto.feed", 0) > 0 and herd.autoFeedIn <= 0 then
+		herd.autoFeedIn = tun.AUTO_FEED_INTERVAL
 		for _, id in sortedKeys(herd.cows) do
 			local cow = herd.cows[id]
 			if not cow.feedPinned and cow.lock ~= PROCESSING then
@@ -609,8 +657,10 @@ function Herd.step(state: State, dt: number, ctx: Ctx)
 		end
 	end
 
-	local autoCare = clamp(Mods.get(state, "auto.care", 0), 0, 1)
-	local power = carePower(state)
+	-- auto.care is a strength: staff ~0.1 per Groomer, perks / passes 0.35-0.5 ("basic"); 1 = ideal manual care
+	local autoCareRaw = Mods.get(state, "auto.care", 0)
+	local autoCare = if finite(autoCareRaw) then clamp(autoCareRaw, 0, 1) else 0
+	local power = carePower(state, config)
 
 	for _, id in sortedKeys(herd.cows) do
 		local cow = herd.cows[id]
@@ -709,7 +759,7 @@ function Herd.derive(state: State, ctx: Ctx)
 		feedCostPerMin = math.floor(totalCost + 0.5),
 		offerOrder = order,
 		offerSlots = Herd.offerSlots(state, config),
-		offersRefreshIn = math.max(0, math.ceil(herd.offersAt - ctx.now)),
+		offersRefreshIn = math.max(0, math.ceil(herd.offersIn)),
 		rerollCost = Herd.rerollCost(state, config),
 		starterFree = starterFree,
 		careAllUnlocked = Herd.careAllUnlocked(state, config),
@@ -891,7 +941,7 @@ function commands.Care(state: State, args: any, ctx: Ctx): (boolean, any)
 	if ctx.now < readyAt then
 		return false, "Cooldown" -- the ready time is replicated in cow.care[actionId]
 	end
-	Cattle.applyCare(cow, action, carePower(state))
+	Cattle.applyCare(cow, action, carePower(state, config))
 	local nextReady = ctx.now + Herd.careCooldown(state, action, config)
 	cow.care[action.id] = nextReady
 	Stats.inc(state, "care.actions", 1)
@@ -926,7 +976,7 @@ function commands.CareAll(state: State, _args: any, ctx: Ctx): (boolean, any)
 	if not ready then
 		return false, "Cooldown"
 	end
-	local power = carePower(state)
+	local power = carePower(state, config)
 	local count, cowsCared = 0, 0
 	for _, id in sortedKeys(herd.cows) do
 		local cow = herd.cows[id]

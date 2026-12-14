@@ -231,7 +231,8 @@ T('resume running coroutine', 'local co co = coroutine.create(function() return 
 T('generator via wrap', 'local function range(n) return coroutine.wrap(function() for i = 1, n do coroutine.yield(i) end end) end local s = 0 for i in range(4) do s += i end print(s)', L('10'), 'co');
 T('nested coroutines yield to right level', 'local inner = coroutine.wrap(function() coroutine.yield("i1") return "i2" end) local outer = coroutine.wrap(function() local a = inner() coroutine.yield("o:" .. a) local b = inner() return "o:" .. b end) print(outer(), outer())', L('o:i1\to:i2'), 'co');
 T('resume dead wrap errors', 'local w = coroutine.wrap(function() end) w() local ok, m = pcall(w) print(ok, string.find(m, "cannot resume dead coroutine", 1, true) ~= nil)', L('false\ttrue'), 'co');
-T('coroutines need --co', 'local ok, m = pcall(coroutine.create, print) print(ok, string.find(m, "coroutines need --co", 1, true) ~= nil)', L('false\ttrue'), 'sync');
+// integrator: in sync mode threads exist as values; only running one (resume / yield / wrapped call) needs --co
+T('coroutines need --co', 'local th = coroutine.create(print) print(type(th), coroutine.status(th)) local ok, m = pcall(coroutine.resume, th) print(ok, string.find(m, "coroutines need --co", 1, true) ~= nil) local w = coroutine.wrap(print) print(pcall(w)) print(pcall(coroutine.yield))', L('thread\tsuspended', 'false\ttrue', 'false\tt.luau:1: coroutines need --co', 'false\tt.luau:1: coroutines need --co'), 'sync');
 
 // ------------------------------------------------------------------ API-level tests
 A('LuaTable invariants', () => {

@@ -34,6 +34,13 @@ type OfflineSummary = Types.OfflineSummary
 
 export type SimOptions = { config: any?, systems: { System }?, strict: boolean? }
 
+-- Optional third argument of sim:catchUp (additive extra). When `yield` is given it is called after every
+-- `yieldEvery` offline sub-steps (default CATCHUP_YIELD_EVERY = 250, i.e. 1,250 simulated seconds) except
+-- after the last one, so a Roblox caller can pass `function() task.wait() end` and spread a long catch-up
+-- over several frames. The result is identical with or without yielding. While it is suspended the caller
+-- must not step, command or save that state.
+export type CatchUpOptions = { yield: (() -> ())?, yieldEvery: number? }
+
 export type Sim = {
 	config: any,
 	systems: { System },
@@ -41,7 +48,7 @@ export type Sim = {
 	createState: (self: Sim, now: number, seed: number?) -> State,
 	prepare: (self: Sim, state: State, now: number) -> State,
 	step: (self: Sim, state: State, dt: number, now: number) -> (),
-	catchUp: (self: Sim, state: State, now: number) -> OfflineSummary?,
+	catchUp: (self: Sim, state: State, now: number, opts: CatchUpOptions?) -> OfflineSummary?,
 	fastForward: (self: Sim, state: State, seconds: number, now: number) -> (),
 	command: (self: Sim, state: State, name: string, args: any, now: number, opts: { server: boolean? }?) -> (boolean, any, any),
 	drainEvents: (self: Sim, state: State) -> { GameEvent },
@@ -57,6 +64,7 @@ type Hook = { fn: any, label: string }
 
 local Sim = {}
 Sim.__index = Sim
+Sim.CATCHUP_YIELD_EVERY = 250 -- default sub-steps between catchUp yields (CatchUpOptions.yieldEvery)
 
 local PRESTIGE_RESET = "Kernel.PrestigeReset"
 local PRESTIGE_DONE = "Kernel.PrestigeDone"
@@ -354,10 +362,13 @@ local function subStep(self: any, state: any, rt: any, ctx: Ctx, dt: number, off
 end
 
 -- Simulate `total` seconds in sub-steps of at most maxStep. ctx.now of a sub-step = its end instant:
--- startNow + elapsed * nowScale, and exactly endNow for the last one.
-local function runSubSteps(self: any, state: any, rt: any, ctx: any, total: number, maxStep: number, offline: boolean, startNow: number, nowScale: number, endNow: number)
+-- startNow + elapsed * nowScale, and exactly endNow for the last one. When `pause` is a function it is called
+-- after every `pauseEvery` sub-steps except the last (catchUp's cooperative yield; it may yield the coroutine).
+local function runSubSteps(self: any, state: any, rt: any, ctx: any, total: number, maxStep: number, offline: boolean, startNow: number, nowScale: number, endNow: number, pause: any?, pauseEvery: number?)
 	ctx.offline = offline
 	local elapsed = 0
+	local count = 0
+	local every = pauseEvery or 0
 	while elapsed < total - 1e-9 do
 		local sub = math.min(maxStep, total - elapsed)
 		elapsed += sub
@@ -365,6 +376,13 @@ local function runSubSteps(self: any, state: any, rt: any, ctx: any, total: numb
 		ctx.dt = sub
 		ctx.now = if last then endNow else startNow + elapsed * nowScale
 		subStep(self, state, rt, ctx, sub, offline)
+		if pause ~= nil and not last and every > 0 then
+			count += 1
+			if count >= every then
+				count = 0
+				pause()
+			end
+		end
 	end
 	ctx.dt = 0
 end
@@ -506,7 +524,18 @@ end
 
 -- Offline progress since meta.lastSeen: simulates min(away, cap) * efficiency seconds in offline sub-steps,
 -- spreading ctx.now from lastSeen to now. Emits and returns the summary when away >= OFFLINE_MIN_AWAY.
-function Sim.catchUp(self: any, state: any, now: number): OfflineSummary?
+-- opts (CatchUpOptions, optional): cooperative yield for long catch-ups; see the type above.
+function Sim.catchUp(self: any, state: any, now: number, opts: CatchUpOptions?): OfflineSummary?
+	local pause: any = nil
+	local pauseEvery = Sim.CATCHUP_YIELD_EVERY
+	if type(opts) == "table" then
+		if type(opts.yield) == "function" then
+			pause = opts.yield
+		end
+		if Util.isInt(opts.yieldEvery, 1) then
+			pauseEvery = opts.yieldEvery :: number
+		end
+	end
 	if not finite(now) then
 		return nil
 	end
@@ -534,7 +563,7 @@ function Sim.catchUp(self: any, state: any, now: number): OfflineSummary?
 	local simulated = math.min(away, cap) * eff
 	local before = table.clone(state.stats)
 	if simulated > 0 then
-		runSubSteps(self, state, rt, ctx, simulated, b.OFFLINE_MAX_STEP, true, last, away / simulated, now)
+		runSubSteps(self, state, rt, ctx, simulated, b.OFFLINE_MAX_STEP, true, last, away / simulated, now, pause, pauseEvery)
 	end
 	ctx.now = now
 	meta.lastSeen = now

@@ -17,6 +17,7 @@ local Types = require("../Types")
 local Mods = require("../Mods")
 local Wallet = require("../Wallet")
 local Stats = require("../Stats")
+local Unlocks = require("../Unlocks")
 local Herd = require("./Herd")
 local Reputation = require("./Reputation")
 local Grading = require("../Lib/Grading")
@@ -593,8 +594,31 @@ local function policyOf(state: State): Policy
 	return { enabled = true, minQuality = 1, holdForEvent = false }
 end
 
+-- Whether the butchery's auto-queue (G4 Processing) would take this finished cow, so auto-sell leaves it
+-- alone (the player's butchery policy wins). Reads state.processing as data (no require; Processing is L6):
+-- true when Mods "auto.process" > 0, processing.auto.enabled == true, "sys.processing" is unlocked and
+-- Grading.estimate(cow).bmsMax >= processing.auto.minBms (minBms <= 0 = every finished cow).
+function Market.butcheryClaims(state: State, cow: any, ctx: Ctx): boolean
+	local p = (state :: any).processing
+	if type(p) ~= "table" or type(p.auto) ~= "table" or p.auto.enabled ~= true then
+		return false
+	end
+	if finite(Mods.get(state, "auto.process", 0), 0) <= 0 then
+		return false
+	end
+	if not Unlocks.has(state, "sys.processing") then
+		return false
+	end
+	local minBms = finite(p.auto.minBms, 0)
+	if minBms <= 0 then
+		return true
+	end
+	local est = Grading.estimate(cow, state, ctx)
+	return est.bmsMax >= minBms
+end
+
 -- Whether auto-sell may take this cow now, ignoring the event hold. Returns (ok, reasonCode).
--- reasonCode: "ok" | "notFinished" | "locked" | "keep" | "belowMinQuality".
+-- reasonCode: "ok" | "notFinished" | "locked" | "keep" | "belowMinQuality" | "butchery".
 function Market.autoSellEligible(state: State, cow: any, ctx: Ctx): (boolean, string)
 	if type(cow) ~= "table" or cow.stage ~= "finished" then
 		return false, "notFinished"
@@ -612,6 +636,9 @@ function Market.autoSellEligible(state: State, cow: any, ctx: Ctx): (boolean, st
 		if est.qualityMin < minQ then
 			return false, "belowMinQuality"
 		end
+	end
+	if Market.butcheryClaims(state, cow, ctx) then
+		return false, "butchery"
 	end
 	return true, "ok"
 end
@@ -640,16 +667,19 @@ local function cowsTable(state: State): { [string]: any }
 	return {}
 end
 
-local function repFor(grade: GradeResult, cow: any, ctx: Ctx): number
+-- Reputation for an auction sale, credited exactly once, here (seam agreed with G6a, design/requests/G3.md).
+-- Amount = Reputation's own formula (Reputation.saleValue, ReputationTiers.SALE_REP) × the active market events'
+-- rep multiplier (Auction Festival ×1.5); Reputation.add applies "reputation.gain". The CowSold payload always
+-- carries the result as a numeric `rep`, the signal for Reputation.onEvent not to credit the sale again.
+-- Returns (points added, event multiplier used).
+local function awardRep(state: State, grade: GradeResult, total: number, ctx: Ctx): (number, number)
 	local config = ctxConfig(ctx)
-	local tuning = tuningOf(config)
-	local grades = gradesOf(config)
-	local q = clamp(math.floor(finite(grade.quality, 1)), 1, 5)
-	local qEntry = grades.byQuality and grades.byQuality[q]
-	local repBase = if qEntry then finite(qEntry.repBase, 0) else 0
-	local stars = clamp(math.floor(finite(cow.stars, 1)), 1, 5)
-	local starMult = finite(tuning.REP_STAR_MULT[stars], 1)
-	return repBase * starMult * Market.eventMult("rep", ctxNow(ctx), config)
+	local base = finite(Reputation.saleValue(grade, total, "auction", config), 0)
+	local repMult = Market.eventMult("rep", ctxNow(ctx), config)
+	if base <= 0 then
+		return 0, repMult
+	end
+	return finite(Reputation.add(state, base * repMult, "sale", ctx), 0), repMult
 end
 
 -- Grades, removes, pays and records one animal. Caller has validated that the cow exists, is unlocked and
@@ -688,11 +718,7 @@ local function sellOne(state: State, cow: any, ctx: Ctx, auto: boolean): { [stri
 		paid = Wallet.earn(state, total, "auction", ctx)
 	end
 
-	local rep = 0
-	local repAmount = repFor(grade, cow, ctx)
-	if repAmount > 0 then
-		rep = Reputation.add(state, repAmount, "auction", ctx)
-	end
+	local rep, repMult = awardRep(state, grade, total, ctx)
 
 	Market.recordSale(state, "auction", grade.carcassKg, ctx)
 
@@ -742,7 +768,8 @@ local function sellOne(state: State, cow: any, ctx: Ctx, auto: boolean): { [stri
 		auto = auto,
 		-- G3 additions
 		pricePerKg = price.pricePerKg,
-		rep = rep,
+		rep = rep, -- reputation credited for this sale; always numeric => Reputation.onEvent does not credit it again
+		repMult = repMult, -- market event reputation multiplier that applied (1 = none)
 		index = price.index,
 		saturation = price.saturation,
 		events = eventNames,
@@ -823,12 +850,33 @@ function Market.step(state: State, dt: number, ctx: Ctx)
 	local tuning = tuningOf(config)
 	local now = ctxNow(ctx)
 
-	-- forget fully decayed saturation (keeps the save small)
+	-- Saturation decay. Market.load decays lazily by the clock (now - e.t), which covers online play and
+	-- offline catch-up. During a time skip (sim:fastForward) ctx.now does not advance, so the simulated time
+	-- the clock did not cover (dt - clock age) is decayed here as well; otherwise a skip full of auto-sales
+	-- would pile up load that never fades. Online steps (dt == clock age) write nothing. Fully decayed
+	-- entries are forgotten to keep the save small.
 	if type(m.sat) == "table" then
-		local forget = finite(tuning.SATURATION.FORGET_BELOW, 0.5)
+		local S = tuning.SATURATION
+		local forget = finite(S.FORGET_BELOW, 0.5)
+		local halfLife = math.max(1, finite(S.HALF_LIFE, 300))
+		local simulated = math.max(0, finite(dt, 0))
 		for _, ch in tuning.list do
-			if m.sat[ch.id] ~= nil and Market.load(state, ch.id, now, config) < forget then
-				m.sat[ch.id] = nil
+			local e = m.sat[ch.id]
+			if e ~= nil then
+				local load = Market.load(state, ch.id, now, config)
+				if type(e) == "table" then
+					local extra = simulated - math.max(0, now - finite(e.t, 0))
+					if extra > 1e-3 then
+						load *= 0.5 ^ (extra / halfLife)
+						if load >= forget then
+							e.load = round(load, 2)
+							e.t = now
+						end
+					end
+				end
+				if load < forget then
+					m.sat[ch.id] = nil
+				end
 			end
 		end
 	end

@@ -226,6 +226,11 @@ stamp.stamp({ delay = 0.3, onImpact = function() if result.label == "A5" then ap
 server seconds), `format ("duration" | "clock" | (s)->string)`, `prefix`, `doneText ("Ready!")`, `doneColor`,
 `idleText` (when `endsAt` nil), `urgentBelow (10 s → vermilion)`, `style ("number")`, `color`, `align`,
 `autoSize`, `onDone` (once). Refreshes 4×/s via the shared heartbeat; stops when destroyed.
+Clock: Countdown (and every Kit timer: tooltips, hold, Stepper repeat, `Tween.every`) runs on the real clock
+(`Kit.now()` = server time). The Kit owns no simulation timer, so time skips (`sim:fastForward`, which does not
+advance `ctx.now`) never desynchronise it by themselves: if the owning system counts a job down by `dt` (it then
+finishes early after a skip) pass `setEndsAt(Kit.now() + remaining)` from your `update`; if the system gates on
+the clock (daily reset, cooldown) pass its stored unix `endsAt` as is.
 ```lua
 local eta = Kit.Countdown({ endsAt = job.endsAt, prefix = "⏱ ", doneText = "Done!", style = "bodyStrong" })
 ```

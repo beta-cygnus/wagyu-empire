@@ -9,10 +9,12 @@ Files: `src/shared/Core/Lib/Cattle.luau` (L2), `src/shared/Core/Systems/Herd.lua
 HerdState = {
   cows: { [cowId]: Cow },          -- THE cow dictionary (answers G13b R8), ids "c<n>" from Ids.next(state, "c")
   offers: { [offerId]: CalfOffer },-- calf market, ids "o<n>"
-  offersAt: number,                -- unix s of the next automatic offer refresh
+  offersIn: number,                -- seconds until the next automatic offer refresh (counts down by dt)
+  offersAt: number,                -- display mirror = ctx.now + offersIn (unix s), rewritten every step
   rerolls: number,                 -- paid rerolls since the last automatic refresh
   feedCarry: number,               -- fractional yen of feed eaten, not yet charged (0..1)
-  checkAt: number, autoFeedAt: number,   -- internal throttles (unix s)
+  checkIn: number, autoFeedIn: number,   -- internal throttles (seconds, count down by dt)
+  lastNow: number,                 -- ctx.now of the previous step (frozen-clock detection), 0 = unknown
 }
 CalfOffer = { id, breedId, sex: "F"|"M", genes: Genes, stars: 1..5, price: number (list price), name, starter: true? }
 ```
@@ -22,7 +24,7 @@ CalfOffer = { id, breedId, sex: "F"|"M", genes: Genes, stars: 1..5, price: numbe
 | Field | Type | Meaning |
 |---|---|---|
 | `comfort` | 0..100 | recent-care meter, 45 s half-life; drives stress |
-| `care` | `{[actionId]: number}` | unix time each care action is ready again (answers G13b R11) |
+| `care` | `{[actionId]: number}` | unix time each care action is ready again (answers G13b R11); pulled forward during time skips (§5 Timers) |
 | `feedPinned` | `true?` | the player chose this feed; auto-feed leaves the cow alone |
 | `unfed` | `true?` | the wallet could not pay its feed plan: it is grazing pasture right now |
 | `finishedAge` | `number?` | age (s) at which it finished |
@@ -85,7 +87,8 @@ Herd.getCow(state, cowId): Cow?        Herd.count(state): number        Herd.cap
 Herd.hasSpace(state, n?): boolean      Herd.addCow(state, cow, ctx): boolean  -- false if full or id taken; repairs fields
 Herd.removeCow(state, cowId, reason, ctx): Cow?   -- never refuses locks (Market/Processing remove their own animals)
 Herd.setLock(state, cowId, lock?): boolean
-Herd.createCalf(state, { breedId, genes, sex?, gen?, sireName?, damName?, name? }, ctx): Cow?
+Herd.createCalf(state, { breedId, genes, sex?, gen?, sireName?, damName?, name? }, ctx): Cow?   -- does NOT bump cows.born (Breeding does)
+Herd.mult(state, key, config): number   -- multiplier mod (base 1) floored at CattleTuning.MOD_FLOORS[key]
 Herd.bestFeed(state, cow, config, checkWallet): Feed   Herd.feedUnlocked(state, feed, config): boolean
 Herd.offerPrice(state, offer): number  Herd.rerollCost(state, config): number  Herd.offerSlots(state, config): number
 Herd.calfPrice(state, breed, genes, stars, starter, config): number   Herd.availableBreeds(state, config): {Breed}
@@ -107,6 +110,11 @@ Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): 
   each ready action 8 s after it is ready at power `care.power * s`, i.e. fraction s of ideal care.
 * Feed: charged every step from the wallet, `costPerKgMin * weight * feed.costMult / 60` per second, in whole
   yen with a fractional carry; unpaid ⇒ that cow eats pasture this step and `unfed = true`.
+* Timers (ctx.now is frozen during `sim:fastForward`): progress by dt in step, so time skips advance them:
+  `offersIn` (free offer refresh), `checkIn` (1 s unlock check), `autoFeedIn` (5 s auto-feed pass).
+  On the clock: manual care cooldowns `cow.care[actionId]` (unix ready times the screens compare with
+  `serverNow()`); when step sees a frozen clock it pulls every ready time forward by the skipped seconds, so
+  cooldowns and auto-care also progress through a time skip. Offline catch-up advances ctx.now itself.
 * `auto.feed > 0`: every 5 s each unpinned cow gets `Herd.bestFeed(..., checkWallet = true)`: best
   `stageFit * (growth*wG[stage] + marbling*wM[stage])` among unlocked feeds with base cost ≤ the star row's
   `feedBudget` (1 / 3 / 10 / 40 / 220) and affordable for 3 minutes. New calves start on `bestFeed(..., false)`.
@@ -115,7 +123,7 @@ Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): 
 
 ```lua
 { capacity, count, free, feedCostPerMin (whole yen, whole herd), offerOrder: {offerId} (starter first, then price),
-  offerSlots, offersRefreshIn (s), rerollCost, starterFree: boolean, careAllUnlocked: boolean,
+  offerSlots, offersRefreshIn (s, = ceil(herd.offersIn)), rerollCost, starterFree: boolean, careAllUnlocked: boolean,
   autoFeed: boolean, autoCare: number (0..1),
   cows = { [cowId] = { eta (s, ceil; 0 finished; -1 not growing), limit: string, fallback: boolean,
                        feedCostPerMin: number, progress: 0..1 (3 dp) } } }
@@ -128,7 +136,10 @@ Limit codes (text + icon in `CattleTuning.LIMITS`): `locked hungry health stress
 `cattle.stressGain` `cattle.stressDecay` (rate while falling) `cattle.healthRegen` (rate while rising) ·
 **new** `cattle.comfort` (flat comfort points, base 0) · `feed.costMult` · `care.power` `care.cooldownMult`
 (floored 0.2) · `calf.priceMult` `calf.qualityBonus` (flat, added to quality 0..1) `calf.offerSlots` (flat, base 3, max 8)
-· `auto.feed` (switch) `auto.care` (strength 0..1).
+· `auto.feed` (switch: any value > 0 is on) `auto.care` (strength clamped 0..1 = fraction of ideal manual care;
+0.5 = "basic" automation from perks, ~0.1 per Groomer).
+Multiplier floors (`CattleTuning.MOD_FLOORS`, via `Herd.mult`): growthRate / marblingRate 0.1, stressGain /
+stressDecay / healthRegen 0.25, feed.costMult 0.25, calf.priceMult 0.25, care.power 0.1.
 
 ## 8. Flags and stats
 
@@ -139,8 +150,8 @@ Checked: `feed.<id>`, `herd.careAll`, `breed.<id>` (calf market; breeds with no 
 Care action `checkup` requires run `facility.barn` ≥ 2 (checked directly, no flag).
 Calf quality centre by run stat `rep.tier`: 0.15 / 0.27 / 0.39 / 0.51 / 0.63 / 0.75 (± 0.15).
 
-Stats bumped: `cows.bought`, `cows.born`, `cows.finished`, `best.stars` (max), `care.actions`,
-`care.<actionId>` (manual + CareAll only), `feed.yen`.
+Stats bumped: `cows.bought`, `cows.finished`, `best.stars` (max), `care.actions`,
+`care.<actionId>` (manual + CareAll only), `feed.yen`. `cows.born` is bumped by Breeding (G2), not by createCalf.
 
 ## 9. Content shipped
 
@@ -156,3 +167,9 @@ Stats bumped: `cows.bought`, `cows.born`, `cows.finished`, `best.stars` (max), `
 * Calf price per stars 700 / 4.5k / 30k / 210k / 1.8M × breed.priceMult × (0.85 + 0.3 score/100) × calf.priceMult
   (starter: × 0.65, min ¥100).
 * Prestige: `onPrestige` empties the slice; `init` regenerates offers and feed flags.
+* Weights (G3): finished live weight = 0.95 × (380 + 3.2 × genes.frame) × breed.sizeMult. With today's Breeds:
+  1★ tier-1 (frame 12–40) ≈ 400–485 kg; tier 3 ≈ 450–600 kg; tier 5 (frame 65–100) ≈ 560–665 kg.
+* Finishing age (G3 firmness): reference feed + genes.growth 50 + attentive care = 180 / 300 / 480 / 720 / 900 s.
+  Fast genes (growth 90+) on the best stage feeds can finish at ≈ 0.72× that; neglect stretches it to ≈ 1.5×.
+* Calf offers list breeds with flag `breed.<id>` plus breeds whose `unlock` is nil (Herd inits before Breeding;
+  Breeding grants those flags immediately anyway).

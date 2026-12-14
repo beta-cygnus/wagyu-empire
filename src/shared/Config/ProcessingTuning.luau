@@ -65,6 +65,9 @@ local CONTRACTS = {
 	FAIL_REP_FRACTION = 0.25, -- reputation lost on failure = ceil(offer rep × this)
 	PARTIAL_PAY = 0.6, -- a failed order still pays this share of the delivered fraction (never debt)
 	QUALITY_PAY_STEP = 0.03, -- offer reward + this per point of Mods "contracts.quality"
+	QUALITY_SIZE_STEP = 0.06, -- offer kg × (1 + this × contracts.quality) (still capped by MAX_SHARE_OF_CAPACITY)
+	QUALITY_BUMP_EVERY = 3, -- rolled quality + floor(contracts.quality / this), within the buyer's max
+	MAX_QUALITY_MOD = 10, -- contracts.quality is clamped to 0..this before use
 	STAGE_SCALE_MAX = 4, -- kg scale = clamp(sqrt(capacityKg / BASE_CAPACITY_KG), 1, max)
 	MAX_SHARE_OF_CAPACITY = 0.6, -- one order never asks for more than this share of cold storage
 	KG_STEP = 0.5, -- line kg are rounded to this

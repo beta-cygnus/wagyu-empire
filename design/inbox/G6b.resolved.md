@@ -1,0 +1,4 @@
+# G6b — resolved requests
+
+- ALREADY | K | ctx.now frozen during sim:fastForward: advance timers by dt | No G6b timer needs to progress during a skip. Daily.step counts playtime gift seconds by dt (online steps only, by design: a skip is not play). The daily-quest reset (Quests refreshDaily), login calendar (Daily.canClaim/preview) and playtime session gap stay on ctx.now on purpose as real-world gates. Quest/achievement progress is stat-driven and evaluated in every step. Added specs "keeps the daily draw on the real clock during a time skip..." (Quests) and "keeps the session and its claimed gifts through a time skip" (Daily); spec section "Timers vs. time skips".
+- ALREADY | K | Helpers.newGame strict = true in tests | G6b specs use the default (strict) helper and never rely on swallowed hook errors; init/step/derive guard every slice field. Spec run blocked by missing Config/SettingsDefs (G9b), so strict-mode behaviour is desk-checked only.

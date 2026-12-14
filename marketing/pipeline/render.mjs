@@ -7,9 +7,10 @@
 //     --out <file|dir>     output .mp4 file (single storyboard) or folder (default marketing/out/)
 //     --from-shot N        first shot to render (1-based), for quick iteration
 //     --to-shot M          last shot to render (1-based)
-//     --engine auto|real|stub   auto = PV1 engine when on disk, else the stub
+//     --engine real|stub|auto   real (default) = PV1 engine; stub = flat-colour test engine; auto = real, else stub
 //     --captions word|line|none override the storyboard caption mode
 //     --threads N          x264 threads (default 2)
+//     --seconds N          render only the first N seconds (quick final-preset checks)
 //     --keep               keep work files (and write <name>.ass next to the video)
 //     --quiet              only warnings and errors
 //
@@ -24,10 +25,12 @@ import { listStoryboards } from './validate.mjs';
 import { requireFfmpeg } from './director/ffmpeg.mjs';
 import { DirectorError, makeLogger } from './director/util.mjs';
 
-const USAGE = 'usage: node render.mjs <storyboard.json | folder> [--draft] [--wide] [--out <file|dir>] [--from-shot N] [--to-shot M] [--engine auto|real|stub] [--captions word|line|none] [--keep] [--quiet]';
+const USAGE = 'usage: node render.mjs <storyboard.json | folder> [--draft] [--wide] [--out <file|dir>] [--from-shot N] [--to-shot M] [--engine auto|real|stub] [--captions word|line|none] [--seconds N] [--threads N] [--keep] [--quiet]';
 
 export function parseArgs(argv) {
-  const o = { targets: [], draft: false, wide: false, keep: false, quiet: false, engine: 'auto' };
+  // Integration: the real engine (engine/index.mjs) is the default and a load failure is an error.
+  // `--engine stub` keeps the flat-colour stand-in for fast tests; `--engine auto` falls back to it.
+  const o = { targets: [], draft: false, wide: false, keep: false, quiet: false, engine: 'real' };
   const num = (v, flag) => {
     const n = Number(v);
     if (!Number.isInteger(n) || n < 1) throw new DirectorError(`${flag} needs a positive whole number; got ${v}`, { exitCode: 2 });
@@ -47,6 +50,7 @@ export function parseArgs(argv) {
       case '--engine': o.engine = val(); if (!['auto', 'real', 'stub'].includes(o.engine)) throw new DirectorError('--engine must be auto, real or stub', { exitCode: 2 }); break;
       case '--captions': o.captions = val(); if (!['word', 'line', 'none'].includes(o.captions)) throw new DirectorError('--captions must be word, line or none', { exitCode: 2 }); break;
       case '--threads': o.threads = num(val(), a); break;
+      case '--seconds': o.seconds = num(val(), a); break;
       case '-h': case '--help': o.help = true; break;
       default:
         if (a.startsWith('-')) throw new DirectorError(`unknown flag ${a}\n${USAGE}`, { exitCode: 2 });

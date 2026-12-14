@@ -159,10 +159,10 @@ local function sBounds(tun: any): (number, number)
 end
 
 local function sOf(cow: Cow, target: number): number
-	if target <= 0 then
+	if not (target > 0) then
 		return 0
 	end
-	return math.sqrt(clamp(1 - cow.weight / target, 0, 1))
+	return math.sqrt(clamp(1 - num(cow.weight, 0) / target, 0, 1))
 end
 
 --- Stage for a weight fraction (weight / target).
@@ -301,11 +301,11 @@ function Cattle.newCow(
 ): Cow
 	local tun = config.CattleTuning
 	local genes: Genes = {
-		marbling = clamp(num(params.genes.marbling, 50), 0, 100),
-		growth = clamp(num(params.genes.growth, 50), 0, 100),
-		frame = clamp(num(params.genes.frame, 50), 0, 100),
-		temperament = clamp(num(params.genes.temperament, 50), 0, 100),
-		vitality = clamp(num(params.genes.vitality, 50), 0, 100),
+		marbling = clamp(num(params.genes.marbling, 0), 0, 100),
+		growth = clamp(num(params.genes.growth, 0), 0, 100),
+		frame = clamp(num(params.genes.frame, 0), 0, 100),
+		temperament = clamp(num(params.genes.temperament, 0), 0, 100),
+		vitality = clamp(num(params.genes.vitality, 0), 0, 100),
 	}
 	local cow: Cow = {
 		id = params.id,

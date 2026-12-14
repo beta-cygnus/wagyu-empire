@@ -190,6 +190,22 @@ return function(T: TestKit.T)
 			end
 		end)
 
+		T.it("keeps scanning during a time skip (ctx.now frozen)", function()
+			local game = Helpers.newGame({ seed = 8 })
+			local ctx = makeCtx(game)
+			T.expect(Herd.hasSpace(game.state, 1)).toBe(true)
+			game:fastForward(5)
+			local id = Ids.next(game.state, "c")
+			local genes = { marbling = 72, growth = 66, frame = 64, temperament = 60, vitality = 62 }
+			local cow = Cattle.newCow({ id = id, name = "Skip", breedId = "ginrei_silver", sex = "F", genes = genes, gen = 0 }, game.sim.config)
+			Herd.addCow(game.state, cow, ctx)
+			game:fastForward(5)
+			local e = game.state.collection.breeds.ginrei_silver
+			T.expect(e).never.toBeNil()
+			T.expect(e.owned).toBe(true)
+			T.expect(e.bestScore).toBeGreaterThan(0)
+		end)
+
 		T.describe("milestones", function()
 			T.it("validates args and readiness, pays once, then refuses with Invalid", function()
 				local game = Helpers.newGame({ seed = 7 })

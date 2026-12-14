@@ -84,7 +84,7 @@ let R;
 function newResult() {
   return {
     services: D(), classes: D(), unknownReceiver: { methods: D(), props: D(), events: D() }, enums: D(), datatypes: D(), globals: D(),
-    attributes: D(), tags: D(), tweenGoals: D(), childAccess: D(), luauStdlib: D(), factoryCandidates: D(),
+    fieldReceiver: { methods: D(), events: D() }, attributes: D(), tags: D(), tweenGoals: D(), childAccess: D(), luauStdlib: D(), factoryCandidates: D(),
     dynamic: { classes: D(), services: D(), attributes: D(), tags: D() }, hard: D(), parseErrors: [],
   };
 }
@@ -600,7 +600,7 @@ class Walker {
     // known free-name functions
     if (c.type === 'Name' && !sc.lookup(c.name)) {
       const n = c.name;
-      if (n === 'require') { this.evArgs(e.args, sc, null); return TABLE; }
+      if (n === 'require') { e.args.forEach((a) => this.ev(a, sc, true)); return TABLE; }
       if (n === 'setmetatable') { this.evArgs(e.args, sc, null); return TABLE; }
       if (n === 'pcall' || n === 'xpcall' || n === 'spawn' || n === 'delay') { this.evArgs(e.args, sc, null); return null; }
     }
@@ -665,6 +665,7 @@ class Walker {
       let rt;
       if (o.obj.type === 'Name' && !sc.lookup(o.obj.name) && (o.obj.name === 'task' || STDLIB.has(o.obj.name))) rt = this.ev(o.obj, sc, true);
       else rt = this.ev(o.obj, sc, true);
+      if (rt && rt.k === 'table' && o.obj.type === 'Index' && PASCAL.test(ev)) bump(R.fieldReceiver.events, ev, this.at(o));
       if (!(isOpaque(rt) && rt.k !== 'array')) {
         if (rt && rt.k === 'svc' && rt.n === 'DataModel') { /* game.X:Connect: unusual */ }
         this.rec(rt, 'events', ev, this.at(o), false);
@@ -680,6 +681,7 @@ class Walker {
     // classification of the receiver for recording
     const skipRec = isOpaque(t) && t.k !== 'array' ? true : t && (t.k === 'conn' || t.k === 'instNew' || t.k === 'dtRoot' || t.k === 'dtStatic' || t.k === 'enumRoot' || t.k === 'instRoot') ;
     const strLike = t && t.k === 'str';
+    if (t && t.k === 'table' && o.type === 'Index' && PASCAL.test(m)) { bump(R.fieldReceiver.methods, m, loc); this.hardHit('methods', m, loc, null); }
     if (!skipRec && !strLike) {
       if (t && t.k === 'enumType') { if (m === 'GetEnumItems') bump(sub(R.enums, t.n), '*', loc); }
       else if (t && t.k === 'array') { /* table-like */ }
@@ -819,7 +821,7 @@ function main() {
   const out = {
     generatedFrom: files.length,
     services: R.services, classes: R.classes, unknownReceiver: R.unknownReceiver, enums: R.enums, datatypes: R.datatypes,
-    globals: R.globals, attributes: R.attributes, tags: R.tags,
+    fieldReceiver: R.fieldReceiver, globals: R.globals, attributes: R.attributes, tags: R.tags,
     tweenGoals: R.tweenGoals, childAccess: R.childAccess, luauStdlib: R.luauStdlib, factories, factoryCandidates: R.factoryCandidates,
     dynamic: R.dynamic, hard: R.hard, parseErrors: errors,
   };
@@ -863,6 +865,7 @@ function renderMd(s) {
   L.push('', '## Unknown receiver (class not statically known; PascalCase members of non-table values)', '');
   L.push('**methods:** ' + fmtList(s.unknownReceiver.methods), '', '**props:** ' + fmtList(s.unknownReceiver.props), '', '**events:** ' + fmtList(s.unknownReceiver.events));
 
+  L.push('', '## Field receivers (PascalCase calls on fields of game tables, e.g. self.store:SetAsync: injected Roblox objects or game wrappers)', '', '**methods:** ' + fmtList(s.fieldReceiver.methods), '', '**events:** ' + fmtList(s.fieldReceiver.events));
   L.push('', '## Tweened properties (TweenService:Create goal tables)', '', fmtList(s.tweenGoals));
   L.push('', '## Child-by-name access (dot access used as a path step, not a property)', '', fmtList(s.childAccess));
 

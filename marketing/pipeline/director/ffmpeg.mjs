@@ -64,14 +64,15 @@ export async function mixAudio({ voice, music, effects, out, duration, hasVoice,
     '[0:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[vo][key]',
     `[1:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=${musicGain}[mu]`,
     '[mu][key]sidechaincompress=threshold=0.015:ratio=8:attack=20:release=450:knee=4[duck]',
-    '[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.9[fx]',
+    // effects bus at 0.6 (was 0.9): measured in integration, effects sat level with the narration
+    '[2:a]aformat=sample_rates=48000:channel_layouts=stereo,volume=0.6[fx]',
     `[vo][duck][fx]amix=inputs=3:normalize=0:duration=longest,atrim=0:${duration.toFixed(3)},${tail}`,
   ].join(';');
   const inputs = ['-i', voice, '-i', music, '-i', effects];
   // pass 1: measure
-  const p1 = await runFfmpeg(['-hide_banner', '-nostats', '-y', ...inputs, '-filter_complex', graph('loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json[out]'), '-map', '[out]', '-f', 'null', '-'], { cwd, label: 'audio mix (measure)' });
+  const p1 = await runFfmpeg(['-hide_banner', '-nostats', '-y', ...inputs, '-filter_complex', graph('loudnorm=I=-14:TP=-2:LRA=11:print_format=json[out]'), '-map', '[out]', '-f', 'null', '-'], { cwd, label: 'audio mix (measure)' });
   const m = /\{[\s\S]*?"input_i"[\s\S]*?\}/.exec(p1.stderr);
-  let ln = 'loudnorm=I=-14:TP=-1.5:LRA=11';
+  let ln = 'loudnorm=I=-14:TP=-2:LRA=11';
   if (m) {
     const j = JSON.parse(m[0]);
     if (Number.isFinite(Number(j.input_i)) && Number(j.input_i) > -70) {

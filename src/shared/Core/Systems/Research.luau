@@ -163,18 +163,8 @@ local function creditRefund(state: State, amount: number, ctx: Ctx)
 	if amount <= 0 then
 		return
 	end
-	local refundFn = (Wallet :: any).refund
-	if type(refundFn) == "function" then
-		refundFn(state, amount, "research.refund", ctx)
-		return
-	end
-	local wallet = (state :: any).wallet
-	if type(wallet) == "table" and isFinite(wallet.yen) then
-		wallet.yen = math.floor(wallet.yen + amount + 0.5)
-		-- undo the spend counter for the part given back (keeps yen.spent honest); protected in case the
-		-- kernel rejects negative increments
-		pcall(Stats.inc, state, "yen.spent", -amount)
-	end
+	-- Kernel Wallet.refund: credits round(amount), no yen.earned / EMA, subtracts from yen.spent.
+	Wallet.refund(state, amount, "research.refund", ctx)
 end
 
 local function grantTechFlags(state: State, tech: any, ctx: Ctx)

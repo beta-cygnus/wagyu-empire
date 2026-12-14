@@ -86,11 +86,13 @@ local list: { BoostDef } = {
 		id = "genes",
 		name = "Lucky Genes",
 		icon = "🍀",
-		desc = "+5% mutation chance and +3 gene bonus on every calf bred.",
+		desc = "+3% mutation chance and +0.5 gene bonus on every calf bred.",
 		color = "#3A7D44",
+		-- Units per G2 (Breeding consumer): mutationChance is a probability (base 0.03),
+		-- geneBonus is the Genetics.combine `bonus` (lift = 3*bonus, narrower spread).
 		mods = {
-			{ key = "breeding.mutationChance", kind = "flat", value = 0.05 },
-			{ key = "breeding.geneBonus", kind = "flat", value = 3 },
+			{ key = "breeding.mutationChance", kind = "flat", value = 0.03 },
+			{ key = "breeding.geneBonus", kind = "flat", value = 0.5 },
 		},
 		maxSeconds = 28800,
 	},

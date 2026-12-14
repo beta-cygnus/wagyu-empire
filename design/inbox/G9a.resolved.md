@@ -1,0 +1,1 @@
+# G9a reconciliation round 2026-12-13: design/inbox/G9a.md did not exist (no requests routed to G9a). Nothing to accept, decline or carry over. G9a's own earlier requests (design/requests/G9a.md, to G9b) are all reflected in design/specs/G9b_App.md (app.Kit = UI.Kit.Kit, Input.onBack returns remove + LIFO, Layers.popups = WE_Popups.Root).

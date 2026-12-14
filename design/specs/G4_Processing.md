@@ -97,18 +97,26 @@ No serverCommands.
   Value per kg × (1 + 0.6 × `aging.bonus` × progress) → net ≈ ×1.44 at full maturity (20 min at speed 1).
 * **Wholesale** pays `Market.quoteCuts` (rounded), calls `Market.recordSale(state, "cuts", kg)`.
 * **Contracts.** Board of 4 offers; filled at once when contracts open, then 1 per `75 / contracts.refreshMult`
-  s while not full; offers live 600 s. Buyer weighted by `weight × (1 + 0.25 × (tier − 1))`, preferring
-  buyers not already on the board/active. 1..maxLines distinct cuts; quality = rng in [min,max] clamped to
-  ≤ (best quality graded this run + 1) but never below the buyer's min. Kg per line =
-  `rng(kgMin,kgMax) × clamp(sqrt(capacityKg / 600), 1, 4)`, total ≤ 60 % of capacity, 0.5 kg steps.
+  s while not full; offers live 600 s; when expiry empties the whole board one offer is posted at once
+  (declining never triggers this, so it is not a free re-roll). Buyer weighted by `weight × (1 + 0.25 × (tier − 1))`, preferring
+  buyers not already on the board/active. 1..maxLines distinct cuts; quality = rng in [min,max]
+  + floor(`contracts.quality` / 3) (≤ buyer max), clamped to ≤ (best quality graded this run + 1) but never
+  below the buyer's min. Kg per line = `rng(kgMin,kgMax) × clamp(sqrt(capacityKg / 600), 1, 4) ×
+  (1 + 0.06 × contracts.quality)`, total ≤ 60 % of capacity, 0.5 kg steps. (`contracts.quality` clamped 0..10.)
   Base yen = Σ quoteCuts(line at minQuality) × payMult × (1 + 0.03 × `contracts.quality`).
   Base rep = `rep × (1 + 0.35 × (q − buyerMin)) × (1 + 0.25 × (lines − 1))`. Deadline =
   `patience × (1 + 0.15 × (lines − 1))`. Accept up to `contracts.slots` (flat, base 2, ≤ 8).
   Deliver takes the lowest qualifying quality first. Payout = base yen × `contracts.rewardMult` × streak,
   rep × streak; streak = 1 + 0.1 × min(buyer streak, 5). Yen via `Wallet.earn(…, "contract")`, rep via
   `Rewards.grant({ rep })`. Failure (deadline or abandon): pays `yen × deliveredFraction × 0.6`, rep penalty
-  `ceil(rep × 0.25)` via `Reputation.add(-x)` (currently a no-op in G6a — see requests), streak → 0.
+  `ceil(rep × 0.25)` via `Reputation.penalize(state, x, reason, ctx)` when G6a exports it, else
+  `Reputation.add(-x)` (a no-op in G6a until one of the two lands — see requests), streak → 0.
   Auto-deliver every 3 s when `auto.deliver > 0` (before deadlines are checked).
+* **Timers and time skips.** Every G4 timer is sim time counted down by `dt` in `step`, so `sim:fastForward`
+  and offline catch-up progress all of them: butchery work, output flush, auto-queue (2 s), dry-aging,
+  offer lifetime (`expiresIn`), contract deadline (`remaining`), board refill, auto-deliver (3 s), buyer
+  unlock checks (1 s), retail sales. G4 has no real-world gates; `ctx.now` is stored only for display
+  (`acceptedAt`, history `at`).
 * **Retail** (only first `retail.menuSlots` items in id order sell; base 3, ≤ 12). Per item kg/min =
   `1.5 × cut.demand × retail.salesRate × clamp(sqrt(capacityKg/600), 1, 6) × variety`, variety =
   `1 + min(0.6, 0.15 × (stocked − 1))`. Price/kg = `quoteCuts(10 kg)/10 × 1.2 × retail.priceMult`. Sells

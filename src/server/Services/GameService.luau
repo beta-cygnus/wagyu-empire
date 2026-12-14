@@ -52,6 +52,9 @@ type Session = {
 	publishDirty: boolean,
 	lastPublishAt: number,
 	publishing: boolean,
+	simErrWindowStart: number,
+	simErrLogged: number,
+	simErrSuppressed: number,
 }
 type CommandEntry = { handler: ServerCommandHandler, cost: number }
 
@@ -77,6 +80,18 @@ local JOIN_HOOK_TIMEOUT = 3
 local MAX_CLOSE_STEPS = 60
 local RATE_CAPACITY = 30
 local RATE_REFILL = 12
+local SIM_ERR_WINDOW = 10 -- isolated sim errors: at most SIM_ERR_LOG_MAX log lines per window per session
+local SIM_ERR_LOG_MAX = 5
+local SHUTDOWN_RELEASE_ALL_WAIT = 3
+
+-- Kick texts for DataService.load error codes (G7). Anything not listed gets the generic text.
+local LOAD_MESSAGES: { [string]: string } = {
+	SessionLocked = "Your ranch is still open on another server. Please wait about a minute, then rejoin.",
+	StoreUnavailable = "Roblox saving is having trouble right now, so we can't open your ranch safely. Your progress is safe - please try again a little later.",
+	Corrupt = "We couldn't read your ranch save. Nothing was overwritten - please contact support so we can help.",
+	SchemaTooNew = "Your ranch was saved by a newer version of the game. Nothing was overwritten - please rejoin in a moment, or contact support if this keeps happening.",
+}
+local LOCK_LOST_MESSAGE = "Your ranch was opened on another server. Please rejoin."
 
 local GameService = {}
 
@@ -281,12 +296,45 @@ local function enqueue(s: Session, name: string, payload: any)
 	table.insert(s.queue, { n = name, p = payload })
 end
 
+-- Logs the kernel's isolated system-hook errors and "Internal" command throws (sim:takeErrors), throttled to
+-- SIM_ERR_LOG_MAX lines per SIM_ERR_WINDOW seconds per session so a broken system cannot flood the log.
+local function logSimErrors(s: Session)
+	local state = s.state
+	if state == nil or sim == nil then
+		return
+	end
+	local ok, errors = pcall(sim.takeErrors, sim, state)
+	if not ok or type(errors) ~= "table" or #errors == 0 then
+		return
+	end
+	local clock = os.clock()
+	if clock - s.simErrWindowStart >= SIM_ERR_WINDOW then
+		if s.simErrSuppressed > 0 then
+			warn(`[GameService] {s.simErrSuppressed} more sim error(s) for {s.userId} were not logged`)
+		end
+		s.simErrWindowStart = clock
+		s.simErrLogged = 0
+		s.simErrSuppressed = 0
+	end
+	for _, message in errors do
+		if s.simErrLogged < SIM_ERR_LOG_MAX then
+			s.simErrLogged += 1
+			local text = tostring(message)
+			warn(`[GameService] sim error for {s.userId}: {text}`)
+			diagnostic(s.player, "SimError", text)
+		else
+			s.simErrSuppressed += 1
+		end
+	end
+end
+
 -- Drains sim events: server observers first, then the owner's outgoing queue (only once ready).
 local function drain(s: Session)
 	local state = s.state
 	if state == nil then
 		return
 	end
+	logSimErrors(s)
 	local ok, events = pcall(sim.drainEvents, sim, state)
 	if not ok or type(events) ~= "table" then
 		return
@@ -314,6 +362,9 @@ end
 
 -- ---------------------------------------------------------------- saving
 
+-- Assigned in the session life-cycle section (it needs kick); called after every failed save.
+local stopIfLockLost: (s: Session) -> boolean
+
 local function doSave(s: Session): boolean
 	local state = s.state
 	if state == nil then
@@ -329,6 +380,7 @@ local function doSave(s: Session): boolean
 		local detail = if okCall then "save returned false" else tostring(result)
 		warn(`[GameService] save failed for {s.userId}: {detail}`)
 		diagnostic(s.player, "SaveFailed", detail)
+		stopIfLockLost(s)
 	end
 	return ok
 end
@@ -496,6 +548,9 @@ local function newSession(player: Player): Session
 		publishDirty = false,
 		lastPublishAt = -math.huge,
 		publishing = false,
+		simErrWindowStart = -math.huge,
+		simErrLogged = 0,
+		simErrSuppressed = 0,
 	}
 end
 
@@ -509,7 +564,42 @@ local function kick(player: Player, message: string)
 end
 
 local function loadFailedMessage(code: string): string
+	local specific = LOAD_MESSAGES[code]
+	if specific then
+		return `{specific} ({code})`
+	end
 	return `We couldn't open your ranch right now ({code}). Your progress is safe - please rejoin in a minute.`
+end
+
+-- After a failed save: when DataService reports the session lock lost (the ranch is open on another server),
+-- nothing this session does can be saved any more. Stop it without saving (DataService.release(userId, nil)
+-- only drops the lost session locally and never touches the store) and kick. Returns true when stopped.
+stopIfLockLost = function(s: Session): boolean
+	local okCall, lost = pcall(DataService.isLockLost, s.userId)
+	if not okCall or lost ~= true then
+		return false
+	end
+	if s.status == "closing" then
+		return true
+	end
+	s.status = "closing"
+	releasing[s.userId] = true
+	local player = s.player
+	warn(`[GameService] session lock lost for {s.userId}: stopping the session without saving`)
+	diagnostic(player, "LockLost", nil)
+	callAll(endingHandlers, "ending", player, s.state)
+	local okPlot, errPlot = pcall(PlotService.release, player)
+	if not okPlot then
+		warn(`[GameService] PlotService.release failed: {tostring(errPlot)}`)
+	end
+	pcall(DataService.release, s.userId, nil)
+	if sessions[player] == s then
+		sessions[player] = nil
+	end
+	limiter:reset(player)
+	releasing[s.userId] = nil
+	kick(player, LOCK_LOST_MESSAGE)
+	return true
 end
 
 -- Gives up a session whose lock is held but which never became playable: unlock without writing.
@@ -1002,6 +1092,21 @@ local function onShutdown()
 	local deadline = os.clock() + SHUTDOWN_WAIT
 	while (pending > 0 or next(releasing) ~= nil) and os.clock() < deadline do
 		task.wait(0.1)
+	end
+	-- Safety net (G7): release whatever DataService still holds. A session that became playable is written
+	-- with its live state; one still loading / preparing (never playable) is unlocked without a write.
+	-- DataService serialises calls per userId, so a release still in flight from endSession runs first.
+	local okAll, errAll = pcall(DataService.releaseAll, function(userId: number): any
+		for _, s in sessions do
+			if s.userId == userId and s.state ~= nil and s.status ~= "loading" and s.status ~= "preparing" then
+				pcall(sim.touch, sim, s.state, GameService.now())
+				return s.state
+			end
+		end
+		return nil
+	end, SHUTDOWN_RELEASE_ALL_WAIT)
+	if not okAll then
+		warn(`[GameService] DataService.releaseAll failed: {tostring(errAll)}`)
 	end
 end
 

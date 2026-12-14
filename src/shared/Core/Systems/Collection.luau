@@ -39,7 +39,9 @@ export type CollectionState = {
 	claimed: { [string]: boolean },
 	discoveredCount: number,
 	ownedCount: number,
-	scanAt: number,
+	-- Seconds until the next herd / straw / nursery scan. Counts down by dt in step (sim time), so it keeps
+	-- running during sim:fastForward / catch-up where ctx.now stays frozen.
+	scanIn: number,
 }
 
 local Collection: any = { name = "Collection" }
@@ -335,9 +337,12 @@ function Collection.init(state: any, ctx: any)
 	if not isFinite(c.ownedCount) then
 		c.ownedCount = 0
 	end
-	if not isFinite(c.scanAt) or c.scanAt > ctx.now + tuning(ctx).COLLECTION_SCAN_SECONDS then
-		c.scanAt = 0
+	-- Old saves stored a wall-clock timestamp here; the scan throttle is now a sim-time countdown.
+	(c :: any).scanAt = nil
+	if not isFinite(c.scanIn) then
+		c.scanIn = 0
 	end
+	c.scanIn = math.clamp(c.scanIn, 0, math.max(0, tuning(ctx).COLLECTION_SCAN_SECONDS))
 	-- Sanitize entries: drop unknown breeds, fill missing fields.
 	local B = breedsConfig(ctx)
 	for breedId, e in c.breeds do
@@ -369,10 +374,11 @@ function Collection.init(state: any, ctx: any)
 	scan(state, ctx, false)
 end
 
-function Collection.step(state: any, _dt: number, ctx: any)
+function Collection.step(state: any, dt: number, ctx: any)
 	local c = slice(state)
-	if ctx.now >= c.scanAt then
-		c.scanAt = ctx.now + tuning(ctx).COLLECTION_SCAN_SECONDS
+	c.scanIn -= dt
+	if c.scanIn <= 0 then
+		c.scanIn = math.max(0, tuning(ctx).COLLECTION_SCAN_SECONDS)
 		scan(state, ctx, true)
 	end
 end

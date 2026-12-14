@@ -145,5 +145,60 @@ return function(T: TestKit.T)
 			Wallet.reset(s, 0 / 0)
 			expect(Wallet.balance(s)).toBe(0)
 		end)
+
+		T.it("ignores quest, daily, achievement and collection reward payouts", function()
+			local s = walletState(0)
+			Wallet.earn(s, 1000, "quest:q_first_sale", CTX)
+			Wallet.earn(s, 1000, "daily:3", CTX)
+			Wallet.earn(s, 1000, "achievement:herd_size:2", CTX)
+			Wallet.earn(s, 1000, "collection.akaushi", CTX)
+			expect(Wallet.balance(s)).toBe(4000)
+			expect(Stats.get(s, "yen.earned")).toBe(4000)
+			expect(Wallet.incomePerMin(s)).toBe(0)
+			Wallet.earn(s, 100, "questline", CTX)
+			expect(Wallet.incomePerMin(s)).toBeGreaterThan(0)
+		end)
+	end)
+
+	T.describe("Wallet.refund", function()
+		T.it("credits rounded yen and takes it back off yen.spent without counting as income", function()
+			local s = walletState(1000)
+			expect(Wallet.spend(s, 800, "research", CTX)).toBe(true)
+			expect(Wallet.refund(s, 500.4, "research_cancel", CTX)).toBe(500)
+			expect(Wallet.balance(s)).toBe(700)
+			expect(Stats.get(s, "yen.spent")).toBe(300)
+			expect(Stats.getRun(s, "yen.spent")).toBe(300)
+			expect(Stats.get(s, "yen.earned")).toBe(0)
+			expect(Wallet.incomePerMin(s)).toBe(0)
+		end)
+
+		T.it("never drives yen.spent below zero", function()
+			local s = walletState(0)
+			s.stats["yen.spent"] = 200
+			s.runStats["yen.spent"] = 50
+			expect(Wallet.refund(s, 120, "refund", CTX)).toBe(120)
+			expect(Stats.get(s, "yen.spent")).toBe(80)
+			expect(Stats.getRun(s, "yen.spent")).toBe(0)
+			expect(Wallet.balance(s)).toBe(120)
+		end)
+
+		T.it("returns 0 and changes nothing for hostile amounts", function()
+			local s = walletState(10)
+			s.stats["yen.spent"] = 5
+			for _, bad in { 0, -5, 0 / 0, math.huge, -math.huge, "7" :: any } do
+				expect(Wallet.refund(s, bad, "refund", CTX)).toBe(0)
+			end
+			expect(Wallet.balance(s)).toBe(10)
+			expect(Stats.get(s, "yen.spent")).toBe(5)
+		end)
+
+		T.it("caps the wallet at YEN_MAX and creates a missing wallet", function()
+			local s = walletState(Balance.YEN_MAX - 10)
+			expect(Wallet.refund(s, 100, "refund", CTX)).toBe(10)
+			expect(Wallet.balance(s)).toBe(Balance.YEN_MAX)
+			local bare: any = {}
+			expect(Wallet.refund(bare, 42, "refund", CTX)).toBe(42)
+			expect(Wallet.balance(bare)).toBe(42)
+		end)
 	end)
 end

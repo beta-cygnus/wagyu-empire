@@ -279,6 +279,26 @@
    "at": "src/client/UI/Kit/Inputs.luau:91",
    "n": 1
   },
+  "AnalyticsService": {
+   "at": "src/server/Services/MonetizationService.luau:26",
+   "n": 1
+  },
+  "Atmosphere": {
+   "at": "src/server/World/WorldBuilder.luau:20",
+   "n": 1
+  },
+  "Base": {
+   "at": "src/client/UI/Kit/Button.luau:10",
+   "n": 10
+  },
+  "Button": {
+   "at": "src/client/UI/Kit/Display.luau:5",
+   "n": 4
+  },
+  "Charts": {
+   "at": "src/client/UI/Kit/Kit.luau:8",
+   "n": 1
+  },
   "Config": {
    "at": "src/server/Services/LeaderboardService.luau:18",
    "n": 3
@@ -287,41 +307,129 @@
    "at": "src/server/Services/GameService.luau:19",
    "n": 8
   },
+  "DataService": {
+   "at": "src/server/Main.server.luau:42",
+   "n": 2
+  },
   "Device": {
    "at": "src/client/UI/Kit/Env.luau:63",
    "n": 8
+  },
+  "Display": {
+   "at": "src/client/UI/Kit/Kit.luau:9",
+   "n": 2
+  },
+  "Env": {
+   "at": "src/client/UI/Kit/Base.luau:5",
+   "n": 12
   },
   "Fx": {
    "at": "src/client/UI/Kit/Env.luau:45",
    "n": 2
   },
+  "GameService": {
+   "at": "src/server/Main.server.luau:57",
+   "n": 5
+  },
+  "Herd": {
+   "at": "src/server/Services/SocialService.luau:57",
+   "n": 1
+  },
   "Input": {
    "at": "src/client/UI/Kit/Env.luau:101",
    "n": 6
+  },
+  "Inputs": {
+   "at": "src/client/UI/Kit/Kit.luau:11",
+   "n": 1
+  },
+  "KitMath": {
+   "at": "src/client/UI/Kit/Charts.luau:7",
+   "n": 8
   },
   "Layers": {
    "at": "src/client/UI/Kit/Env.luau:199",
    "n": 2
   },
+  "LeaderboardService": {
+   "at": "src/server/Main.server.luau:52",
+   "n": 2
+  },
+  "Lists": {
+   "at": "src/client/UI/Kit/Kit.luau:13",
+   "n": 1
+  },
+  "Monetization": {
+   "at": "src/server/Services/LeaderboardService.luau:17",
+   "n": 3
+  },
+  "MonetizationService": {
+   "at": "src/server/Main.server.luau:47",
+   "n": 1
+  },
   "Name": {
    "at": "src/client/UI/Kit/Env.luau:113",
    "n": 1
+  },
+  "Nature": {
+   "at": "src/server/World/Ranch.luau:13",
+   "n": 3
   },
   "Net": {
    "at": "src/server/Main.server.luau:27",
    "n": 2
   },
+  "Overlay": {
+   "at": "src/client/UI/Kit/Kit.luau:14",
+   "n": 1
+  },
   "Parent": {
    "at": "src/client/UI/Kit/Base.luau:6",
    "n": 14
+  },
+  "Parts": {
+   "at": "src/server/World/Atmosphere.luau:12",
+   "n": 5
+  },
+  "PlotService": {
+   "at": "src/server/Main.server.luau:37",
+   "n": 3
   },
   "Position": {
    "at": "src/client/UI/Kit/Inputs.luau:577",
    "n": 1
   },
+  "Products": {
+   "at": "src/server/Services/LeaderboardService.luau:18",
+   "n": 3
+  },
+  "Ranch": {
+   "at": "src/server/World/WorldBuilder.luau:19",
+   "n": 1
+  },
+  "RateLimiter": {
+   "at": "src/server/Services/GameService.luau:22",
+   "n": 1
+  },
+  "Remotes": {
+   "at": "src/server/Main.server.luau:27",
+   "n": 2
+  },
+  "Reputation": {
+   "at": "src/server/Services/LeaderboardService.luau:110",
+   "n": 1
+  },
+  "Responsive": {
+   "at": "src/client/UI/Kit/Kit.luau:15",
+   "n": 1
+  },
   "Services": {
    "at": "src/server/Main.server.luau:37",
    "n": 5
+  },
+  "Sim": {
+   "at": "src/server/Services/GameService.luau:19",
+   "n": 1
   },
   "Size": {
    "at": "src/server/Services/PlotService.luau:85",
@@ -335,11 +443,43 @@
    "at": "src/client/UI/Kit/Env.luau:89",
    "n": 2
   },
+  "StateDiff": {
+   "at": "src/server/Services/GameService.luau:20",
+   "n": 1
+  },
+  "Surface": {
+   "at": "src/client/UI/Kit/Inputs.luau:12",
+   "n": 2
+  },
   "Systems": {
    "at": "src/server/Services/LeaderboardService.luau:17",
    "n": 5
   },
+  "Theme": {
+   "at": "src/client/UI/Kit/Base.luau:6",
+   "n": 13
+  },
+  "Tooltip": {
+   "at": "src/client/UI/Kit/Button.luau:12",
+   "n": 3
+  },
+  "Town": {
+   "at": "src/server/World/WorldBuilder.luau:18",
+   "n": 1
+  },
+  "Tween": {
+   "at": "src/client/UI/Kit/Button.luau:13",
+   "n": 9
+  },
+  "Unlocks": {
+   "at": "src/server/Services/MonetizationService.luau:23",
+   "n": 1
+  },
   "World": {
+   "at": "src/server/Main.server.luau:32",
+   "n": 1
+  },
+  "WorldBuilder": {
    "at": "src/server/Main.server.luau:32",
    "n": 1
   }
@@ -2720,6 +2860,27 @@
   }
  },
  "factoryCandidates": {},
+ "fieldReceiver": {
+  "events": {},
+  "methods": {
+   "GetAsync": {
+    "at": "src/server/Services/DataService.luau:461",
+    "n": 1
+   },
+   "Lerp": {
+    "at": "src/server/World/Atmosphere.luau:128",
+    "n": 11
+   },
+   "SetAsync": {
+    "at": "src/server/Services/DataService.luau:486",
+    "n": 2
+   },
+   "UpdateAsync": {
+    "at": "src/server/Services/DataService.luau:518",
+    "n": 2
+   }
+  }
+ },
  "generatedFrom": 33,
  "globals": {
   "game": {
@@ -3372,9 +3533,10 @@
    },
    "GetAsync": {
     "at": "src/server/Services/DataService.luau:295",
-    "n": 1,
+    "n": 2,
     "sites": [
-     "src/server/Services/DataService.luau:295"
+     "src/server/Services/DataService.luau:295",
+     "src/server/Services/DataService.luau:461"
     ]
    },
    "GetPolicyInfoForPlayerAsync": {
@@ -3436,6 +3598,22 @@
     ],
     "sites": [
      "src/server/Services/MonetizationService.luau:551"
+    ]
+   },
+   "SetAsync": {
+    "at": "src/server/Services/DataService.luau:486",
+    "n": 2,
+    "sites": [
+     "src/server/Services/DataService.luau:486",
+     "src/server/Services/DataService.luau:682"
+    ]
+   },
+   "UpdateAsync": {
+    "at": "src/server/Services/DataService.luau:518",
+    "n": 2,
+    "sites": [
+     "src/server/Services/DataService.luau:518",
+     "src/server/Services/DataService.luau:589"
     ]
    },
    "UserOwnsGamePassAsync": {
@@ -4205,10 +4383,6 @@
     "at": "src/client/UI/Kit/Inputs.luau:97",
     "n": 6
    },
-   "AnalyticsService": {
-    "at": "src/server/Services/MonetizationService.luau:26",
-    "n": 1
-   },
    "AnchorPoint": {
     "at": "src/client/UI/Kit/Base.luau:121",
     "n": 8,
@@ -4227,10 +4401,6 @@
     "at": "src/server/Services/PlotService.luau:90",
     "n": 1,
     "w": 1
-   },
-   "Atmosphere": {
-    "at": "src/server/World/WorldBuilder.luau:20",
-    "n": 1
    },
    "AutomaticSize": {
     "at": "src/client/UI/Kit/Surface.luau:43",
@@ -4251,10 +4421,6 @@
     "n": 4,
     "w": 4
    },
-   "Base": {
-    "at": "src/client/UI/Kit/Button.luau:10",
-    "n": 10
-   },
    "BorderSizePixel": {
     "at": "src/client/UI/Kit/Charts.luau:29",
     "n": 2,
@@ -4264,10 +4430,6 @@
     "at": "src/server/World/Parts.luau:77",
     "n": 1,
     "w": 1
-   },
-   "Button": {
-    "at": "src/client/UI/Kit/Display.luau:5",
-    "n": 4
    },
    "CFrame": {
     "at": "src/server/Services/PlotService.luau:71",
@@ -4302,10 +4464,6 @@
     "at": "src/server/Services/PlotService.luau:104",
     "n": 9
    },
-   "Charts": {
-    "at": "src/client/UI/Kit/Kit.luau:8",
-    "n": 1
-   },
    "ClassName": {
     "at": "src/server/World/Atmosphere.luau:50",
     "n": 2
@@ -4322,10 +4480,6 @@
    },
    "CurrencySpent": {
     "at": "src/server/Services/MonetizationService.luau:263",
-    "n": 2
-   },
-   "DataService": {
-    "at": "src/server/Main.server.luau:42",
     "n": 2
    },
    "Decay": {
@@ -4345,10 +4499,6 @@
     "at": "src/client/UI/Kit/Base.luau:332",
     "n": 1
    },
-   "Display": {
-    "at": "src/client/UI/Kit/Kit.luau:9",
-    "n": 2
-   },
    "DisplayName": {
     "at": "src/server/Services/LeaderboardService.luau:161",
     "n": 6
@@ -4357,10 +4507,6 @@
     "at": "src/server/World/Atmosphere.luau:113",
     "n": 1,
     "w": 1
-   },
-   "Env": {
-    "at": "src/client/UI/Kit/Base.luau:5",
-    "n": 12
    },
    "Font": {
     "at": "src/client/UI/Kit/Base.luau:239",
@@ -4379,14 +4525,6 @@
     "at": "src/client/UI/Theme.luau:279",
     "n": 1
    },
-   "GameService": {
-    "at": "src/server/Main.server.luau:57",
-    "n": 5
-   },
-   "Herd": {
-    "at": "src/server/Services/SocialService.luau:57",
-    "n": 1
-   },
    "Id": {
     "at": "src/server/Services/LeaderboardService.luau:181",
     "n": 2
@@ -4395,17 +4533,9 @@
     "at": "src/client/UI/Kit/Env.luau:101",
     "n": 3
    },
-   "Inputs": {
-    "at": "src/client/UI/Kit/Kit.luau:11",
-    "n": 1
-   },
    "IsForSale": {
     "at": "src/server/Services/MonetizationService.luau:132",
     "n": 1
-   },
-   "KitMath": {
-    "at": "src/client/UI/Kit/Charts.luau:7",
-    "n": 8
    },
    "Layers": {
     "at": "src/client/UI/Kit/Env.luau:199",
@@ -4416,61 +4546,29 @@
     "n": 25,
     "w": 23
    },
-   "LeaderboardService": {
-    "at": "src/server/Main.server.luau:52",
-    "n": 2
-   },
-   "Lists": {
-    "at": "src/client/UI/Kit/Kit.luau:13",
-    "n": 1
-   },
    "Material": {
     "at": "src/server/World/Atmosphere.luau:118",
     "n": 2,
     "w": 2
-   },
-   "Monetization": {
-    "at": "src/server/Services/LeaderboardService.luau:17",
-    "n": 3
-   },
-   "MonetizationService": {
-    "at": "src/server/Main.server.luau:47",
-    "n": 1
    },
    "Name": {
     "at": "src/client/UI/Kit/Base.luau:85",
     "n": 46,
     "w": 42
    },
-   "Nature": {
-    "at": "src/server/World/Ranch.luau:13",
-    "n": 3
-   },
    "OnServerInvoke": {
     "at": "src/server/Services/GameService.luau:1022",
     "n": 1,
     "w": 1
-   },
-   "Overlay": {
-    "at": "src/client/UI/Kit/Kit.luau:14",
-    "n": 1
    },
    "Parent": {
     "at": "src/client/UI/Kit/Base.luau:87",
     "n": 81,
     "w": 56
    },
-   "Parts": {
-    "at": "src/server/World/Atmosphere.luau:12",
-    "n": 5
-   },
    "PlayerId": {
     "at": "src/server/Services/MonetizationService.luau:242",
     "n": 1
-   },
-   "PlotService": {
-    "at": "src/server/Main.server.luau:37",
-    "n": 3
    },
    "Position": {
     "at": "src/client/UI/Kit/Base.luau:115",
@@ -4485,10 +4583,6 @@
     "at": "src/server/Services/MonetizationService.luau:237",
     "n": 2
    },
-   "Products": {
-    "at": "src/server/Services/LeaderboardService.luau:18",
-    "n": 3
-   },
    "PurchaseId": {
     "at": "src/server/Services/MonetizationService.luau:253",
     "n": 1
@@ -4497,33 +4591,13 @@
     "at": "src/client/UI/Theme.luau:279",
     "n": 1
    },
-   "Ranch": {
-    "at": "src/server/World/WorldBuilder.luau:19",
-    "n": 1
-   },
-   "RateLimiter": {
-    "at": "src/server/Services/GameService.luau:22",
-    "n": 1
-   },
    "Reflectance": {
     "at": "src/server/World/Parts.luau:101",
     "n": 1,
     "w": 1
    },
-   "Remotes": {
-    "at": "src/server/Main.server.luau:27",
-    "n": 2
-   },
-   "Reputation": {
-    "at": "src/server/Services/LeaderboardService.luau:110",
-    "n": 1
-   },
    "RespawnLocation": {
     "at": "src/server/Services/SocialService.luau:262",
-    "n": 1
-   },
-   "Responsive": {
-    "at": "src/client/UI/Kit/Kit.luau:15",
     "n": 1
    },
    "Rotation": {
@@ -4551,10 +4625,6 @@
     "n": 1,
     "w": 1
    },
-   "Sim": {
-    "at": "src/server/Services/GameService.luau:19",
-    "n": 1
-   },
    "Size": {
     "at": "src/client/UI/Kit/Base.luau:118",
     "n": 52,
@@ -4567,14 +4637,6 @@
    "State": {
     "at": "src/client/UI/Kit/Env.luau:89",
     "n": 1
-   },
-   "StateDiff": {
-    "at": "src/server/Services/GameService.luau:20",
-    "n": 1
-   },
-   "Surface": {
-    "at": "src/client/UI/Kit/Inputs.luau:12",
-    "n": 2
    },
    "Text": {
     "at": "src/client/UI/Kit/Button.luau:244",
@@ -4616,40 +4678,20 @@
     "n": 1,
     "w": 1
    },
-   "Theme": {
-    "at": "src/client/UI/Kit/Base.luau:6",
-    "n": 13
-   },
    "TintColor": {
     "at": "src/server/World/Atmosphere.luau:138",
     "n": 1,
     "w": 1
-   },
-   "Tooltip": {
-    "at": "src/client/UI/Kit/Button.luau:12",
-    "n": 3
    },
    "TopSurface": {
     "at": "src/server/World/Parts.luau:76",
     "n": 1,
     "w": 1
    },
-   "Town": {
-    "at": "src/server/World/WorldBuilder.luau:18",
-    "n": 1
-   },
    "Transparency": {
     "at": "src/server/World/Parts.luau:91",
     "n": 2,
     "w": 2
-   },
-   "Tween": {
-    "at": "src/client/UI/Kit/Button.luau:13",
-    "n": 9
-   },
-   "Unlocks": {
-    "at": "src/server/Services/MonetizationService.luau:23",
-    "n": 1
    },
    "UserId": {
     "at": "src/server/Services/GameService.luau:475",
@@ -4672,10 +4714,6 @@
     "at": "src/client/UI/Kit/Base.luau:130",
     "n": 45,
     "w": 36
-   },
-   "WorldBuilder": {
-    "at": "src/server/Main.server.luau:32",
-    "n": 1
    },
    "X": {
     "at": "src/client/UI/Kit/Inputs.luau:91",

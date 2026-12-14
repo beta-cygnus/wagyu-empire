@@ -187,9 +187,8 @@ local MarketTuning = {
 		FORGET_BELOW = 0.5,
 	},
 
-	-- Reputation per auction sale = Grades quality repBase × REP_STAR_MULT[stars] × event rep multiplier,
-	-- then Reputation.add applies "reputation.gain".
-	REP_STAR_MULT = { 1.0, 1.6, 2.5, 4.0, 6.0 },
+	-- Reputation per auction sale = Reputation.saleValue (G6a ReputationTiers.SALE_REP) × active events' effect.rep,
+	-- credited once by Market through Reputation.add (which applies "reputation.gain").
 
 	-- Auto-sell (runs in step when Mods "auto.sell" > 0). Every AUTO_INTERVAL seconds it may sell up to
 	-- max(1, floor(auto.sell)) eligible finished cows. HOLD_WINDOW: with holdForEvent on, a finished cow is held

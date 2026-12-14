@@ -6,7 +6,9 @@
 --   * Reputation.add(state, amount, reason, ctx) — called by Rewards (quests, dailies, achievements),
 --     Contracts (deliveries) and anyone else; applies the modifier "reputation.gain".
 --   * onEvent "Market.CowSold" / "Processing.CowProcessed" — grade-based reputation (ReputationTiers.SALE_REP).
--- Tiers never drop within a run (points never decrease). Prestige keeps a share (mod "prestige.keepRep").
+--   * Penalties: Reputation.add with a negative amount / Reputation.penalize (failed contracts, G4).
+-- Tiers never drop within a run: a penalty never takes points below the current tier's threshold.
+-- Prestige keeps a share (mod "prestige.keepRep").
 
 local Types = require("../Types")
 local Util = require("../Util")
@@ -168,14 +170,35 @@ local function syncTier(state: State, s: ReputationState, ctx: Ctx, announce: bo
 	end
 end
 
+-- Removes up to `amount` (> 0) points, never below the current tier's threshold (tiers are never lost
+-- within a run). No "reputation.gain". Returns points removed (>= 0). Emits "Reputation.Lost".
+local function remove(s: ReputationState, amount: number, reason: string, ctx: Ctx): number
+	local cfg = tiersOf(ctx.config)
+	local def = cfg.list[s.tier]
+	local floor = if def ~= nil then def.points else 0
+	local removed = Util.round(math.min(amount, cfg.MAX_ADD, math.max(s.points - floor, 0)), 2)
+	if removed <= 0 then
+		return 0
+	end
+	s.points = math.max(Util.round(s.points - removed, 2), floor)
+	local key = sourceKey(if type(reason) == "string" then reason else "other", s, cfg.SOURCE_KEYS_MAX)
+	ctx.emit("Reputation.Lost", { amount = removed, reason = key, points = s.points })
+	return removed
+end
+
 -- GAME_FRAME §5. Adds `amount * reputation.gain` points (rounded to 2 decimals). Returns points added.
+-- A negative amount is a penalty (G4 failed contracts): see Reputation.penalize; returns the negative delta.
+-- Stats "rep.points" (lifetime counter) and "sources" only ever grow.
 function Reputation.add(state: State, amount: number, reason: string, ctx: Ctx): number
 	local s = slice(state)
 	if s == nil then
 		return 0
 	end
-	if not Util.isFiniteNumber(amount) or amount <= 0 then
+	if not Util.isFiniteNumber(amount) or amount == 0 then
 		return 0
+	end
+	if amount < 0 then
+		return -remove(s, -amount, reason, ctx)
 	end
 	local cfg = tiersOf(ctx.config)
 	local gain = Mods.get(state, "reputation.gain", 1)
@@ -197,6 +220,16 @@ function Reputation.add(state: State, amount: number, reason: string, ctx: Ctx):
 	ctx.emit("Reputation.Gained", { amount = added, reason = key, points = s.points })
 	syncTier(state, s, ctx, true)
 	return added
+end
+
+-- Penalty (e.g. a failed contract): removes up to `amount` (> 0) points without "reputation.gain",
+-- never below the current tier's threshold. Returns points removed (>= 0; 0 for bad amounts).
+function Reputation.penalize(state: State, amount: number, reason: string, ctx: Ctx): number
+	local s = slice(state)
+	if s == nil or not Util.isFiniteNumber(amount) or amount <= 0 then
+		return 0
+	end
+	return remove(s, amount, reason, ctx)
 end
 
 -- Pure: reputation a grading event is worth before "reputation.gain". channel = "auction" | "butchery".
@@ -288,6 +321,12 @@ function Reputation.onEvent(state: State, name: string, payload: any, ctx: Ctx)
 		return
 	end
 	if type(payload) ~= "table" then
+		return
+	end
+	-- Seam with G3/G4 (agreed with G3, design/requests/G3.md): a payload carrying a numeric `rep` was already
+	-- credited by its emitter. Market credits Reputation.saleValue x market-event rep mult itself ("sale") and
+	-- reports it as payload.rep, so it is skipped here. Processing.CowProcessed carries no `rep`: credited here.
+	if type(payload.rep) == "number" then
 		return
 	end
 	local channel = if name == "Processing.CowProcessed" then "butchery" else "auction"

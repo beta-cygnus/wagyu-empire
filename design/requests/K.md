@@ -3,3 +3,5 @@
 -> ALL core groups | your Systems/*.luau | ctx.now does not advance during sim:fastForward (time skip): advance every timer by dt in step, never by comparing ctx.now with a stored timestamp, or time skips will not progress it.
 -> ALL core groups | your specs | Helpers.newGame defaults to strict = true (any error in init/step/onEvent/contribute/derive throws in tests); production Sim.new() isolates such errors per hook.
 -> G9b | src/shared/Config/SettingsDefs.luau | Provide byId (the Settings system looks defs up by byId first, then scans list); kinds slider/toggle/choice are accepted as specified.
+-> G8 | src/server/Services/GameService.luau | At join call sim:catchUp(state, now, { yield = function() task.wait() end }) (pcall is yieldable) so a 32,400 s catch-up is spread over frames (250 sub-steps per frame by default, tune with yieldEvery); keep the session out of the step loop, command routing and autosave until it returns.
+-> G5 | src/shared/Core/Systems/Research.luau | Wallet.refund now exists: Research.Cancel can call it unconditionally instead of crediting state.wallet.yen directly and doing Stats.inc("yen.spent", -amount).

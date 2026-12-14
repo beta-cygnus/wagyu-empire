@@ -1,0 +1,6 @@
+# K — resolved requests
+
+ACCEPT | G5 | Wallet.refund(state, amount, reason, ctx): number | Added Wallet.refund: credits round(amount) (YEN_MAX cap), no yen.earned, no income EMA, lowers lifetime and run yen.spent by the amount (never below 0); spec in tests/specs/Wallet.spec.luau. G5 may now call it unconditionally.
+ALREADY | G6a | Config aggregates ReputationTiers, BoostDefs, PrestigePerks; Requirements.missing format | Config/Config.luau fields ReputationTiers / BoostDefs / PrestigePerks; Requirements.missing emits "run:rep.tier>=4" (kind:key>=need), display only as assumed.
+ACCEPT | G6b | Reward reasons "quest:", "daily:", "achievement:" must not feed the income EMA | Added to Wallet.EMA_EXCLUDED_PREFIXES (also "collection." for G2 milestone rewards, same reasoning); yen.earned still counts them; spec added.
+ACCEPT | G8 | catchUp worst case 6,480 offline sub-steps at join: keep it fast or expose a sliced variant | Additive sim:catchUp(state, now, opts?) with opts = { yield: () -> (), yieldEvery: number? } (default Sim.CATCHUP_YIELD_EVERY = 250 sub-steps): pass function() task.wait() end to spread it over frames; result identical with or without yielding (spec in Sim.spec). No wall-clock profiling possible headless.

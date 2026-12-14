@@ -1,0 +1,374 @@
+{
+  "_note": "Integrator sample (gameplay style, about 15 s, voice zira). Covers what sample_story.json does not: lab, follow, pull_out, shake, the A5 stamp, a compact yen counter. Facts follow design/GAME_FRAME.md: Genetics Lab breeding, care and feed drive the four sub-scores, a 5-star A5 animal is worth about 6 M yen, contracts pay more than auction.",
+  "id": "sample_gameplay",
+  "title": "Raising an A5, step by step",
+  "format": "gameplay",
+  "pillar": "grade_reveal",
+  "hook": "Raising an A5, step by step",
+  "music": "upbeat_festival",
+  "voice": {
+    "name": "zira",
+    "rate": 1.05
+  },
+  "captions": "word",
+  "seed": 11,
+  "post": {
+    "caption": "Breed it, feed it, keep it calm, then watch the stamp. How an A5 happens in Wagyu Empire.",
+    "hashtags": [
+      "#roblox",
+      "#wagyu",
+      "#tycoon",
+      "#gaming"
+    ],
+    "cta": "Chase your first A5",
+    "aiDisclosure": true
+  },
+  "shots": [
+    {
+      "label": "breeding",
+      "dur": 3,
+      "scene": "lab",
+      "time": "night",
+      "camera": {
+        "move": "follow",
+        "target": "calf",
+        "intensity": 0.6
+      },
+      "actors": [
+        {
+          "id": "calf",
+          "type": "cow",
+          "coat": "silver",
+          "size": 0.6,
+          "stars": 4,
+          "action": "walk",
+          "path": [
+            [
+              -3.2,
+              -1.2
+            ],
+            [
+              0.2,
+              1.4
+            ]
+          ],
+          "pathDur": 2.2,
+          "cues": [
+            {
+              "at": 2.3,
+              "action": "happy"
+            }
+          ]
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "cap",
+          "action": "idle",
+          "at": [
+            1.9,
+            2
+          ],
+          "heading": -110,
+          "cues": [
+            {
+              "at": 1.2,
+              "action": "point"
+            }
+          ]
+        }
+      ],
+      "narration": "Breed a better calf in the Genetics Lab.",
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "4-star calf",
+          "at": "bottom",
+          "start": 2
+        }
+      ],
+      "fx": [
+        {
+          "kind": "sparkles",
+          "at": "calf",
+          "start": 1.2,
+          "dur": 1.8
+        }
+      ],
+      "sfx": [
+        {
+          "name": "sparkle",
+          "at": 1.3
+        }
+      ]
+    },
+    {
+      "label": "feed and care",
+      "dur": 3,
+      "scene": "ranch_small",
+      "time": "day",
+      "camera": {
+        "move": "pull_out",
+        "target": "calf",
+        "intensity": 0.6
+      },
+      "actors": [
+        {
+          "id": "calf",
+          "type": "cow",
+          "coat": "silver",
+          "size": 1,
+          "stars": 4,
+          "action": "eat",
+          "at": [
+            0.5,
+            -0.5
+          ],
+          "heading": -30
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "cap",
+          "action": "carry",
+          "path": [
+            [
+              3.2,
+              2.6
+            ],
+            [
+              1.6,
+              0.6
+            ]
+          ],
+          "pathDur": 1.6,
+          "cues": [
+            {
+              "at": 1.7,
+              "action": "cheer"
+            }
+          ]
+        }
+      ],
+      "narration": "Good feed builds marbling. Calm cows grade higher.",
+      "overlay": [
+        {
+          "kind": "progress",
+          "label": "Calm",
+          "from": 0.4,
+          "to": 1,
+          "at": "top",
+          "start": 0.2
+        }
+      ],
+      "fx": [
+        {
+          "kind": "dust",
+          "at": "me",
+          "start": 0.1,
+          "dur": 1.6
+        },
+        {
+          "kind": "hearts",
+          "at": "calf",
+          "start": 1.8,
+          "dur": 1.2
+        }
+      ],
+      "sfx": [
+        {
+          "name": "moo",
+          "at": 0.4
+        },
+        {
+          "name": "click",
+          "at": 2.2
+        }
+      ]
+    },
+    {
+      "label": "the A5 reveal",
+      "dur": 3.6,
+      "scene": "auction_hall",
+      "time": "night",
+      "camera": {
+        "move": "shake",
+        "target": "calf",
+        "intensity": 0.5
+      },
+      "actors": [
+        {
+          "id": "calf",
+          "type": "cow",
+          "coat": "silver",
+          "size": 1.3,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "moo",
+          "at": "stage_center"
+        },
+        {
+          "id": "judge",
+          "type": "judge",
+          "action": "cheer",
+          "at": [
+            -2.6,
+            -5.4
+          ],
+          "heading": 40
+        }
+      ],
+      "narration": "A5! About six million yen for one cow.",
+      "overlay": [
+        {
+          "kind": "gradeStamp",
+          "text": "A5",
+          "at": "center",
+          "start": 0.4,
+          "dur": 1.6
+        },
+        {
+          "kind": "counter",
+          "prefix": "¥",
+          "from": 0,
+          "to": 6000000,
+          "at": "bottom",
+          "start": 1,
+          "dur": 2.6
+        }
+      ],
+      "fx": [
+        {
+          "kind": "confetti",
+          "at": "calf",
+          "start": 0.5,
+          "dur": 2.6
+        }
+      ],
+      "sfx": [
+        {
+          "name": "drum",
+          "at": 0
+        },
+        {
+          "name": "cheer",
+          "at": 0.6
+        },
+        {
+          "name": "coin",
+          "at": 1.1
+        }
+      ]
+    },
+    {
+      "label": "contracts",
+      "dur": 3,
+      "scene": "town",
+      "time": "sunset",
+      "camera": {
+        "move": "pan_left",
+        "target": "chef",
+        "intensity": 0.5
+      },
+      "actors": [
+        {
+          "id": "chef",
+          "type": "chef",
+          "action": "point",
+          "at": [
+            -1,
+            0.5
+          ],
+          "heading": 20
+        },
+        {
+          "id": "truck",
+          "type": "truck",
+          "action": "idle",
+          "at": [
+            3.2,
+            -1
+          ],
+          "heading": -90
+        },
+        {
+          "id": "box",
+          "type": "crate",
+          "stack": 2,
+          "at": [
+            1.2,
+            1.2
+          ]
+        },
+        {
+          "id": "crowd",
+          "type": "crowd",
+          "count": 10,
+          "action": "idle",
+          "at": [
+            0,
+            -5.5
+          ]
+        }
+      ],
+      "narration": "Restaurants pay extra for top grades.",
+      "overlay": [
+        {
+          "kind": "lowerThird",
+          "text": "Contract filled",
+          "sub": "Reputation up",
+          "at": "bottom",
+          "start": 0.3
+        }
+      ],
+      "fx": [
+        {
+          "kind": "coins",
+          "at": "chef",
+          "start": 0.8,
+          "dur": 1.5
+        }
+      ],
+      "sfx": [
+        {
+          "name": "coin",
+          "at": 0.9
+        }
+      ]
+    },
+    {
+      "label": "call to action",
+      "dur": 2.6,
+      "scene": "title_card",
+      "time": "night",
+      "camera": {
+        "move": "static",
+        "target": "cup"
+      },
+      "actors": [
+        {
+          "id": "cup",
+          "type": "trophy",
+          "at": "pedestal"
+        }
+      ],
+      "overlay": [
+        {
+          "kind": "cta",
+          "text": "Chase your first A5",
+          "sub": "Wagyu Empire on Roblox",
+          "at": "top",
+          "start": 0.3
+        }
+      ],
+      "sfx": [
+        {
+          "name": "pop",
+          "at": 0.3
+        }
+      ]
+    }
+  ]
+}

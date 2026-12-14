@@ -102,13 +102,14 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
     return engine;
   }
 
-  function actorState(a, id, dyn, t) {
+  function actorState(a, id, dyn, t, track = true) {
     const at = Array.isArray(a.at) ? a.at : null;
     const x = num(dyn.x, num(a.x, at ? at[0] : 0)), z = num(dyn.z, num(a.z, at ? at[at.length - 1] : 0));
     const st = {
       x, z, y: S.floor(x, z), heading: num(dyn.heading, num(a.heading, 0)), action: dyn.action ?? a.action ?? 'idle',
       actionT: num(dyn.actionT, t), scale: num(dyn.scale, num(a.scale, 1)), visible: dyn.visible ?? a.visible ?? true, speed: 0,
     };
+    if (!track) return st;
     if (typeof dyn.speed === 'number') st.speed = dyn.speed;
     else {
       const p = prev.get(id);
@@ -139,8 +140,10 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
       case 'orbit': az += (p - 0.5) * 110 * I; break;
       case 'push_in': dist *= 1 + 0.2 * I - p * 0.6 * I; break;
       case 'pull_out': dist *= 1 - 0.35 * I + p * 0.8 * I; el += p * 6 * I; break;
-      case 'pan_left': side = (0.5 - p) * 9 * I; break;
-      case 'pan_right': side = (p - 0.5) * 9 * I; break;
+      // pan travel scales with the shot distance (integration fix): a fixed 9 m slid close-ups of a person
+      // (3.7 m away, ~1.5 m half-width visible) completely out of frame. Wide shots keep the original 9 m.
+      case 'pan_left': side = (0.5 - p) * Math.min(9, dist * 0.6) * I; break;
+      case 'pan_right': side = (p - 0.5) * Math.min(9, dist * 0.6) * I; break;
       case 'follow': az += (p - 0.5) * 24 * I; dist *= 0.92; break;
       case 'crane_up': el = el - 9 * I + p * 34 * I; target[1] += p * 1.2 * I; dist *= 1 + 0.15 * p * I; break;
       case 'shake': {
@@ -289,11 +292,43 @@ export function createEngine({ width = 540, height = 960, ssaa = 2, seed = 1, re
 
   Object.assign(engine, {
     describe, setScene, setActors, frame,
-    /** Project an actor id (feet) or [x,y,z] / [x,z] using the LAST frame's camera -> { x, y (0..1), depth, visible } */
-    project(at) {
+    /**
+     * Project an actor id (feet) or [x,y,z] / [x,z] -> { x, y (0..1), depth, visible }.
+     * project(at)                         uses the LAST frame's camera.
+     * project(at, camera, t, actors)      (integrator addition) poses the camera for those frame arguments
+     *                                     without drawing; for a signboard id it returns the centre of its
+     *                                     washi text panel plus `panel: { x, y, w, h, cx, cy }` (0..1).
+     * The director uses the second form to place signboard labels before any frame is rendered.
+     */
+    project(at, camera, t = 0, actors = {}) {
+      if (camera && typeof camera === 'object') {
+        if (!S) return null;
+        const states = new Map();
+        for (let i = 0; i < cast.length; i++) {
+          const a = cast[i], id = String(a.id ?? `actor${i}`);
+          states.set(id, actorState(a, id, (actors && actors[id]) ?? {}, t, false));
+        }
+        const cam = computeCamera(camera, t, states);
+        R.setCamera(cam.eye, cam.r, cam.u, cam.f, tanH, tanV, 0.08);
+        if (typeof at === 'string') {
+          const st = states.get(at), a = castById.get(at);
+          if (!st || !a) return null;
+          if (a.type === 'signboard') {
+            const s = st.scale ?? 1, hd = st.heading * DEG, cs = Math.cos(hd), sn = Math.sin(hd);
+            const bw = clamp(a.w ?? 2.6, 1, 6), bh = clamp(a.h ?? 1.3, 0.6, 3);
+            const loc = (lx, ly, lz) => [st.x + (lx * cs + lz * sn) * s, st.y + ly * s, st.z + (-lx * sn + lz * cs) * s];
+            const cy = 1.0 + bh / 2;
+            const c = loc(0, cy, 0.09), pr = panelRect({ c, r: loc((bw - 0.22) / 2, cy, 0.09), u: loc(0, cy + (bh - 0.22) / 2, 0.09) });
+            const p = proj(c);
+            return p ? { ...p, visible: p.visible && st.visible !== false, panel: pr } : null;
+          }
+          const p = proj([st.x, st.y, st.z]);
+          return p ? { ...p, visible: p.visible && st.visible !== false } : null;
+        }
+      }
       if (!R.eye) return null;
       if (typeof at === 'string') { const a = last.actors[at]; return a ? { x: a.x, y: a.y, visible: a.visible } : null; }
-      if (Array.isArray(at)) return proj(at.length === 2 ? [at[0], 0, at[1]] : at);
+      if (Array.isArray(at)) return proj(at.length === 2 ? [at[0], S ? S.floor(at[0], at[1]) : 0, at[1]] : at);
       return null;
     },
     /** Screen-space info from the last frame: actor feet/top points, signboard panels, scene panels (0..1). */

@@ -184,7 +184,8 @@ export function frameArgs(tl, t, sceneAnchors = () => ({})) {
   const fx = [];
   for (const f of tl.fx) {
     if (f.shot !== shot.index || t < f.start || t >= f.end) continue;
-    const at = typeof f.at === 'string' ? f.at : f.at.length === 2 ? [f.at[0], 0, f.at[1]] : f.at;
+    // a 2D [x, z] is passed through: the engine puts it on the scene floor (auction stage y 0.7, pedestal y 0.5)
+    const at = typeof f.at === 'string' ? f.at : f.at.slice();
     fx.push({ kind: f.kind, at, age: t - f.start, dur: f.end - f.start, seed: f.seed });
   }
   return {
@@ -222,8 +223,10 @@ export function hudAt(tl, t) {
       const s = age < slam ? lerp(2.4, 1, EASE.in(age / slam)) : 1 + 0.06 * Math.sin(Math.min(1, (age - slam) / 0.25) * Math.PI);
       const a = clamp01(age / slam) * fadeOut;
       const r = (layout.vertical ? 0.2 : 0.12) * s;
-      out.push({ kind: 'circle', x: layout.cx, y, r: r * 0.98, color: PALETTE.washi, alpha: 0.85 * a });
-      out.push({ kind: 'ring', x: layout.cx, y, r, w: layout.vertical ? 0.022 : 0.014, color: gradeColor(o.text), alpha: a });
+      out.push({ kind: 'circle', x: layout.cx, y, r: r * 0.98, color: PALETTE.washi, alpha: 0.96 * a });
+      // `thick` is the engine's name for the ring stroke (engine/hud.mjs); `w` is kept for the stub
+      const thick = layout.vertical ? 0.022 : 0.014;
+      out.push({ kind: 'ring', x: layout.cx, y, r, w: thick, thick, color: gradeColor(o.text), alpha: a });
     } else if (o.kind === 'lowerThird') {
       const slide = EASE.outCubic(clamp01(age / 0.3));
       const w = (safe.x1 - safe.x0) * 0.92;
@@ -234,7 +237,8 @@ export function hudAt(tl, t) {
     } else if (o.kind === 'cta') {
       const pop = age < 0.3 ? EASE.outBack(clamp01(age / 0.3)) : 1;
       const w = (safe.x1 - safe.x0) * 0.98 * pop;
-      const h = (layout.vertical ? 0.2 : 0.36) * pop;
+      // integration fix: clamp the panel to the platform-safe box (a top-slot end card breached the top 14 %)
+      const h = Math.min(layout.vertical ? 0.2 : 0.36, 2 * (y - safe.y0), 2 * (safe.y1 - y)) * pop;
       out.push({ kind: 'roundRect', x: layout.cx - w / 2, y: y - h / 2, w, h, r: 0.04, color: PALETTE.washi, alpha: 0.95 * fadeOut });
       out.push({ kind: 'rect', x: layout.cx - w / 2, y: y + h / 2 - 0.012, w, h: 0.012, r: 0, color: PALETTE.vermilion, alpha: fadeOut });
     }

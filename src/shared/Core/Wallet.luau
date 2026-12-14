@@ -7,7 +7,12 @@
 -- decays it with Wallet.tick(state, dt) on every simulated sub-step, so it follows the same clock systems
 -- integrate on (online that is ctx.now; offline and fast-forward it is simulated time, which keeps a 2 h time
 -- skip from inflating it). Steady income of r yen/s converges to r * 60. Earnings whose reason starts with
--- "iap:" or "gift:" are excluded (purchased / gifted yen must not inflate "minutes of income" rewards).
+-- one of EMA_EXCLUDED_PREFIXES are excluded: purchased / gifted yen ("iap:", "gift:") and reward payouts
+-- ("quest:", "daily:", "achievement:", "collection.") must not inflate "minutes of income" rewards, otherwise
+-- rewards claimed back-to-back would feed each other.
+--
+-- Wallet.refund gives back yen that was spent (cancelled research, aborted orders): it is not income, so it
+-- neither bumps "yen.earned" nor feeds the EMA, and it takes the amount back off "yen.spent".
 local Stats = require("./Stats")
 local Balance = require("../Config/Balance")
 
@@ -17,7 +22,7 @@ local HUGE = math.huge
 local LN2 = math.log(2)
 local EMA_EPSILON = 1e-3
 
-Wallet.EMA_EXCLUDED_PREFIXES = { "iap:", "gift:" }
+Wallet.EMA_EXCLUDED_PREFIXES = { "iap:", "gift:", "quest:", "daily:", "achievement:", "collection." }
 
 local function finite(x: any): boolean
 	return type(x) == "number" and x == x and x ~= HUGE and x ~= -HUGE
@@ -114,6 +119,36 @@ function Wallet.earn(state: any, amount: number, reason: string, ctx: any): numb
 	if not excluded(reason) then
 		local h = balanceConst(ctx, "INCOME_EMA_HALFLIFE")
 		w.incomeEma = num(w.incomeEma) + a * (LN2 / h) * 60
+	end
+	return a
+end
+
+-- Give back round(amount) yen that was spent earlier (capped at Balance.YEN_MAX). Not income: no "yen.earned",
+-- no income EMA. Lowers the lifetime and run "yen.spent" counters by the refunded amount (never below 0).
+-- Returns the yen actually credited (0 for invalid / non-positive amounts). `reason` is for analytics only.
+function Wallet.refund(state: any, amount: number, reason: string, ctx: any): number
+	if not finite(amount) or amount <= 0 then
+		return 0
+	end
+	local w = walletOf(state)
+	local yen = num(w.yen)
+	local a = math.round(amount)
+	local cap = balanceConst(ctx, "YEN_MAX")
+	if yen + a > cap then
+		a = math.max(0, math.floor(cap - yen))
+	end
+	if a <= 0 then
+		return 0
+	end
+	w.yen = yen + a
+	for _, key in { "stats", "runStats" } do
+		local t = state[key]
+		if type(t) == "table" then
+			local spent = num(t["yen.spent"])
+			if spent > 0 then
+				t["yen.spent"] = spent - math.min(a, spent)
+			end
+		end
 	end
 	return a
 end

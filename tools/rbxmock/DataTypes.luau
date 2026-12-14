@@ -997,7 +997,8 @@ local SEED = {
 	NormalId = { Right = 0, Top = 1, Back = 2, Left = 3, Bottom = 4, Front = 5 },
 	Axis = { X = 0, Y = 1, Z = 2 },
 	ProductPurchaseDecision = { NotProcessedYet = 0, PurchaseGranted = 1 },
-	HumanoidStateType = { FallingDown = 0, Running = 8, Jumping = 3, Dead = 15, None = 18, Physics = 16, Freefall = 5, Landed = 7, Seated = 6 },
+	HumanoidStateType = { FallingDown = 0, Running = 8, Jumping = 3, Dead = 15, None = 18, Physics = 16, Freefall = 5, Landed = 7, Seated = 13 },
+	HumanoidRigType = { R6 = 0, R15 = 1 },
 }
 
 local function newEnumItem(enum, name, value)

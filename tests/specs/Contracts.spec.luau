@@ -6,6 +6,7 @@ local Contracts = require("../../src/shared/Core/Systems/Contracts")
 local Buyers = require("../../src/shared/Config/Buyers")
 local Cuts = require("../../src/shared/Config/Cuts")
 local Tuning = require("../../src/shared/Config/ProcessingTuning")
+local Registry = require("../../src/shared/Core/Registry")
 
 local function quietCtx(game: any): any
 	return {
@@ -100,6 +101,39 @@ return function(T: TestKit.T)
 				game:advance(2, 1)
 				T.expect(game.state.unlocks["buyer.hinode_diner"]).toBe(true)
 				T.expect(countKeys(game.state.contracts.offers)).toBe(Tuning.CONTRACTS.BOARD_SIZE)
+			end)
+
+			T.it("pays more and asks for more when contracts.quality is contributed (reputation tiers)", function()
+				local base: { any } = table.clone(Registry :: any)
+				local boosted: { any } = table.clone(Registry :: any)
+				table.insert(boosted, {
+					name = "QualityStub",
+					contribute = function(_state: any, add: any, _ctx: any)
+						add("contracts.quality", "flat", 5)
+					end,
+				})
+				local a = Helpers.newGame({ unlockAll = true, seed = 77, systems = base :: any })
+				local b = Helpers.newGame({ unlockAll = true, seed = 77, systems = boosted :: any })
+				T.expect(a:mod("contracts.quality", 0)).toBe(0)
+				T.expect(b:mod("contracts.quality", 0)).toBe(5)
+				a:advance(2, 1)
+				b:advance(2, 1)
+				local yenA, yenB, kgA, kgB = 0, 0, 0, 0
+				for id, offerA in a.state.contracts.offers do
+					local offerB = b.state.contracts.offers[id]
+					T.expect(offerB).never.toBeNil()
+					T.expect(offerB.buyerId).toBe(offerA.buyerId)
+					T.expect(#offerB.lines).toBe(#offerA.lines)
+					yenA += offerA.yen
+					yenB += offerB.yen
+					for i, line in offerA.lines do
+						kgA += line.kg
+						kgB += offerB.lines[i].kg
+						T.expect(offerB.lines[i].minQuality).toBeGreaterThanOrEqual(line.minQuality)
+					end
+				end
+				T.expect(kgB).toBeGreaterThan(kgA)
+				T.expect(yenB).toBeGreaterThan(yenA)
 			end)
 
 			T.it("generates offers that match the buyer's taste and fit the ranch", function()

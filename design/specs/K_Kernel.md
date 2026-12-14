@@ -23,7 +23,7 @@ state.settings = { [settingId] = boolean | number | string }                    
 | `sim:createState(now, seed?)` | kernel slices, `stats.logins += 1`, every `init`, events dispatched, mods computed, every `derive`. Missing seed → derived from `now`. |
 | `sim:prepare(state, now) -> state` | same table mutated: `Migrations.migrate` (nil → table cleared and refilled with a fresh state) → `Validate.sanitize` → kernel repair (bad `nextId` → 1,000,000; bad `rng.s` reseeded; bad yen → 0; non-number stats and non-`true` flags dropped; missing `lastSeen` = now) → `derived` reset → `logins += 1` → every `init` → mods → `derive`. Non-table input returns a new state. |
 | `sim:step(state, dt, now)` | sub-steps ≤ `ONLINE_MAX_STEP` (1 s) of `dt`, the last ending exactly at `now`; `dt > MAX_STEP_CALL` (600) truncated; `dt <= 0`/non-finite ignored. Adds stat `playtime`, sets `meta.playTime`, `meta.lastSeen = now`. |
-| `sim:catchUp(state, now) -> OfflineSummary?` | simulates `min(away, Mods "offline.capSeconds" (7200)) * clamp(Mods "offline.efficiency" (0.5), 0, 1)` s in offline sub-steps ≤ 5 s; `ctx.now` spreads linearly from `lastSeen` to `now`. Sets `lastSeen = now`. Summary returned and emitted only when away ≥ 60 s. Future `lastSeen` → reset to now, nil. |
+| `sim:catchUp(state, now, opts?) -> OfflineSummary?` | simulates `min(away, Mods "offline.capSeconds" (7200)) * clamp(Mods "offline.efficiency" (0.5), 0, 1)` s in offline sub-steps ≤ 5 s; `ctx.now` spreads linearly from `lastSeen` to `now`. Sets `lastSeen = now`. Summary returned and emitted only when away ≥ 60 s. Future `lastSeen` → reset to now, nil. **+ `opts: CatchUpOptions = { yield: (() -> ())?, yieldEvery: number? }`**: `yield` is called after every `yieldEvery` (default `Sim.CATCHUP_YIELD_EVERY` = 250) sub-steps except the last, so the server can pass `function() task.wait() end`; identical result either way; do not touch the state while it is suspended. |
 | `sim:fastForward(state, seconds, now)` | full efficiency, offline sub-steps of 5 s, `ctx.now == now` throughout (systems must advance on `dt`). Capped at `MAX_FAST_FORWARD` (86,400). `lastSeen`, `playtime` untouched. 30 s slices ≡ one summed call. |
 | `sim:command(state, name, args, now, {server}?) -> (ok, result \| code, detail?)` | see §3 |
 | `sim:drainEvents(state) -> {GameEvent}` | oldest first; outbox capped at 512 (oldest dropped). |
@@ -33,6 +33,7 @@ state.settings = { [settingId] = boolean | number | string }                    
 | `sim:takeErrors(state) -> {string}` | **extra.** Isolated hook errors and command throws since the last call (`"Herd.step: msg"`, ≤ 50 kept). G8 should log these. |
 | `sim:getSystem(name)`, `sim:hasCommand(fullName)`, `sim.config`, `sim.systems` | extras |
 | `Sim.EVENT_PRESTIGE_RESET / EVENT_PRESTIGE_DONE / EVENT_OFFLINE_SUMMARY` | event-name constants |
+| `Sim.CATCHUP_YIELD_EVERY` (250), `export type CatchUpOptions` | catchUp cooperative-yield default / options type |
 
 **Sub-step order:** recompute mods if dirty → `Wallet.tick` (EMA decay) → every `step` (Registry order) →
 `playtime` (online only) → dispatch events (FIFO, every `onEvent` in order, cascades ≤ 8 rounds; leftovers go
@@ -70,7 +71,7 @@ to the outbox undispatched and an error is logged) → Legacy reset if requested
 |---|---|
 | `Types` | `Rng Ctx ModAdder CommandHandler System State GameEvent` + `ModKind ModEntry Requirement OfflineSummary PatchOp` |
 | `Mods` | `get invalidate` + `apply(entry, base)`, `breakdown(state, key) -> {flat,pct,mult}`, `isDirty`, `recompute(state, systems, ctx, guard?)` (kernel). Total pct < -100 % clamps the factor at 0; invalid contributions (bad key/kind/non-finite) are ignored. |
-| `Wallet` | `balance canAfford spend earn incomePerMin` + `tick(state, dt, ctx?)` (kernel), `reset(state, yen)` (kernel), `EMA_EXCLUDED_PREFIXES = {"iap:", "gift:"}`. `canAfford`/`spend` round the amount; `spend(0)` → true, no stat; `earn` caps the wallet at `YEN_MAX` (1e15). EMA: impulse `amount·ln2/120·60` per earn, decays per simulated second → steady r yen/s ≈ 60r yen/min. |
+| `Wallet` | `balance canAfford spend earn incomePerMin` + `refund(state, amount, reason, ctx) -> number` (credits round(amount), no `yen.earned`, no EMA, lowers lifetime and run `yen.spent`, never below 0), `tick(state, dt, ctx?)` (kernel), `reset(state, yen)` (kernel), `EMA_EXCLUDED_PREFIXES = {"iap:", "gift:", "quest:", "daily:", "achievement:", "collection."}` (still count as `yen.earned`). `canAfford`/`spend` round the amount; `spend(0)` → true, no stat; `earn` caps the wallet at `YEN_MAX` (1e15). EMA: impulse `amount·ln2/120·60` per earn, decays per simulated second → steady r yen/s ≈ 60r yen/min. |
 | `Unlocks` | `has grant` + `revoke`, `list` (sorted), `isPermanent`, `clearRun` (kernel). Flags: 1..96 chars, no `/`. `grant(state, flag, nil)` allowed (no event). |
 | `Stats` | `inc max get getRun` + `clearRun`. Non-finite amounts / non-string keys change nothing. |
 | `Requirements` | `met missing` + `parts(state, req) -> {{kind, key, have, need, ok}}`, `progress(state, req) -> 0..1`. Non-table req → never met, missing `{"invalid"}`. |
@@ -98,6 +99,10 @@ to the outbox undispatched and an error is logged) → Legacy reset if requested
 
 Stats bumped by the kernel: `logins` (createState, prepare), `playtime` (online sub-steps), `yen.earned`,
 `yen.spent` (Wallet). Mods consumed: `offline.capSeconds`, `offline.efficiency`, `prestige.startYen`.
+
+Timers vs time skips (`ctx.now` frozen during `sim:fastForward`): the income EMA decays by simulated `dt`
+(`Wallet.tick` per sub-step), so it progresses in time skips; `playtime` deliberately counts online sub-steps
+only. The kernel and the Settings system hold no wall-clock gates.
 
 ## 7. Tests (`tests/`)
 

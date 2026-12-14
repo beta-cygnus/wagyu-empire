@@ -74,8 +74,9 @@ local list: { PerkDef } = {
 		mods = { { key = "cattle.healthRegen", kind = "pct", perRank = 0.10 } }, flags = {},
 		requires = { { id = "h_welfare", rank = 1 } } }),
 	perk({ id = "h_genes", name = "Herd Book", icon = "📖", branch = "husbandry", row = 3, col = 3,
-		desc = "+1 gene bonus per rank on every calf bred.", maxRank = 3, baseCost = 3, costStep = 2,
-		mods = { { key = "breeding.geneBonus", kind = "flat", perRank = 1 } }, flags = {},
+		desc = "+0.25 gene bonus per rank on every calf bred.", maxRank = 3, baseCost = 3, costStep = 2,
+		-- geneBonus is the Genetics.combine `bonus` (G2 units): the Lucky Genes boost gives 0.5.
+		mods = { { key = "breeding.geneBonus", kind = "flat", perRank = 0.25 } }, flags = {},
 		requires = { { id = "h_marbling", rank = 2 } } }),
 	perk({ id = "h_grading", name = "Master's Touch", icon = "🥩", branch = "husbandry", row = 4, col = 2,
 		desc = "+0.25 BMS on every grading per rank.", maxRank = 4, baseCost = 4, costStep = 2,

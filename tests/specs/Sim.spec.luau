@@ -528,6 +528,49 @@ return function(T: TestKit.T)
 			expect(game.sim:catchUp(game.state, 0 / 0)).toBeNil()
 			expect(game.state.counter.value).toBe(0)
 		end)
+
+		T.it("a cooperative yield spreads a long catch-up without changing the result", function()
+			local a = newGame(nil, nil, { seed = 7 })
+			local b = newGame(nil, nil, { seed = 7 })
+			for _, g in { a, b } do
+				g.state.counter.earning = true
+				g.state.counter.noisy = true
+			end
+			local plain: any = a:offline(5000)
+			b.state.meta.lastSeen = b.now
+			b.now += 5000
+			local calls = 0
+			local co = coroutine.create(function()
+				return b.sim:catchUp(b.state, b.now, {
+					yieldEvery = 50,
+					yield = function()
+						calls += 1
+						coroutine.yield()
+					end,
+				})
+			end)
+			local resumes = 0
+			local ok, result = coroutine.resume(co)
+			while coroutine.status(co) ~= "dead" do
+				resumes += 1
+				ok, result = coroutine.resume(co)
+			end
+			expect(ok).toBe(true)
+			-- 2,500 simulated s in 5 s sub-steps = 500 sub-steps: a yield after every 50th except the last
+			expect(calls).toBe(9)
+			expect(resumes).toBe(9)
+			expect(Util.deepEqual(result, plain)).toBe(true)
+			expect(Util.deepEqual(b.state, a.state)).toBe(true)
+		end)
+
+		T.it("ignores malformed catch-up options", function()
+			local game = newGame()
+			game.state.meta.lastSeen = game.now
+			game.now += 1000
+			local summary: any = game.sim:catchUp(game.state, game.now, { yield = 5 :: any, yieldEvery = 0 / 0 })
+			expect(summary.simulatedSeconds).toBe(500)
+			expect(game.state.counter.value).toBeCloseTo(1000, 1e-6)
+		end)
 	end)
 
 	T.describe("Sim.fastForward", function()

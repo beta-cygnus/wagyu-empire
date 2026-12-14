@@ -1023,6 +1023,9 @@ local function typeMatches(ptype, value)
 	if ptype == nil or ptype == "any" or ptype == "Variant" then
 		return true, value
 	end
+	if string.sub(ptype, 1, 9) == "EnumItem:" then
+		ptype = "Enum." .. string.sub(ptype, 10) -- both spellings name an enum-typed property
+	end
 	local tv = DataTypes.typeof(value)
 	if ptype == "number" or ptype == "int" or ptype == "int64" or ptype == "float" or ptype == "double" then
 		if tv == "number" then

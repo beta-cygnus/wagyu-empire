@@ -60,7 +60,8 @@ local Products = {}
 Products.BOOST_IDS = {
 	growth = "growth",
 	marbling = "marbling",
-	price = "sell",
+	sell = "sell", -- BoostDefs id of the sell-price boost
+	price = "sell", -- alias of BOOST_IDS.sell (kept stable for existing callers)
 	praise = "praise", -- BoostDefs "Neighbour's Praise" (the small social boost)
 }
 
@@ -151,8 +152,8 @@ local passes: { PassDef } = {
 		name = "Lucky Genes",
 		desc = "Old breeders' wisdom: a better chance of a surprising calf.",
 		icon = "🧬",
-		perks = { "+3% mutation chance on every pairing (always shown in the preview)" },
-		mods = { { key = "breeding.mutationChance", kind = "flat", value = 0.03 } },
+		perks = { "+5% mutation chance on every pairing (always shown in the preview)" },
+		mods = { { key = "breeding.mutationChance", kind = "flat", value = 0.05 } },
 		robux = 199,
 	},
 }
@@ -176,7 +177,7 @@ local list: { ProductDef } = {
 			yenMinutes = 30,
 			boosts = {
 				{ id = Products.BOOST_IDS.growth, seconds = 3600 },
-				{ id = Products.BOOST_IDS.price, seconds = 3600 },
+				{ id = Products.BOOST_IDS.sell, seconds = 3600 },
 			},
 			unlock = Products.FOUNDER_UNLOCK,
 		},
@@ -274,7 +275,7 @@ local list: { ProductDef } = {
 		effects = {
 			boosts = {
 				{ id = Products.BOOST_IDS.growth, seconds = 1800 },
-				{ id = Products.BOOST_IDS.price, seconds = 1800 },
+				{ id = Products.BOOST_IDS.sell, seconds = 1800 },
 			},
 		},
 		hideWhenRestricted = false,
@@ -297,7 +298,7 @@ local list: { ProductDef } = {
 			boosts = {
 				{ id = Products.BOOST_IDS.growth, seconds = 7200 },
 				{ id = Products.BOOST_IDS.marbling, seconds = 7200 },
-				{ id = Products.BOOST_IDS.price, seconds = 7200 },
+				{ id = Products.BOOST_IDS.sell, seconds = 7200 },
 			},
 		},
 		hideWhenRestricted = false,

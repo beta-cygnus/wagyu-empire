@@ -60,6 +60,7 @@ local MOD_LABELS: { [string]: ModLabel } = {
 	["cattle.stressGain"] = { label = "stress gain", unit = "pct" },
 	["cattle.stressDecay"] = { label = "stress recovery", unit = "pct" },
 	["cattle.healthRegen"] = { label = "health recovery", unit = "pct" },
+	["cattle.comfort"] = { label = "comfort", unit = "points" },
 	["feed.costMult"] = { label = "feed cost", unit = "pct" },
 	["care.power"] = { label = "care strength", unit = "pct" },
 	["care.cooldownMult"] = { label = "care cooldown", unit = "pct" },
@@ -83,10 +84,14 @@ local MOD_LABELS: { [string]: ModLabel } = {
 	["inventory.capacityKg"] = { label = "cold storage", unit = "kg" },
 	["aging.speed"] = { label = "dry-aging speed", unit = "pct" },
 	["aging.bonus"] = { label = "dry-aging value", unit = "pct" },
+	["aging.racks"] = { label = "ageing racks", unit = "count" },
+	["aging.rackKg"] = { label = "rack size", unit = "pct" },
 	["contracts.slots"] = { label = "contract slots", unit = "count" },
 	["contracts.rewardMult"] = { label = "contract rewards", unit = "pct" },
+	["contracts.refreshMult"] = { label = "new contract offers", unit = "pct" },
 	["retail.salesRate"] = { label = "shop sales rate", unit = "pct" },
 	["retail.priceMult"] = { label = "shop prices", unit = "pct" },
+	["retail.menuSlots"] = { label = "menu slots", unit = "count" },
 	["breeding.slots"] = { label = "breeding pens", unit = "count" },
 	["breeding.speed"] = { label = "gestation speed", unit = "pct" },
 	["breeding.mutationChance"] = { label = "mutation chance", unit = "prob" },
@@ -295,6 +300,12 @@ local DEFS: { Def } = {
 			{ key = "cattle.stressGain", kind = "pct", per = -0.035 },
 			{ key = "cattle.stressDecay", kind = "pct", per = 0.06 },
 			{ key = "cattle.healthRegen", kind = "pct", per = 0.06, from = 2 },
+			-- G1 "cattle.comfort": flat points added to every cow's comfort meter (0..100; ideal care ~85)
+			{ key = "cattle.comfort", kind = "flat", per = 2 },
+		},
+		notes = {
+			[1] = "Care All: tend the whole herd with one tap",
+			[2] = "Vet Check-up care action",
 		},
 		reqs = { [7] = { run = { ["cows.finished"] = 30 } } },
 	},
@@ -351,6 +362,9 @@ local DEFS: { Def } = {
 			{ key = "inventory.capacityKg", kind = "flat", at = { 4, 8, 12 }, value = 1000 },
 			{ key = "aging.speed", kind = "pct", per = 0.08, from = 2 },
 			{ key = "aging.bonus", kind = "pct", per = 0.03, from = 3 },
+			-- G4 Inventory: racks base 2 (cap 12), rack size 40 kg x aging.rackKg
+			{ key = "aging.racks", kind = "flat", at = { 3, 5, 7, 9, 11 }, value = 1 },
+			{ key = "aging.rackKg", kind = "pct", at = { 6, 10 }, value = 0.25 },
 		},
 		reqs = { [1] = { run = { ["facility.butchery"] = 1 } } },
 	},
@@ -366,6 +380,8 @@ local DEFS: { Def } = {
 		rules = {
 			{ key = "contracts.slots", kind = "flat", at = { 2, 4, 6, 8 }, value = 1 },
 			{ key = "contracts.rewardMult", kind = "pct", per = 0.04, from = 2 },
+			-- G4 Contracts: refill time = REFILL_SECONDS / contracts.refreshMult (higher = faster offers)
+			{ key = "contracts.refreshMult", kind = "pct", per = 0.05, from = 3 },
 		},
 		unlocks = { [1] = { "sys.contracts" } },
 		reqs = { [1] = { run = { ["facility.butchery"] = 1 } } },
@@ -402,10 +418,11 @@ local DEFS: { Def } = {
 		maxLevel = 8,
 		tierNames = { "Herd Book Desk", "Breeding Office", "Genetics Lab", "Bloodline Centre", "Genome Institute" },
 		rules = {
-			{ key = "breeding.slots", kind = "flat", at = { 3, 6 }, value = 1 },
-			{ key = "breeding.speed", kind = "pct", per = 0.08, from = 2 },
+			-- G2 units: slots base 1 (cap 8); geneBonus is the Genetics.combine bonus (lift = 3 x bonus, cap 6)
+			{ key = "breeding.slots", kind = "flat", at = { 2, 4, 6, 8 }, value = 1 },
+			{ key = "breeding.speed", kind = "pct", per = 0.1, from = 2 },
 			{ key = "breeding.mutationChance", kind = "flat", per = 0.004, from = 2 },
-			{ key = "breeding.geneBonus", kind = "flat", at = { 4, 7 }, value = 1 },
+			{ key = "breeding.geneBonus", kind = "flat", at = { 4, 7 }, value = 0.25 },
 		},
 		unlocks = { [1] = { "sys.breeding" } },
 		reqs = { [1] = { run = { ["facility.bunkhouse"] = 1, ["rep.tier"] = 2 } } },
@@ -454,6 +471,8 @@ local DEFS: { Def } = {
 			{ key = "retail.salesRate", kind = "pct", per = 0.12, from = 2 },
 			{ key = "retail.priceMult", kind = "pct", per = 0.04, from = 2 },
 			{ key = "retail.priceMult", kind = "pct", at = { 5 }, value = 0.1 },
+			-- G4 Retail: menu slots base 3 (cap 12)
+			{ key = "retail.menuSlots", kind = "flat", at = { 2, 3, 5, 6, 7, 8 }, value = 1 },
 		},
 		unlocks = { [1] = { "sys.retail" } },
 		notes = { [5] = "Becomes a Steakhouse: diners pay a premium" },

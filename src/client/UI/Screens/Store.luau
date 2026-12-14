@@ -1,0 +1,495 @@
+--!strict
+-- Store screen (G12a). Game passes and developer products from Config.Products with honest, exact
+-- descriptions: every perk / content line, the exact yen a pack gives right now (yenMinutes × your income
+-- reference), time skips in simulated time, boosts with durations. States: Owned / Purchased (one-time,
+-- sold out) / "Not available yet" (id 0 or not on sale) / Buy with the live Robux price. Products marked
+-- hideWhenRestricted are not rendered at all while the player's policy restricts paid random items.
+-- VIP owners get a daily-gift button; a running time skip shows its progress. Purchase prompts open only
+-- from a tap on Buy (never automatically, never from the tutorial).
+-- Data: Config.Products, state.monetization, state.derived.monetization, Server.GetStore (cached 30 s;
+-- refreshed on open and after a grant). Commands: Server.GetStore, Server.PromptPass { passId },
+-- Server.PromptProduct { productId }, Monetization.ClaimVipDaily.
+-- Events (init): Monetization.PassGranted (celebrated unless source == "join"), Monetization.ProductGranted.
+-- HintIds: "Store.List", "Store.VipGift", "Store.Pass.<passId>", "Store.Product.<productId>".
+
+local AppTypes = require(script.Parent.Parent.Parent.App.Types)
+local Kit = require(script.Parent.Parent.Kit.Kit)
+local Theme = require(script.Parent.Parent.Theme)
+
+type App = AppTypes.App
+
+local C = Theme.Color
+local CACHE_SECONDS = 30
+
+local PROMPT_ERRORS = {
+	Locked = "Sell your first cow to open the store.",
+	Limit = "You already own that.",
+	Invalid = "That is not for sale yet.",
+	Forbidden = "That is not available in your region.",
+	Cooldown = "One moment…",
+	NotFound = "That item does not exist.",
+}
+
+local Screen = {
+	id = "Store",
+	title = "Store",
+	icon = "🛍️",
+	order = 180,
+	unlock = "perm.store",
+	slices = { "monetization", "derived", "unlocks" },
+	lockedText = "🔒 The store opens after your first sale.",
+}
+
+-- shared between init (event handlers) and the controller
+local cache = { info = nil :: any, at = -math.huge, dirty = true }
+
+local function storeNow(): number
+	return os.clock()
+end
+
+local function boostName(app: App, id: string): string
+	local defs = app.Config.BoostDefs
+	local b = if defs and defs.byId then defs.byId[id] else nil
+	return if b then `{b.icon} {b.name}` else id
+end
+
+local function yenPerMin(app: App, state: any): number
+	local d = state.derived and state.derived.monetization
+	if type(d) == "table" and type(d.yenPerMin) == "number" then
+		return d.yenPerMin
+	end
+	local balance = app.Config.Balance
+	return if balance then balance.REWARD_MIN_INCOME_PER_MIN or 600 else 600
+end
+
+function Screen.init(app: App)
+	app.Net.onEvent("Monetization.PassGranted", function(payload: any)
+		cache.dirty = true
+		if type(payload) ~= "table" or payload.source == "join" then
+			return
+		end
+		local def = app.Config.Products.passById[payload.passId]
+		if def then
+			app.Sound.play("yen.big")
+			app.Fx.confetti({ gold = true })
+			app.Toasts.show(`{def.icon} {def.name} is yours — thank you for supporting the ranch!`, "reward", 6)
+		end
+	end)
+	app.Net.onEvent("Monetization.ProductGranted", function(payload: any)
+		cache.dirty = true
+		if type(payload) ~= "table" or payload.duplicate then
+			return
+		end
+		local def = app.Config.Products.byId[payload.productId]
+		local parts: { string } = {}
+		if type(payload.yen) == "number" and payload.yen > 0 then
+			table.insert(parts, "+" .. app.Format.yen(payload.yen))
+		end
+		if type(payload.skipSeconds) == "number" and payload.skipSeconds > 0 then
+			table.insert(parts, `{app.Format.duration(payload.skipSeconds)} time skip`)
+		end
+		if type(payload.boosts) == "table" then
+			for _, b in payload.boosts do
+				if type(b) == "table" and type(b.id) == "string" then
+					table.insert(parts, `{boostName(app, b.id)} {app.Format.duration(b.seconds or 0)}`)
+				end
+			end
+		end
+		local name = if def then `{def.icon} {def.name}` else "Purchase"
+		app.Sound.play("yen.big")
+		app.Toasts.show(`{name} delivered: {table.concat(parts, " · ")}`, "reward", 6)
+	end)
+end
+
+function Screen.badge(state: any, _app: App): (number | boolean)?
+	local d = state.derived and state.derived.monetization
+	if type(d) == "table" and d.vipDailyReady == true then
+		return true
+	end
+	return nil
+end
+
+------------------------------------------------------------------------------------------------ build
+
+function Screen.build(app: App): AppTypes.ScreenController
+	Kit.init(app)
+	local products = app.Config.Products
+	local maid = Kit.Maid.new()
+	local alive = true
+	local isOpen = false
+	local fetching = false
+	local quotes: { [string]: number } = {}
+	local rerender: () -> ()
+
+	local root = Instance.new("Frame")
+	root.Name = "StoreScreen"
+	root.BackgroundTransparency = 1
+	root.Size = UDim2.fromScale(1, 1)
+
+	local list = Kit.ScrollList({ parent = root, size = UDim2.fromScale(1, 1), gap = Theme.Space.sm, hint = "Store.List" })
+	maid:add(list)
+
+	local function fetch(force: boolean)
+		if fetching then
+			return
+		end
+		if not force and not cache.dirty and storeNow() - cache.at < CACHE_SECONDS then
+			return
+		end
+		fetching = true
+		task.spawn(function()
+			local ok, result = app.Net.command("Server.GetStore", {}, { silent = true })
+			fetching = false
+			if ok and type(result) == "table" then
+				cache.info = result
+				cache.at = storeNow()
+				cache.dirty = false
+				if alive and isOpen then
+					rerender()
+				end
+			end
+		end)
+	end
+
+	------------------------------------------------------------------------------- header panel
+	local header = Kit.Panel({ tone = "paper", elevation = 1, layout = "vertical", gap = Theme.Space.xs, padding = Theme.Space.md,
+		autoSize = "y", name = "StoreHeader" })
+	header.instance.Size = UDim2.new(1, 0, 0, 0)
+	local headTitle = Kit.text("🛍️ Ranch Store", "heading", { autoSize = "y" })
+	headTitle.LayoutOrder = 1
+	headTitle.Parent = header.content
+	local headBody = Kit.text("", "caption", { autoSize = "y", color = C.inkSoft })
+	headBody.LayoutOrder = 2
+	headBody.Parent = header.content
+	local skipBar = Kit.ProgressBar({ value = 0, height = 10, caption = "", text = "", color = C.indigo, parent = header, layoutOrder = 3 })
+	local vipBtn = Kit.Button({ text = "Claim VIP daily gift", icon = "🎁", variant = "gold", hint = "Store.VipGift",
+		size = UDim2.new(1, 0, 0, 48), parent = header, layoutOrder = 4,
+		onActivated = function()
+			local ok, result = app.Net.command("Monetization.ClaimVipDaily", nil, {
+				errors = { Locked = "The daily gift is part of the VIP Rancher pass.", Cooldown = "Today's VIP gift is already claimed — come back tomorrow." },
+			})
+			if ok then
+				local yen = if type(result) == "table" and type(result.yen) == "number" then result.yen else 0
+				app.Sound.play("daily.claim")
+				app.Toasts.show(`👑 VIP gift: +{app.Format.yen(yen)}`, "reward")
+			end
+		end })
+
+	------------------------------------------------------------------------------- item cards
+	local function sectionHeader(title: string): any
+		local l = Kit.text(title, "title")
+		l.Size = UDim2.new(1, 0, 0, 28)
+		return l
+	end
+
+	local function bullets(lines: { string }): string
+		local out: { string } = {}
+		for _, line in lines do
+			table.insert(out, "• " .. line)
+		end
+		return table.concat(out, "\n")
+	end
+
+	local function createItemCard(item: any): any
+		local row: any = { last = {} }
+		local def = item.def
+		local hint = if item.kind == "pass" then "Store.Pass." .. def.id else "Store.Product." .. def.id
+		local card = Kit.Card({ icon = def.icon, title = def.name, subtitle = def.desc, hint = hint, name = "Item_" .. def.id })
+		row.card = card
+		row.instance = card.instance
+		row.pill = Kit.Pill({ text = "", small = true, parent = card.trailing })
+		row.lines = Kit.text("", "caption", { autoSize = "y", color = C.ink })
+		row.lines.LayoutOrder = 1
+		row.lines.Parent = card.content
+		row.value = Kit.text("", "bodyStrong", { autoSize = "y", color = C.green })
+		row.value.LayoutOrder = 2
+		row.value.Parent = card.content
+		row.note = Kit.text("", "caption", { autoSize = "y", color = C.inkMuted })
+		row.note.LayoutOrder = 3
+		row.note.Parent = card.content
+		row.buy = Kit.Button({ text = "Buy", icon = "🛒", subText = "", parent = card, layoutOrder = 4,
+			onActivated = function()
+				if item.kind == "pass" then
+					local ok, result = app.Net.command("Server.PromptPass", { passId = def.id }, { errors = PROMPT_ERRORS })
+					if ok and type(result) == "table" and result.simulated then
+						app.Toasts.show("Studio test purchase granted.", "info")
+					end
+				else
+					local ok, result = app.Net.command("Server.PromptProduct", { productId = def.id }, { errors = PROMPT_ERRORS })
+					if ok and type(result) == "table" then
+						if type(result.quoteYen) == "number" and result.quoteYen > 0 then
+							quotes[def.id] = result.quoteYen
+							if alive then
+								rerender()
+							end
+						end
+						if result.simulated then
+							app.Toasts.show("Studio test purchase granted.", "info")
+						end
+					end
+				end
+			end })
+		row.destroy = function()
+			row.buy.destroy()
+			card.destroy()
+		end
+		return row
+	end
+
+	local function setPill(row: any, text: string, tone: string)
+		if row.last.pill ~= text .. tone then
+			row.last.pill = text .. tone
+			row.pill.setText(text)
+			row.pill.setTone(tone)
+		end
+	end
+
+	local function setBuy(row: any, visible: boolean, sub: string, disabled: boolean, reason: string?)
+		if row.last.buyVis ~= visible then
+			row.last.buyVis = visible
+			row.buy.instance.Visible = visible
+		end
+		if row.last.buySub ~= sub then
+			row.last.buySub = sub
+			row.buy.setSubText(sub)
+		end
+		local sig = if disabled then "1" .. (reason or "") else "0"
+		if row.last.buySig ~= sig then
+			row.last.buySig = sig
+			row.buy.setDisabled(disabled, reason)
+		end
+	end
+
+	local function priceText(price: any): string
+		if type(price) == "number" then
+			return "R$ " .. app.Format.number(price)
+		end
+		return ""
+	end
+
+	local function updatePass(row: any, def: any, state: any)
+		local mon = state.monetization
+		local owned = type(mon) == "table" and type(mon.passes) == "table" and mon.passes[def.id] ~= nil
+		local info = cache.info and cache.info.passes and cache.info.passes[def.id]
+		row.lines.Text = bullets(def.perks or {})
+		row.value.Visible = false
+		if owned then
+			setPill(row, "Owned ✓", "success")
+			row.card.setAccent(C.gold)
+			row.note.Text = "Active forever — it survives every Legacy reset."
+			setBuy(row, false, "", true, nil)
+		elseif info and info.forSale then
+			setPill(row, "Pass", "indigo")
+			row.card.setAccent(nil)
+			row.note.Text = "One-time purchase. Permanent, and kept through every Legacy reset."
+			setBuy(row, true, priceText(info.price), false, nil)
+		elseif info == nil and (def.gamePassId or 0) > 0 then
+			setPill(row, "Pass", "indigo")
+			row.card.setAccent(nil)
+			row.note.Text = "Checking availability…"
+			setBuy(row, true, "", true, "Checking availability…")
+		else
+			setPill(row, "Not available yet", "neutral")
+			row.card.setAccent(nil)
+			row.note.Text = "This pass is not on sale yet. Everything it gives can be matched by playing."
+			setBuy(row, false, "", true, nil)
+		end
+	end
+
+	local function updateProduct(row: any, def: any, state: any)
+		local info = cache.info and cache.info.products and cache.info.products[def.id]
+		local lines: { string } = table.clone(def.lines or {})
+		local fx = def.effects or {}
+		local perMin = yenPerMin(app, state)
+		if type(fx.timeSkip) == "number" and fx.timeSkip > 0 then
+			table.insert(lines, `Runs {app.Format.duration(fx.timeSkip)} of ranch time right away, at full efficiency.`)
+		end
+		if type(fx.boosts) == "table" then
+			for _, b in fx.boosts do
+				table.insert(lines, `{boostName(app, b.id)} boost for {app.Format.duration(b.seconds or 0)}`)
+			end
+		end
+		row.lines.Text = bullets(lines)
+		if type(fx.yenMinutes) == "number" and fx.yenMinutes > 0 then
+			local yen = if info and type(info.yen) == "number" then info.yen else math.floor(fx.yenMinutes * perMin)
+			row.value.Text = `You get {app.Format.yen(yen)} = {fx.yenMinutes} minutes of your income ({app.Format.yen(perMin)}/min)`
+			row.value.Visible = true
+		else
+			row.value.Visible = false
+		end
+		local quote = quotes[def.id]
+		local limited = type(def.limit) == "number" and def.limit > 0
+		local count = if info and type(info.count) == "number" then info.count else 0
+		local soldOut = (info and info.soldOut) or (limited and count >= def.limit)
+		if soldOut then
+			setPill(row, "Purchased ✓", "success")
+			row.card.setAccent(C.gold)
+			row.note.Text = "Already purchased — this one is offered once."
+			setBuy(row, false, "", true, nil)
+		elseif info and info.forSale then
+			setPill(row, if limited then "One-time" else "Product", if limited then "gold" else "indigo")
+			row.card.setAccent(nil)
+			local note = if quote then `Purchase window opened — you receive at least {app.Format.yen(quote)}.` else ""
+			if count > 0 and not limited then
+				note = (if note ~= "" then note .. " " else "") .. `Bought {count}×.`
+			end
+			row.note.Text = note
+			setBuy(row, true, priceText(info.price), false, nil)
+		elseif info == nil and (def.productId or 0) > 0 then
+			setPill(row, "Product", "indigo")
+			row.card.setAccent(nil)
+			row.note.Text = "Checking availability…"
+			setBuy(row, true, "", true, "Checking availability…")
+		else
+			setPill(row, "Not available yet", "neutral")
+			row.card.setAccent(nil)
+			row.note.Text = "Not on sale yet."
+			setBuy(row, false, "", true, nil)
+		end
+		row.note.Visible = row.note.Text ~= ""
+	end
+
+	------------------------------------------------------------------------------------- render
+	local function isHidden(def: any, state: any): boolean
+		local info = cache.info and cache.info.products and cache.info.products[def.id]
+		if info and info.hidden then
+			return true
+		end
+		if def.hideWhenRestricted then
+			local mon = state.monetization
+			local restricted = true
+			if type(mon) == "table" and type(mon.policy) == "table" and type(mon.policy.paidRandomRestricted) == "boolean" then
+				restricted = mon.policy.paidRandomRestricted
+			end
+			if cache.info and type(cache.info.paidRandomRestricted) == "boolean" then
+				restricted = cache.info.paidRandomRestricted
+			end
+			return restricted
+		end
+		return false
+	end
+
+	local currentState: any = nil
+
+	local function keyOf(item: any): string
+		return item.key
+	end
+	local function create(item: any): any
+		if item.kind == "header" then
+			return header
+		elseif item.kind == "section" then
+			return sectionHeader(item.title)
+		elseif item.kind == "footer" then
+			local f = Kit.text("Everything in Wagyu Empire can be earned by playing. Nothing sold here is random: "
+				.. "every item shows exactly what you get before you buy.", "caption", { autoSize = "y", color = C.inkMuted })
+			return f
+		end
+		return createItemCard(item)
+	end
+	local function updateItem(row: any, item: any)
+		local state = currentState
+		if state == nil then
+			return
+		end
+		if item.kind == "pass" then
+			updatePass(row, item.def, state)
+		elseif item.kind == "product" then
+			updateProduct(row, item.def, state)
+		end
+	end
+
+	local function updateHeader(state: any)
+		local perMin = yenPerMin(app, state)
+		local restricted = isHidden({ id = "_probe", hideWhenRestricted = true }, state)
+		local body = `Yen packs are sized in minutes of your own income, so they stay fair at every stage. Right now 1 minute = {app.Format.yen(perMin)}.`
+		if restricted then
+			body = "Passes, time skips and boosts. Every item shows exactly what it gives."
+		end
+		headBody.Text = body
+		local mon = state.monetization
+		local pending = if type(mon) == "table" then mon.pendingSkip or 0 else 0
+		local total = if type(mon) == "table" then mon.skipTotal or 0 else 0
+		skipBar.instance.Visible = pending > 0
+		if pending > 0 then
+			skipBar.setCaption("⏩ Time skip running")
+			skipBar.setValue(if total > 0 then math.clamp(1 - pending / total, 0, 1) else 0)
+			skipBar.setText(`{app.Format.duration(pending)} left`)
+		end
+		local d = state.derived and state.derived.monetization
+		local ready = type(d) == "table" and d.vipDailyReady == true
+		vipBtn.instance.Visible = ready
+		if ready then
+			local minutes = products.VIP_DAILY_YEN_MINUTES or 15
+			vipBtn.setSubText(app.Format.yen(minutes * perMin))
+		end
+	end
+
+	local function render(state: any)
+		currentState = state
+		updateHeader(state)
+		local items: { any } = { { key = "header", kind = "header" } }
+		table.insert(items, { key = "sec:passes", kind = "section", title = "⭐ Game passes" })
+		for _, def in products.passes do
+			table.insert(items, { key = "pass:" .. def.id, kind = "pass", def = def })
+		end
+		local cats: { any } = table.clone(products.categories or {})
+		table.sort(cats, function(a, b)
+			return (a.order or 0) < (b.order or 0)
+		end)
+		for _, cat in cats do
+			local entries: { any } = {}
+			for _, def in products.list do
+				if def.category == cat.id and not isHidden(def, state) then
+					table.insert(entries, def)
+				end
+			end
+			table.sort(entries, function(a, b)
+				return (a.order or 0) < (b.order or 0)
+			end)
+			if #entries > 0 then
+				table.insert(items, { key = "sec:" .. cat.id, kind = "section", title = `{cat.icon} {cat.name}` })
+				for _, def in entries do
+					table.insert(items, { key = "prod:" .. def.id, kind = "product", def = def })
+				end
+			end
+		end
+		table.insert(items, { key = "footer", kind = "footer" })
+		list.setItems(items, keyOf, create, updateItem)
+		currentState = nil
+	end
+
+	rerender = function()
+		local state = app.State.get()
+		if state and alive then
+			render(state)
+		end
+	end
+
+	local function update(state: any, _changed: AppTypes.Slices?)
+		render(state)
+		if cache.dirty then
+			fetch(false)
+		end
+	end
+
+	return {
+		root = root,
+		update = update,
+		onOpen = function(_params: any)
+			isOpen = true
+			fetch(false)
+		end,
+		onClose = function()
+			isOpen = false
+			table.clear(quotes)
+		end,
+		destroy = function()
+			alive = false
+			isOpen = false
+			maid:clean()
+			root:Destroy()
+		end,
+	}
+end
+
+return Screen

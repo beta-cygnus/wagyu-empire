@@ -7,15 +7,37 @@ const NAMES = ['create', 'resume', 'yield', 'wrap', 'status', 'running', 'isyiel
 export function install(rt) {
   const T = new rt.LuaTable();
   rt.G.set('coroutine', T);
-  if (!rt.co) {
-    for (const n of NAMES) T.set(n, function () { throw rt.makeError('coroutines need --co'); });
-    return;
-  }
   const argThread = (a, fname) => {
     const th = a[0];
     if (!(th instanceof LuaThread)) throw rt.makeError(`invalid argument #1 to '${fname}' (thread expected, got ${rt.typeof(th)})`);
     return th;
   };
+  if (!rt.co) {
+    // Sync mode (integrator decision): threads exist as VALUES (create / wrap / status / running /
+    // isyieldable / close work, so code that merely stores or type-checks a thread runs), but anything
+    // that would actually run or suspend a coroutine (resume, yield, calling a wrap()ed function)
+    // throws "coroutines need --co".
+    const need = () => { throw rt.makeError('coroutines need --co'); };
+    for (const n of NAMES) T.set(n, need);
+    T.set('create', function create(...a) {
+      if (typeof a[0] !== 'function') throw rt.makeError(`invalid argument #1 to 'create' (function expected, got ${rt.typeof(a[0])})`);
+      return [new LuaThread(a[0])];
+    });
+    T.set('wrap', function wrap(...a) {
+      if (typeof a[0] !== 'function') throw rt.makeError(`invalid argument #1 to 'wrap' (function expected, got ${rt.typeof(a[0])})`);
+      return [need];
+    });
+    T.set('status', function status(...a) { const th = argThread(a, 'status'); return [th === rt.current ? 'running' : th.status]; });
+    T.set('running', function running() { return [rt.current]; });
+    T.set('isyieldable', function isyieldable() { return [false]; });
+    T.set('close', function close(...a) {
+      const th = argThread(a, 'close');
+      if (th === rt.current) throw rt.makeError('cannot close running coroutine');
+      th.status = 'dead';
+      return [true];
+    });
+    return;
+  }
 
   T.set('create', function create(...a) {
     const f = a[0];

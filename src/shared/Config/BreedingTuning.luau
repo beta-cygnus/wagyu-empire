@@ -54,12 +54,16 @@ BreedingTuning.QUALITY_SHIFT = 0.6
 BreedingTuning.DEFAULT_RANGE = { min = 10, max = 40 }
 
 -- Genetics.combine: child = mid-parent + uniform noise in [-half, +half] + lift, rounded, clamped 0..100.
---   half = max(NOISE_MIN_HALF_WIDTH, NOISE_HALF_WIDTH / (1 + geneBonus))
+-- geneBonus (Mods "breeding.geneBonus", flat) is measured in gene points: the "genes" boost gives +3, the
+-- prestige perk +1 per rank, research +2, the genetics lab +1 at levels 4 and 7, collection +0.2 per breed.
+--   half = max(NOISE_MIN_HALF_WIDTH, NOISE_HALF_WIDTH * NOISE_BONUS_SCALE / (NOISE_BONUS_SCALE + geneBonus))
 --   lift = min(MAX_LIFT, geneBonus * LIFT_PER_BONUS)
+-- e.g. bonus 3 => half 6.7, lift +3;  bonus 6 => half 5, lift +6;  bonus >= 10 => lift capped at +10.
 BreedingTuning.NOISE_HALF_WIDTH = 10
 BreedingTuning.NOISE_MIN_HALF_WIDTH = 3
-BreedingTuning.LIFT_PER_BONUS = 3
-BreedingTuning.MAX_LIFT = 6
+BreedingTuning.NOISE_BONUS_SCALE = 6
+BreedingTuning.LIFT_PER_BONUS = 1
+BreedingTuning.MAX_LIFT = 10
 
 -- Rare upward mutation: at most one trait per birth, + MUTATION_MIN..MUTATION_MAX points (clamped at 100).
 -- Chance = Mods.get(state, "breeding.mutationChance", MUTATION_BASE_CHANCE), clamped to 0..MUTATION_MAX_CHANCE.
@@ -139,8 +143,8 @@ BreedingTuning.SIRE_NAMES = {
 ----------------------------------------------------------------------------------------------------
 
 BreedingTuning.COLLECTION_SCAN_SECONDS = 1
--- Collection contributes Mods "breeding.geneBonus" (flat) = owned breeds * this.
-BreedingTuning.COLLECTION_GENE_BONUS_PER_BREED = 0.04
+-- Collection contributes Mods "breeding.geneBonus" (flat, gene points) = owned breeds * this (15 breeds => +3).
+BreedingTuning.COLLECTION_GENE_BONUS_PER_BREED = 0.2
 
 local list: { Milestone } = {
 	{

@@ -10,7 +10,7 @@ Error codes are the plain kernel strings. All config is read through `ctx.config
 |---|---|
 | `Genetics.TRAITS` | `{"marbling","growth","frame","temperament","vitality"}` |
 | `Genetics.random(breed, quality, rng, tuning?) -> Genes` | integers; per trait `min + f*(max-min)`, f uniform in `[q*0.6, 0.4+q*0.6]`; 5 `rng:next()` draws in TRAITS order. `breed` nil / bad ranges are tolerated. |
-| `Genetics.combine(dam, sire, opts {mutationChance, bonus}, rng, tuning?) -> (Genes, mutatedTrait?)` | child = round(mid-parent − half + lift + U·2·half), clamped 0..100; `half = max(3, 10/(1+bonus))`, `lift = min(6, 3·bonus)`. Then `rng:chance(p)` (p clamped 0..0.5): one trait < 100 (rng-picked) gains +6..+18. Draws: 5×next, chance, [int, int]. |
+| `Genetics.combine(dam, sire, opts {mutationChance, bonus}, rng, tuning?) -> (Genes, mutatedTrait?)` | child = round(mid-parent − half + lift + U·2·half), clamped 0..100; `bonus` is in gene points; `half = max(3, 10·6/(6+bonus))`, `lift = min(10, bonus)`. Then `rng:chance(p)` (p clamped 0..0.5): one trait < 100 (rng-picked) gains +6..+18. Draws: 5×next, chance, [int, int]. |
 | `Genetics.score(genes, tuning?) -> number` | weighted 0..100, 1 decimal. Weights marbling .35, growth .20, frame/temperament/vitality .15 |
 | `Genetics.stars(genes, tuning?) -> 1..5` / `Genetics.starsForScore(score, tuning?)` | thresholds `{30,45,60,75}` (score ≥ 30 ⇒ 2★ …) |
 | `Genetics.offspringRanges(dam, sire, opts?, tuning?) -> {[trait]={min,max}}` | exact inclusive pre-mutation range of `combine` |
@@ -23,7 +23,7 @@ Error codes are the plain kernel strings. All config is read through `ctx.config
 ## 2. Config
 
 **Breeds** (`list`, `byId`, `TIERS=5`, `COATS`, `HORNS`, `TIER_NAMES`, `STARTER_IDS`). Entry:
-`{ id, name, tier, icon, priceMult, coat, horns, look = {coat="#hex", accent="#hex", pattern, horns}, ranges = {[trait]={min,max}}, signature, weakness, strength, flaw, origin, unlock: Requirement?, unlockHint, desc }`.
+`{ id, name, tier, icon, priceMult, sizeMult (0.97..1.12, G1 target weight), coat, horns, look = {coat="#hex", accent="#hex", pattern, horns}, ranges = {[trait]={min,max}}, signature, weakness, strength, flaw, origin, unlock: Requirement?, unlockHint, desc }`.
 Tier bands: T1 12..40, T2 25..55, T3 38..68, T4 52..80, T5 65..92; signature trait +10, weakness −10.
 
 | Tier | id | coat / horns | signature / weakness | priceMult | unlock (run stats) |
@@ -45,13 +45,13 @@ Tier bands: T1 12..40, T2 25..55, T3 38..68, T4 52..80, T5 65..92; signature tra
 | 5 | `ryujin_sumi` | black / long | frame / temperament | 2.5 | `breeding.mutations` 3 |
 
 **BreedingTuning**: `list`/`byId` = collection milestones (§5). Key constants: `SCORE_WEIGHTS`, `STAR_THRESHOLDS`,
-`QUALITY_SHIFT 0.6`, `NOISE_HALF_WIDTH 10`, `NOISE_MIN_HALF_WIDTH 3`, `LIFT_PER_BONUS 3`, `MAX_LIFT 6`,
+`QUALITY_SHIFT 0.6`, `NOISE_HALF_WIDTH 10`, `NOISE_MIN_HALF_WIDTH 3`, `NOISE_BONUS_SCALE 6`, `LIFT_PER_BONUS 1`, `MAX_LIFT 10`,
 `MUTATION_BASE_CHANCE 0.03`, `MUTATION_MAX_CHANCE 0.5`, `MUTATION_MIN 6`, `MUTATION_MAX 18`, `TRAIT_INFO[trait]={name,icon,desc}`,
 `BASE_SLOTS 1`, `MAX_SLOTS 8`, `MIN_SPEED 0.1`, `GESTATION_SECONDS {150,210,300,420,540}` (by offspring tier),
 `FEMALE_CHANCE 0.5`, `NURSERY_CAP 3`, `STRAW_LOT_CAP 12`, `STRAW_HARD_CAP 20`, `CATALOGUE_SIZE 4`,
 `CATALOGUE_REFRESH_SECONDS 900`, `STRAW_PRICE_BY_TIER {1200,7500,45000,280000,1800000}`, `REROLL_MIN_COST 500`,
 `REROLL_INCOME_MINUTES 2`, `REWARD_STRAW_USES 2`, `OWN_SIRE_USES_BASE 2` + `OWN_SIRE_USES_PER_STAR 1`, `SIRE_NAMES`,
-`COLLECTION_GENE_BONUS_PER_BREED 0.04`.
+`COLLECTION_GENE_BONUS_PER_BREED 0.2`.
 
 ## 3. Breeding system (`state.breeding`, gate `sys.breeding`)
 
@@ -64,7 +64,7 @@ BreedingState = {
                        sire = { lotId, breedId, name, genes, stars, gen, source },
                        breedId, progress (0..1), seconds, mutationChance, bonus, startedAt, waiting: boolean? } },
   nursery = { [nurseryId] = { id, breedId, genes, sex, gen, stars, sireName, damName, mutation: string?, bornAt } },
-  unlockCheckAt = number,
+  unlockCheckIn = number,                       -- sim-time countdown (old `unlockCheckAt` is dropped by init)
 }
 ```
 
@@ -112,7 +112,12 @@ unknown breed → first breed in config; quality defaults 0.5; past 20 lots pays
 `currentOpts(state, config) -> {mutationChance, bonus}`, `activeCount(state)`.
 
 **Mods consumed**: `breeding.slots` (flat, base 1, 1..8), `breeding.speed` (base 1, ≥ 0.1), `breeding.mutationChance`
-(flat, base 0.03, clamp 0..0.5), `breeding.geneBonus` (flat, base 0). Contributes none.
+(flat, base 0.03, clamp 0..0.5), `breeding.geneBonus` (flat, base 0, gene points). Contributes none.
+
+**Timers** (ctx.now is frozen during `sim:fastForward`): gestation `progress` and the breed-unlock throttle
+`unlockCheckIn` count down by dt in `step` (they progress during time skips and offline catch-up). The sire catalogue
+rotation `nextRefreshAt` deliberately stays on the real clock (shop rotation; a time skip is not a free re-roll).
+Collection's `scanIn` throttle also counts down by dt. `acquiredAt` / `startedAt` / `bornAt` / `firstSeenAt` are display-only stamps.
 
 **Herd calls**: `getCow`, `hasSpace`, `setLock(id, "pregnant"|nil)`, `createCalf`, `removeCow(id, "retired")`.
 
@@ -134,7 +139,7 @@ refreshIn, nurseryCap, nurseryCount, lotCap, lotCount, jobs = {[jobId] = {progre
 CollectionState = {
   breeds = { [breedId] = { discovered, owned, bestStars, bestScore, bestGenes: Genes?, bestGrade: string?,
                            bestQuality (0..5), bestBms (0..12), bestRank, bred, sold, processed, firstSeenAt } },
-  claimed = { [milestoneId] = true }, discoveredCount, ownedCount, scanAt,
+  claimed = { [milestoneId] = true }, discoveredCount, ownedCount, scanIn,   -- scanIn: sim-time countdown (old `scanAt` dropped)
 }
 ```
 
@@ -156,7 +161,7 @@ Rewards are paid with `Rewards.grant(state, reward, "collection.<id>", ctx)`.
 
 **Exported**: `Collection.target(config, m)`, `progress(state, config, m)`, `isReady(state, config, m)`, `entry(state, breedId)`.
 
-**Mods contributed**: `breeding.geneBonus` flat = ownedCount × 0.04. **Stats**: `collection.breeds` (max = owned
+**Mods contributed**: `breeding.geneBonus` flat = ownedCount × 0.2 gene points. **Stats**: `collection.breeds` (max = owned
 breeds), `best.stars` (max).
 
 **Derived** `state.derived.collection = { total, discovered, owned, percent (0..1), claimable, geneBonus,

@@ -2,7 +2,7 @@
 
 Files: `src/shared/Core/Lib/Grading.luau` (L4) · `src/shared/Core/Systems/Market.luau` (L5) ·
 `src/shared/Config/Grades.luau` · `src/shared/Config/MarketTuning.luau` · `tests/specs/{Grading,Market}.spec.luau`.
-Market requires: Types, Mods, Wallet, Stats, Herd, Reputation, Grading, own configs. Grading requires: Cattle, Mods, Config/Grades.
+Market requires: Types, Mods, Wallet, Stats, Unlocks, Herd, Reputation, Grading, own configs. Grading requires: Cattle, Mods, Config/Grades.
 
 ## 1. Grading (`Core/Lib/Grading.luau`)
 
@@ -57,7 +57,7 @@ Works on a frame-minimum GradeResult (extras optional).
 ```lua
 state.market = {
   policy = { enabled: boolean (default true), minQuality: 1..5 (default 1), holdForEvent: boolean (default false) },
-  sat = { [channel] = { load: number (kg-equiv), t: number (unix) } },   -- decays lazily, pruned in step
+  sat = { [channel] = { load: number (kg-equiv), t: number (unix) } },   -- decays lazily by the clock; step also decays time skips; pruned in step
   history = { SaleRecord },          -- newest first, cap 20: { cowId, name, breedId, stars, label, bms, total, at, auto }
   autoTimer = number,
 }
@@ -75,11 +75,14 @@ state.market = {
 
 SellAllFinished sells stage `finished`, unlocked, `keep ~= true` cows in id order (each sale saturates the next).
 Selling one animal: `Grading.evaluate` → price (§5) → `Herd.removeCow(state, id, "sold", ctx)` → `Wallet.earn(total, "auction")`
-→ `Reputation.add(rep, "auction")` → `Market.recordSale("auction", carcassKg)` → stats → history → emit.
+→ `Reputation.add(Reputation.saleValue(grade, total, "auction") × eventMult("rep"), "sale")` → `Market.recordSale("auction", carcassKg)`
+→ stats → history → emit. Credited once: the payload's numeric `rep` tells Reputation.onEvent (G6a) not to credit it again.
 
 **Auto-sell** (step): when `Mods auto.sell > 0` and `policy.enabled`, every `AUTO_INTERVAL` (2 s, dt-robust) it may sell
 up to `max(1, floor(auto.sell))` cows per elapsed interval, id order. Eligible: stage `finished`, no `lock`, `keep ~= true`,
-worst-case estimate quality (`qualityMin`) ≥ `minQuality`. With `holdForEvent`, nothing sells while `Market.holdReason(now)`
+worst-case estimate quality (`qualityMin`) ≥ `minQuality`, and not claimed by the butchery auto-queue
+(`Market.butcheryClaims`: Mods `auto.process` > 0, `processing.auto.enabled == true`, `sys.processing` unlocked and
+estimate `bmsMax ≥ processing.auto.minBms`; minBms ≤ 0 = every finished cow). With `holdForEvent`, nothing sells while `Market.holdReason(now)`
 is non-nil (an active glut ends within 15 min, or no favourable auction event is running and one starts within 15 min).
 
 ## 4. Events emitted
@@ -90,7 +93,8 @@ is non-nil (an active glut ends within 15 min, or no favourable auction event is
   lines = { { label, value } },     -- values sum exactly to total; first line = carcass base
   personalBest = boolean,           -- total > previous lifetime best.sale
   channel = "auction", auto = boolean,
-  pricePerKg, rep (added), index (auction index used), saturation (factor used),
+  pricePerKg, rep (points credited by Market incl. reputation.gain and event bonus; always numeric = already credited),
+  repMult (market-event rep multiplier, 1 = none), index (auction index used), saturation (factor used),
   events = { eventName }, bestBms = boolean, firstOfLabel = boolean,
   explain = { reasons, bestImprovement } }
 ```
@@ -108,7 +112,8 @@ cuts (quoteCuts) = kg × ¥8 × CUTS_VALUE_ADD 1.25 × Cuts.byId[cutId].priceMul
   × index("cuts") × market.sellPrice × market.cutPrice × saturation("cuts")       -- whole yen; 0 for unknown cut / kg ≤ 0
 saturation = max(0.65, 1 - 0.35 × load / (load + softKg)), softKg = 400 + 120 × Herd.capacity(state)
 load decays with half-life 300 s; recordSale adds kg × Mods market.saturationMult
-rep per sale = Grades quality repBase {2,4,8,16,32} × REP_STAR_MULT {1,1.6,2.5,4,6} × event rep mult (then reputation.gain in Reputation.add)
+rep per sale = Reputation.saleValue(grade, total, "auction") (G6a formula) × eventMult("rep"), credited by Market via
+  Reputation.add(..., "sale") (applies reputation.gain); Reputation.onEvent skips payloads carrying numeric rep
 ```
 
 ## 6. Exported functions
@@ -130,7 +135,8 @@ Market.load(state, channel, now, config): number     -- decayed kg-equivalent lo
 Market.softKg(state, config): number
 Market.saturation(state, channel, ctx): number       -- 0.65..1
 Market.priceCow(state, cow, grade, ctx): { total, pricePerKg, carcassKg, lines, index, saturation }
-Market.autoSellEligible(state, cow, ctx): (boolean, "ok"|"notFinished"|"locked"|"keep"|"belowMinQuality")
+Market.autoSellEligible(state, cow, ctx): (boolean, "ok"|"notFinished"|"locked"|"keep"|"belowMinQuality"|"butchery")
+Market.butcheryClaims(state, cow, ctx): boolean      -- the butchery auto-queue would take this cow (auto-sell leaves it)
 
 export type MarketEvent = { id, name, desc, description, icon, startsAt: number, endsAt: number,
                             effect = { auction: number, cuts: number, rep: number } }   -- all effect fields present, 1 = none
@@ -149,6 +155,11 @@ Channels (`MarketTuning.list`): `auction` (Live Auction 🔨; trend ±0.2/2 h, w
 | `export_boom` | Weekend Export Boom 🚢 | Saturday 00:00 → Monday 00:00 | auction ×1.08, cuts ×1.2 |
 | `market_glut` | Market Glut 📉 | 40 % of 3 h slots, 20 min, seeded start | auction ×0.82 |
 | `gourmet_fair` | Gourmet Fair 🍽️ | 50 % of 4 h slots, 15 min, seeded start | cuts ×1.3 |
+
+Timers (ctx.now is frozen during `sim:fastForward`): `autoTimer` counts by dt in step (progresses in time skips);
+saturation decays by the clock and step additionally decays simulated time the clock did not cover (progresses in
+time skips). Deliberately on the clock: price indices, market events, hold-for-event, derived trend, history `at`
+(one shared real-world market for every server).
 
 Grades: quality entries `q1..q5` (Poor / Below Average / Average / Good / Excellent, colours per GAME_FRAME §11,
 `byQuality[q]`), `BMS[1..12]` (name, minMarbling, score, priceMult), `YIELDS` A/B/C, `SUBSCORES` (name, icon, desc, tip;

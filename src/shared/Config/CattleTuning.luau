@@ -104,6 +104,20 @@ CattleTuning.POOR_FIT = 0.8 -- stageFit below this is reported as "feed_stage"
 CattleTuning.AUTO_CARE_GRACE = 8 -- automated care waits this long after an action is ready (room for the player)
 CattleTuning.MIN_COOLDOWN_MULT = 0.2
 
+-- Modifier floors -----------------------------------------------------------------------------------
+-- Herd.mult(state, key, config) never returns less than these, however many negative pct sources stack
+-- (Legacy perks, research, facilities, staff, boosts). Keys not listed are floored at 0.
+CattleTuning.MOD_FLOORS = {
+	["cattle.growthRate"] = 0.1,
+	["cattle.marblingRate"] = 0.1,
+	["cattle.stressGain"] = 0.25, -- care and temperament must always matter
+	["cattle.stressDecay"] = 0.25,
+	["cattle.healthRegen"] = 0.25,
+	["feed.costMult"] = 0.25, -- feed is never (nearly) free: the feed share of sale value must survive
+	["calf.priceMult"] = 0.25,
+	["care.power"] = 0.1,
+} :: { [string]: number }
+
 -- Herd-wide care ------------------------------------------------------------------------------------
 CattleTuning.CARE_ALL_FLAG = "herd.careAll"
 CattleTuning.CARE_ALL_UNLOCK = { run = { ["facility.barn"] = 1 } }

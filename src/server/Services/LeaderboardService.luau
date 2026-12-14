@@ -15,6 +15,7 @@ local Shared: any = ReplicatedStorage:WaitForChild("Shared")
 local Services: any = script.Parent
 
 local Monetization = require(Shared.Core.Systems.Monetization)
+local Format = require(Shared.Core.Lib.Format)
 local ProductsModule = require(Shared.Config.Products)
 local GameService = require(Services.GameService)
 
@@ -86,7 +87,27 @@ local BOARDS: { BoardDef } = {
 			return statOf(state, "prestige.count")
 		end,
 	},
+	{
+		id = "a5",
+		title = "A5 Champions",
+		icon = "🥇",
+		format = "number",
+		storeName = "WE_LB_a5_v1",
+		value = function(state: any): number
+			return statOf(state, "cows.graded.A5")
+		end,
+	},
 }
+
+-- Town boards built by G13a (WorldBuilder.setBoard). "valley" belongs to PlotService.
+type TownBoard = { townId: string, boardId: string, title: string, empty: string }
+local TOWN_BOARDS: { TownBoard } = {
+	{ townId = "earnings", boardId = "earnings", title = "Top Earners", empty = "🏆 Sell your first animal to get on this board" },
+	{ townId = "grades", boardId = "a5", title = "Finest Grades · A5", empty = "🥇 No A5 yet - be the first in the valley!" },
+}
+local TOWN_INTERVAL = 15
+local TOWN_ROWS = 8
+local TOWN_NAME_MAX = 18
 
 local boardById: { [string]: BoardDef } = {}
 local boardInfos: { BoardInfo } = {}
@@ -380,6 +401,57 @@ function LeaderboardService.get(boardId: string, player: Player?): LeaderboardRe
 	}
 end
 
+-- The town boards show the same merged lists as Server.GetLeaderboard (cached global top + live values of
+-- this server). WorldBuilder is required lazily; a missing world or board is simply skipped.
+local worldBuilder: any = nil
+local townShown: { [string]: string } = {}
+
+local function townRows(info: TownBoard): { string }
+	local result = LeaderboardService.get(info.boardId, nil)
+	local board = boardById[info.boardId]
+	local rows: { string } = {}
+	if result == nil or board == nil then
+		return rows
+	end
+	for i, entry in result.entries do
+		if i > TOWN_ROWS then
+			break
+		end
+		local name = entry.name
+		if utf8.len(name) ~= nil and (utf8.len(name) :: number) > TOWN_NAME_MAX then
+			name = string.sub(name, 1, (utf8.offset(name, TOWN_NAME_MAX + 1) :: number) - 1) .. "…"
+		end
+		local value = if board.format == "yen" then Format.yen(entry.value) else Format.number(entry.value)
+		table.insert(rows, `{entry.rank}. {name}  {value}`)
+	end
+	if #rows == 0 then
+		table.insert(rows, info.empty)
+	end
+	return rows
+end
+
+local function refreshTownBoards()
+	if worldBuilder == nil then
+		local ok, module = pcall(function()
+			return require(Services.Parent.World.WorldBuilder)
+		end)
+		if not ok or type(module) ~= "table" or type(module.setBoard) ~= "function" then
+			return
+		end
+		worldBuilder = module
+	end
+	for _, info in TOWN_BOARDS do
+		local rows = townRows(info)
+		local key = table.concat(rows, "\n")
+		if townShown[info.townId] ~= key then
+			local ok, written = pcall(worldBuilder.setBoard, info.townId, rows, info.title)
+			if ok and written == true then
+				townShown[info.townId] = key
+			end
+		end
+	end
+end
+
 function LeaderboardService.init()
 	if initialized then
 		return
@@ -431,6 +503,7 @@ function LeaderboardService.init()
 	task.spawn(function()
 		local nextFetch = os.clock() + FIRST_FETCH_DELAY
 		local nextSubmitCheck = os.clock() + SUBMIT_CHECK
+		local nextTown = os.clock() + FIRST_FETCH_DELAY
 		while true do
 			task.wait(STATS_INTERVAL)
 			local clock = os.clock()
@@ -458,7 +531,16 @@ function LeaderboardService.init()
 					for _, board in BOARDS do
 						fetchBoard(board)
 					end
+					-- show fresh global lists right away
+					nextTown = os.clock()
 				end)
+			end
+			if clock >= nextTown then
+				nextTown = clock + TOWN_INTERVAL
+				local ok, err = pcall(refreshTownBoards)
+				if not ok then
+					warn(`[LeaderboardService] town boards failed: {tostring(err)}`)
+				end
 			end
 		end
 	end)

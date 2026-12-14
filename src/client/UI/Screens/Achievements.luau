@@ -1,0 +1,523 @@
+--!strict
+-- Achievements screen (G12b): a grid of every achievement with its tier medals (Bronze / Silver / Gold, or a
+-- single Feat), the next goal, a progress bar and a Claim button (gold highlight) per claimable tier.
+-- Header: tiers unlocked / total, reward bonus earned from claimed tiers (quests.rewardMult), "Claim all".
+-- Filters: All / Ready / In progress / Complete, plus a category dropdown.
+-- Data: state.derived.achievements (G6b §5), Config.AchievementDefs. Command: Achievements.Claim { id }.
+-- init(app): toast + sound on Achievements.Unlocked (throttled; offline catch-up can unlock several at once).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Kit = require(script.Parent.Parent.Kit.Kit)
+local Theme = require(script.Parent.Parent.Theme)
+local AppTypes = require(script.Parent.Parent.Parent.App.Types)
+type App = AppTypes.App
+
+local Shared: any = ReplicatedStorage:WaitForChild("Shared")
+local Rewards: any = require(Shared.Core.Lib.Rewards)
+
+local CLAIM_ERRORS = {
+	NotReady = "Reach the goal first — keep going!",
+	Invalid = "Every tier of that achievement is already claimed.",
+	NotFound = "That achievement is not available.",
+}
+local CLAIM_ALL_LIMIT = 40 -- commands per "Claim all" tap (client bucket is 24 burst + 10/s)
+
+local Screen = {
+	id = "Achievements",
+	title = "Achievements",
+	icon = "🏆",
+	order = 150,
+	slices = { "achievements", "derived" },
+}
+
+local function num(x: any): number
+	if type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge then
+		return x
+	end
+	return 0
+end
+
+function Screen.badge(state: any, _app: App): (number | boolean)?
+	local da = state and state.derived and state.derived.achievements
+	if type(da) == "table" then
+		local n = math.floor(num(da.claimable))
+		if n > 0 then
+			return n
+		end
+	end
+	return nil
+end
+
+local function tierName(defs: any, def: any, tier: number): string
+	if #def.tiers <= 1 then
+		return defs.FEAT_NAME or "Feat"
+	end
+	return (defs.TIER_NAMES and defs.TIER_NAMES[tier]) or `Tier {tier}`
+end
+
+local function tierIcon(defs: any, def: any, tier: number): string
+	if #def.tiers <= 1 then
+		return defs.FEAT_ICON or "🎖️"
+	end
+	return (defs.TIER_ICONS and defs.TIER_ICONS[tier]) or "🏅"
+end
+
+-- Event toasts (registered once at boot).
+function Screen.init(app: App)
+	local defs = app.Config.AchievementDefs
+	local lastAt = -math.huge
+	local pending = 0
+	local flushScheduled = false
+	local function flush()
+		flushScheduled = false
+		if pending > 0 then
+			app.Toasts.show(`🏆 {pending} more achievement tier{if pending == 1 then "" else "s"} unlocked — claim them in Achievements`, "reward")
+			pending = 0
+			lastAt = os.clock()
+		end
+	end
+	app.Net.onEvent("Achievements.Unlocked", function(payload: any)
+		if type(payload) ~= "table" or type(payload.id) ~= "string" then
+			return
+		end
+		local def = defs.byId[payload.id]
+		if def == nil then
+			return
+		end
+		local tier = math.floor(num(payload.tier))
+		local now = os.clock()
+		if now - lastAt < 2.5 then
+			pending += 1
+			if not flushScheduled then
+				flushScheduled = true
+				task.delay(2.5, flush)
+			end
+			return
+		end
+		lastAt = now
+		app.Sound.play("achievement.unlock")
+		app.Toasts.show(`{tierIcon(defs, def, tier)} Achievement unlocked: {def.name} ({tierName(defs, def, tier)})`, "reward")
+	end)
+end
+
+function Screen.build(app: App): AppTypes.ScreenController
+	Kit.init(app)
+	local maid = Kit.Maid.new()
+	local config = app.Config
+	local defs = config.AchievementDefs
+	local destroyed = false
+
+	local filter = "all"
+	local category = "all"
+
+	local root = Instance.new("Frame")
+	root.Name = "AchievementsScreen"
+	root.BackgroundTransparency = 1
+	root.Size = UDim2.fromScale(1, 1)
+
+	local refresh: () -> () = function() end
+
+	local function unitValue(unit: string?, n: number): string
+		if unit == "yen" then
+			return app.Format.yen(n)
+		elseif unit == "kg" then
+			return app.Format.kg(n)
+		elseif unit == "time" then
+			return app.Format.duration(n)
+		elseif unit == "bms" then
+			return "BMS " .. app.Format.number(math.floor(n))
+		elseif unit == "tier" then
+			return "tier " .. app.Format.number(math.floor(n))
+		end
+		return app.Format.number(math.floor(n))
+	end
+
+	local function goalText(def: any, target: number): string
+		local value = unitValue(def.unit, target)
+		local escaped = string.gsub(value, "%%", "%%%%")
+		local text = string.gsub(def.desc, "{n}", escaped)
+		return text
+	end
+
+	local function centreOf(gui: GuiObject?): Vector2?
+		if gui and gui.Parent then
+			return gui.AbsolutePosition + gui.AbsoluteSize / 2
+		end
+		return nil
+	end
+
+	local function rewardText(reward: any): string
+		if type(reward) ~= "table" then
+			return ""
+		end
+		local ok, text = pcall(Rewards.describe, reward, config)
+		if ok and type(text) == "string" and text ~= "" then
+			return "🎁 " .. text
+		end
+		return ""
+	end
+
+	---------------------------------------------------------------------------------------------- header
+	local top = Kit.create("Frame", { Name = "Top", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46), Parent = root })
+	local tabs = Kit.Tabs({
+		items = {
+			{ id = "all", text = "All" },
+			{ id = "ready", text = "Ready", icon = "🎁" },
+			{ id = "open", text = "In progress" },
+			{ id = "done", text = "Complete" },
+		},
+		selected = filter,
+		size = UDim2.new(1, -186, 1, 0),
+		onChanged = function(id: string)
+			filter = id
+			refresh()
+		end,
+		parent = top,
+	})
+	maid:add(tabs)
+	local categoryOptions: { any } = { { id = "all", text = "All categories", icon = "🏆" } }
+	for _, c in defs.CATEGORIES do
+		table.insert(categoryOptions, { id = c.id, text = c.name, icon = c.icon })
+	end
+	local dropdown = Kit.Dropdown({
+		options = categoryOptions,
+		selected = category,
+		size = UDim2.new(0, 178, 0, 44),
+		position = UDim2.new(1, 0, 0, 1),
+		anchorPoint = Vector2.new(1, 0),
+		onChanged = function(id: string)
+			category = id
+			refresh()
+		end,
+		parent = top,
+	})
+	maid:add(dropdown)
+
+	local summary = Kit.create("Frame", {
+		Name = "Summary",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 52),
+		Size = UDim2.new(1, 0, 0, 44),
+		Parent = root,
+	})
+	local totalBar = Kit.ProgressBar({
+		value = 0,
+		caption = "Achievement tiers",
+		text = "",
+		size = UDim2.new(1, -190, 0, 30),
+		position = UDim2.fromOffset(0, 6),
+		parent = summary,
+	})
+	maid:add(totalBar)
+	local bonusLabel = Kit.Label({
+		text = "",
+		style = "caption",
+		color = Theme.Color.inkSoft,
+		size = UDim2.new(1, -190, 0, 14),
+		position = UDim2.fromOffset(0, 32),
+		parent = summary,
+	})
+	maid:add(bonusLabel)
+
+	local claimAll: any
+	claimAll = Kit.Button({
+		text = "Claim all",
+		icon = "🎁",
+		variant = "gold",
+		sizeName = "sm",
+		hint = "Achievements.ClaimAll",
+		size = UDim2.new(0, 178, 0, 44),
+		position = UDim2.new(1, 0, 0, 0),
+		anchorPoint = Vector2.new(1, 0),
+		parent = summary,
+		onActivated = function()
+			local at = centreOf(claimAll.instance)
+			local state = app.State.get()
+			local da = state and state.derived and state.derived.achievements
+			if type(da) ~= "table" or type(da.list) ~= "table" then
+				return
+			end
+			local ids: { any } = {}
+			for _, def in defs.list do
+				local e = da.list[def.id]
+				if type(e) == "table" and e.ready then
+					table.insert(ids, def)
+				end
+			end
+			table.sort(ids, function(a: any, b: any): boolean
+				return num(a.order) < num(b.order)
+			end)
+			local count, yen, rep, sent = 0, 0, 0, 0
+			local gold = false
+			for _, def in ids do
+				local remaining = 1
+				while remaining > 0 and sent < CLAIM_ALL_LIMIT and not destroyed do
+					sent += 1
+					local ok, result = app.Net.command("Achievements.Claim", { id = def.id }, { errors = CLAIM_ERRORS })
+					if not ok or type(result) ~= "table" then
+						remaining = 0
+						break
+					end
+					count += 1
+					yen += num(result.yen)
+					rep += num(result.rep)
+					if num(result.tier) >= #def.tiers then
+						gold = true
+					end
+					remaining = math.floor(num(result.remaining))
+				end
+				if sent >= CLAIM_ALL_LIMIT or destroyed then
+					break
+				end
+			end
+			if count > 0 then
+				app.Sound.play("quest.claim")
+				if at and yen >= 1 then
+					app.Fx.coinBurst(at, { text = "+" .. app.Format.yen(yen), count = math.min(24, 6 + count) })
+				end
+				if gold then
+					app.Fx.confetti({ gold = true, origin = at })
+				end
+				local parts: { string } = {}
+				if yen >= 1 then
+					table.insert(parts, "+" .. app.Format.yen(yen))
+				end
+				if rep >= 1 then
+					table.insert(parts, `+{app.Format.number(math.floor(rep))} reputation`)
+				end
+				app.Toasts.show(`Claimed {count} achievement reward{if count == 1 then "" else "s"}` ..
+					(if #parts > 0 then " — " .. table.concat(parts, " · ") else ""), "reward")
+				refresh()
+			end
+		end,
+	})
+	maid:add(claimAll)
+
+	local grid = Kit.Grid({
+		parent = root,
+		position = UDim2.fromOffset(0, 102),
+		size = UDim2.new(1, 0, 1, -102),
+		minCellWidth = 230,
+		cellHeight = 214,
+		gap = Theme.Space.sm,
+		hint = "Achievements.List",
+		empty = { icon = "🏆", title = "Nothing here yet", body = "Try another filter — every achievement is on the All tab." },
+	})
+	maid:add(grid)
+
+	---------------------------------------------------------------------------------------------- cells
+	local firstClaim: Instance? = nil
+
+	local function createCell(_item: any): any
+		local row: any = {}
+		local card = Kit.Card({ title = "", icon = "🏆", size = UDim2.fromScale(1, 1) })
+		row.card = card
+		row.instance = card.instance
+		row.medals = Kit.Label({ text = "", style = "body", autoSize = "x", parent = card.trailing })
+		row.goal = Kit.Label({ text = "", style = "body", autoSize = "y", layoutOrder = 1, parent = card })
+		row.bar = Kit.ProgressBar({ value = 0, text = "", layoutOrder = 2, parent = card })
+		row.reward = Kit.Label({ text = "", style = "caption", color = Theme.Color.inkSoft, autoSize = "y", layoutOrder = 3, parent = card })
+		row.claim = Kit.Button({
+			text = "Claim",
+			icon = "🎁",
+			variant = "gold",
+			sizeName = "sm",
+			layoutOrder = 4,
+			parent = card,
+			onActivated = function()
+				local it = row.item
+				if not it then
+					return
+				end
+				local at = centreOf(row.claim.instance)
+				local ok, result = app.Net.command("Achievements.Claim", { id = it.id }, { errors = CLAIM_ERRORS })
+				if ok and type(result) == "table" and not destroyed then
+					local def = defs.byId[it.id]
+					local tier = math.floor(num(result.tier))
+					app.Sound.play("quest.claim")
+					local yen = num(result.yen)
+					if at and yen >= 1 then
+						app.Fx.coinBurst(at, { text = "+" .. app.Format.yen(yen) })
+					end
+					if def and tier >= #def.tiers then
+						app.Fx.confetti({ gold = true, origin = at })
+					end
+					local parts: { string } = {}
+					if yen >= 1 then
+						table.insert(parts, "+" .. app.Format.yen(yen))
+					end
+					if num(result.rep) >= 1 then
+						table.insert(parts, `+{app.Format.number(math.floor(num(result.rep)))} reputation`)
+					end
+					local name = if def then def.name else it.id
+					local label = if def then `{tierIcon(defs, def, tier)} {name} ({tierName(defs, def, tier)})` else name
+					app.Toasts.show(label .. (if #parts > 0 then " — " .. table.concat(parts, " · ") else ""), "reward")
+					refresh()
+				end
+			end,
+		})
+		row.destroy = function()
+			card.destroy()
+		end
+		return row
+	end
+
+	local function updateCell(row: any, item: any)
+		row.item = item
+		row.card.setIcon(item.icon)
+		row.card.setTitle(item.name)
+		row.card.setSubtitle(item.subtitle)
+		row.card.setAccent(if item.ready then Theme.Color.gold elseif item.complete then Theme.Color.green else nil)
+		row.medals.setText(item.medals)
+		row.goal.setText(item.goal)
+		row.bar.setValue(item.fraction)
+		row.bar.setText(item.progressText)
+		row.bar.setColor(if item.complete then Theme.Color.green else Theme.Color.gold)
+		row.reward.setText(item.rewardText)
+		row.reward.instance.Visible = item.rewardText ~= ""
+		row.claim.instance.Visible = item.ready
+		row.claim.setHighlight(item.ready)
+		row.claim.setText(item.claimText)
+	end
+
+	local function update(state: any, _changed: AppTypes.Slices?)
+		if destroyed or type(state) ~= "table" then
+			return
+		end
+		local da = state.derived and state.derived.achievements
+		if type(da) ~= "table" or type(da.list) ~= "table" then
+			return
+		end
+		local unlocked = math.floor(num(da.unlockedTiers))
+		local total = math.max(1, math.floor(num(da.totalTiers)))
+		local claimable = math.floor(num(da.claimable))
+		totalBar.setValue(math.clamp(unlocked / total, 0, 1))
+		totalBar.setText(`{unlocked} / {total}`)
+		bonusLabel.setText(`Claimed tiers: {math.floor(num(da.claimedTiers))}  ·  Quest & daily rewards +{app.Format.percent(num(da.bonusPct), 1)}`)
+		claimAll.setText(if claimable > 0 then `Claim all ({claimable})` else "Claim all")
+		claimAll.setHighlight(claimable > 0)
+		claimAll.setDisabled(claimable <= 0, "No achievement rewards are waiting right now.")
+		tabs.setBadge("ready", if claimable > 0 then claimable else nil)
+
+		local items: { any } = {}
+		for _, def in defs.list do
+			local e = da.list[def.id]
+			if type(e) ~= "table" then
+				continue
+			end
+			if category ~= "all" and def.category ~= category then
+				continue
+			end
+			local ready = e.ready == true
+			local complete = e.complete == true
+			if filter == "ready" and not ready then
+				continue
+			elseif filter == "open" and complete then
+				continue
+			elseif filter == "done" and not complete then
+				continue
+			end
+			local tier = math.floor(num(e.tier))
+			local claimed = math.floor(num(e.claimed))
+			local nTiers = #def.tiers
+			local medals = ""
+			for k = 1, nTiers do
+				medals ..= if k <= tier then tierIcon(defs, def, k) else "⚪"
+			end
+			local target = num(e.target)
+			local value = num(e.value)
+			local nextTier = math.min(tier + 1, nTiers)
+			local subtitle = if complete
+				then (if nTiers > 1 then "All tiers reached" else "Feat achieved")
+				else `Next: {tierName(defs, def, nextTier)}`
+			local claimTier = math.min(claimed + 1, nTiers)
+			local rewardDef = def.tiers[if ready then claimTier else nextTier]
+			local rewardLine = ""
+			if rewardDef and (ready or not complete) then
+				rewardLine = rewardText(rewardDef.reward)
+			end
+			table.insert(items, {
+				key = def.id,
+				id = def.id,
+				order = num(def.order),
+				icon = def.icon,
+				name = def.name,
+				subtitle = subtitle,
+				medals = medals,
+				goal = goalText(def, target),
+				fraction = if complete then 1 elseif target > 0 then math.clamp(value / target, 0, 1) else 0,
+				progressText = if complete then "Complete" else `{unitValue(def.unit, value)} / {unitValue(def.unit, target)}`,
+				rewardText = rewardLine,
+				ready = ready,
+				complete = complete,
+				claimText = `Claim {tierName(defs, def, claimTier)}`,
+			})
+		end
+		table.sort(items, function(a: any, b: any): boolean
+			if a.ready ~= b.ready then
+				return a.ready
+			end
+			return a.order < b.order
+		end)
+		grid.setItems(items, function(it: any): string
+			return it.key
+		end, createCell, updateCell)
+
+		if firstClaim then
+			firstClaim:SetAttribute("HintId", nil)
+			firstClaim = nil
+		end
+		if items[1] and items[1].ready then
+			local row = grid.getRow(items[1].key)
+			if row and row.claim then
+				firstClaim = row.claim.instance
+				Kit.hint(row.claim.instance, "Achievements.Claim")
+			end
+		end
+	end
+
+	refresh = function()
+		if not destroyed then
+			local state = app.State.get()
+			if state then
+				update(state, nil)
+			end
+		end
+	end
+
+	return {
+		root = root,
+		update = update,
+		onOpen = function(params: any)
+			local state = app.State.get()
+			local da = state and state.derived and state.derived.achievements
+			local wantReady = type(params) == "table" and params.filter == "ready"
+			if wantReady or (type(da) == "table" and num(da.claimable) > 0 and filter == "all") then
+				filter = "ready"
+				tabs.setSelected("ready", true)
+			end
+			if type(params) == "table" and type(params.category) == "string" then
+				for _, c in defs.CATEGORIES do
+					if c.id == params.category then
+						category = c.id
+						dropdown.setSelected(c.id, true)
+					end
+				end
+			end
+		end,
+		onClose = function()
+			if filter == "ready" then
+				filter = "all"
+				tabs.setSelected("all", true)
+			end
+		end,
+		destroy = function()
+			destroyed = true
+			maid:destroy()
+			root:Destroy()
+		end,
+	}
+end
+
+return Screen

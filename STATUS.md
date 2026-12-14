@@ -48,6 +48,14 @@ The owner's master prompt attachment **never arrived**. The game is built from a
 | Headless toolchain (parser, compiler+runtime, stdlib, conformance, rbxlx builder, mock core → analyzers → integrate → verify) | `tools/workflows/headless-v1.js` | `wf_a0a3c653-f4c` | `wc5ga5xis` |
 | Marketing v2 (condense salvaged research → research; video engine + director → integrate; strategy → critiques → revise; storyboards, kits, hooks → QA renders → calendar) | `tools/workflows/marketing-v2.js` | `wf_7b9bd83b-376` | `wfdzmqlyr` |
 
+| Roblox mock part 2 (API survey, class database, platform services, visual services), launched 19:55 | `tools/workflows/mocks-v1.js` | `wf_a7b01521-93f` | `w7vo3avic` |
+| Reconciliation round A (12 wave-1 teams: inbox requests + analyzer findings + specs), launched 20:07; `args.groups`, `args.note` | `tools/workflows/reconcile-v1.js` | `wf_22da8323-d78` | `wxtv2m1px` |
+
+Wave 1 finished 20:02 (26 min). Wave 2 started 20:03. Cross-team requests: `node tools/route-requests.mjs`
+routes `design/requests/*.md` into `design/inbox/<Team>.md` (delete `design/inbox/*.seen.txt` to mark all NEW).
+Round B (all 18 teams) is due after wave 2 + round A + mock integration: new requests, analyzer findings,
+spec failures, headless boot report.
+
 All take `args = { root: <project root> }`. To retry only failed agents:
 `Workflow({ scriptPath, resumeFromRunId, args })`. If wave 1 has failures the build script stops before
 wave 2 by design — resume it. `tools/workflows/compose.mjs <dir with the v1 scripts>` regenerates
@@ -89,4 +97,13 @@ mechanical (`tools/luau-node`, `tools/analyze`) followed by targeted fix agents.
 | 19:35 | v2 workflow scripts syntax check (`tools/workflows/compose.mjs`) | 3 / 3 ok |
 | 19:38 | Run 2 health check, 2.5 min after launch | 28 agent transcripts, all written within the last 3 min; no new source files yet |
 | 19:40 | Usage after launch | weekly all-models 2 %, weekly Fable 2 % |
-| — | Luau unit specs / type analysis / lint / place build | NOT RUN (no runtime yet) |
+| 19:53 | `node tools/luau-node/check-syntax.mjs` (own parser) | `RESULT parsed=399 failed=0 lines=51362` |
+| 19:53 | Usage, 17 min after launch | all-models 6 %, Fable 2 % |
+| 20:03 | check-syntax after wave 1 | `parsed=495 failed=1`; the 1 is an intentional bad fixture under `tools/analyze/fixtures` |
+| 20:05 | `node tools/luau-node/run.mjs --co tests/run.luau` (own runtime, not yet integrated) | `RESULT passed=390 failed=377 files=40 brokenFiles=0`; all 377 caused by missing `src/shared/Config/SettingsDefs.luau` (wave-2 team G9b) |
+| 20:05 | `node tools/analyze/check-names.mjs` | `RESULT files=142 problems=1` (same missing module) |
+| 20:05 | `node tools/analyze/check-contracts.mjs` | `RESULT files=142 problems=52`, mostly hint ids the wave-2 screens will set |
+| 20:08 | Checkpoint 3 | `36a1a61`, 984 tracked files (`core.longpaths` enabled for this repo) |
+| 20:09 | Usage | all-models 8 %, Fable 3 % (about 11 % per hour at ~28 agents) |
+| 20:09 | Video engine self-test stills looked at by eye | `marketing/out/engine_selftest/*.png`: scenes render; cow close-up framing is off |
+| — | Real Luau VM (Lune), type analysis, lint, Rojo place build | NOT RUN (download not approved) |

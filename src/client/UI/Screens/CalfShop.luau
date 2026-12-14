@@ -1,0 +1,332 @@
+--!strict
+-- CalfShop screen (G10): the rotating calf market. Every offer shows its full genes (against the breed's
+-- usual range), stars, sex, bloodline traits, price and whether you can afford it; a countdown to the next
+-- free refresh and a paid reroll. No hidden randomness: what you see is exactly the calf you get.
+-- Data: state.herd.offers / offersAt (G1), state.derived.herd.{offerOrder, rerollCost, starterFree, free,
+-- capacity, count}. Commands: Herd.BuyCalf { offerId }, Herd.RerollOffers {}.
+-- HintIds: CalfShop.Buy (buy button of the first offer in offerOrder = starter / cheapest),
+-- CalfShop.Buy.<n> (the other offers, by position), CalfShop.Reroll, CalfShop.Offers, CalfShop.Refresh.
+-- onOpen params: ignored ({ source = "world" } from the calf stall is fine).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Core: any = (ReplicatedStorage:WaitForChild("Shared") :: any):WaitForChild("Core")
+local Lib: any = Core:WaitForChild("Lib")
+local Systems: any = Core:WaitForChild("Systems")
+local Genetics: any = require(Lib:WaitForChild("Genetics"))
+local HerdSys: any = require(Systems:WaitForChild("Herd"))
+local Wallet: any = require(Core:WaitForChild("Wallet"))
+
+local Screen: any = {
+	id = "CalfShop",
+	title = "Calf Market",
+	icon = "🐮",
+	order = 30,
+	slices = { "herd", "wallet", "derived", "unlocks" },
+}
+
+-- Dot while the free starter calf is waiting (empty herd, cannot afford anything).
+function Screen.badge(state: any, _app: any): (number | boolean)?
+	local dh = state and state.derived and state.derived.herd
+	if type(dh) ~= "table" then
+		return nil
+	end
+	if dh.starterFree == true then
+		return true
+	end
+	if (tonumber(dh.count) or 0) == 0 and (tonumber(dh.free) or 0) > 0 then
+		return true
+	end
+	return nil
+end
+
+function Screen.build(app: any): any
+	local Kit = app.Kit
+	local Theme = app.Theme
+	local Config = app.Config
+	local Format = app.Format
+	local maid = Kit.Maid.new()
+
+	local root = Instance.new("Frame")
+	root.Name = "CalfShopScreen"
+	root.BackgroundTransparency = 1
+	root.Size = UDim2.fromScale(1, 1)
+	Kit.list(root, "vertical", Theme.Space.sm)
+
+	------------------------------------------------------------------------------------------ header
+	local header = Instance.new("ScrollingFrame")
+	header.Name = "Header"
+	header.BackgroundTransparency = 1
+	header.BorderSizePixel = 0
+	header.Size = UDim2.new(1, 0, 0, 48)
+	header.CanvasSize = UDim2.new()
+	header.AutomaticCanvasSize = Enum.AutomaticSize.X
+	header.ScrollingDirection = Enum.ScrollingDirection.X
+	header.ScrollBarThickness = 3
+	header.LayoutOrder = 1
+	Kit.list(header, "horizontal", Theme.Space.md, "start", "center")
+	header.Parent = root
+
+	local walletPill = maid:add(Kit.Pill({ parent = header, layoutOrder = 1, icon = "💴", text = "", tone = "gold" }))
+	local pensPill = maid:add(Kit.Pill({ parent = header, layoutOrder = 2, icon = "🏠", text = "", tone = "paperDark" }))
+	local refreshHolder = Kit.create("Frame", {
+		Name = "Refresh",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromOffset(190, 44),
+		LayoutOrder = 3,
+		HintId = "CalfShop.Refresh",
+		Parent = header,
+	})
+	local countdown = maid:add(Kit.Countdown({
+		parent = refreshHolder,
+		size = UDim2.fromScale(1, 1),
+		prefix = "🔄 New calves in ",
+		doneText = "🔄 New calves arriving…",
+		idleText = "",
+		format = "duration",
+		style = "bodyStrong",
+		urgentBelow = 0,
+	}))
+	local rerollBtn = maid:add(Kit.Button({
+		parent = header,
+		layoutOrder = 4,
+		text = "New offers now",
+		icon = "🎲",
+		variant = "secondary",
+		sizeName = "sm",
+		hint = "CalfShop.Reroll",
+		tooltip = "Replace every regular offer with a fresh batch. The starter calf always stays.",
+		onActivated = function()
+			local ok, result = app.Net.command("Herd.RerollOffers", {}, {
+				errors = {
+					InsufficientFunds = "Not enough yen for fresh offers yet.",
+					Locked = "No bloodlines are available to offer right now.",
+				},
+			})
+			if ok and type(result) == "table" then
+				app.Sound.play("yen.spend")
+				app.Toasts.show(`🎲 Fresh calves for {Format.yen(tonumber(result.cost) or 0)}`, "success")
+			end
+		end,
+	}))
+	local note = Kit.text("", "caption", { autoSize = "x", color = Theme.Color.inkMuted })
+	note.LayoutOrder = 5
+	note.Size = UDim2.fromOffset(0, 44)
+	note.Parent = header
+
+	-------------------------------------------------------------------------------------------- grid
+	local grid = maid:add(Kit.Grid({
+		parent = root,
+		layoutOrder = 2,
+		size = UDim2.new(1, 0, 1, -(48 + Theme.Space.sm)),
+		minCellWidth = 236,
+		cellHeight = 352,
+		gap = Theme.Space.sm,
+		hint = "CalfShop.Offers",
+		empty = {
+			icon = "🐮",
+			title = "The calf stall is empty",
+			body = "New calves arrive with the next refresh.",
+		},
+	}))
+
+	local function buy(offerId: string)
+		local s = app.State.get()
+		local offer = s.herd.offers[offerId]
+		if offer == nil then
+			return
+		end
+		local ok, result = app.Net.command("Herd.BuyCalf", { offerId = offerId }, {
+			errors = {
+				Full = "Your pens are full — sell an animal or add pens at the Facilities.",
+				InsufficientFunds = "Not enough yen for this calf yet.",
+				NotFound = "That calf was just sold to someone else's ranch — check the new offers.",
+			},
+		})
+		if ok then
+			app.Sound.play("calf.buy")
+			local price = if type(result) == "table" then tonumber(result.price) or 0 else 0
+			app.Toasts.show(
+				if price > 0
+					then `🐮 Welcome to the ranch, {offer.name}! ({Format.yen(price)})`
+					else `🐮 Welcome to the ranch, {offer.name}! A gift from the valley.`,
+				"success"
+			)
+		end
+	end
+
+	local function createCell(offer: any): any
+		local offerId = offer.id
+		local card = Kit.Card({ title = "", subtitle = "", icon = "🐮", padding = Theme.Space.sm })
+		card.instance.Size = UDim2.fromScale(1, 1)
+
+		local topRow = Kit.create("Frame", {
+			Name = "Top",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 24),
+			LayoutOrder = 1,
+		})
+		Kit.list(topRow, "horizontal", Theme.Space.xs, "start", "center")
+		local stars = Kit.StarRating({ parent = topRow, layoutOrder = 1, stars = 1, starSize = 16 })
+		local tierPill = Kit.Pill({ parent = topRow, layoutOrder = 2, text = "", small = true, tone = "paperDark" })
+		local starterPill = Kit.Pill({ parent = topRow, layoutOrder = 3, text = "Starter", icon = "🌱", small = true, tone = "success" })
+		topRow.Parent = card.content
+
+		local scoreLabel = Kit.Label({ parent = card, layoutOrder = 2, text = "", style = "caption", color = Theme.Color.inkSoft })
+		local genes = Kit.GeneChart({
+			parent = card,
+			layoutOrder = 3,
+			genes = offer.genes,
+			mode = "bars",
+			animate = false,
+		})
+		local traitLabel = Kit.Label({ parent = card, layoutOrder = 4, text = "", style = "micro", color = Theme.Color.inkMuted })
+		local buyBtn = Kit.Button({
+			parent = card,
+			layoutOrder = 5,
+			size = UDim2.new(1, 0, 0, 48),
+			text = "Buy",
+			icon = "🐮",
+			variant = "primary",
+			onActivated = function()
+				buy(offerId)
+			end,
+		})
+
+		local row: any = {
+			instance = card.instance,
+			card = card,
+			stars = stars,
+			tierPill = tierPill,
+			starterPill = starterPill,
+			scoreLabel = scoreLabel,
+			genes = genes,
+			traitLabel = traitLabel,
+			buy = buyBtn,
+			genesKey = "",
+		}
+		function row.destroy()
+			buyBtn.destroy()
+			genes.destroy()
+			stars.destroy()
+			tierPill.destroy()
+			starterPill.destroy()
+			scoreLabel.destroy()
+			traitLabel.destroy()
+			card.destroy()
+		end
+		return row
+	end
+
+	local lastState: any = nil
+
+	local function updateCell(row: any, offer: any, index: number)
+		local state = lastState
+		local breed = Config.Breeds.byId[offer.breedId]
+		local card = row.card
+		card.setTitle(if breed then breed.name else offer.breedId)
+		card.setSubtitle(`{offer.name} · {if offer.sex == "F" then "♀ heifer" else "♂ bull"}`)
+		card.setIcon(if breed and breed.icon then breed.icon else "🐮")
+		card.setAccent(Theme.gradeColor(math.clamp(offer.stars, 1, 5)))
+		row.stars.setStars(offer.stars)
+		local tierName = if breed and Config.Breeds.TIER_NAMES then Config.Breeds.TIER_NAMES[breed.tier] else nil
+		row.tierPill.setText(if breed then `Tier {breed.tier}{if tierName then " · " .. tierName else ""}` else "Unknown line")
+		row.starterPill.instance.Visible = offer.starter == true
+
+		local score = Genetics.score(offer.genes, Config.BreedingTuning)
+		row.scoreLabel.setText(`Genetic score {string.format("%.1f", score)} · bloodline range shaded`)
+		local key = `{offer.genes.marbling}:{offer.genes.growth}:{offer.genes.frame}:{offer.genes.temperament}:{offer.genes.vitality}`
+		if key ~= row.genesKey then
+			row.genesKey = key
+			row.genes.setGenes(offer.genes, if breed then breed.ranges else nil, nil)
+		end
+		row.traitLabel.setText(if breed then `💪 {breed.strength}  ⚠️ {breed.flaw}` else "")
+
+		-- price, affordability, capacity
+		local price = HerdSys.offerPrice(state, offer)
+		local dh = state.derived and state.derived.herd or {}
+		local free = tonumber(dh.free) or 0
+		row.buy.setText(if price <= 0 then "Take for free" else "Buy")
+		row.buy.setSubText(if price <= 0 then "Gift from the valley" else Format.yen(price))
+		local reason: string? = nil
+		if free <= 0 then
+			reason = `Your pens are full ({tonumber(dh.count) or 0}/{tonumber(dh.capacity) or 0}). Sell an animal or add pens first.`
+		elseif not Wallet.canAfford(state, price) then
+			reason = `Need {Format.yen(price - Wallet.balance(state))} more.`
+		end
+		row.buy.setDisabled(reason ~= nil, reason)
+		row.buy.setHighlight(reason == nil and (tonumber(dh.count) or 0) == 0 and index == 1)
+		Kit.hint(row.buy, if index == 1 then "CalfShop.Buy" else `CalfShop.Buy.{index}`)
+	end
+
+	local function update(state: any, _changed: any?)
+		lastState = state
+		if type(state.herd) ~= "table" or type(state.herd.offers) ~= "table" then
+			return
+		end
+		local dh = state.derived and state.derived.herd or {}
+		walletPill.setText(Format.yen(Wallet.balance(state)))
+		local capacity = tonumber(dh.capacity) or 0
+		local count = tonumber(dh.count) or 0
+		pensPill.setText(`Pens {count}/{capacity}`)
+		pensPill.setTone(if count >= capacity then "warn" else "paperDark")
+		countdown.setEndsAt(tonumber(state.herd.offersAt))
+
+		local cost = tonumber(dh.rerollCost) or 0
+		rerollBtn.setSubText(Format.yen(cost))
+		rerollBtn.setDisabled(not Wallet.canAfford(state, cost), `Need {Format.yen(math.max(0, cost - Wallet.balance(state)))} more for fresh offers.`)
+		note.Text = if count >= capacity
+			then "⚠️ Pens full — sell or add pens before buying"
+			elseif dh.starterFree then "🌱 The starter calf is free while your pens are empty"
+			else "Every calf shows its exact genes before you buy"
+
+		local offers = {}
+		local order = if type(dh.offerOrder) == "table" then dh.offerOrder else {}
+		local seen = {}
+		for _, id in order do
+			local o = state.herd.offers[id]
+			if o and not seen[id] then
+				seen[id] = true
+				table.insert(offers, o)
+			end
+		end
+		-- offers not yet in the derived order (patch race) go last, by id
+		local extra = {}
+		for id, o in state.herd.offers do
+			if not seen[id] then
+				table.insert(extra, o)
+			end
+		end
+		table.sort(extra, function(a: any, b: any): boolean
+			return a.id < b.id
+		end)
+		for _, o in extra do
+			table.insert(offers, o)
+		end
+		grid.setItems(offers, function(o: any): string
+			return o.id
+		end, createCell, updateCell)
+	end
+
+	return {
+		root = root,
+		update = update,
+		onOpen = function(_params: any)
+			grid.scrollToTop()
+		end,
+		onClose = function()
+			Kit.hideTooltip()
+		end,
+		defaultFocus = function(): GuiObject?
+			local keys = grid.keys()
+			local first = if #keys > 0 then grid.getRow(keys[1]) else nil
+			return if first and first.buy then first.buy.button else nil
+		end,
+		destroy = function()
+			maid:destroy()
+			root:Destroy()
+		end,
+	}
+end
+
+return Screen

@@ -41,7 +41,9 @@ function Players.loadCharacter(world, player)
 	Instance.rawSet(head, "Position", spawnAt + D.Vector3.new(0, 1.5, 0))
 	Instance.setParent(head, char)
 	local hum = lib.create("Humanoid")
-	for k, v in pairs({ Health = 100, MaxHealth = 100, WalkSpeed = 16, JumpPower = 50, JumpHeight = 7.2, DisplayName = player.DisplayName }) do
+	-- R15 values (HipHeight about 2), so code that lifts characters onto plots computes real offsets.
+	for k, v in pairs({ Health = 100, MaxHealth = 100, WalkSpeed = 16, JumpPower = 50, JumpHeight = 7.2, HipHeight = 2,
+		RigType = D.Enum.HumanoidRigType.R15, DisplayName = player.DisplayName }) do
 		Instance.rawSet(hum, k, v)
 	end
 	Instance.setParent(hum, char)

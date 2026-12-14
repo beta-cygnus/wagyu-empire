@@ -3,6 +3,7 @@ local TestKit = require("../TestKit")
 local Helpers = require("../Helpers")
 local Herd = require("../../src/shared/Core/Systems/Herd")
 local Cattle = require("../../src/shared/Core/Lib/Cattle")
+local Registry = require("../../src/shared/Core/Registry")
 
 -- A tiny deterministic Rng (Types.Rng shape) for calling Herd library functions directly.
 local function makeRng(seed: number): any
@@ -556,9 +557,14 @@ return function(T: TestKit.T)
 				T.expect(c.gen).toBe(2)
 				T.expect(c.damName).toBe("Hanako")
 				T.expect(type(c.name)).toBe("string")
-				T.expect(game.state.stats["cows.born"]).toBe(1)
+				-- Breeding bumps "cows.born" at birth; createCalf must not count the calf a second time
+				T.expect(game.state.stats["cows.born"] or 0).toBe(0)
+				T.expect(game.state.stats["best.stars"]).toBe(c.stars)
 				T.expect(hasEvent(events, "Herd.CalfBorn").payload.cowId).toBe(c.id)
-				Herd.createCalf(game.state, { breedId = breedId(game), genes = genes(), sex = "M", name = "Taro" }, ctx)
+				local taro = Herd.createCalf(game.state, { breedId = breedId(game), genes = genes(), sex = "M", name = "Taro" }, ctx)
+				T.expect((taro :: any).sex).toBe("M")
+				T.expect((taro :: any).name).toBe("Taro")
+				T.expect((taro :: any).gen).toBe(0)
 				T.expect(Herd.createCalf(game.state, { breedId = breedId(game), genes = genes() }, ctx)).toBeNil()
 				T.expect(Herd.count(game.state)).toBe(2)
 			end)
@@ -622,6 +628,75 @@ return function(T: TestKit.T)
 				T.expect(game.state.herd.offers[d.offerOrder[1]].starter).toBe(true)
 				T.expect(d.rerollCost).toBeGreaterThan(0)
 				T.expect(d.offersRefreshIn).toBeGreaterThan(0)
+			end)
+		end)
+
+		T.describe("time skips and modifier floors", function()
+			T.it("a time skip (frozen ctx.now) refreshes the calf offers and resets the reroll counter", function()
+				local game = Helpers.newGame({ yen = 1e7 })
+				game:cmd("Herd.RerollOffers", {})
+				local before = offerIds(game, false)
+				local now0 = game.now
+				game:fastForward(game.sim.config.CalfOffers.REFRESH_SECONDS + 15)
+				T.expect(game.now).toBe(now0)
+				local after = offerIds(game, false)
+				T.expect(#after).toBe(game.sim.config.CalfOffers.BASE_SLOTS)
+				for _, id in after do
+					T.expect(table.find(before, id)).toBeNil()
+				end
+				T.expect(game.state.herd.rerolls).toBe(0)
+				T.expect(game.state.herd.offersAt).toBe(game.now + game.state.herd.offersIn)
+			end)
+
+			T.it("care cooldowns run out during a time skip", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				local cowId = buyStarter(game)
+				T.expect((game:cmd("Herd.Care", { cowId = cowId, actionId = "brush" }))).toBe(true)
+				local ok, code = game:cmd("Herd.Care", { cowId = cowId, actionId = "brush" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Cooldown")
+				game:fastForward(60)
+				T.expect((game:cmd("Herd.Care", { cowId = cowId, actionId = "brush" }))).toBe(true)
+			end)
+
+			T.it("automated care keeps working through a time skip", function()
+				local systems = table.clone(Registry)
+				table.insert(systems, {
+					name = "TestAutoCare",
+					contribute = function(_state: any, add: any, _ctx: any)
+						add("auto.care", "flat", 1)
+					end,
+				} :: any)
+				local game = Helpers.newGame({ yen = 1e6, systems = systems })
+				local cowId = buyStarter(game)
+				game:advance(2, 1)
+				game:fastForward(400)
+				T.expect(game.state.herd.cows[cowId].comfort).toBeGreaterThan(25)
+			end)
+
+			T.it("floors stacked negative multipliers", function()
+				local systems = table.clone(Registry)
+				table.insert(systems, {
+					name = "TestDiscounts",
+					contribute = function(_state: any, add: any, _ctx: any)
+						add("feed.costMult", "pct", -5)
+						add("calf.priceMult", "pct", -5)
+						add("cattle.stressGain", "pct", -5)
+						add("cattle.growthRate", "pct", -5)
+					end,
+				} :: any)
+				local game = Helpers.newGame({ yen = 1e6, systems = systems })
+				local cfg = game.sim.config
+				local floors = cfg.CattleTuning.MOD_FLOORS
+				T.expect(Herd.mult(game.state, "feed.costMult", cfg)).toBe(floors["feed.costMult"])
+				T.expect(Herd.mult(game.state, "calf.priceMult", cfg)).toBe(floors["calf.priceMult"])
+				local env = Herd.environment(game.state, cfg)
+				T.expect(env.stressGainMult).toBe(floors["cattle.stressGain"])
+				T.expect(env.feedCostMult).toBe(floors["feed.costMult"])
+				T.expect(env.growthMult).toBe(floors["cattle.growthRate"])
+				for _, offer in game.state.herd.offers do
+					T.expect(offer.price).toBeGreaterThan(0)
+				end
 			end)
 		end)
 

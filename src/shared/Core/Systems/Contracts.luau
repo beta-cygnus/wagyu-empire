@@ -293,14 +293,25 @@ local function generateOffer(state: any, c: ContractsState, ctx: any): Contract?
 	end
 	local nLines = ctx.rng:int(1, math.max(1, math.min(buyer.maxLines, #prefs)))
 
+	-- Mods "contracts.quality" (flat, base 0; G6a reputation tiers give 0..5): better-known ranches get
+	-- richer orders. It raises the reward, the order size and (every QUALITY_BUMP_EVERY points) the asked
+	-- quality by one step. At 0 it changes nothing and draws no extra rng.
+	local qualityMod = Mods.get(state, "contracts.quality", 0)
+	if not Util.isFiniteNumber(qualityMod) or qualityMod < 0 then
+		qualityMod = 0
+	end
+	qualityMod = math.min(qualityMod, ct.MAX_QUALITY_MOD)
+
 	-- quality: within the buyer's taste, never more than one step above the best this ranch has graded
 	local q = ctx.rng:int(buyer.minQuality, buyer.maxQuality)
+	q = math.min(buyer.maxQuality, q + math.floor(qualityMod / math.max(1, ct.QUALITY_BUMP_EVERY)))
 	local cap = math.max(1, Contracts.bestQuality(state) + 1)
 	q = math.clamp(math.max(buyer.minQuality, math.min(q, cap)), 1, 5)
 
 	-- volume scales with the operation (cold storage size), capped to fit
 	local capacity = Inventory.capacityKg(state)
 	local scale = math.clamp(math.sqrt(capacity / t.INVENTORY.BASE_CAPACITY_KG), 1, ct.STAGE_SCALE_MAX)
+		* (1 + ct.QUALITY_SIZE_STEP * qualityMod)
 	local lines: { Line } = {}
 	local totalKg = 0
 	for _ = 1, nLines do
@@ -324,11 +335,7 @@ local function generateOffer(state: any, c: ContractsState, ctx: any): Contract?
 			wholesale += v
 		end
 	end
-	local qualityMod = Mods.get(state, "contracts.quality", 0)
-	if not Util.isFiniteNumber(qualityMod) or qualityMod < 0 then
-		qualityMod = 0
-	end
-	local yen = math.max(1, math.floor(wholesale * buyer.payMult * (1 + ct.QUALITY_PAY_STEP * qualityMod) + 0.5))
+	local yen =math.max(1, math.floor(wholesale * buyer.payMult * (1 + ct.QUALITY_PAY_STEP * qualityMod) + 0.5))
 	local rep = math.max(
 		1,
 		math.floor(buyer.rep * (1 + 0.35 * (q - buyer.minQuality)) * (1 + 0.25 * (nLines - 1)) + 0.5)
@@ -447,8 +454,19 @@ local function fail(state: any, c: ContractsState, contract: Contract, reason: s
 	local paid = if partial > 0 then Wallet.earn(state, partial, "contract_partial", ctx) else 0
 	local penalty = math.max(1, math.ceil(contract.rep * ct.FAIL_REP_FRACTION))
 	local repLost = 0
-	-- Reputation.add with a negative amount: G6a may clamp (tiers are never lost within a run).
-	local ok, added = pcall(Reputation.add, state, -penalty, "contract_failed", ctx)
+	-- Reputation penalty (requested from G6a): prefer an exported Reputation.penalize(state, amount, reason, ctx)
+	-- if G6a adds one, else Reputation.add with a negative amount. Either may clamp (tiers are never lost) and
+	-- either may still ignore it; the pcall keeps a G6a error from voiding the failure bookkeeping.
+	local penalize = (Reputation :: any)["penalize"]
+	local ok, added
+	if type(penalize) == "function" then
+		ok, added = pcall(penalize, state, penalty, "contract_failed", ctx)
+		if ok and type(added) == "number" and added > 0 then
+			added = -added -- penalize may report the loss as a positive number
+		end
+	else
+		ok, added = pcall(Reputation.add, state, -penalty, "contract_failed", ctx)
+	end
 	if ok and type(added) == "number" and added < 0 then
 		repLost = -added
 	end
@@ -593,11 +611,13 @@ function Contracts.step(state: any, dt: number, ctx: any)
 	end
 
 	-- offers age off the board
+	local expiredNow = false
 	for _, id in Util.sortedKeys(c.offers) do
 		local offer = c.offers[id]
 		offer.expiresIn = (offer.expiresIn or 0) - dt
 		if offer.expiresIn <= 0 then
 			c.offers[id] = nil
+			expiredNow = true
 			ctx.emit("Contracts.OfferExpired", { offerId = id, buyerId = offer.buyerId })
 		end
 	end
@@ -648,6 +668,11 @@ function Contracts.step(state: any, dt: number, ctx: any)
 				break
 			end
 		end
+		c.refill = Contracts.refillSeconds(state)
+	elseif board == 0 and expiredNow then
+		-- the whole board timed out at once (offers posted together expire together): post one offer right
+		-- away so the board never sits empty. Only expiry triggers this; declining is not a free re-roll.
+		generateOffer(state, c, ctx)
 		c.refill = Contracts.refillSeconds(state)
 	elseif board < ct.BOARD_SIZE then
 		c.refill -= dt

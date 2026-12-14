@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import {
   CACHE_DIR, WORK_DIR, DEFAULT_OUT_DIR, DirectorError, DIRECTOR_VERSION, ensureDir, rmrf, makeLogger, hash32,
 } from './util.mjs';
-import { ENGINE_ENTRY, engineOnDisk, normalizeDescribe, LIMITS } from './vocab.mjs';
+import { ENGINE_ENTRY, engineOnDisk, normalizeDescribe, loadVocab, LIMITS } from './vocab.mjs';
 import { validateStoryboard, formatIssue } from '../validate.mjs';
 import { synthesizeLines } from './narration.mjs';
 import { buildTimeline, frameArgs, shotCast } from './timeline.mjs';
@@ -44,7 +44,8 @@ export async function loadEngineModule(mode = 'auto', log = makeLogger()) {
 
 function outputPaths(sb, opts, preset) {
   let file;
-  const partial = opts.fromShot || opts.toShot ? `_s${opts.fromShot ?? 1}-${opts.toShot ?? sb.shots.length}` : '';
+  const partial = (opts.fromShot || opts.toShot ? `_s${opts.fromShot ?? 1}-${opts.toShot ?? sb.shots.length}` : '')
+    + (opts.seconds ? `_${opts.seconds}s` : '');
   const name = `${sb.id}${preset.suffix}${partial}`;
   if (opts.out && /\.mp4$/i.test(opts.out)) file = path.resolve(opts.out);
   else file = path.join(path.resolve(opts.out ?? DEFAULT_OUT_DIR), `${name}.mp4`);
@@ -119,11 +120,15 @@ export async function renderStoryboard(file, opts = {}) {
 
   // ---- engine + validation against what the engine says it can draw
   const { mod, kind: engineKind } = await loadEngineModule(opts.engine ?? 'auto', log);
-  if (engineKind === 'stub') log.warn('rendering with the STUB engine (flat colours + rectangles); the real engine is not on disk yet');
+  if (engineKind === 'stub') log.warn('rendering with the STUB engine (flat colours + rectangles): a test preview, not a deliverable');
   const text = fs.readFileSync(file, 'utf8');
   const seed0 = hash32(path.basename(file)) % 100000;
   const engine = mod.createEngine({ width: preset.width, height: preset.height, ssaa: opts.ssaa ?? preset.ssaa, seed: seed0 + 1 });
-  const vocab = normalizeDescribe(engine.describe(), engineKind === 'stub' ? 'stub' : 'engine');
+  // Integration fix: a stub render still validates against the REAL engine's vocabulary (anchors, extra props
+  // such as crate `stack`), so a storyboard that is valid for production is also renderable with the stub.
+  const vocab = engineKind === 'stub' && engineOnDisk()
+    ? await loadVocab({ engine: 'auto' })
+    : normalizeDescribe(engine.describe(), engineKind === 'stub' ? 'stub' : 'engine');
   if (engineKind === 'real' && vocab.conformance.length) log.warn(`engine.describe() lacks required vocabulary: ${vocab.conformance.slice(0, 8).join(', ')}${vocab.conformance.length > 8 ? ' ...' : ''}`);
   const v = await validateStoryboard(text, { file, vocab });
   for (const w of v.warnings) log.warn(formatIssue(file, w));
@@ -137,9 +142,10 @@ export async function renderStoryboard(file, opts = {}) {
   const n = full.shots.length;
   const from = Math.max(1, Math.min(n, opts.fromShot ?? 1));
   const to = Math.max(from, Math.min(n, opts.toShot ?? n));
-  const partial = from !== 1 || to !== n ? { fromShot: from, toShot: to } : null;
+  let partial = from !== 1 || to !== n ? { fromShot: from, toShot: to } : null;
+  if (opts.seconds) partial = { ...(partial ?? { fromShot: from, toShot: to }), seconds: opts.seconds };
   const sb = { ...full, shots: full.shots.slice(from - 1, to) };
-  const paths = outputPaths(full, { ...opts, fromShot: partial ? from : undefined, toShot: partial ? to : undefined }, preset);
+  const paths = outputPaths(full, { ...opts, fromShot: from !== 1 || to !== n ? from : undefined, toShot: from !== 1 || to !== n ? to : undefined }, preset);
   ensureDir(path.dirname(paths.mp4));
   const work = ensureDir(path.join(WORK_DIR, `${full.id}_${process.pid}_${Date.now() % 1e6}`));
   log.info(`> ${full.id}: ${presetName} ${preset.width}x${preset.height}@${preset.fps}, shots ${from}-${to} of ${n}, engine ${engineKind}`);
@@ -150,6 +156,11 @@ export async function renderStoryboard(file, opts = {}) {
     const narr = await synthesizeLines(sb.shots.map((s) => ({ text: s.narration })), sb.voice, log);
     const tl = buildTimeline(sb, narr, { width: preset.width, height: preset.height, fps: preset.fps, shotOffset: from - 1 });
     if (tl.total > LIMITS.totalMax + 1e-6) throw new DirectorError(`after narration the video is ${tl.total.toFixed(1)}s, over the ${LIMITS.totalMax}s hard cap: shorten narration or shots`);
+    // --seconds N (integrator addition): render only the first N seconds, e.g. to check the final preset cheaply
+    if (opts.seconds && opts.seconds < tl.total) {
+      tl.total = opts.seconds;
+      tl.frames = Math.max(1, Math.round(tl.total * preset.fps));
+    }
     if (!partial && tl.total > LIMITS.totalTarget) log.warn(`video is ${tl.total.toFixed(1)}s, over the ${LIMITS.totalTarget}s target`);
     if (!partial && tl.total < LIMITS.totalMin) log.warn(`video is ${tl.total.toFixed(1)}s, under the ${LIMITS.totalMin}s minimum`);
     log.info(`  timeline: ${tl.shots.length} shots, ${tl.total.toFixed(2)}s, ${tl.frames} frames${tl.hook ? `, hook shown as ${tl.hook.at} text` : ''}`);
@@ -193,8 +204,16 @@ export async function renderStoryboard(file, opts = {}) {
           if (a.type !== 'signboard' || !a.label) continue;
           const st = args.actors[a.id];
           if (!st.visible) continue;
-          const p = engine.project([st.x, 1.6 * (st.scale ?? 1), st.z], args.camera, t);
-          if (p && p[0] > 0.02 && p[0] < 0.98 && p[1] > 0.02 && p[1] < 0.98) signboards.push({ start: t, end: Math.min(s.end, t + step), x: p[0], y: p[1], text: a.label });
+          // Integration fix: the real engine projects an actor id with the frame's camera and returns
+          // { x, y, visible, panel: { w, h, ... } } (the board's text panel); the stub takes a world point and
+          // returns [sx, sy]. Both are normalized to { x, y, w?, h? } here.
+          const raw = engineKind === 'real'
+            ? engine.project(a.id, args.camera, t, args.actors)
+            : engine.project([st.x, 1.6 * (st.scale ?? 1), st.z], args.camera, t);
+          let p = null;
+          if (Array.isArray(raw)) p = { x: raw[0], y: raw[1] };
+          else if (raw && raw.visible !== false && Number.isFinite(raw.x)) p = { x: raw.panel?.cx ?? raw.x, y: raw.panel?.cy ?? raw.y, w: raw.panel?.w, h: raw.panel?.h };
+          if (p && p.x > 0.02 && p.x < 0.98 && p.y > 0.02 && p.y < 0.98) signboards.push({ start: t, end: Math.min(s.end, t + step), x: p.x, y: p.y, w: p.w, h: p.h, text: a.label });
         }
       }
     }

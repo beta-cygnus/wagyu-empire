@@ -10,8 +10,12 @@ Binding companions: `design/TECH_FRAME.md`, `design/GAME_FRAME.md`. This file de
 | `src/shared/Core/Systems/Prestige.luau` | L7 | system `Prestige`, slice `state.prestige` |
 | `src/shared/Config/{ReputationTiers,BoostDefs,PrestigePerks}.luau` | config | `list` + `byId` + constants |
 
-No module uses `ctx.rng`. Boost timers are sim-seconds (decremented by `dt`). Every exported "pure" function is safe to
-call on the client's read-only state copy.
+No module uses `ctx.rng`. Every exported "pure" function is safe to call on the client's read-only state copy.
+
+Timers vs. time skips (`ctx.now` does not advance in `sim:fastForward`): **boost timers** are sim-seconds decremented by
+`dt` in `Boosts.step` (they progress during online play, offline catch-up and time skips). **Run length** (`Preview.runSeconds`,
+`history[].seconds`, `best.seconds`) is the kernel run stat `playtime` (dt-driven). `runStartedAt` and `history[].at` are
+deliberately real-world `ctx.now` timestamps (display only). There are no cooldowns or daily gates in G6a.
 
 ## 1. State slices
 
@@ -66,6 +70,7 @@ flags, re-inits and emits `Kernel.PrestigeDone`.
 | Event | Payload | When |
 |---|---|---|
 | `Reputation.Gained` | `{ amount, reason (source category), points (new total) }` | every successful `Reputation.add` |
+| `Reputation.Lost` | `{ amount (removed, > 0), reason (source category), points (new total) }` | every penalty that removed points |
 | `Reputation.TierUp` | `{ tier, name }` | once per tier crossed (several in a row on a big gain) |
 | `Boosts.Started` | `{ boostId, seconds (actually added, may be 0 at cap), remaining }` | every successful `Boosts.add` |
 | `Boosts.Ended` | `{ boostId, reason? }` (`reason = "prestige"` on reset) | expiry inside `step`, or reset |
@@ -85,7 +90,10 @@ Events consumed: `Market.CowSold`, `Processing.CowProcessed` (Reputation, grade-
 ```lua
 -- Reputation (pure unless noted)
 Reputation.add(state, amount: number, reason: string, ctx): number   -- MUTATES. amount * Mods "reputation.gain", 2 decimals,
-                                                                      -- <= MAX_ADD (1e7) per call, total <= 1e9. Non-finite/<=0 -> 0.
+                                                                      -- <= MAX_ADD (1e7) per call, total <= 1e9. Non-finite/0 -> 0.
+                                                                      -- amount < 0 = penalty: no gain mult, never below the current
+                                                                      -- tier's threshold, returns the NEGATIVE delta (0 if nothing lost)
+Reputation.penalize(state, amount: number, reason: string, ctx): number   -- MUTATES. same penalty, amount > 0, returns points removed (>= 0)
                                                                       -- reason category = text before first ':' or '.' ("quest:x" -> "quest")
 Reputation.points(state): number                 -- 0 when slice missing
 Reputation.tier(state): number                   -- 1..6 (1 when slice missing)
@@ -148,7 +156,7 @@ Contributed:
 | Boost `care` Helping Hands | `care.power` pct +0.5, `care.cooldownMult` mult 0.5 | |
 | Boost `research` Late Night Study | `research.speed` pct +1.0 | |
 | Boost `feed` Harvest Surplus | `feed.costMult` mult 0.5 | |
-| Boost `genes` Lucky Genes | `breeding.mutationChance` flat +0.05, `breeding.geneBonus` flat +3 | |
+| Boost `genes` Lucky Genes | `breeding.mutationChance` flat +0.03, `breeding.geneBonus` flat +0.5 (G2 units) | |
 | Boost `praise` Neighbour's Praise (max 1 h) | `market.sellPrice` pct +0.05, `reputation.gain` pct +0.25 | |
 | Prestige perks | see §7 | |
 
@@ -162,6 +170,10 @@ Consumed: `reputation.gain` (base 1), `boosts.duration` (**new**, base 1), `lega
   `Market.CowSold` → `QUALITY_BASE[q] + 0.08*sqrt(total) + (A5 ? 25 : 0)`, reason `sale`;
   `Processing.CowProcessed` → `QUALITY_BASE[q]*2 + bms + (A5 ? 25 : 0)`, reason `butchery`;
   `QUALITY_BASE = {1,2,4,8,16}`, each event capped at 5000 before `reputation.gain`.
+  **Seam rule (agreed with G3):** an event whose payload carries a numeric `rep` was already credited by its emitter and
+  is skipped. As built, Market (G3) calls `Reputation.add(state, Reputation.saleValue(..) * marketEventRepMult, "sale", ctx)`
+  and sends that as `Market.CowSold.rep`; `Processing.CowProcessed` (no `rep` field) is credited here.
+* Penalties: G4 `Contracts` failure calls `Reputation.add(state, -penalty, "contract_failed", ctx)` (or `penalize`).
 
 ## 7. Content shipped
 
@@ -184,7 +196,7 @@ Perks (`PrestigePerks.list`: `id name icon desc branch row col maxRank baseCost 
 | h_calves | calf.priceMult −5% | 4 | 1 (+1) | h_growth 1 |
 | h_care | care.power +10% | 3 | 2 (+1) | h_welfare 1 |
 | h_health | cattle.healthRegen +10% | 3 | 2 (+1) | h_welfare 1 |
-| h_genes | breeding.geneBonus +1 flat | 3 | 3 (+2) | h_marbling 2 |
+| h_genes | breeding.geneBonus +0.25 flat | 3 | 3 (+2) | h_marbling 2 |
 | h_grading | grading.bmsBonus +0.25 flat | 4 | 4 (+2) | h_marbling 3, h_care 1 |
 | c_sell | market.sellPrice +5% | 5 | 1 (+1) | – |
 | c_rep | reputation.gain +10% | 5 | 1 (+1) | – |

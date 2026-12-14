@@ -45,6 +45,20 @@ end
 
 return function(T: TestKit.T)
 	T.describe("Cattle", function()
+		T.it("targetWeight and finishProgress never error (Grading calls them on any cow)", function()
+			local cfg = config()
+			local odd: any = { id = "x", stage = "grower", stars = 9, breedId = "no_such_breed" }
+			T.expect(Cattle.targetWeight(odd, cfg)).toBeGreaterThan(0)
+			T.expect(Cattle.finishProgress(odd, cfg)).toBe(0)
+			odd.genes = { frame = 0 / 0 }
+			odd.weight = 1e9
+			T.expect(Cattle.targetWeight(odd, cfg)).toBeGreaterThan(0)
+			T.expect(Cattle.finishProgress(odd, cfg)).toBeCloseTo(0.999, 1e-9)
+			local cow = newCow(cfg)
+			cow.stage = "finished"
+			T.expect(Cattle.finishProgress(cow, cfg)).toBe(1)
+		end)
+
 		T.it("creates a calf with every Cow field in range", function()
 			local cfg = config()
 			local cow = newCow(cfg)

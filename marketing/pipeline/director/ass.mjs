@@ -122,7 +122,7 @@ export function buildAss(tl, sb, opts = {}) {
     style('Stamp', FONTS.punch, 250, PALETTE.gold, ink, 12, 6),
     style('Label', FONTS.caption, 66, PALETTE.white, ink, 7, 2),
     style('Lower', FONTS.caption, 74, PALETTE.white, ink, 3, 0, 4),
-    style('LowerSub', FONTS.label, 42, PALETTE.washi, ink, 2, 0, 4),
+    style('LowerSub', FONTS.caption, 54, PALETTE.washi, ink, 3, 0, 4), // 42 px was unreadable on a phone
     style('Cta', FONTS.punch, 112, PALETTE.ink, PALETTE.washi, 2, 0),
     style('CtaSub', FONTS.caption, 56, PALETTE.vermilion, PALETTE.washi, 2, 0),
     style('Sign', FONTS.caption, 46, PALETTE.ink, PALETTE.washi, 3, 0),
@@ -177,8 +177,10 @@ export function buildAss(tl, sb, opts = {}) {
       // stack main text and sub line around the panel centre so they never overlap
       const mainH = fit.lines.length * fit.size * 1.05;
       const subH = o.sub ? 56 * k * 1.3 : 0;
-      const ty = Math.round(y - (mainH + subH) / 2 + mainH / 2);
-      const subY = Math.round(y - (mainH + subH) / 2 + mainH + subH / 2);
+      // lifted by half the vermilion foot strip (0.012 of height) so the sub line never touches it
+      const lift = Math.round(0.006 * H);
+      const ty = Math.round(y - (mainH + subH) / 2 + mainH / 2) - lift;
+      const subY = Math.round(y - (mainH + subH) / 2 + mainH + subH / 2) - lift;
       // pop in, then a gentle heartbeat pulse every 1.2 s
       let pulse = '';
       const ms = Math.round(dur * 1000);
@@ -189,8 +191,18 @@ export function buildAss(tl, sb, opts = {}) {
   }
 
   // ---- signboard labels (positions supplied by the director when the engine can project points)
+  // When the engine reports the board's panel size, the label is fitted inside it (it shrinks and grows with
+  // the camera); otherwise the fixed Sign style size is used.
   for (const s of opts.signboards ?? []) {
-    push(3, s.start, s.end, 'Sign', `{\\an5\\pos(${px(s.x)},${py(s.y)})}${assEscape(s.text)}`);
+    let fsTag = '';
+    let text = assEscape(s.text);
+    if (s.w > 0 && s.h > 0) {
+      const fit = fitText(s.text, { size: Math.min(110, s.h * H * 0.42), font: FONTS.caption, maxWidth: s.w * W * 0.88, maxLines: 2, minSize: 14 });
+      if (fit.size < 16) continue; // too small to read: skip rather than draw a smudge
+      fsTag = `\\fs${fit.size}\\bord${Math.max(1, Math.round(fit.size / 22))}`;
+      text = fit.lines.join('\\N');
+    }
+    push(3, s.start, s.end, 'Sign', `{\\an5\\pos(${px(s.x)},${py(s.y)})${fsTag}}${text}`);
   }
 
   // ---- captions
@@ -200,8 +212,11 @@ export function buildAss(tl, sb, opts = {}) {
     for (const shot of tl.shots) {
       const n = shot.narration;
       if (!n) continue;
-      for (const chunk of chunkWords(n.words, mode === 'line' ? 6 : 3, mode === 'line' ? 34 : 20)) {
-        const cEnd = Math.min(shot.end, chunk.end + 0.12);
+      const chunks = chunkWords(n.words, mode === 'line' ? 6 : 3, mode === 'line' ? 34 : 20);
+      for (const [ci, chunk] of chunks.entries()) {
+        // linger 0.12 s, but never into the next chunk: two caption events on screen at once overprint
+        const next = chunks[ci + 1];
+        const cEnd = Math.min(shot.end, chunk.end + 0.12, next ? next.start : Infinity);
         const fit = fitText(chunk.words.map((w) => w.word).join(' '), { size: 96 * k, font: FONTS.caption, maxWidth: safeW, maxLines: 2, minSize: 60 * k });
         const words = chunk.words.map((w) => assEscape(w.word));
         if (mode === 'line') {

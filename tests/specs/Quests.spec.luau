@@ -296,6 +296,26 @@ return function(T: TestKit.T)
 			T.expect(hasEvent(game:events(), "Quests.DailyRefreshed")).toBe(true)
 		end)
 
+		T.it("keeps the daily draw on the real clock during a time skip but still tracks progress", function()
+			-- sim:fastForward does not advance ctx.now: the UTC-day reset is a real-world gate and must not
+			-- fire, while stat gains made during the skip still complete the drawn quests.
+			local game = newGame()
+			game:events()
+			local q = game.state.quests
+			local day = q.daily.day
+			local id1 = q.daily.slots["1"].id
+			completeSlot(game, "1")
+			game.sim:fastForward(game.state, 7200, game.now)
+			T.expect(q.daily.day).toBe(day)
+			T.expect(q.daily.slots["1"].id).toBe(id1)
+			T.expect(q.daily.slots["1"].done).toBe(true)
+			local events = game:events()
+			T.expect(hasEvent(events, "Quests.DailyRefreshed")).toBe(false)
+			T.expect(hasEvent(events, "Quests.Completed", function(p)
+				return p.questId == "daily.1"
+			end)).toBe(true)
+		end)
+
 		T.it("draws deterministically for the same seed", function()
 			local a = newGame(42)
 			local b = newGame(42)

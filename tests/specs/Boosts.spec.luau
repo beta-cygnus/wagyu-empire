@@ -217,6 +217,20 @@ return function(T: TestKit.T)
 			T.expect(#named(emitted, "Boosts.Ended")).toBe(2)
 		end)
 
+		T.it("Lucky Genes uses the Breeding units (G2) and products' ids stay available (G8)", function()
+			local defs = Helpers.newGame().sim.config.BoostDefs
+			local got: { [string]: number } = {}
+			for _, m in defs.byId.genes.mods do
+				got[m.key .. "|" .. m.kind] = m.value
+			end
+			T.expect(got["breeding.geneBonus|flat"]).toBeCloseTo(0.5, 1e-9)
+			T.expect(got["breeding.mutationChance|flat"]).toBeCloseTo(0.03, 1e-9)
+			for _, id in { "growth", "marbling", "sell" } do
+				T.expect(defs.byId[id].maxSeconds).toBeGreaterThanOrEqual(7200)
+			end
+			T.expect(defs.byId.praise.maxSeconds).toBeGreaterThanOrEqual(600)
+		end)
+
 		T.it("is deterministic", function()
 			local a = Helpers.newGame({ seed = 9, now = 100 })
 			local b = Helpers.newGame({ seed = 9, now = 100 })

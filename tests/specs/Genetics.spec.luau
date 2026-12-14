@@ -160,6 +160,26 @@ return function(T: TestKit.T)
 				T.expect(l0).toBe(0)
 			end)
 
+			T.it("gene bonus is measured in gene points (a +3 boost lifts the centre by 3)", function()
+				local half3, lift3 = Genetics.noise(3)
+				T.expect(lift3).toBeCloseTo(3 * BreedingTuning.LIFT_PER_BONUS, 1e-9)
+				T.expect(lift3).toBeLessThan(BreedingTuning.MAX_LIFT)
+				local s = BreedingTuning.NOISE_BONUS_SCALE
+				T.expect(half3).toBeCloseTo(BreedingTuning.NOISE_HALF_WIDTH * s / (s + 3), 1e-9)
+				-- Small contributions (collection: 0.2 per breed) still move the needle a little.
+				local halfSmall, liftSmall = Genetics.noise(0.2)
+				T.expect(halfSmall).toBeLessThan(BreedingTuning.NOISE_HALF_WIDTH)
+				T.expect(liftSmall).toBeGreaterThan(0)
+				-- Monotonic: more bonus never widens the noise or lowers the lift.
+				local prevHalf, prevLift = Genetics.noise(0)
+				for b = 1, 20 do
+					local h, l = Genetics.noise(b)
+					T.expect(h).toBeLessThanOrEqual(prevHalf)
+					T.expect(l).toBeGreaterThanOrEqual(prevLift)
+					prevHalf, prevLift = h, l
+				end
+			end)
+
 			T.it("clamps to 0..100 for extreme parents", function()
 				local rng = makeRng(9)
 				for _ = 1, 100 do
@@ -325,6 +345,10 @@ return function(T: TestKit.T)
 				T.expect(string.match(b.look.coat, "^#%x%x%x%x%x%x$")).toBe(b.look.coat)
 				T.expect(string.match(b.look.accent, "^#%x%x%x%x%x%x$")).toBe(b.look.accent)
 				T.expect(b.priceMult).toBeGreaterThan(0)
+				-- sizeMult (read by G1 Cattle.targetWeight) is optional but every shipped breed sets a sane one.
+				T.expect(type(b.sizeMult)).toBe("number")
+				T.expect(b.sizeMult :: number).toBeGreaterThanOrEqual(0.9)
+				T.expect(b.sizeMult :: number).toBeLessThanOrEqual(1.2)
 				T.expect(b.signature ~= b.weakness).toBe(true)
 				T.expect(table.find(TRAITS, b.signature) ~= nil).toBe(true)
 				T.expect(table.find(TRAITS, b.weakness) ~= nil).toBe(true)

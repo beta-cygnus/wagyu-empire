@@ -111,6 +111,10 @@ Key `u_<userId>` in store `WagyuEmpire_Players_v1`:
   re-recognised as ours, so it is never mistaken for a lost lock. Release that fails after retries drops the
   session; the lock then goes stale (same server may reload immediately: "own").
 * A release whose state cannot be serialised still unlocks (keeps the last good save) and returns false.
+* **Timers.** Every DataService timer (staleAfter, writeCooldown, lockWait, backoff, budget / mutex / close
+  waits) is a real-world platform gate measured on the injected `clock` (wall clock), deliberately NOT on
+  `ctx.now`: none of them must progress during a `sim:fastForward` time skip. DataService never reads sim
+  time; `savedAt` / `session.at` are wall-clock unix seconds.
 
 ## 4. SessionLock (pure) — exported
 

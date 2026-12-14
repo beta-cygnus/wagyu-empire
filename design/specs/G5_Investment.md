@@ -32,6 +32,12 @@ and on event `Market.CowSold`.
 (level), grant the level's `unlocks`, `Mods.invalidate`. `init` re-grants `facility.<id>`, every reached
 level's flags and the `facility.<id>` stat (old saves). `onPrestige`: `levels = {}`.
 
+**Legacy perks** (G6a): for every facility with flag `perm.start.<facilityId>` that is unbuilt, `init` (every run,
+also after prestige) and `step` (perk bought mid-run) set level 1 for free, `Stats.max facility.<id>` = 1 and grant
+`facility.<id>` + the level-1 flags (so the gate system opens). `facilities.built` / `facilities.levels` are not
+bumped (they count purchases). From `step` it also emits `Facilities.Upgraded` with `cost = 0, built = true`.
+Pens start unbuilt (level 0): the two starting pens are `Balance.BASE_PEN_CAPACITY`; Pens L1 is the first purchase.
+
 **Event** `Facilities.Upgraded { facilityId, level, name, cost, built: boolean (true on 0→1), visualTier, unlocks: {string} }`
 
 **Config shape** (`Config.Facilities`): `list`, `byId`, `MOD_LABELS[key] = {label, unit}`, `UNLOCK_TEXT[flag]`,
@@ -44,15 +50,15 @@ level. Cost(n) = `nice(baseCost * growth^(n-1))` (2 significant digits). visualT
 | id | name (level names) | max | base ¥ | growth | grants @L1 | effects (cumulative at max) | requirements |
 |---|---|---|---|---|---|---|---|
 | `pens` | Pens | 14 | 1,500 | 1.6 | – | `herd.capacity` +2/level (+28) | L5 cows.finished≥12, L8 ≥40, L11 ≥120, L13 ≥300 |
-| `barn` | Barn | 12 | 2,500 | 1.6 | – | `cattle.stressGain` −3.5%/lv, `cattle.stressDecay` +6%/lv, `cattle.healthRegen` +6%/lv from L2 | L7 cows.finished≥30 |
+| `barn` | Barn | 12 | 2,500 | 1.6 | – (G1 grants `herd.careAll` at run facility.barn≥1; Vet Check-up at ≥2) | `cattle.stressGain` −3.5%/lv, `cattle.stressDecay` +6%/lv, `cattle.healthRegen` +6%/lv from L2, `cattle.comfort` +2 flat/lv (+24) | L7 cows.finished≥30 |
 | `feed_mill` | Feed Mill | 12 | 3,000 | 1.6 | – | `feed.costMult` −3%/lv, `cattle.marblingRate` +1.5%/lv from L2, `cattle.growthRate` +1%/lv from L3 | L7 cows.finished≥30 |
 | `butchery` | Butchery | 10 | 30,000 | 1.6 | `sys.processing` | `processing.slots` +1 at L3/6/9, `processing.speed` +10%/lv from L2, `processing.yield` +1%/lv from L2 | L1 cows.finished≥4 |
-| `cold_storage` | Cold Storage | 12 | 20,000 | 1.6 | – | `inventory.capacityKg` +500/lv and +1000 at L4/8/12 (9,000 at L12), `aging.speed` +8%/lv from L2, `aging.bonus` +3%/lv from L3 | L1 facility.butchery≥1 |
-| `sales_office` | Sales Office | 8 | 60,000 | 1.6 | `sys.contracts` | `contracts.slots` +1 at L2/4/6/8, `contracts.rewardMult` +4%/lv from L2 | L1 facility.butchery≥1 |
+| `cold_storage` | Cold Storage | 12 | 20,000 | 1.6 | – | `inventory.capacityKg` +500/lv and +1000 at L4/8/12 (9,000 at L12), `aging.speed` +8%/lv from L2, `aging.bonus` +3%/lv from L3, `aging.racks` +1 at L3/5/7/9/11, `aging.rackKg` +25% at L6/10 | L1 facility.butchery≥1 |
+| `sales_office` | Sales Office | 8 | 60,000 | 1.6 | `sys.contracts` | `contracts.slots` +1 at L2/4/6/8, `contracts.rewardMult` +4%/lv from L2, `contracts.refreshMult` +5%/lv from L3 | L1 facility.butchery≥1 |
 | `bunkhouse` | Bunkhouse | 10 | 150,000 | 1.6 | `sys.staff` | `staff.efficiency` +2%/lv from L2; level sets staff caps (§2) | L1 facility.sales_office≥1 |
-| `genetics_lab` | Genetics Lab | 8 | 250,000 | 1.6 | `sys.breeding` | `breeding.slots` +1 at L3/6, `breeding.speed` +8%/lv from L2, `breeding.mutationChance` +0.004/lv from L2, `breeding.geneBonus` +1 at L4/7 | L1 facility.bunkhouse≥1, rep.tier≥2 |
+| `genetics_lab` | Genetics Lab | 8 | 250,000 | 1.6 | `sys.breeding` | `breeding.slots` +1 at L2/4/6/8, `breeding.speed` +10%/lv from L2, `breeding.mutationChance` +0.004/lv from L2, `breeding.geneBonus` +0.25 at L4/7 (G2 combine units) | L1 facility.bunkhouse≥1, rep.tier≥2 |
 | `research_institute` | Research Institute | 8 | 600,000 | 1.6 | `sys.research` | `research.speed` +10%/lv from L2, `research.slots` +1 at L4/8 | L1 facility.genetics_lab≥1, rep.tier≥3 |
-| `farm_shop` | Farm Stall → Farm Shop → Steakhouse (L5) → Grand / Flagship Steakhouse | 8 | 6,000,000 | 1.55 | `sys.retail` | `retail.salesRate` +12%/lv from L2, `retail.priceMult` +4%/lv from L2 and +10% at L5 | L1 facility.research_institute≥1, rep.tier≥4; L5 facility.cold_storage≥6 |
+| `farm_shop` | Farm Stall → Farm Shop → Steakhouse (L5) → Grand / Flagship Steakhouse | 8 | 6,000,000 | 1.55 | `sys.retail` | `retail.salesRate` +12%/lv from L2, `retail.priceMult` +4%/lv from L2 and +10% at L5, `retail.menuSlots` +1 at L2/3/5/6/7/8 | L1 facility.research_institute≥1, rep.tier≥4; L5 facility.cold_storage≥6 |
 | `ranch_house` | Ranch House | 8 | 5,000 | 1.6 | – | `offline.capSeconds` +1800/lv (+4 h), `offline.efficiency` +0.02/lv from L2 (flat), `care.cooldownMult` −3%/lv | – |
 
 Level names come from five tier names per facility (e.g. Pens: Rope Paddock, Timber Pens, Covered Pens, Stone
@@ -149,8 +155,7 @@ blocked entries wait. Step jumps completion-to-completion inside dt (exact for a
 `done[id] = true`, grant `tech.<id>` (+ entry `unlocks`), `Stats.inc research.completed`, `Mods.invalidate`,
 event `Research.Completed { techId, name, branch, tier }`. **Cancel refund**: 100% of `paid` if `progress == 0`,
 else 50%; queued techs depending (transitively) on a cancelled one are cancelled too, each by the same rule.
-Refunds credit the wallet without counting as income (via `Wallet.refund` if the kernel adds it; until then
-`state.wallet.yen` is credited directly and `yen.spent` reduced). Events `Research.Queued { techId, name,
+Refunds credit the wallet without counting as income via kernel `Wallet.refund(state, amount, "research.refund", ctx)`. Events `Research.Queued { techId, name,
 position, cost }`, `Research.Cancelled { techId, name, cancelled, refund }`. `onPrestige`: slice reset.
 
 **Config** (`Config.ResearchTree`): `list`, `byId`, `branches {id,name,icon,desc,order}`, `branchById`,
@@ -164,9 +169,9 @@ Tier t: prereq = previous tier of the branch; requirement `run facility.research
 | 1 | `hus_gentle_handling` stressGain −10% | `nut_feed_ratios` feed.costMult −8% | `cra_knife_skills` processing.speed +15% | `com_auction_savvy` auctionPrice +5% |
 | 2 | `hus_pasture_rotation` growthRate +8% | `nut_rice_straw` marblingRate +6% | `cra_carcass_mapping` processing.yield +3% | `com_brand_story` reputation.gain +10% |
 | 3 | `hus_calf_scouting` calf.offerSlots +1, calf.qualityBonus +0.05 | `nut_mineral_licks` healthRegen +10%, growthRate +5% | `cra_cold_chain` inventory.capacityKg +1000 | `com_restaurant_network` contracts.slots +1, rewardMult +5% |
-| 4 | `hus_extended_pens` herd.capacity +2 | `nut_fermented_feed` feed.costMult −10%, marblingRate +6% | `cra_dry_aging_rooms` aging.speed +20% | `com_fair_wages` staff.efficiency +10%, staff.wageMult −10% |
+| 4 | `hus_extended_pens` herd.capacity +2 | `nut_fermented_feed` feed.costMult −10%, marblingRate +6% | `cra_dry_aging_rooms` aging.speed +20%, aging.racks +2 | `com_fair_wages` staff.efficiency +10%, staff.wageMult −10% |
 | 5 | `hus_herd_health` healthRegen +20%, stressDecay +15% | `nut_slow_finishing` marblingRate +10% | `cra_second_line` processing.slots +1 | `com_market_timing` market.saturationMult −15% |
-| 6 | `hus_selective_breeding` breeding.geneBonus +2, breeding.speed +15% | `nut_brewers_mash` stressDecay +15%, marblingRate +6% | `cra_koji_aging` aging.bonus +10% | `com_shop_displays` (+`cra_cold_chain`) retail.salesRate +15%, priceMult +5% |
+| 6 | `hus_selective_breeding` breeding.geneBonus +0.5, breeding.speed +15% | `nut_brewers_mash` stressDecay +15%, marblingRate +6% | `cra_koji_aging` aging.bonus +10% | `com_shop_displays` (+`cra_cold_chain`) retail.salesRate +15%, priceMult +5% |
 | 7 | `hus_bloodline_records` mutationChance +0.01, calf.qualityBonus +0.05 | `nut_precision_rations` feed.costMult −12%, growthRate +8% | `cra_master_cutter` processing.yield +4%, grading.yieldBonus +2 | `com_export_license` market.sellPrice +6% |
 | 8 | `hus_master_stockman` herd.capacity +4, care.power +15% | `nut_master_ration` (+`hus_herd_health`) grading.bmsBonus +1 | `cra_artisan_house` (+`com_market_timing`) market.cutPrice +10% | `com_global_brand` (+`hus_master_stockman`) sellPrice +8%, reputation.gain +15% |
 
@@ -180,10 +185,14 @@ canStart, [canAfford] }` ("available" = could be queued now, ignoring money).
 
 ## 4. Cross-group summary
 
-* **Mods contributed**: every key in the tables above. New key used: none (all from GAME_FRAME §6).
+* **Mods contributed**: every key in the tables above. Keys beyond GAME_FRAME §6 (declared by their G1/G4
+  consumers): `cattle.comfort` (flat), `aging.racks` (flat), `aging.rackKg` (pct), `retail.menuSlots` (flat).
 * **Mods consumed**: `staff.wageMult`, `staff.efficiency` (Staff), `research.speed`, `research.slots` (Research).
 * **Flags granted**: `sys.facilities`, `facility.<id>`, `sys.processing|contracts|staff|breeding|research|retail`,
-  `tech.<id>`. **Checked**: `sys.facilities`, `sys.staff`, `sys.research`.
+  `tech.<id>`. **Checked**: `sys.facilities`, `sys.staff`, `sys.research`, `perm.start.<facilityId>`.
+* **Timers vs time skips**: G5 has no wall-clock timers. Wages accrue by `dt` in `Staff.step`, research progress
+  advances by `dt` in `Research.step`, and Facilities has no timer; all three progress during `sim:fastForward`.
+  `derived.staff.resumeAt` is a yen balance threshold, not a time.
 * **Stats bumped**: `facilities.built`, `facilities.levels`, `facility.<id>` (max), `staff.hired`,
   `staff.trained`, `research.completed`. **Read**: run `cows.sold`, `cows.finished`, `rep.tier`, `facility.<id>`.
 * **Events consumed**: `Market.CowSold` (Facilities gate).

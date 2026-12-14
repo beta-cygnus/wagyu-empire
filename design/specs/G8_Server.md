@@ -150,7 +150,7 @@ Products.byProductId: { [number]: ProductDef }     -- only productId > 0
 Products.categories: { CategoryDef }               -- starter, yen, skip, boost
 Products.categoryById: { [string]: CategoryDef }
 
-Products.BOOST_IDS = { growth = "growth", marbling = "marbling", price = "sell", praise = "praise" }   -- Config/BoostDefs ids (G6a)
+Products.BOOST_IDS = { growth = "growth", marbling = "marbling", sell = "sell", price = "sell", praise = "praise" }   -- Config/BoostDefs ids (G6a); `price` is a kept alias of `sell`
 Products.RECEIPT_CAP = 200
 Products.PENDING_SKIP_CAP = 2592000        -- s (30 days)
 Products.SKIP_SLICE = 30                   -- s simulated per fastForward call
@@ -178,7 +178,7 @@ Products.SOCIAL = {
 | `offline_plus` | Night Shift | 🌙 | `offline.capSeconds` flat +36000 · `offline.efficiency` flat +0.25 | "Offline progress cap: 2h → 12h" · "Offline efficiency: 50% → 75%" | 249 |
 | `auto_care` | Gentle Hands | 🤲 | `auto.care` flat +0.35 | "Basic automatic care for every animal, from minute one" · "Hands-on care and staff still do better" | 199 |
 | `big_ranch` | Grand Pasture | 🌾 | `herd.capacity` flat +4 | "+4 pens, forever" | 299 |
-| `lucky_genes` | Lucky Genes | 🧬 | `breeding.mutationChance` flat +0.03 | "+3% mutation chance on every pairing (always shown in the preview)" | 199 |
+| `lucky_genes` | Lucky Genes | 🧬 | `breeding.mutationChance` flat +0.05 | "+5% mutation chance on every pairing (always shown in the preview)" | 199 |
 
 ### 3.2 Developer products shipped (all `productId = 0` until real ids are entered)
 
@@ -364,7 +364,7 @@ export type SocialResult = {
 #### `Server.GetLeaderboard`
 | | |
 |---|---|
-| Args | `{ board: string? }` — `"earnings"` (default), `"bestSale"`, `"legacy"` |
+| Args | `{ board: string? }` — `"earnings"` (default), `"bestSale"`, `"legacy"`, `"a5"` |
 | Validation | `board` nil or string else `BadArgs`; unknown id → `NotFound` |
 | Result | `LeaderboardResult`. Cached top 50, merged with the live values of everyone in this server (`here = true`). In Studio / during a DataStore outage the list holds only this server's players and `updatedAt = 0`. Never yields |
 
@@ -373,6 +373,7 @@ export type SocialResult = {
 | `earnings` | Lifetime Earnings | 💴 | `Monetization.organicEarned(state)` — purchased and gifted yen excluded | yen |
 | `bestSale` | Best Single Sale | 🏆 | `stats["best.sale"]` | yen |
 | `legacy` | Legacy Generations | 🏯 | `stats["prestige.count"]` | number |
+| `a5` | A5 Champions | 🥇 | `stats["cows.graded.A5"]` | number |
 
 #### `Server.GetSocial`
 | | |
@@ -454,7 +455,7 @@ yenPerMin(state, config) = max(Balance.REWARD_MIN_INCOME_PER_MIN, round(max(ref,
 | `big_ranch` | 2 → 6 pens at minute 0; 18–30 → 22–34 at 4 h | early throughput bounded by calf money (¥3,000 start, ≈ ¥600 a calf → 5 animals); late game +13–22 % |
 | `offline_plus` | cap 7,200 → 43,200 s, efficiency 0.5 → 0.75 | longest simulated absence 3,600 s → 32,400 s |
 | `auto_care` | `auto.care` 0 → 0.35 | part of the ±30 % care swing for hands-off play; nothing on top of perfect hands-on care |
-| `lucky_genes` | mutation chance +0.03 | no direct income effect |
+| `lucky_genes` | mutation chance +0.05 | no direct income effect |
 
 ### 5.5 Token bucket (`RateLimiter`, pure)
 
@@ -479,8 +480,9 @@ A new key starts full. `capacity = 30`, `refillPerSecond = 12`. Sustained 12 com
 | 9 | every Heartbeat | §5.7 | |
 | 10 | every 90 s per session | §5.8 | |
 | 11 | PlayerRemoving | session is **closing** (commands → `NotReady`); final `sim:step` up to now; `sim:touch`; leaderboard submit; `PlotService.release`; `DataService.release(userId, state)`; session removed | |
-| 12 | BindToClose | Global `Shutdown`, then 11 for every session in parallel, waits ≤ 25 s | |
+| 12 | BindToClose | Global `Shutdown`, then 11 for every session in parallel, waits ≤ 25 s; then `DataService.releaseAll(getState, 3)` as a safety net (playable sessions written with their live state, sessions still loading / preparing unlocked without a write) | |
 
+* Load failure kick texts by DataService code: `SessionLocked` (still open on another server, rejoin in about a minute) · `StoreUnavailable` (Roblox saving is down, try later) · `Corrupt` / `SchemaTooNew` (nothing was overwritten, contact support) · anything else (generic "please rejoin in a minute"); the code is appended in brackets.
 * A player who leaves during 3–6 is released without a write. Events produced before `Ready` are not forwarded, except `Offline.Summary`.
 * Firing `Ready` again later requests a fresh `full` (resync), at most once per 5 s.
 * Clock: `GameService.now()` = `workspace:GetServerTimeNow()` rounded to milliseconds (unix seconds, monotonic within a server). It is the `now` of every sim call and the `serverNow` of every `State` message; the client's own `workspace:GetServerTimeNow()` is on the same timeline.
@@ -496,7 +498,7 @@ A new key starts full. `capacity = 30`, `refillPerSecond = 12`. Sustained 12 com
 | "full instead of patch" threshold | > 2,000 ops |
 | pending event queue per player | 100 (oldest dropped first) |
 
-1. `sim:step(state, dt, now)` inside pcall (an error is logged, counted and retried next second; saving continues).
+1. `sim:step(state, dt, now)` inside pcall (an error is logged, counted and retried next second; saving continues). After every step, command, fast-forward, catch-up and final step `sim:takeErrors(state)` is logged (at most 5 lines per 10 s per session, the rest counted) and each logged line fires the diagnostic `SimError`.
 2. `sim:drainEvents(state)` → server-side listeners (analytics, shouts, quotes) → the player's outgoing queue.
 3. When the patch interval allows: `ops = StateDiff.diff(lastSent, state)` (minus `meta/rng`, `meta/seed`); `State:FireClient("patch", ops, now)` unless empty; a deep copy of `ops` is applied to `lastSent`; then **after the patch** `Events:FireClient(batch)`.
 4. After a successful client command the same flush runs immediately when the interval allows — the patch and the command's events are then sent *before* the reply. Otherwise they follow within 250 ms. Do not depend on the order; depend on state.
@@ -509,7 +511,8 @@ Events are cosmetic, best-effort notifications. State is the truth.
 
 * Autosave: first at `loadedAt + 90 + (userId % 20)` s, then every 90 s; at most one save starts per 2 s server-wide. Each is `sim:touch(state, now)` → `DataService.save(userId, state)` in its own thread; one DataService call in flight per userId at any time.
 * Failure → retry after 30 s. After 2 consecutive failures the player gets the event `Server.SaveStatus { ok = false }`; the next success sends `{ ok = true }`.
-* `GameService.saveNow(player)` (used after every purchase) waits for an in-flight save and then performs a fresh one, so the result always covers the state as of the call.
+* `GameService.saveNow(player)` (used after every purchase) waits for an in-flight save and then performs a fresh one, so the result always covers the state as of the call. DataService waits out its own 6.5 s per-key cooldown, so a burst of purchases only delays the replies.
+* Lock lost: after any failed save GameService asks `DataService.isLockLost(userId)`. When true the ranch is open on another server and nothing more can be saved: the session is stopped **without saving** (ending observers, `PlotService.release`, `DataService.release(userId, nil)` which only drops the lost session locally), diagnostic `LockLost`, kick "Your ranch was opened on another server. Please rejoin." A receipt in flight then answers `NotProcessedYet`.
 
 ### 5.9 Receipts (`MarketplaceService.ProcessReceipt`)
 
@@ -530,12 +533,17 @@ Every Heartbeat, for each loaded session with `pendingSkip > 0`, while a separat
 `Monetization.ConsumeSkip { seconds = SKIP_SLICE }` → `sim:fastForward(state, consumed, now)` (pcall; an error pauses that session's pump for 10 s and costs at most one 30 s slice, never a double grant).
 A 2 h skip is 240 slices = 1,440 kernel sub-steps and completes in roughly 1–3 s without a frame hitch. A skip interrupted by leaving stays in `pendingSkip` (saved) and resumes on the next join after catch-up.
 
+Timers and time skips (`ctx.now` does not advance during `sim:fastForward`):
+* Progress-by-dt (advances during a skip): the skip itself (`pendingSkip` is consumed by explicit slices, never by the clock). The income reference (§5.2) deliberately ignores offline / fast-forward steps.
+* Real-world gates (stay on the clock on purpose, a skip never advances them): VIP daily gift (`vipDay` vs `dayIndex(now)`), praise once per day per target and the daily praise caps (`praise.day`), receipt timestamps (`last`, record only). Server-side anti-abuse cooldowns (Visit 3 s, A5 shout gap, rate limiter, autosave) use `os.clock()` and are outside the sim.
+
 ### 5.11 Leaderboards and leaderstats
 
-* Stores: `WE_LB_earnings_v1`, `WE_LB_bestSale_v1`, `WE_LB_legacy_v1` (OrderedDataStore, key = userId, value = `floor(min(v, 9e15))`).
+* Stores: `WE_LB_earnings_v1`, `WE_LB_bestSale_v1`, `WE_LB_legacy_v1`, `WE_LB_a5_v1` (OrderedDataStore, key = userId, value = `floor(min(v, 9e15))`).
 * Submit: only when the value grew, at most once per 300 s per player per board, and once on leave. Zero is never written.
 * Top lists: top 50 per board fetched every 120 s (first 5 s after boot), names resolved once per userId (`UserService:GetUserInfosByUserIdsAsync`, cached; fallback "Rancher"). All calls in pcall and budget-checked; failures keep the previous cache.
 * `leaderstats` written at most 1× / s per player, only on change.
+* Town boards (G13a `WorldBuilder.setBoard`, required lazily): `earnings` ← board `earnings` ("Top Earners"), `grades` ← board `a5` ("Finest Grades · A5"); top 8 rows `"<rank>. <name>  <value>"` (names cut at 18 characters), an encouraging line when empty; refreshed every 15 s and right after each global fetch, written only on change. Board `valley` belongs to PlotService.
 
 ### 5.12 Shouts (A5 is event-driven; milestones are sampled once per second against a baseline taken at load, so joining never shouts)
 
@@ -637,7 +645,7 @@ GameService.onSessionLoaded(handler: (player: Player, state: any) -> ()): () -> 
 GameService.onSessionReady(handler: (player: Player, state: any) -> ()): () -> ()   -- first "full" sent
 GameService.onSessionEnding(handler: (player: Player, state: any) -> ()): () -> ()
 GameService.onJoin(handler: (player: Player, state: any) -> ()): () -> ()           -- after create/prepare, before catchUp; MAY yield (join waits <= 3 s for all hooks); mutate only via runServerCommand
-GameService.onDiagnostic(handler: (player: Player?, kind: string, detail: string?) -> ()): () -> ()   -- LoadFailed SaveFailed ReleaseFailed StepFailed FastForwardFailed CommandError Flood
+GameService.onDiagnostic(handler: (player: Player?, kind: string, detail: string?) -> ()): () -> ()   -- LoadFailed SaveFailed ReleaseFailed StepFailed FastForwardFailed CommandError Flood LockLost SimError
 GameService.notify(player: Player, name: string, payload: { [string]: any }?)     -- one client, through Events; name must start with "Server."
 GameService.broadcast(kind: string, payload: { [string]: any }?)                  -- Global remote, all clients
 GameService.fastForward(player: Player, seconds: number): boolean                 -- sim:fastForward + replication bookkeeping
@@ -725,7 +733,7 @@ Contributed (`contribute` walks `Products.passes` in order and adds the `mods` o
 | `offline.efficiency` | flat | +0.25 | pass `offline_plus` | K |
 | `auto.care` | flat | +0.35 | pass `auto_care` | G1 |
 | `herd.capacity` | flat | +4 | pass `big_ranch` | G1 |
-| `breeding.mutationChance` | flat | +0.03 | pass `lucky_genes` | G2 |
+| `breeding.mutationChance` | flat | +0.05 | pass `lucky_genes` | G2 |
 
 No new modifier keys.
 
@@ -821,7 +829,7 @@ Needed beyond the frames (also in `design/requests/G8_Server.md`); every item ha
 | 8 | K | `sim:command` returns `detail` only on failure (kernel as built); G8 days are `floor(now / 86400)` (UTC); `sim:prepare` tolerates `now` with fractional seconds | — |
 | 9 | G7 | `release(userId, nil)` unlocks without writing; `save` / `release` never mutate the table; `load` error codes are short strings (shown in the kick text); G8 guarantees one call in flight per userId | — |
 | 10 | G3 | `Stats.inc(state, "cows.graded.A5")` exactly once per A5 animal at grading time | no A5 shout |
-| 11 | G1 / G2 | `auto.care` flat +0.35 means "basic, about half of full staff automation"; `breeding.mutationChance` flat +0.03 is in probability units | retune the two numbers in `Config/Products` |
+| 11 | G1 / G2 | `auto.care` flat +0.35 means "basic, about half of full staff automation"; `breeding.mutationChance` flat +0.05 is in probability units (G2 clamps the total to 0..0.5) | retune the two numbers in `Config/Products` |
 | 12 | G9b | fire `Ready` after connecting listeners; accept `full` at any time; expose Global as `App.Net.onEvent("Global.<kind>")`; never read `meta.rng` / `meta.seed` | modules connect `Remotes.global()` directly |
 
 ---

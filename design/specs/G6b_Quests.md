@@ -12,6 +12,11 @@ Common rules
 * Reasons: `quest:<questId>`, `daily:<dailyId>`, `daily:bonus`, `achievement:<id>:<tier>`,
   `daily:login:day<1..7>`, `daily:playtime:<giftId>`.
 * No purchase prompts; no hint points at `Store`. Days = `Util.dayIndex(ctx.now)` (UTC).
+* Timers vs. time skips (`sim:fastForward` keeps `ctx.now` fixed). **On the clock, deliberately** (real-world
+  gates): the daily-quest draw/reset and the login calendar (`Util.dayIndex(ctx.now)`), and the playtime
+  session gap (`ctx.now - playtime.lastAt`). **Counted by `dt` in `step`**: playtime gift seconds, online steps
+  only (a skip or offline catch-up never fills gifts, and never breaks the session). Quest / achievement
+  progress is stat-driven and is evaluated in every step, offline included, so gains made during a skip count.
 
 ## 1. State slices
 

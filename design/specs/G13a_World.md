@@ -40,6 +40,10 @@ Behaviour:
   `Shared.Config.Config` (falls back to `{ WorldLayout }` if missing).
 * Board "valley" ("Ranches of the Valley") lists everyone in the server: `"1. Name  ·  Regional  ·  12 head  🌸2"`,
   sorted by Legacy runs, reputation tier, herd size; refreshed ≤ every 5 s.
+* Timers (none is a sim timer, so `sim:fastForward` time skips never need to advance them): the publish rate limit
+  (2 s) and board refresh (5 s) run on `os.clock()` and the day cycle on `workspace:GetServerTimeNow()` — all
+  deliberately real-world clocks (abuse/bandwidth gates and a sky shared by every server). The Summary itself is
+  built from the state as it is after a skip, so skipped growth shows on the next publish.
 
 ## 2. Instance tree (server-built; read-only for everyone else)
 
@@ -156,7 +160,7 @@ PlotSummary.STAGE_SIZE = { calf = 0.25, grower = 0.55, finisher = 0.85, finished
 | `tiers[id]` | `Facilities.visualTier(state, id)` (G5); if unavailable: 1 when level > 0 else 0 | int 0..4 |
 | `cows` | herd minus `lock == "processing"`, sorted stars desc then `idLess`, first `config.WorldLayout.SUMMARY_MAX_COWS` (40) | |
 | `cows[].id / breedId / sex` | the Cow (`sex` ≠ "M" ⇒ "F"; non-string breedId ⇒ "") | |
-| `cows[].coat` | `config.Breeds.byId[breedId].coat` when a string, else absent | |
+| `cows[].coat` | `config.Breeds.byId[breedId].coat` when a string, else absent (G2 coat names: black, brown, red, white, silver, gold; other look fields via `Config.Breeds.byId[breedId]`) | |
 | `cows[].stars` | `cow.stars` clamped | int 1..5 |
 | `cows[].stage` / `finished` | `cow.stage` (unknown ⇒ "calf") / `stage == "finished"` | |
 | `cows[].size` | `weight / Cattle.targetWeight(cow, config)` clamped 0..1, 2 decimals; fallback `STAGE_SIZE[stage]`; finished ⇒ ≥ 0.95 | 0..1 |
@@ -166,7 +170,7 @@ PlotSummary.STAGE_SIZE = { calf = 0.25, grower = 0.55, finisher = 0.85, finished
 
 Never included: wallet, genes, names, weights, inventory, contracts, anything else. Encoding: object keys sorted,
 integers without fraction, other numbers `%.6g`, NaN/inf → `null`, empty tables → `[]`. A 40-cow summary is < 6 KB.
-Example: `{"cowCount":1,"cows":[{"breedId":"kuro","coat":"#2A2420","finished":false,"id":"c3","sex":"F","size":0.42,"stage":"grower","stars":2}],"facilities":{"barn":1,"pens":2},"founder":false,"legacy":0,"repTier":1,"tiers":{"barn":1,"pens":1},"v":1,"vip":false}`
+Example: `{"cowCount":1,"cows":[{"breedId":"kuro","coat":"black","finished":false,"id":"c3","sex":"F","size":0.42,"stage":"grower","stars":2}],"facilities":{"barn":1,"pens":2},"founder":false,"legacy":0,"repTier":1,"tiers":{"barn":1,"pens":1},"v":1,"vip":false}`
 
 Client use (G13b): `local s = PlotSummary.decode(plotModel:GetAttribute("Summary"))` → `Summary?`.
 
