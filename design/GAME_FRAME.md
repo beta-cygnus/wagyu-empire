@@ -229,7 +229,7 @@ it; the source that opens it grants it (e.g. building the Butchery grants `sys.p
   ×0.85 / ×1 / ×1.15, and inside quality 5 the BMS 8→12 ladder runs ×1 → ×2.
 * Value-add over auction: wholesale cuts ≈ ×1.25, retail ≈ ×1.4–1.8 (rate-limited), contracts ≈ ×1.6–2.5
   plus reputation.
-* Upgrades: level cost = base × growth^level with growth 1.35–1.6; a sensible next purchase should pay back
+* Upgrades: level cost = base × growth^level with growth 1.35–1.6 (one exception since tuning round G: Pens cost 2,000 × 2.2^level, because every pen level adds earning capacity and income grows about 1.9× per pen level); a sensible next purchase should pay back
   in 3–8 minutes of current income. Staff wages ≈ 10–20 % of the income they free up.
 * Reputation tiers: 0 / 100 / 1,000 / 10,000 / 100,000 / 1,000,000 points → Unknown, Local, Regional,
   National, International, Legendary.

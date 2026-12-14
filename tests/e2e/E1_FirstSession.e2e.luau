@@ -229,20 +229,16 @@ local function runSession(t, g, p, cap, stopAfter)
 			table.insert(reveals, L.watchReveal(g, p, 1))
 		end
 		local id, inst = L.pointed(g, p)
+		if tut.questId == "tut.first_sale" and cur.marketTab == nil and g:isOpen(p, "Market") then
+			cur.marketTab = if g:findHint(p, "Market.List") or g:findHint(p, "Market.Sell") then "Sell" else "not Sell (Prices / Auto-sell)"
+			L.log("first-sale step: the Market opened on the " .. cur.marketTab .. " tab; the guide points at " .. tostring(id))
+		end
 		local acted = false
 		if cur.progress ~= tut.progress then
 			cur.progress = tut.progress
 			clicks = {} -- progress moved: the guide may point at the same element again (e.g. a second level)
 		end
-		if id and (clicks[id] or 0) < 3 then
-			clicks[id] = (clicks[id] or 0) + 1
-			if cur.pointed[#cur.pointed] ~= id then
-				table.insert(cur.pointed, id)
-			end
-			acted = act(id, inst, tut)
-			g.world:advance(0.6, 0.1)
-		end
-		if not acted and tut.ack and not tut.ready and (clicks["ack"] or 0) < 1 and L.now(g) - cur.t0 >= 4 then
+		if tut.ack and not tut.ready and (clicks["ack"] or 0) < 1 and L.now(g) - cur.t0 >= 4 then
 			-- lesson step: the player has looked at the ringed element for 4 s; acknowledge it with the bubble's
 			-- "Got it" button when there is one, otherwise with Quests.Claim (what that button sends, G6b round G)
 			clicks["ack"] = 1
@@ -263,6 +259,15 @@ local function runSession(t, g, p, cap, stopAfter)
 			end
 			g.world:advance(0.6, 0.1)
 			acted = true
+			id = nil
+		end
+		if id and (clicks[id] or 0) < 3 then
+			clicks[id] = (clicks[id] or 0) + 1
+			if cur.pointed[#cur.pointed] ~= id then
+				table.insert(cur.pointed, id)
+			end
+			acted = act(id, inst, tut)
+			g.world:advance(0.6, 0.1)
 		end
 		if not acted then
 			acted = playUseful(tut)
@@ -381,6 +386,15 @@ return function(t)
 		end
 		-- milestones against GAME_FRAME §9
 		check(events["first.sale"] ~= nil and events["first.sale"] <= FIRST_SALE_BY, "first sale by " .. FIRST_SALE_BY .. "s (at " .. tostring(events["first.sale"]) .. ")")
+		for _, r in ipairs(records) do
+			if r.id == "tut.first_sale" then
+				local inside = false
+				for _, pid in ipairs(r.pointed) do
+					inside = inside or string.sub(pid, 1, 7) == "Market."
+				end
+				check(inside, "after the Market opens, the first-sale step points at something inside it (pointed: " .. table.concat(r.pointed, " > ") .. "; Market tab shown: " .. tostring(r.marketTab) .. ")")
+			end
+		end
 		L.finalChecks(g, p, records, fails, check)
 		t.ok(#fails == 0, #fails .. " check(s) failed:\n  " .. table.concat(fails, "\n  ", 1, math.min(#fails, 20)))
 		g:expectNoErrors()

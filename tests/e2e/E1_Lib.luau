@@ -382,6 +382,12 @@ function L.sellOne(g, p)
 		return nil
 	end
 	g.world:advance(0.5, 0.1)
+	if g:findHint(p, "Market.Sell") == nil and g:findHint(p, "Market.TabSell") then
+		-- the Market remembers its last tab (e.g. Prices after the guide's "Reading the Market" step)
+		L.lastMarketTab = "not sell"
+		g:click(p, "Market.TabSell")
+		g.world:advance(0.3, 0.1)
+	end
 	local ok = g:click(p, "Market.Sell")
 	if not ok then
 		g:closeScreen(p, "Market")
