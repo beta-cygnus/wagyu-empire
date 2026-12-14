@@ -197,3 +197,35 @@ Hit while building the runner (2026-12-13):
   runner shows them as `DRIVER` lines. Child processes are watched by the window helper and stopped on timeout;
   their logs are picked only if their header names this run's directory.
 * `--mode run` (server only, no player).
+
+## 7. Real saves (`--real-saves`, owner: SD)
+
+```
+node tools/studio/run.mjs --suite saves --real-saves --timeout 1200      # the persistence suite (9 sessions, ~10 min)
+node tools/studio/run.mjs --suite boot --real-saves                       # any suite, one session, real DataStores
+node tools/studio/run.mjs --suite saves --real-saves --restore-only       # no play: repair / restore the owner's keys
+```
+
+* The ids of the owner's PRIVATE place come from `tools/studio/published.local.json` (git-ignored). Without that
+  file (or without numeric `placeId` / `universeId`) the runner refuses to start (exit 2). The ids go only into
+  `build/run/<runId>/driver.luau`; the runner masks them (`<place>`, `<universe>`) in everything it prints or writes.
+  Without `--real-saves` nothing changes (the driver never sets ids; the game uses its in-memory mock).
+* The driver (edit mode, after the settle wait) requires `tests/studio/server/suites/RealSaves.luau`, which calls
+  `game:SetPlaceId` / `game:SetUniverseId` and then talks to the REAL DataStores from edit mode (measured: works).
+* **Protection of the owner's save (the guard), automatic on every `--real-saves` run.** Before the first session
+  the driver reads every key the game writes for the signed-in user (`WagyuEmpire_Players_v1`: `u_<id>`,
+  `u_<id>_b1`, `u_<id>_b2`, `u_<id>_corrupt`; the four `WE_LB_*_v1` boards: `<id>`), stores them in
+  `WE_StudioTest_Guard_v1/owner_backup_v1` with `state = "pending"`, reads that back and compares. After the last
+  session it writes every key back (absent keys are removed), waits 7 s, re-reads without cache and compares
+  presence, canonical size and hash (up to 3 rounds); only then the guard becomes `"restored"`. A guard found
+  `"pending"` at the start (a crashed or timed-out run) is restored FIRST and reused as this run's backup, never
+  replaced. Driver lines: `STUDIO-DRIVER guard pending ... ownerKey(before)=...`, `guard compare ownerKey
+  before=... after=...`, `guard restored keys=8 verified`. The runner adds `GUARD restored` or a `FAIL guard` line
+  (exit 1) when the last guard line is not `restored`.
+* If the guard cannot be established (no edit-mode DataStore access, no user id), the driver resets the ids to 0
+  and the sessions run on the mock; the suite then fails its "real DataStore in use" checks.
+* Several sessions per Studio process: a suite module may export `plan = { { name, args?, prep?(api), after?(api,
+  report), gap? } ... }`. Each entry is one `ExecutePlayModeAsync` (fresh play session, args incl. `sessionName`
+  and `carry` = metrics of earlier sessions as `<session>.<metric>`); `prep` / `after` run in edit mode with
+  `api.read/write/readBoard/writeBoard/check/note/metric/carry`. The driver merges the reports (names prefixed
+  `[i:name]`, edit-mode checks `[i:name] edit:`). `--args '{"only":"fresh,reload","short":true}'` runs a subset.

@@ -40,7 +40,9 @@ Behaviour:
 * `release` resets `OwnerUserId = 0`, `OwnerName = ""`, `Summary = ""`, sign to "Unclaimed ranch", clears `PlotIndex`.
 * `publish` never mutates `state`; build errors are caught (one warning per player). Uses the Config aggregator
   `Shared.Config.Config` (falls back to `{ WorldLayout }` if missing).
-* Board "valley" ("Ranches of the Valley") lists everyone in the server: `"1. Name  ·  Regional  ·  12 head  🌸2"`,
+* Board "valley" ("Ranches of the Valley") lists everyone in the server: `"1. Name · Regional ranch · 12 head 🌸2"`
+  (rows from `PlotSummary.boardRow`; tier names from `Config.ReputationTiers.list[i].name`, copied into
+  `PlotService.TIER_NAMES` at init, so tier 1 reads "Unknown ranch", never a bare "Unknown"),
   sorted by Legacy runs, reputation tier, herd size; refreshed ≤ every 5 s.
 * Timers (none is a sim timer, so `sim:fastForward` time skips never need to advance them): the publish rate limit
   (2 s) and board refresh (5 s) run on `os.clock()` and the day cycle on `workspace:GetServerTimeNow()` — all
@@ -150,6 +152,7 @@ PlotSummary.encode(summary: Summary): string                        -- determini
 PlotSummary.decode(text: any): Summary?                             -- nil for "" / malformed; result is normalized
 PlotSummary.encodeJson(value: any): string      PlotSummary.decodeJson(text: any): (boolean, any)
 PlotSummary.idLess(a: string, b: string): boolean                   -- "c2" before "c10"
+PlotSummary.boardRow(rank, name, tier, cows, legacy, tierNames: {string}?): string   -- valley board row, never throws
 PlotSummary.VERSION = 1   DEFAULT_MAX_COWS = 40   MAX_FACILITY_LEVEL = 1000   DEFAULT_FACILITY_IDS = {11 ids}
 PlotSummary.STAGE_SIZE = { calf = 0.25, grower = 0.55, finisher = 0.85, finished = 1 }
 ```

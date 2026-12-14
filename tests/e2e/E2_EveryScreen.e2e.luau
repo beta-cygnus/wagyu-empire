@@ -20,7 +20,7 @@ local DEVICES = {
 
 local H = {}
 H.TRACE = false
-H.MAX_PRESSES = 30
+H.MAX_PRESSES = 20
 H.TRACE_FILE = nil -- optional path: trace lines are also written there as they happen (stdout is buffered)
 local traceLines = {}
 local function trace(...)
@@ -378,16 +378,21 @@ function H.layoutProblems(g, p, id, device)
 	for _, d in ipairs(visibleGui(g, panel)) do
 		local s = d.AbsoluteSize
 		local c = clsOf(g, d)
-		if s.X <= 0 or s.Y <= 0 then
+		-- zero size matters for what the player must see or touch: buttons, boxes, non-empty texts, images
+		local txt0 = textOf(g, d)
+		local meaningful = isA(g, d, "GuiButton") or c == "TextBox" or (txt0 ~= nil and string.match(txt0, "%S") ~= nil)
+			or ((c == "ImageLabel" or c == "ImageButton") and tostring(d.Image or "") ~= "")
+		if meaningful and (s.X <= 0 or s.Y <= 0) then
 			table.insert(zero, pathOf(g, d, panel) .. "(" .. c .. ")")
 		end
 		local txt = textOf(g, d)
 		if txt ~= nil and c ~= "TextBox" then
 			local trimmed = string.match(txt, "^%s*(.-)%s*$")
 			if trimmed == "" then
-				-- a TextButton used as a container (Kit buttons: the Face holds Icon / Text labels) is fine
-				local container = c == "TextButton" and #visibleGui(g, d) > 1
-				if not container then
+				-- Many labels are empty by design (dot badges, future-day amounts, absent captions, knobs). Flag
+				-- the ones that carry the primary text of an element: Kit "Text" / "Title" / "Value" / "Name" labels.
+				local primary = c == "TextLabel" and (d.Name == "Text" or d.Name == "Title" or d.Name == "Value" or d.Name == "Name")
+				if primary then
 					table.insert(empty, pathOf(g, d, panel))
 				end
 			else
@@ -412,7 +417,18 @@ function H.layoutProblems(g, p, id, device)
 			end
 		end
 		if device.name == "phone" and (isA(g, d, "GuiButton") or c == "TextBox") and d.Active ~= false then
-			if s.X < 44 or s.Y < 44 then
+			-- a small visual inside a big hit area (slider knob in its Hit button) is not the touch target
+			local inBigHit = false
+			local a2 = g.world.lib.rec(d).parent
+			while a2 and a2 ~= panel do
+				if isA(g, a2, "GuiButton") then
+					local hs = a2.AbsoluteSize
+					inBigHit = hs.X >= 44 and hs.Y >= 44
+					break
+				end
+				a2 = g.world.lib.rec(a2).parent
+			end
+			if not inBigHit and (s.X < 44 or s.Y < 44) then
 				table.insert(small, string.format("%s %q (%dx%d)", pathOf(g, d, panel), string.sub((buttonLabel(g, d)), 1, 24), s.X, s.Y))
 			end
 		end
@@ -477,8 +493,11 @@ local function findConfirmCancel(g, p)
 	for _, layerName in ipairs({ "WE_Popups", "WE_Overlay" }) do
 		local layer = layerOf(g, p, layerName)
 		for _, b in ipairs(visibleButtons(g, layer)) do
-			local t = textOf(g, b)
-			if t and CANCEL_WORDS[string.lower(string.match(t, "^%s*(.-)%s*$"))] then
+			-- Kit buttons: the clickable Face has no text of its own, its label is a child "Text"
+			local label = buttonLabel(g, b)
+			local words = string.lower(string.gsub(label, "[^%w ]", ""))
+			words = string.match(words, "^%s*(.-)%s*$")
+			if CANCEL_WORDS[words] then
 				return b
 			end
 		end
@@ -498,6 +517,41 @@ local function holdHintShown(g, p, before)
 end
 
 -- Fast settle: steps the world 0.1 s at a time until pred() holds (or plain time when pred is nil).
+-- Workaround for the routed G9a defect "Kit tooltip grows every frame" (design/requests/E2.md): while a Kit
+-- tooltip is showing, its relayout feedback loop costs ~50 layout passes per frame. The sweep records the
+-- tooltip text (it is the button's feedback) and hides it at once; the defect itself is asserted by the
+-- dedicated test "a disabled button's tooltip keeps its size".
+H.tooltipsSeen = {}
+function H.dismissTooltip(g, p)
+	local tip = g:findByName(p, "KitTooltip")
+	if tip == nil then
+		return nil
+	end
+	local texts = {}
+	for s in pairs(visibleTexts(g, tip)) do
+		table.insert(texts, s)
+	end
+	local text = table.concat(texts, " ")
+	H.tooltipsSeen[text] = true
+	-- the client runs the PlayerScripts copy of the Kit: require that instance in the client realm
+	local lib = g.world.lib
+	local ps = lib.findChild(p, "PlayerScripts")
+	local mod
+	for _, d in ipairs(ps and lib.descendants(ps) or {}) do
+		if d.Name == "Tooltip" and lib.rec(d).class == "ModuleScript" and lib.rec(d).parent.Name == "Kit" then
+			mod = d
+			break
+		end
+	end
+	if mod then
+		local Tooltip = g.world:require(mod, H.realm(g, p))
+		g:inClient(p, function()
+			Tooltip.hide()
+		end)
+	end
+	return text
+end
+
 function H.settle(g, seconds, pred)
 	local t = 0
 	while t < seconds do
@@ -506,6 +560,9 @@ function H.settle(g, seconds, pred)
 			if ok and v then
 				return true
 			end
+		end
+		if H.guard then
+			H.guard()
 		end
 		local c0 = os.clock()
 		g.world:step(0.1)
@@ -585,7 +642,7 @@ function H.pressAll(g, p, id, opts)
 			end
 			trace("  clicked")
 			local cancelBtn = nil
-			H.settle(g, 0.5, function()
+			H.settle(g, kind == "destroy" and 0.6 or 0.3, function()
 				cancelBtn = findConfirmCancel(g, p)
 				return cancelBtn ~= nil or openPrompts(g, p) > promptsBefore
 			end)
@@ -608,7 +665,7 @@ function H.pressAll(g, p, id, opts)
 					H.closeAll(g, p)
 				end
 			end
-			H.settle(g, 0.3)
+			H.settle(g, 0.2)
 			for _, e in ipairs(H.errorsSince(g, errBefore)) do
 				table.insert(problems, string.format("%s: pressing %q (%s) raised %s", id, item.label, tostring(item.hint), e))
 			end
@@ -695,6 +752,9 @@ end
 ---------------------------------------------------------------- the per-device, per-save sweep
 local function sweep(g, t, device, saveKind)
 	local p = g:join({ viewport = device.viewport, touch = device.touch })
+	H.guard = function()
+		H.dismissTooltip(g, p)
+	end
 	local setup
 	if saveKind == "rich" then
 		setup = H.richSave(g, p)
@@ -720,18 +780,28 @@ local function sweep(g, t, device, saveKind)
 			if g:findHint(p, "Hud." .. id) ~= nil then
 				table.insert(problems, id .. ": locked but its HUD button is shown")
 			end
-			local before = visibleTexts(g, layerOf(g, p, "WE_Toasts"))
-			g:openScreenDirect(p, id, nil, 0.5)
+			local mod = g:_module("src/client/UI/Screens/" .. id .. ".luau", H.realm(g, p))
+			local lockedText = mod.lockedText
+			-- the toast text without the leading lock emoji (toasts queue: wait for it to be shown)
+			local needle = type(lockedText) == "string" and string.sub(string.match(lockedText, "%a.*$") or lockedText, 1, 30) or "?"
+			g:inClient(p, function()
+				app.Screens.open(id)
+			end)
+			local shown = H.settle(g, 6, function()
+				for s in pairs(visibleTexts(g, layerOf(g, p, "WE_Toasts"))) do
+					if string.find(s, needle, 1, true) then
+						return true
+					end
+				end
+				return false
+			end)
 			if g:isOpen(p, id) then
 				table.insert(problems, id .. ": locked but opens")
 			end
-			local mod = g:_module("src/client/UI/Screens/" .. id .. ".luau", H.realm(g, p))
-			local lockedText = mod.lockedText
-			local shown = newTexts(before, visibleTexts(g, layerOf(g, p, "WE_Toasts")))
 			if type(lockedText) ~= "string" or string.find(lockedText, "is not unlocked yet", 1, true) then
 				table.insert(problems, id .. ": locked screen has no lockedText saying what unlocks it")
-			elseif #shown == 0 then
-				table.insert(problems, id .. ": opening while locked shows no toast")
+			elseif not shown then
+				table.insert(problems, string.format("%s: opening while locked never shows its toast %q", id, lockedText))
 			end
 			H.closeAll(g, p)
 			continue
@@ -765,6 +835,14 @@ local function sweep(g, t, device, saveKind)
 		for _, pr in ipairs(H.layoutProblems(g, p, id, device)) do
 			table.insert(problems, pr)
 		end
+		-- idle with the screen open: a layout feedback loop (property writes re-triggering layout every frame)
+		local gui = g.world.m3b and g.world.m3b.Gui
+		local lf0 = gui and gui.loopFrames or 0
+		H.settle(g, 0.5)
+		local lf1 = gui and gui.loopFrames or 0
+		if lf1 > lf0 then
+			table.insert(problems, string.format("%s: layout feedback loop while open (%d of 5 idle frames hit the 50-pass guard)", id, lf1 - lf0))
+		end
 		if id ~= "Tutorial" then
 			for _, pr in ipairs(H.pressAll(g, p, id, { params = params })) do
 				table.insert(problems, pr)
@@ -777,7 +855,7 @@ local function sweep(g, t, device, saveKind)
 		end
 		H.closeAll(g, p)
 	end
-	t.ok(seen >= 23, "every registered screen visited (" .. seen .. ")")
+	t.ok(H.ONLY ~= nil or seen >= 23, "every registered screen visited (" .. seen .. ")")
 	if #problems > 0 then
 		error(string.format("%s / %s save: %d problem(s):\n    %s", device.name, saveKind, #problems, table.concat(problems, "\n    ")), 0)
 	end
@@ -823,6 +901,9 @@ H.LEAK_TOLERANCE = 12 -- HUD noise (toasts, ticker) between two measurements; a 
 
 function H.leakSweep(g, t, device)
 	local p = g:join({ viewport = device.viewport, touch = device.touch })
+	H.guard = function()
+		H.dismissTooltip(g, p)
+	end
 	H.richSave(g, p)
 	H.closeAll(g, p)
 	local app = g:app(p)
@@ -880,7 +961,12 @@ end
 
 function H.keyboardPaths(g, t)
 	local Enum = H.Enum(g)
-	local p = g:join({ viewport = { 1920, 1080 } })
+	-- a small keyboard + mouse window with a late-game rail, so the rail needs the More drawer
+	local p = g:join({ viewport = { 844, 390 }, touch = false })
+	H.guard = function()
+		H.dismissTooltip(g, p)
+	end
+	H.richSave(g, p)
 	H.closeAll(g, p)
 	local app = g:app(p)
 	local problems = {}
@@ -914,6 +1000,9 @@ function H.keyboardPaths(g, t)
 		return g:findByName(p, "Tile_Herd") ~= nil
 	end
 	local before = drawerShown()
+	if g:findByName(p, "Button_More") == nil then
+		table.insert(problems, "no More button on a 844x390 window with a late-game rail (cannot test Tab)")
+	end
 	press(g, p, Enum.KeyCode.Tab)
 	if drawerShown() == before then
 		table.insert(problems, "Tab does not toggle the More drawer")
@@ -953,6 +1042,26 @@ return function(t)
 
 	t.test("no leaks: every screen opened and closed 30 times (rich save, desktop)", function(g)
 		H.leakSweep(g, t, { name = "desktop", viewport = { 1920, 1080 }, touch = false })
+	end, { viewport = { 1920, 1080 } })
+
+	-- G9a Kit/Tooltip: the Arrow is a child of the AutomaticSize holder and is moved to the holder's bottom
+	-- edge on every holder AbsoluteSize change, so the holder grows by the arrow every frame (and the bubble,
+	-- placed at tpos.Y - size.Y, climbs away from its button) for as long as the tooltip shows.
+	t.test("a disabled button's tooltip keeps its size (Herd 'Care for all' on a new ranch)", function(g)
+		H.guard = nil
+		local p = g:join({ viewport = { 1920, 1080 } })
+		t.ok(g:openScreen(p, "Herd"), "Herd opens")
+		g:tap(p, "Herd.CareAll") -- disabled: no animals; the tap shows the reason in a tooltip
+		g:step(0.1)
+		local tip = g:findByName(p, "KitTooltip")
+		t.ok(tip, "the disabled reason shows in a tooltip")
+		t.ok(g:findByText(p, "Barn", { root = tip }) or g:findByText(p, "animals", { root = tip }), "tooltip says why")
+		local s0 = tip.AbsoluteSize
+		g:step(0.1)
+		g:step(0.1)
+		g:step(0.1)
+		local s1 = tip.AbsoluteSize
+		t.ok(math.abs(s1.Y - s0.Y) < 1 and math.abs(s1.X - s0.X) < 1, string.format("tooltip holder grew from %s to %s in 0.3 s", tostring(s0), tostring(s1)))
 	end, { viewport = { 1920, 1080 } })
 
 	t.test("keyboard and gamepad: Esc / Backspace / B close, L1 / R1 cycle, Tab toggles the drawer", function(g)

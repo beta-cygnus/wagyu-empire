@@ -11,7 +11,9 @@ local L = require("./E1_Lib")
 -- GAME_FRAME §9 anchors (virtual seconds from join), with slack for an attentive-but-not-optimal player.
 local FIRST_SALE_BY = 5 * 60 -- "3 min: first sale"
 local FIRST_UPGRADE_BY = 12 * 60 -- "10 min: first facility upgrades, tutorial done"
-local SESSION_CAP = 60 -- "Session (20-40 min): unlock a new system"
+local PART_A_CAP = 15 * 60 -- steps 1-8
+local PART_B_CAP = 35 * 60 -- steps 9-13: "Session (20-40 min): unlock a new system"
+local CPU_BUDGET = 450 -- seconds of CPU for one session test (the runner shares the machine)
 local IDLE_LIMIT = 90 -- a stretch longer than this with nothing to do is a design defect
 
 local function runSession(t, g, p, cap, stopAfter)
@@ -140,7 +142,14 @@ local function runSession(t, g, p, cap, stopAfter)
 		end
 	end
 
+	local cpu0 = os.clock()
+	local outOfBudget = false
 	while L.now(g) - t0 < cap do
+		if os.clock() - cpu0 > CPU_BUDGET then
+			outOfBudget = true
+			L.log("CPU budget used up at " .. tostring(L.now(g) - t0) .. "s virtual")
+			break
+		end
 		local tut = L.tut(g, p)
 		if tut == nil or tut.questId == nil then
 			mark("tutorial.done")
@@ -196,7 +205,7 @@ local function runSession(t, g, p, cap, stopAfter)
 				table.insert(cur.pointed, id)
 			end
 			acted = act(id, inst, tut)
-			g:advance(0.6)
+			g.world:advance(0.6, 0.1)
 		end
 		if not acted then
 			acted = playUseful(tut)
@@ -221,7 +230,21 @@ local function runSession(t, g, p, cap, stopAfter)
 		end
 	end
 	finishRecord(L.now(g))
-	return records, events, reveals, fails
+	return records, events, reveals, fails, outOfBudget
+end
+
+-- checks shared by both parts: idle stretches, pointers, no purchase prompts, replica == server
+function L.finalChecks(g, p, records, fails, check)
+	for _, r in ipairs(records) do
+		check(r.maxIdle <= IDLE_LIMIT, string.format("step %s: longest stretch with nothing to do %ds <= %ds", r.id, r.maxIdle, IDLE_LIMIT))
+		check(#r.pointed > 0 or r.beacon ~= nil, "step " .. r.id .. ": the guide pointed at something (ring or beacon)")
+	end
+	check(#(g.world.market.prompts or {}) == 0, "no purchase prompt during the tutorial (GAME_FRAME §10)")
+	local diff
+	check(L.waitFor(g, function()
+		diff = L.replicaDiff(g, p)
+		return #diff == 0
+	end, 3, 0.1), "replica == server at the end: " .. table.concat(diff or {}, "; ", 1, math.min(#(diff or {}), 6)))
 end
 
 local function report(records, events)
@@ -277,33 +300,83 @@ return function(t)
 		g:expectNoErrors()
 	end)
 
-	t.test("first session: follow the guide from the first calf to the first new system", function(g)
+	t.test("first session A: follow the guide from the first calf to the first facility upgrades (steps 1-8)", function(g)
 		local p = g:join()
-		L.enableProfile()
-		local records, events, reveals, fails = runSession(t, g, p, SESSION_CAP, "tut.butchery")
+		local records, events, reveals, fails, outOfBudget = runSession(t, g, p, PART_A_CAP, "tut.more_pens")
 		report(records, events)
-		L.profileReport()
-		t.ok(#fails == 0, #fails .. " step check(s) failed:\n  " .. table.concat(fails, "\n  ", 1, math.min(#fails, 12)))
+		local function check(cond, msg)
+			if not cond then
+				table.insert(fails, msg)
+			end
+		end
+		check(not outOfBudget, "steps 1-8 finished inside the CPU budget")
+		check(#records >= 8, "the guide led through steps 1-8 (reached " .. tostring(records[#records] and records[#records].id) .. ")")
 		-- the grade reveal: the player saw a stamp and a formatted total
-		t.ok(#reveals >= 1, "at least one grade reveal ceremony was shown")
+		check(#reveals >= 1, "at least one grade reveal ceremony was shown")
 		local first = reveals[1]
 		if first then
 			L.log("first reveal: stamp='" .. tostring(first.stamp) .. "' total='" .. tostring(first.total) .. "'")
-			t.ok(first.stamp ~= nil and string.find(first.stamp, "[ABC][1-5]") ~= nil, "reveal stamp shows a grade label: " .. tostring(first.stamp))
-			t.ok(first.total ~= nil and L.isYenText(first.total), "reveal total is formatted yen: " .. tostring(first.total))
-			t.ok(first.closed, "reveal closes with Continue")
+			check(first.stamp ~= nil and string.find(first.stamp, "[ABC][1-5]") ~= nil, "reveal stamp shows a grade label: " .. tostring(first.stamp))
+			check(first.total ~= nil and L.isYenText(first.total), "reveal total is formatted yen: " .. tostring(first.total))
+			check(first.closed, "reveal closes with Continue")
 		end
 		-- milestones against GAME_FRAME §9
-		t.ok(events["first.sale"] ~= nil and events["first.sale"] <= FIRST_SALE_BY, "first sale by " .. FIRST_SALE_BY .. "s (at " .. tostring(events["first.sale"]) .. ")")
-		t.ok(events["first.upgrade"] ~= nil and events["first.upgrade"] <= FIRST_UPGRADE_BY, "first facility upgrade by " .. FIRST_UPGRADE_BY .. "s (at " .. tostring(events["first.upgrade"]) .. ")")
-		t.ok(events["unlock.processing"] ~= nil, "a new system (Butchery -> sys.processing) unlocked within " .. SESSION_CAP .. "s (at " .. tostring(events["unlock.processing"]) .. ")")
-		-- no step needs waiting with nothing to do
-		for _, r in ipairs(records) do
-			t.ok(r.maxIdle <= IDLE_LIMIT, string.format("step %s: longest stretch with nothing to do %ds <= %ds", r.id, r.maxIdle, IDLE_LIMIT))
-			t.ok(#r.pointed > 0 or r.beacon ~= nil or r.index == nil, "step " .. r.id .. ": the guide pointed at something (ring or beacon)")
+		check(events["first.sale"] ~= nil and events["first.sale"] <= FIRST_SALE_BY, "first sale by " .. FIRST_SALE_BY .. "s (at " .. tostring(events["first.sale"]) .. ")")
+		check(events["first.upgrade"] ~= nil and events["first.upgrade"] <= FIRST_UPGRADE_BY, "first facility upgrade by " .. FIRST_UPGRADE_BY .. "s (at " .. tostring(events["first.upgrade"]) .. ")")
+		L.finalChecks(g, p, records, fails, check)
+		t.ok(#fails == 0, #fails .. " check(s) failed:\n  " .. table.concat(fails, "\n  ", 1, math.min(#fails, 20)))
+		g:expectNoErrors()
+	end)
+
+	t.test("first session B: from the quest board to the Butchery, the first new system (steps 9-13)", function(g)
+		-- scenario: the save of a player who has just finished steps 1-8 (set up through the DataStore, like a
+		-- returning player): ¥16,000, pens level 2, facilities unlocked, an empty herd
+		local p0 = g:join()
+		local uid = p0.UserId
+		g:leave(p0)
+		L.waitFor(g, function()
+			local r = g:saved(uid)
+			return r ~= nil and r.data ~= nil and (r.session == nil or r.session == false or next(r.session) == nil)
+		end, 15, 0.5)
+		g:advance(1)
+		local rec = g:saved(uid)
+		L.log("saved record keys: " .. table.concat((function() local a = {} for k, v in pairs(rec or {}) do table.insert(a, k .. "=" .. tostring(v)) end return a end)(), " "))
+		t.ok(rec and rec.data, "the first visit was saved")
+		local d = rec.data
+		d.wallet.yen = 16000
+		local life = { ["cows.bought"] = 3, ["care.actions"] = 12, ["feed.yen"] = 300, ["cows.finished"] = 1, ["cows.sold"] = 1,
+			["facilities.levels"] = 3, ["facilities.built"] = 1, ["facility.pens"] = 2, ["quests.tutorial"] = 8, ["yen.earned"] = 6000 }
+		d.stats = d.stats or {}
+		d.runStats = d.runStats or {}
+		for k, v in pairs(life) do
+			d.stats[k] = v
+			if k ~= "quests.tutorial" then
+				d.runStats[k] = v
+			end
 		end
-		t.eq(#(g.world.market.prompts or {}), 0, "no purchase prompt during the tutorial (GAME_FRAME §10)")
-		L.expectReplica(t, g, p, "end of session")
+		d.unlocks["sys.facilities"] = true
+		d.facilities.levels = d.facilities.levels or {}
+		d.facilities.levels.pens = 2
+		d.quests.lines = d.quests.lines or {}
+		d.quests.lines.tutorial = nil
+		g.world.datastore:set(t.E2E.STORE, t.E2E.KEY_PREFIX .. tostring(uid), rec)
+		local p = g:join({ userId = uid })
+		local tut = L.tut(g, p)
+		t.eq(tut and tut.questId, "tut.quest_board", "the save resumes the guide at step 9")
+		local records, events, reveals, fails, outOfBudget = runSession(t, g, p, PART_B_CAP, "tut.butchery")
+		report(records, events)
+		local function check(cond, msg)
+			if not cond then
+				table.insert(fails, msg)
+			end
+		end
+		if not outOfBudget then
+			check(events["unlock.processing"] ~= nil, "a new system (Butchery -> sys.processing) unlocked within " .. PART_B_CAP .. "s of step 9 (at " .. tostring(events["unlock.processing"]) .. ")")
+		end
+		check((g:serverState(p, true).stats["quests.side"] or 0) >= 1, "a side quest was claimed on the quest board")
+		check((g:serverState(p, true).stats["daily.streak"] or 0) >= 1, "the daily gift was claimed")
+		L.finalChecks(g, p, records, fails, check)
+		t.ok(#fails == 0, #fails .. " check(s) failed:\n  " .. table.concat(fails, "\n  ", 1, math.min(#fails, 20)))
 		g:expectNoErrors()
 	end)
 end

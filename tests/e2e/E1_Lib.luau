@@ -25,7 +25,7 @@ function L.waitFor(g, pred, timeout, every)
 		if t >= (timeout or 10) then
 			return false, t
 		end
-		g.world:advance(every, 1 / 30)
+		g.world:advance(every, math.min(every, 0.1))
 		t += every
 	end
 end
@@ -88,6 +88,12 @@ end
 function L.texts(g, p, root)
 	local lib = g.world.lib
 	local parts = {}
+	if root and (lib.rec(root).class == "TextLabel" or lib.rec(root).class == "TextButton" or lib.rec(root).class == "TextBox") and g:visible(root) then
+		local s0 = root.Text
+		if type(s0) == "string" and s0 ~= "" then
+			table.insert(parts, s0)
+		end
+	end
 	for _, d in ipairs(L.findAll(g, p, root, function(_d, rec)
 		return rec.class == "TextLabel" or rec.class == "TextButton" or rec.class == "TextBox"
 	end)) do
@@ -262,7 +268,7 @@ end
 function L.walkTo(g, p, carrier, promptName)
 	local pos = L.position(carrier)
 	g.world.input.moveCharacter(p, pos + g.world.envBase.Vector3.new(3, 0, 3))
-	g:advance(0.5)
+	g.world:advance(0.4, 0.2)
 	if promptName == nil then
 		return nil
 	end
@@ -283,7 +289,7 @@ end
 ---------------------------------------------------------------------------------------------- player actions
 -- Coarse wait (the server simulates at 1 Hz, patches at 4 Hz): 0.2 s steps keep long waits affordable.
 function L.wait(g, seconds)
-	g.world:advance(seconds, 0.2)
+	g.world:advance(seconds, 1)
 end
 
 -- the own cow's world model hitbox (Plots/Plot*/Cows/<key>, attribute CowId)
@@ -313,7 +319,7 @@ function L.careRound(g, p, perCow)
 					end
 					local n0 = g:serverState(p, true).stats["care.actions"] or 0
 					g.world.input.trigger(prompt, p)
-					g:advance(0.5)
+					g.world:advance(0.4, 0.2)
 					if (g:serverState(p, true).stats["care.actions"] or 0) <= n0 then
 						break -- every care action is recovering
 					end
@@ -321,7 +327,7 @@ function L.careRound(g, p, perCow)
 			end
 		end
 	end
-	g:advance(0.6)
+	g.world:advance(0.6, 0.2)
 	local after = g:serverState(p, true).stats["care.actions"] or 0
 	return after - before
 end
@@ -333,7 +339,7 @@ function L.watchReveal(g, p, timeout)
 	end, timeout or 6, 0.1) then
 		return nil
 	end
-	g:advance(6) -- let the sub-scores tick in and the stamp slam down
+	g.world:advance(6, 0.1) -- let the sub-scores tick in and the stamp slam down
 	local seen = {
 		stamp = g:findHint(p, "GradeReveal.Stamp") and L.texts(g, p, g:findHint(p, "GradeReveal.Stamp")) or nil,
 		total = g:findHint(p, "GradeReveal.Total") and L.texts(g, p, g:findHint(p, "GradeReveal.Total")) or nil,
@@ -344,7 +350,7 @@ function L.watchReveal(g, p, timeout)
 			break
 		end
 		g:click(p, "GradeReveal.Continue")
-		g:advance(0.8)
+		g.world:advance(0.8, 0.1)
 	end
 	seen.closed = not g:isOpen(p, "GradeReveal")
 	return seen
@@ -370,7 +376,7 @@ function L.sellOne(g, p)
 	if not g:openScreen(p, "Market") then
 		return nil
 	end
-	g:advance(0.5)
+	g.world:advance(0.5, 0.1)
 	local ok = g:click(p, "Market.Sell")
 	if not ok then
 		g:closeScreen(p, "Market")

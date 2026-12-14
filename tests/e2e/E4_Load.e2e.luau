@@ -6,8 +6,10 @@
 --   node tools/luau-node/run.mjs --co tests/e2e/run.luau E4_Load
 local L = require("./E4_Lib")
 
-local WINDOW = 5 -- s at 1/30 s per frame
-local COARSE_DT = 2 -- s per step between windows (the server steps at 1 Hz, so the sim is unaffected)
+local WINDOW = 3 -- s at 1/30 s per frame
+local MINUTES = 30 -- virtual minutes of play
+local ROUND = 1 -- minutes between core-loop rounds of each player
+local COARSE_DT = 5 -- s per step between windows (the server steps at 1 Hz, so the sim is unaffected)
 
 local function herdCount(state)
 	local n = 0
@@ -18,16 +20,24 @@ local function herdCount(state)
 end
 
 -- One round of the core loop for a player, through the Command remote like the client sends it.
+local tally = { sold = 0, bought = 0, cared = 0, refused = {} }
 local function coreLoop(g, p, Herd)
 	local s = g:serverState(p)
 	if s == nil then
 		return
 	end
+	local function count(key, ok, code)
+		if ok then
+			tally[key] += 1
+		else
+			tally.refused[tostring(code)] = (tally.refused[tostring(code)] or 0) + 1
+		end
+	end
 	for cowId, cow in pairs(s.herd.cows) do
 		if cow.stage == "finished" and cow.lock == nil then
-			g:command(p, "Market.SellCow", { cowId = cowId })
+			count("sold", g:command(p, "Market.SellCow", { cowId = cowId }))
 		elseif cow.lock == nil then
-			g:command(p, "Herd.Care", { cowId = cowId, actionId = "brush" })
+			count("cared", g:command(p, "Herd.Care", { cowId = cowId, actionId = "brush" }))
 		end
 	end
 	s = g:serverState(p)
@@ -40,7 +50,7 @@ local function coreLoop(g, p, Herd)
 			end
 		end
 		if best then
-			g:command(p, "Herd.BuyCalf", { offerId = best })
+			count("bought", g:command(p, "Herd.BuyCalf", { offerId = best }))
 		end
 	end
 end
@@ -73,6 +83,7 @@ end
 
 return function(t)
 	t.test("eight players, thirty virtual minutes of the core loop: traffic, instances, errors", function(g)
+		local clock0 = os.clock()
 		local net = L.instrumentNet(g)
 		local ps = L.joinMany(g, 8, 4700)
 		local Herd = g:_module("src/shared/Core/Systems/Herd.luau", "server")
@@ -114,18 +125,20 @@ return function(t)
 			end
 			row.maxP, row.maxOps, row.maxEv, row.maxInv = maxP, maxOps, maxEv, maxInv
 			print(string.format(
-				"E4 load m=%02d herd=%d patches/s<=%.2f ops/s<=%.1f events/s<=%.2f invokes/s<=%.2f ws=%d worldOther<=%d gui<=%d errors=%d warnings=%d",
-				minute, herdTotal, maxP, maxOps, maxEv, maxInv, row.ws, worldOther, guiMax,
+				"E4 load real=%.0fs m=%02d herd=%d patches/s<=%.2f ops/s<=%.1f events/s<=%.2f invokes/s<=%.2f ws=%d worldOther<=%d gui<=%d errors=%d warnings=%d",
+				os.clock() - clock0, minute, herdTotal, maxP, maxOps, maxEv, maxInv, row.ws, worldOther, guiMax,
 				#g.world.report.errors, #g.world.report.warnings
 			))
 		end
 
 		sample(0)
-		for minute = 1, 30 do
+		for minute = 1, MINUTES do
 			for _, p in ipairs(ps) do
-				coreLoop(g, p, Herd)
+				if (minute - 1) % ROUND == 0 then
+					coreLoop(g, p, Herd)
+				end
 			end
-			if minute % 5 == 0 then
+			if minute % 5 == 0 or minute == MINUTES then
 				g.world:advance(60 - WINDOW, COARSE_DT)
 				sample(minute)
 			else
@@ -147,10 +160,19 @@ return function(t)
 		t.ok(opsPerCowLast <= opsPerCowFirst * 2 + 5, string.format("patch ops per cow: first %.2f, last %.2f", opsPerCowFirst, opsPerCowLast))
 		t.ok(last.maxEv <= first.maxEv * 2 + 1, string.format("event batches/s: first %.2f, last %.2f", first.maxEv, last.maxEv))
 		t.ok(last.maxInv <= first.maxInv + 0.5, string.format("background commands/s: first %.2f, last %.2f", first.maxInv, last.maxInv))
-		-- instances: the GUI and the non-cow part of each client world stay flat
-		t.ok(last.guiMax <= samples[1].guiMax * 1.25 + 100, string.format("GUI instances: start %d, end %d", samples[1].guiMax, last.guiMax))
-		t.ok(last.worldOther <= first.worldOther * 1.25 + 100, string.format("client world (non-cow) instances: %d -> %d", first.worldOther, last.worldOther))
+		-- instances: after the first screens were built (minute 10), the GUI, the non-cow part of each client world
+		-- and the whole workspace stay flat (a steady climb is a leak)
+		local mid = samples[3]
+		t.ok(last.guiMax <= mid.guiMax * 1.1 + 50, string.format("GUI instances: m10 %d, end %d", mid.guiMax, last.guiMax))
+		t.ok(last.worldOther <= mid.worldOther * 1.1 + 50, string.format("client world (non-cow) instances: %d -> %d", mid.worldOther, last.worldOther))
+		t.ok(last.ws <= mid.ws * 1.1 + 200, string.format("workspace instances: %d -> %d", mid.ws, last.ws))
+		local refused = {}
+		for k, n in pairs(tally.refused) do
+			table.insert(refused, k .. "=" .. n)
+		end
+		print(string.format("E4 load loop: bought=%d cared=%d sold=%d refused: %s", tally.bought, tally.cared, tally.sold, table.concat(refused, " ")))
 		t.ok(last.herd > 0, "the herds exist at the end")
+		t.ok(tally.bought > 16 and tally.sold > 0, "the core loop ran: calves bought, cows sold")
 		g:expectNoErrors()
 		t.eq(#g.world.report.warnings, 0, "warnings: " .. tostring(g.world.report.warnings[1]))
 	end)

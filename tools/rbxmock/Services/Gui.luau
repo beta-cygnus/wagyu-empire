@@ -92,6 +92,10 @@ return function(world, Instance, D, Enum)
 			passCount = passCount + 1
 			if passCount > 50 then
 				lib.warnOnce("gui-layout-loop", "Gui: more than 50 layout notification passes in one frame (layout feedback loop?)")
+				-- E2: frames that hit the guard (tests read world.m3b.Gui.loopFrames to find feedback loops)
+				if passCount == 51 then
+					M.loopFrames = (M.loopFrames or 0) + 1
+				end
 				return
 			end
 			scheduled = true

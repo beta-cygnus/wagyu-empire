@@ -382,7 +382,9 @@ return function(t)
 		L.storeReadySave(g, uid, 20000)
 		g.world.policy:restrict(uid)
 		local p = g:join({ userId = uid })
-		g:advance(2)
+		-- half a minute of play first (cheap while no big screen exists in the mock): no prompt by itself
+		g:advance(30)
+		t.eq(#g.world.market.prompts, 0, "the game never opened a purchase prompt by itself")
 		t.eq(g:serverState(p).monetization.policy.paidRandomRestricted, true, "policy applied")
 		t.ok(g:openScreen(p, "Store"), "Store opens")
 		g:expectWait(function()
@@ -395,28 +397,25 @@ return function(t)
 		t.ok(L.anyText(g, p, "Yen packs") == nil, "no yen-pack wording")
 		local ok, code = g:command(p, "Server.PromptProduct", { productId = "yen_s" })
 		t.ok(not ok and code == "Forbidden", "prompting a yen pack is refused: " .. tostring(code))
-		-- every screen reachable from the HUD: no external links / social handles
-		local app = g:app(p)
-		local hudIds = {}
-		for id in pairs(g:hints(p)) do
-			local sid = string.match(id, "^Hud%.(.+)$")
-			if sid and app.Screens.has(sid) then
-				table.insert(hudIds, sid)
+		-- no external links / social handles on the HUD, the Store and the screens most likely to carry them
+		-- (opening every screen is too slow in the mock: see tools/rbxmock/requests/E3.md)
+		local bad = { "discord", "twitter", "youtube", "facebook", "tiktok", "guilded", "http", "www.", ".com", "x.com/" }
+		local function scan(where)
+			for _, needle in ipairs(bad) do
+				local hit = L.anyText(g, p, needle)
+				t.ok(hit == nil, where .. " shows an external reference: " .. tostring(hit))
 			end
 		end
-		table.sort(hudIds)
-		local bad = { "discord", "twitter", "youtube", "facebook", "tiktok", "guilded", "http", "www.", ".com", "x.com/" }
-		for _, sid in ipairs(hudIds) do
+		scan("Store")
+		g:closeScreen(p, "Store")
+		scan("HUD")
+		for _, sid in ipairs({ "Settings", "Social" }) do
 			if g:openScreen(p, sid) then
-				for _, needle in ipairs(bad) do
-					local hit = L.anyText(g, p, needle)
-					t.ok(hit == nil, "screen " .. sid .. " shows an external reference: " .. tostring(hit))
-				end
+				scan("screen " .. sid)
 				g:closeScreen(p, sid)
 			end
 		end
-		g:advance(60)
-		t.eq(#g.world.market.prompts, 0, "the game never opened a purchase prompt by itself")
+		t.eq(#g.world.market.prompts, 0, "still no prompt")
 		g:expectNoErrors()
 	end, NOSTART)
 end

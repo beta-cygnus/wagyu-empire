@@ -3,7 +3,7 @@
 //
 //   node tools/studio/run.mjs --suite <name> [--mode play|run|multi] [--players n] [--timeout s] [--show]
 //        [--hold s] [--args <json>] [--project <file>] [--window min|bottom|show] [--settle s] [--lock-wait s]
-//        [--max-lines n]
+//        [--max-lines n] [--real-saves [--restore-only]]
 //
 // lock build/run/studio.lock (waits; reclaims it when its runner is dead) -> build the project into
 // build/run/<runId>/place.rbxlx -> write build/run/<runId>/driver.luau (no BOM, config embedded) -> start
@@ -37,7 +37,7 @@ function opt(name, dflt) {
 const flag = (name) => argv.includes(name);
 function usage(msg) {
   console.log(`USAGE ERROR: ${msg}`);
-  console.log("node tools/studio/run.mjs --suite <name> [--mode play|run|multi] [--players n] [--timeout s] [--show] [--hold s] [--args <json>] [--project <file>]");
+  console.log("node tools/studio/run.mjs --suite <name> [--mode play|run|multi] [--players n] [--timeout s] [--show] [--hold s] [--args <json>] [--project <file>] [--real-saves [--restore-only]]");
   process.exit(2);
 }
 const suite = opt("--suite");
@@ -65,6 +65,21 @@ if (opt("--args")) {
 const projectFile = path.resolve(ROOT, opt("--project", "tests/studio/studio.project.json"));
 if (!fs.existsSync(projectFile)) usage(`project file not found: ${projectFile}`);
 
+// --real-saves (SD): play sessions use the REAL DataStores of the owner's private place. The ids come from the
+// git-ignored tools/studio/published.local.json and go only into build/run/<runId>/driver.luau (git-ignored); the
+// driver backs up and restores the owner's own keys (tests/studio/server/suites/RealSaves.luau). --restore-only:
+// no play session, just repair/restore from the guard. Without --real-saves nothing below changes anything.
+const realSaves = flag("--real-saves");
+let realIds = null;
+if (realSaves) {
+  const idsFile = path.join(ROOT, "tools", "studio", "published.local.json");
+  try {
+    const j = JSON.parse(fs.readFileSync(idsFile, "utf8"));
+    if (Number.isSafeInteger(j.placeId) && j.placeId > 0 && Number.isSafeInteger(j.universeId) && j.universeId > 0) realIds = { placeId: j.placeId, universeId: j.universeId };
+  } catch {}
+  if (!realIds) usage("--real-saves needs tools/studio/published.local.json with numeric placeId and universeId (missing or unreadable): not starting");
+} else if (flag("--restore-only")) usage("--restore-only needs --real-saves");
+
 // ---------------- masking (ids, GUIDs, the Windows user name) ----------------
 const userName = (() => {
   try {
@@ -75,7 +90,9 @@ const userName = (() => {
 })();
 const userRe = userName ? new RegExp(`([\\\\/]Users[\\\\/])${userName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=[\\\\/])`, "gi") : null;
 function mask(s) {
-  let t = String(s)
+  let t = String(s);
+  if (realIds) t = t.split(String(realIds.placeId)).join("<place>").split(String(realIds.universeId)).join("<universe>");
+  t = t
     .replace(/\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g, "<id>")
     .replace(/\b[0-9a-fA-F]{16,}\b/g, "<id>")
     .replace(/(?<![\d.])\d{6,}(?![\d.])/g, "<id>");
@@ -345,6 +362,8 @@ function parseLog(file) {
     }
     if (/^STUDIO-DRIVER multi attempt/.test(msg)) driver.multi.push(mask(msg));
     if (/^STUDIO-DRIVER done/.test(msg)) driver.done = true;
+    const gm = /^STUDIO-DRIVER guard (\S+)/.exec(msg);
+    if (gm) driver.guard = gm[1];
     const isErr = ch === "Error" || ch === "CreatorError" || m[5] === "Error";
     const isWarn = !isErr && (ch === "Warning" || ch === "CreatorWarning" || m[5] === "Warning");
     if (inPlay && isErr) errors++;
@@ -419,7 +438,7 @@ async function main() {
     process.exit(0);
   }
   fs.mkdirSync(runDir, { recursive: true });
-  console.log(`RUN ${runId} suite=${suite} mode=${mode} players=${players} timeout=${timeoutS}s hold=${hold}s window=${windowMode}`);
+  console.log(`RUN ${runId} suite=${suite} mode=${mode} players=${players} timeout=${timeoutS}s hold=${hold}s window=${windowMode}${realSaves ? ` realSaves=on${flag("--restore-only") ? " restoreOnly" : ""}` : ""}`);
 
   // 1. build the place
   const placePath = path.join(runDir, "place.rbxlx");
@@ -439,6 +458,7 @@ async function main() {
   // 2. the driver
   const testArgs = { ...userArgs, suite, mode, hold, players, runId, runnerTimeout: timeoutS };
   const config = { runId, suite, mode, players, settle, args: testArgs };
+  if (realSaves) config.realSaves = { ...realIds, restoreOnly: flag("--restore-only") };
   const json = JSON.stringify(config);
   let level = 1;
   while (json.includes("]" + "=".repeat(level) + "]")) level++;
@@ -568,6 +588,9 @@ async function main() {
   const passed = report ? Number(report.passed) || 0 : 0;
   let failed = report ? Number(report.failed) || 0 : 0;
   if (!report) failed = Math.max(failed, 1);
+  // --real-saves: the driver's last guard line must say the owner's keys were restored and verified
+  const guardOk = !realSaves || parsed.driver.guard === "restored";
+  if (!guardOk) failed += 1;
   const errors = report && Number.isFinite(Number(report.errorCount)) ? Number(report.errorCount) : parsed.errors;
   const warnings = report && Number.isFinite(Number(report.warningCount)) ? Number(report.warningCount) : parsed.warnings;
   const resultLine = `RESULT suite=${suite} passed=${passed} failed=${failed} errors=${errors} warnings=${warnings} ended=${ended} seconds=${seconds}`;
@@ -575,6 +598,7 @@ async function main() {
   const summary = [];
   summary.push(`STUDIO exit=${exit ? exit.code : "?"} log=${main ? "found" : "NOT FOUND"} logs=${logs.length} report=${source} driver=${parsed.driver.done ? "done" : parsed.driver.playStart ? "in-play" : parsed.driver.start ? "started" : "never-ran"} logErrors=${parsed.errors} logWarnings=${parsed.warnings} oursLeft=${stillAlive}`);
   for (const m of parsed.driver.multi || []) summary.push(`DRIVER ${m}`);
+  if (realSaves) summary.push(guardOk ? "GUARD restored: the owner's keys were restored and verified" : `FAIL guard: last state ${parsed.driver.guard || "none"}; the owner's keys are NOT confirmed restored. The backup stays pending in the guard key; the next --real-saves run repairs it first (or run: node tools/studio/run.mjs --suite saves --real-saves --restore-only)`);
   if (dr && dr.error) summary.push(`DRIVER error: ${mask(dr.error)}`);
   if (report) {
     for (const f of report.failures || []) summary.push(`FAIL ${mask(f.name)}: ${mask(f.message)}`);

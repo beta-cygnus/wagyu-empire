@@ -37,7 +37,30 @@ Plan: build place → open in Studio → Play → read log for errors → route 
 in-Studio self-test harness (same harness on mock and in Studio) → multi-client local server test → leave a test
 instance running for the owner.
 
-## State at 21:50 (read this block first after a resume)
+## State at 22:15 (read this block first, then the 21:50 block)
+
+ROUND C FINISHED 22:03 (`wf_5d5c757a-e1f`, 18/18 teams, 161 files, ~4,600 lines, 432 agent-minutes in 47 wall
+minutes = 9.2x; result in `design/reports/reconcile-C.result.txt`). VERIFIED BY ME ON DISK 22:03–22:06:
+product specs `RESULT passed=1002 failed=0 files=46`; smoke boot `errors=0 unknown=0 unimplemented=0 marshal=0
+warnings=0`; check-names 0 problems; check-contracts 0 problems (was 20); syntax 243 files / 97,536 lines; place
+build 164 scripts / 2.30 MB; src 63,194 lines. Real Studio 22:10 (boot suite, round C code, screenshot
+`design/studio/shots/roundC-hud-2210.jpg`): top row clear of Roblox's buttons, "Reputation" caption, rail labels
+fit, no glyph box. New defect filed in `design/requests/STUDIO.md`: tutorial callout covers the Quests button.
+
+OPEN after round C (inputs for ROUND D, not launched yet):
+- Red-team suites: my authoritative re-run is background task `bucknkur4` (outputs `rtC_RT_*.out.txt` in the
+  scratchpad). Teams say about 6 tests still fail; G1/G8/G5/G6b say 4–5 of those are mistakes in the tests
+  (success payload checked with toBeNil; setup stops at Full; refund compared with one tech's cost). The RT files
+  have no owner any more: round D needs an "RT maintainer" agent, and teams must NOT run whole RT files (7 at
+  once took 10–25 min each and starved the machine): I run them once per round.
+- `design/inbox/_unrouted.md`: lines for lanes, not teams: SC/STUDIO (glyph sheet for the Kit's symbols and
+  re-check of the HUD at phone/tablet/desktop on the real engine), BH (re-measure the economy after G3's price
+  rescale), RT4 (test fix), analyzer owner (wildcard false positives).
+- e2e: `E2_EveryScreen` did not finish within 35 min for three teams; `E1_FirstSession` fails one check (tutorial
+  step tut.first_care completes by itself). The boot lane (`wuqts2073`) is still running.
+- Router at 22:06: 227 requests, 14 teams with NEW lines (not marked yet: run `--mark` right before round D).
+
+## State at 21:50
 
 OWNER DECISIONS at 21:20: "Yes, private only" (publish the game as a private Roblox place so real saves can be
 tested) and "Yes, turn it on" (Enable Studio Access to API Services for that private place). Nothing else is approved:

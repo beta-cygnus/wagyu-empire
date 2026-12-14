@@ -53,11 +53,33 @@ end
 say(string.format("start run=%s mode=%s suite=%s settle=%s", CONFIG.runId, CONFIG.mode, CONFIG.suite, tostring(CONFIG.settle)))
 task.wait(CONFIG.settle)
 
+-- --real-saves only (CONFIG.realSaves set by run.mjs): RealSaves sets the place / universe ids, repairs or backs up
+-- the owner's keys (guard), runs the suite's session plan and restores the keys afterwards.
+local realSaves = nil
+if CONFIG.realSaves then
+	local okRS, mod = pcall(function()
+		return require(game:GetService("ServerScriptService"):WaitForChild("StudioTest"):WaitForChild("suites"):WaitForChild("RealSaves", 5))
+	end)
+	if not okRS or type(mod) ~= "table" then
+		say("guard missing (tests/studio/server/suites/RealSaves.luau did not load): no play session")
+		error("real-saves: RealSaves module not loadable: " .. tostring(mod))
+	end
+	realSaves = mod
+end
+
 local args = CONFIG.args
 local t0 = os.clock()
 local ok, value
+if realSaves then
+	ok, value = pcall(realSaves.before, CONFIG, say)
+	if not ok or value ~= true then
+		say("guard failed: " .. tostring(value))
+	end
+end
 say("play-start")
-if CONFIG.mode == "run" then
+if realSaves then
+	ok, value = pcall(realSaves.play, CONFIG, args, say)
+elseif CONFIG.mode == "run" then
 	ok, value = pcall(function()
 		return StudioTestService:ExecuteRunModeAsync(args)
 	end)
@@ -111,5 +133,11 @@ if not okEnc then
 	json = HttpService:JSONEncode({ ok = ok, seconds = payload.seconds, error = "result not encodable: " .. tostring(json) })
 end
 printChunked("STUDIO-RESULT", json)
+if realSaves then
+	local okA, errA = pcall(realSaves.after, CONFIG, say)
+	if not okA then
+		say("guard pending (restore threw: " .. tostring(errA) .. ")")
+	end
+end
 say("done")
 return "done"

@@ -13,12 +13,12 @@ Shared code required: `Core/Lib/Rewards` (`describe`, `scaled`, `yenValue`), `Co
 | id | title | icon | order | layer / flags | unlock | slices | badge |
 |---|---|---|---|---|---|---|---|
 | `Quests` | Quests | 📜 | 40 | main | — | quests derived unlocks stats runStats | `derived.quests.claimable` |
-| `Achievements` | Achievements | 🏆 | 150 | main | — | achievements derived | `derived.achievements.claimable` |
-| `Daily` | Daily Gifts | 🎁 | 140 | main, `autoOpen(state)` = `derived.daily.canClaim and stats.logins > 1` | — | daily derived | `(canClaim and 1 or 0) + giftsReady` |
-| `OfflineSummary` | Welcome back | 🌙 | 0 | overlay, `queue = true`, `chrome = false`, `closable = true` | — | facilities unlocks monetization derived | — |
-| `Settings` | Settings | ⚙️ | 190 | main | — | settings | — |
-| `Tutorial` | Guide | 🧭 | 0 | overlay, `modal = false`, `closable = false`, `chrome = false`, `autoOpen = true`, uses `tick` | — | quests derived unlocks | — |
-| `Social` | Neighbours | 🤝 | 170 | main, uses `tick` (10 s poll) | — | monetization | — |
+| `Achievements` | Achievements (`shortTitle` Awards) | 🏆 | 150 | main | — | achievements derived | `derived.achievements.claimable` |
+| `Daily` | Daily Gifts (`shortTitle` Daily) | 🎁 | 140 | main, `autoOpen(state)` = `derived.daily.canClaim and stats.logins > 1` | — | daily derived | `(canClaim and 1 or 0) + giftsReady` |
+| `OfflineSummary` | Welcome back | 🌙 | 0 | overlay, `queue = true`, `chrome = false`, `closable = true`; card centred below `GuiService.TopbarInset` (round C) | — | facilities unlocks monetization derived | — |
+| `Settings` | Settings | 🔧 | 190 | main | — | settings | — |
+| `Tutorial` | Guide | 📖 | 0 | overlay, `modal = false`, `closable = false`, `chrome = false`, `autoOpen = true`, uses `tick` | — | quests derived unlocks | — |
+| `Social` | Neighbours (`shortTitle` Social) | 🤝 | 170 | main, uses `tick` (10 s poll) | — | monetization | — |
 
 ## 2. onOpen params (unknown fields and `{ source = "world" }` are ignored everywhere)
 
@@ -67,17 +67,17 @@ line, a Gold / Feat achievement tier and the Day 7 gift.
 
 * **Quests** — Tabs `Story` / `Side quests` / `Daily` (tab badges = claimables). Story: current step card
   (`Step n of 30`, title, desc, progress `a / b` by objective unit, reward line = `Rewards.describe` of the reward
-  scaled by `derived.quests.rewardMult` + "≈ ¥X now", Claim / "Show me" / "Hide guide"·"Show guide"), a segmented
-  chain bar and every step (✅ done, ▶️ current, ▫️ upcoming). Side: header (ready count, achievement bonus), one
+  scaled by `derived.quests.rewardMult` + "(about ¥X now)", Claim / "Show me" / "Hide guide"·"Show guide"), a segmented
+  chain bar and every step (✅ done, 👉 current, ⬜ upcoming). Side: header (ready count, achievement bonus), one
   card per side line: claimable first, then active, finished, locked (reason from `Requirements.missing`, `sys.*`
   flags in words). Daily: reset countdown to `derived.quests.daily.resetsAt`, re-rolls left, three slot cards
   (Claim / Re-roll, disabled with the reason when no re-roll is left), all-clear bonus card (`QuestDefs.DAILY_BONUS`).
 * **Achievements** — Filter tabs `All` `Ready` `In progress` `Complete` + category dropdown; summary bar
   `unlockedTiers / totalTiers`, claimed tiers and the `+x%` reward bonus (`bonusPct`), "Claim all (n)". Grid cells:
-  icon, name, medals (🥉🥈🥇 / 🎖️ lit per reached tier, ⚪ otherwise), "Next: Silver", goal text (`desc` with `{n}`
+  icon, name, medals (`TIER_ICONS` / `FEAT_ICON`, fallback 🏅, lit per reached tier, ⚪ otherwise), "Next: Silver", goal text (`desc` with `{n}`
   = next target in its unit), progress bar, next reward, gold-highlighted "Claim <tier>" while claimable.
   Ready cells sort first.
-* **Daily** — Calendar panel: streak / best / week bonus / achievement bonus, seven day cells (✓ Claimed,
+* **Daily** — Calendar panel: streak / best / week bonus / achievement bonus, seven day cells (✅ Claimed,
   pulsing Today!, Tomorrow, upcoming; amount = `Rewards.yenValue` of the week- and bonus-scaled reward, ⚡ for
   boosts), "Claim Day N" (sub-text = reward) or "Next gift in …" (to next UTC midnight), restart / grace note.
   Playtime gifts: one card per `DailyRewards.playtime` gift with session progress, a live countdown
@@ -112,18 +112,18 @@ Source of truth: `state.derived.quests.tutorial` (LineEntry) + `QuestDefs.quests
 | screen closed, locked | — (docked bubble) | `world` |
 | `CowDetail` closed | Herd open: `Herd.List`; else world hint if any; else `Hud.Herd` | `world` |
 
-Display modes: **ring** (gold pulsing ring + vermilion glow + bobbing ▼ arrow placed right / below / above the
-target, instruction bubble beside it, flipped or hidden if it would cover the target; green when ready; rect
+Display modes: **ring** (gold pulsing ring + vermilion glow + bobbing arrow (frame `Arrow` drawn from three rounded bars, no glyph) placed right / below / above the
+target, instruction bubble beside it, flipped or hidden if it would cover the target, never above the bottom of Roblox's top bar (`GuiService.TopbarInset`, round C); green when ready; rect
 re-measured every frame with `app.Hints.rect`, smoothed unless `app.Fx.reducedMotion()`), **dock** (bubble only,
 bottom-centre, for 10 s after a step change / resume / ready), **hidden**. Steps aside (hidden) while: paused, the
 first 0.6 s after a step change, a HUD target while any main screen or modal overlay is open, a Kit dialog is
 open (unless the target is inside the popup layer), the target is hidden or off-screen. World beacons
 (`WorldApi.showBeacon(world, { text = title ≤ 24 chars })`) only while nothing blocks. Re-resolves every 0.2 s and
-on `Screens.changed` / `Net.finished`. Root and every non-button element have `Active = false`; the bubble's ✕
+on `Screens.changed` / `Net.finished`. Root and every non-button element have `Active = false`; the bubble's "X"
 (44 dp) is the only clickable element.
 
 **Pause / resume:** LocalPlayer attribute `WE_TutorialPaused` (boolean, client-only, session-only).
-`true` = hidden (set by the bubble ✕ and Quests "Hide guide"); nil = active (Quests "Show guide" / "Show me").
+`true` = hidden (set by the bubble "X" and Quests "Hide guide"); nil = active (Quests "Show guide" / "Show me").
 
 ## 7. HintIds set by G12b
 
@@ -139,7 +139,7 @@ on `Screens.changed` / `Net.finished`. Root and every non-button element have `A
 | `Daily.Claim` | login Claim button (hidden once claimed today) | G6b §8 |
 | `OfflineSummary.Panel`, `.Cap`, `.RanchHouse`, `.Continue` | panel, cap note, buttons | |
 | `Settings.<settingId>`, `Settings.Reset` | each setting row, reset button | |
-| `Tutorial.Bubble`, `Tutorial.Hide` | guide bubble, its ✕ | |
+| `Tutorial.Bubble`, `Tutorial.Hide` | guide bubble, its "X" | |
 | `Social.Home`, `Social.List` | go-home button, player list | |
 
 ## 8. Example
@@ -149,3 +149,11 @@ app.Screens.open("Quests", { questId = "daily.2" })        -- Daily tab, scrolle
 app.Screens.open("Achievements", { filter = "ready" })
 app.player:SetAttribute("WE_TutorialPaused", nil)           -- resume the guide from anywhere
 ```
+
+## 9. Real-engine rules (round C)
+
+* Visible text uses only ASCII, Latin-1, – — … • and single-codepoint emoji with default emoji presentation from
+  Unicode 10 or older (no U+FE0F, no joiners, no text symbols such as ✓ ✕ ▼ → ≈ ↺): `tests/specs/ScreensDGlyphs.spec.luau`.
+* Step icons from `QuestDefs` pass through `Kit.safeText` before the tutorial title (`titleWithIcon`); an icon
+  that is stripped completely leaves the bare title.
+* Rail labels never truncate: `shortTitle` Awards / Daily / Social (Quests and Settings fit as they are).
