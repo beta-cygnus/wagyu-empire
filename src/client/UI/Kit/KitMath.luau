@@ -531,4 +531,45 @@ function KitMath.checkmark(size: number): { Segment }
 	}
 end
 
+--------------------------------------------------------------- touch targets and tooltip placement
+-- Minimum touch target in dp (TECH_FRAME 6.3). Theme.Size.touch carries the same value.
+KitMath.TOUCH_MIN = 44
+-- Lip depth of the lipped Button per size; the tappable face is height - lip tall.
+KitMath.BUTTON_LIP = { sm = 2, md = 3, lg = 4 }
+
+-- Tappable height of a lipped button of outer `height` and `lip` depth.
+function KitMath.buttonFaceHeight(height: number, lip: number): number
+	return math.max(0, KitMath.num(height, 0) - math.max(0, KitMath.num(lip, 0)))
+end
+
+export type TooltipPlacement = { x: number, y: number, w: number, h: number, above: boolean, arrowX: number, arrowY: number }
+
+-- Places a tooltip bubble of bubbleW x bubbleH next to a target rectangle (tx, ty, tw, th) inside a layer of
+-- layerW x layerH (all in layer dp). prefer "below" opens below, anything else above; flips when there is no
+-- room; clamps 4 dp inside the layer. w / h are the holder size and always equal the rounded-up bubble size:
+-- the arrow is positioned on the holder's edge but never counted, so re-placing with the same bubble is a
+-- fixed point (the holder cannot grow frame after frame).
+function KitMath.tooltipPlace(tx: number, ty: number, tw: number, th: number, layerW: number, layerH: number,
+	bubbleW: number, bubbleH: number, prefer: string?, gap: number?): TooltipPlacement
+	local g = KitMath.num(gap, 10)
+	local w = math.ceil(math.max(0, KitMath.num(bubbleW, 0)))
+	local h = math.ceil(math.max(0, KitMath.num(bubbleH, 0)))
+	tx, ty = KitMath.num(tx, 0), KitMath.num(ty, 0)
+	tw, th = math.max(0, KitMath.num(tw, 0)), math.max(0, KitMath.num(th, 0))
+	layerW, layerH = math.max(0, KitMath.num(layerW, 0)), math.max(0, KitMath.num(layerH, 0))
+	local above = prefer ~= "below"
+	if above and ty - h - g < 4 then
+		above = false
+	elseif not above and ty + th + h + g > layerH - 4 then
+		above = true
+	end
+	local x = tx + tw / 2 - w / 2
+	x = math.clamp(x, 4, math.max(4, layerW - w - 4))
+	local y = if above then ty - h - g else ty + th + g
+	x = math.floor(x + 0.5)
+	y = math.floor(y + 0.5)
+	local arrowX = math.clamp(tx + tw / 2 - x, 12, math.max(12, w - 12))
+	return { x = x, y = y, w = w, h = h, above = above, arrowX = arrowX, arrowY = if above then h else 0 }
+end
+
 return KitMath

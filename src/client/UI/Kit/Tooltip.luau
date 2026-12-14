@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Base = require(script.Parent.Base)
 local Env = require(script.Parent.Env)
+local KitMath = require(script.Parent.KitMath)
 local Tween = require(script.Parent.Tween)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -16,28 +17,25 @@ local C = Theme.Color
 type Current = { frame: GuiObject, hide: () -> (), owner: any }
 local current: Current? = nil
 
-local function layout(tip: GuiObject, arrow: Frame, target: GuiObject, layer: GuiObject, prefer: string?)
-	if not target.Parent or not tip.Parent then
+-- `holder` is a fixed-size (AutomaticSize None) frame sized here from the auto-sized `bubble`, so the arrow
+-- (a child of the holder, hanging over its edge) can never feed back into the measured size: the tooltip keeps
+-- a constant size while shown (E2 round C: the old auto-sized holder grew every frame). Geometry: KitMath.
+local function layout(holder: GuiObject, bubble: GuiObject, arrow: Frame, target: GuiObject, layer: GuiObject, prefer: string?)
+	if not target.Parent or not holder.Parent then
 		return
 	end
 	local scale = Env.layerScale(layer)
 	local tpos = (target.AbsolutePosition - layer.AbsolutePosition) / scale
 	local tsize = target.AbsoluteSize / scale
 	local lsize = layer.AbsoluteSize / scale
-	local size = tip.AbsoluteSize / scale
-	local gap = 10
-	local above = prefer ~= "below"
-	if above and tpos.Y - size.Y - gap < 4 then
-		above = false
-	elseif not above and tpos.Y + tsize.Y + size.Y + gap > lsize.Y - 4 then
-		above = true
+	local size = bubble.AbsoluteSize / scale
+	local place = KitMath.tooltipPlace(tpos.X, tpos.Y, tsize.X, tsize.Y, lsize.X, lsize.Y, size.X, size.Y, prefer, 10)
+	local sized = UDim2.fromOffset(place.w, place.h)
+	if holder.Size ~= sized then
+		holder.Size = sized
 	end
-	local x = tpos.X + tsize.X / 2 - size.X / 2
-	x = math.clamp(x, 4, math.max(4, lsize.X - size.X - 4))
-	local y = if above then tpos.Y - size.Y - gap else tpos.Y + tsize.Y + gap
-	tip.Position = UDim2.fromOffset(math.floor(x + 0.5), math.floor(y + 0.5))
-	local arrowX = math.clamp(tpos.X + tsize.X / 2 - x, 12, math.max(12, size.X - 12))
-	arrow.Position = UDim2.fromOffset(arrowX, if above then size.Y else 0)
+	holder.Position = UDim2.fromOffset(place.x, place.y)
+	arrow.Position = UDim2.fromOffset(place.arrowX, place.arrowY)
 end
 
 -- Shows a tooltip next to `target` now. Returns hide(). opts: { seconds (auto-hide; nil = until hidden),
@@ -56,7 +54,7 @@ function Tooltip.show(target: GuiObject, text: string, opts: any?): () -> ()
 	local holder = Base.frame()
 	holder.Name = "KitTooltip"
 	holder.Size = UDim2.fromOffset(0, 0)
-	holder.AutomaticSize = Enum.AutomaticSize.XY
+	holder.AutomaticSize = Enum.AutomaticSize.None
 	holder.ZIndex = Theme.Z.tooltip
 
 	local tip = Instance.new("CanvasGroup")
@@ -100,10 +98,10 @@ function Tooltip.show(target: GuiObject, text: string, opts: any?): () -> ()
 	holder.Parent = layer
 	local conns: {RBXScriptConnection} = {}
 	local function relayout()
-		layout(holder, arrow, target, layer :: GuiObject, o.prefer)
+		layout(holder, tip, arrow, target, layer :: GuiObject, o.prefer)
 	end
 	relayout()
-	table.insert(conns, holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
+	table.insert(conns, tip:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
 	table.insert(conns, target:GetPropertyChangedSignal("AbsolutePosition"):Connect(relayout))
 
 	Tween.fade(tip, true, Theme.Motion.fast)

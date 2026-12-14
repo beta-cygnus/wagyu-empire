@@ -66,6 +66,28 @@ local function qualityText(q: number): string
 	return "Q" .. q .. (if name then " · " .. name else "")
 end
 
+-- Pedigree factor of a job / lot / rack (G4 round C: Market.pedigreeMult, 0.5..200, absent = 1). Prices shown here
+-- already include it; this only explains why a lot from a 5-star animal is worth more. "" when it is about 1.
+local function pedigreeText(m: any): string
+	local x = tonumber(m)
+	if x == nil or x ~= x or math.abs(x - 1) < 0.005 then
+		return ""
+	end
+	return string.format(" · pedigree ×%.2f", x)
+end
+
+-- Status line of a butchery job (pure). A finished job (fraction 1) stays in the slot while
+-- derived.processing.blocked is true (G4 round C): it is waiting for cold-storage space, not "finishing".
+local function jobStatus(d: any, blocked: boolean?): string
+	local dj = if type(d) == "table" then d else {}
+	if dj.working and (tonumber(dj.fraction) or 0) >= 0.999 and blocked == true then
+		return "waiting"
+	elseif dj.working then
+		return "working"
+	end
+	return "queued"
+end
+
 local function breedName(app: any, breedId: string?): string
 	local breeds = app.Config and app.Config.Breeds
 	local b = breeds and breeds.byId and breedId and breeds.byId[breedId]
@@ -385,7 +407,10 @@ function Screen.build(app: any): any
 		row.pill = Kit.GradePill({ label = "?", quality = 1, small = true, parent = card.trailing })
 		row.bar = Kit.ProgressBar({ value = 0, color = Theme.Color.vermilion, height = 10, parent = card.content, layoutOrder = 1 })
 		row.countdown = Kit.Countdown({ prefix = "⏰ ", idleText = "Waiting for a free slot", doneText = "Finishing…", style = "caption", parent = card.content, layoutOrder = 2 })
+		row.wait = Kit.Label({ text = "📦 Waiting for storage: sell or deliver cuts to make room.", style = "caption", color = Theme.Color.vermilion, autoSize = "y", wrap = true, parent = card.content, layoutOrder = 3 })
+		row.wait.instance.Visible = false
 		function row.destroy()
+			row.wait.destroy()
 			row.bar.destroy()
 			row.countdown.destroy()
 			card.destroy()
@@ -398,13 +423,16 @@ function Screen.build(app: any): any
 		local dj = item.d or {}
 		local q = math.clamp(math.floor(tonumber(job.quality) or 1), 1, 5)
 		row.card.setTitle((if type(job.cow) == "table" then job.cow.name else "Animal") .. (if job.auto then "  · auto" else ""))
-		row.card.setSubtitle("BMS " .. tostring(job.bms or "?") .. " · " .. F.kg(tonumber(job.kg) or 0) .. " of cuts")
-		row.card.setIcon(if dj.working then "🔪" else "⏳")
+		row.card.setSubtitle("BMS " .. tostring(job.bms or "?") .. " · " .. F.kg(tonumber(job.kg) or 0) .. " of cuts" .. pedigreeText(job.pedigree))
+		local status = jobStatus(dj, item.blocked)
+		row.card.setIcon(if status == "waiting" then "📦" elseif dj.working then "🔪" else "⏳")
+		row.wait.instance.Visible = status == "waiting"
+		row.countdown.instance.Visible = status ~= "waiting"
 		row.card.setAccent(Theme.gradeColor(q))
 		row.pill.setText(tostring(job.label or "?"))
 		row.pill.setColor(Theme.gradeColor(q))
 		row.bar.setValue(tonumber(dj.fraction) or 0)
-		row.bar.setColor(if dj.working then Theme.Color.vermilion else Theme.Color.inkFaint)
+		row.bar.setColor(if status == "waiting" then Theme.Color.gold elseif dj.working then Theme.Color.vermilion else Theme.Color.inkFaint)
 		if dj.working then
 			row.countdown.setEndsAt(app.State.stamp() + (tonumber(dj.secondsLeft) or 0))
 		else
@@ -573,7 +601,7 @@ function Screen.build(app: any): any
 		row.card.setAccent(Theme.gradeColor(item.quality))
 		row.value.setText(F.yen(wholesale))
 		local owed = item.kg - sellable
-		row.note.setText(if owed > 0.05 then ("📋 " .. F.kg(owed) .. " owed to contracts") else (F.yen(if item.kg > 0 then wholesale / item.kg else 0) .. "/kg"))
+		row.note.setText((if owed > 0.05 then ("📋 " .. F.kg(owed) .. " owed to contracts") else (F.yen(if item.kg > 0 then wholesale / item.kg else 0) .. "/kg")) .. pedigreeText(Inventory.pedigree(state, item.cutId, item.quality)))
 		if sellable <= 0.0005 then
 			row.sell.setDisabled(true, "All of it is owed to an accepted contract. Deliver it on the Contracts screen.")
 		else
@@ -662,7 +690,7 @@ function Screen.build(app: any): any
 		row.rackId = item.id
 		row.card.setTitle(cutName(app, rack.cutId) .. " · " .. F.kg(tonumber(rack.kg) or 0))
 		row.card.setIcon(cutIcon(app, rack.cutId))
-		row.card.setSubtitle("Started with " .. F.kg(tonumber(rack.startKg) or 0) .. " · value " .. string.format("×%.2f", tonumber(d.valueMult) or 1))
+		row.card.setSubtitle("Started with " .. F.kg(tonumber(rack.startKg) or 0) .. " · value " .. string.format("×%.2f", tonumber(d.valueMult) or 1) .. pedigreeText(rack.pedigree))
 		row.card.setAccent(Theme.gradeColor(q))
 		row.pill.setText("Q" .. q)
 		row.pill.setColor(Theme.gradeColor(q))
@@ -830,7 +858,7 @@ function Screen.build(app: any): any
 		for _, id in tbl(p.order) do
 			local job = tbl(p.jobs)[id]
 			if type(job) == "table" then
-				table.insert(jobs, { id = id, job = job, d = dj[id] })
+				table.insert(jobs, { id = id, job = job, d = dj[id], blocked = dp.blocked == true })
 			end
 		end
 		jobList.setItems(jobs, function(it)

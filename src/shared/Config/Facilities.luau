@@ -160,6 +160,97 @@ local function describeMod(m: ModEntry): string
 	return signed(v, trimNumber(math.abs(v)) .. " " .. label)
 end
 
+-- Rough income model for "what does this purchase earn" (BH round C: payback in 3-8 minutes of income,
+-- GAME_FRAME §9, must be judgeable by a player or a bot). Each key maps to the share of the current income
+-- that one unit of the modifier moves: pct keys per +100 %, flat keys per +1. A negative weight means a
+-- negative value is good (cheaper feed, less stress). Keys absent here (automation switches, research
+-- speed, storage, offline time) are not estimated: their value is time and convenience, not yen/min.
+local ECON_WEIGHTS: { [string]: number } = {
+	["market.sellPrice"] = 1.0,
+	["market.auctionPrice"] = 0.7,
+	["market.cutPrice"] = 0.3,
+	["market.saturationMult"] = -0.1,
+	["contracts.rewardMult"] = 0.25,
+	["contracts.refreshMult"] = 0.05,
+	["contracts.slots"] = 0.08,
+	["retail.priceMult"] = 0.15,
+	["retail.salesRate"] = 0.1,
+	["retail.menuSlots"] = 0.02,
+	["cattle.growthRate"] = 0.6,
+	["cattle.marblingRate"] = 0.4,
+	["cattle.stressGain"] = -0.1,
+	["cattle.stressDecay"] = 0.05,
+	["cattle.healthRegen"] = 0.04,
+	["cattle.comfort"] = 0.005,
+	["feed.costMult"] = -0.25,
+	["care.power"] = 0.05,
+	["calf.priceMult"] = -0.3,
+	["calf.qualityBonus"] = 0.5,
+	["calf.offerSlots"] = 0.02,
+	["grading.bmsBonus"] = 0.1,
+	["grading.yieldBonus"] = 0.01,
+	["processing.speed"] = 0.05,
+	["processing.yield"] = 0.3,
+	["processing.slots"] = 0.05,
+	["aging.bonus"] = 0.1,
+	["aging.speed"] = 0.03,
+	["aging.racks"] = 0.02,
+	["aging.rackKg"] = 0.03,
+	["breeding.speed"] = 0.05,
+	["breeding.slots"] = 0.05,
+	["breeding.geneBonus"] = 0.05,
+	["breeding.mutationChance"] = 1.0,
+	["reputation.gain"] = 0.05,
+}
+-- A new pen slot earns this share of the income of an average occupied slot.
+local PEN_SLOT_SHARE = 0.8
+-- staff.efficiency: one point of efficiency is worth this many minutes of wages (staff free up ~5-10x their wage).
+local EFFICIENCY_WAGE_FACTOR = 2
+
+export type EconInfo = { income: number, herdCap: number, wageBill: number }
+
+-- Estimated yen per minute a list of modifier entries (a delta: what the purchase ADDS) would earn at the
+-- current income. Pure. Returns a whole number >= 0 (0 = not measurable in yen/min).
+local function estimateGain(mods: { ModEntry }, info: EconInfo): number
+	local income = if type(info.income) == "number" and info.income == info.income then math.max(0, info.income) else 0
+	local cap = if type(info.herdCap) == "number" and info.herdCap == info.herdCap then math.max(1, info.herdCap) else 1
+	local wages = if type(info.wageBill) == "number" and info.wageBill == info.wageBill then math.max(0, info.wageBill) else 0
+	local gain = 0
+	for _, m in mods do
+		local v = m.value
+		if type(v) ~= "number" or v ~= v then
+			continue
+		end
+		if m.kind == "mult" then
+			v -= 1
+		end
+		if m.key == "herd.capacity" then
+			gain += income / cap * v * PEN_SLOT_SHARE
+		elseif m.key == "staff.wageMult" then
+			gain += wages * -v
+		elseif m.key == "staff.efficiency" then
+			gain += wages * v * EFFICIENCY_WAGE_FACTOR
+		else
+			local w = ECON_WEIGHTS[m.key]
+			if w then
+				gain += income * v * w
+			end
+		end
+	end
+	if gain ~= gain or gain == math.huge then
+		return 0
+	end
+	return math.max(0, math.round(gain))
+end
+
+-- Minutes of the estimated gain needed to earn back `cost` (nil when the gain is not measurable).
+local function paybackMinutes(cost: number, gainPerMin: number): number?
+	if type(cost) ~= "number" or type(gainPerMin) ~= "number" or gainPerMin < 1 then
+		return nil
+	end
+	return math.round(cost / gainPerMin * 10) / 10
+end
+
 -- Two significant digits (three for values under 1000), so prices read cleanly: 1,500 / 24,000 / 1,200,000.
 local function nice(x: number): number
 	if x < 100 then
@@ -280,7 +371,12 @@ local DEFS: { Def } = {
 		maxLevel = 14,
 		tierNames = { "Rope Paddock", "Timber Pens", "Covered Pens", "Stone Yards", "Grand Pastures" },
 		rules = { { key = "herd.capacity", kind = "flat", per = 2 } },
+		-- L2-L4 gated on finished cattle (BH round C: quest yen bought L1-L4 in the first minutes and the
+		-- herd ran far past the 10 / 30 minute targets of GAME_FRAME §9)
 		reqs = {
+			[2] = { run = { ["cows.finished"] = 2 } },
+			[3] = { run = { ["cows.finished"] = 4 } },
+			[4] = { run = { ["cows.finished"] = 8 } },
 			[5] = { run = { ["cows.finished"] = 12 } },
 			[8] = { run = { ["cows.finished"] = 40 } },
 			[11] = { run = { ["cows.finished"] = 120 } },
@@ -290,7 +386,7 @@ local DEFS: { Def } = {
 	{
 		id = "barn",
 		name = "Barn",
-		icon = "🛖",
+		icon = "🏠",
 		desc = "Shelter, straw and quiet. Calmer, healthier cattle grade higher.",
 		baseCost = 2500,
 		growth = 1.6,
@@ -351,7 +447,7 @@ local DEFS: { Def } = {
 	{
 		id = "cold_storage",
 		name = "Cold Storage",
-		icon = "❄️",
+		icon = "⛄",
 		desc = "Keep more cuts fresh, and dry-age them into something special.",
 		baseCost = 20000,
 		growth = 1.6,
@@ -389,7 +485,7 @@ local DEFS: { Def } = {
 	{
 		id = "bunkhouse",
 		name = "Bunkhouse",
-		icon = "🛏️",
+		icon = "🛌",
 		desc = "Beds and hot meals for ranch staff. Higher levels house bigger crews.",
 		baseCost = 150000,
 		growth = 1.6,
@@ -516,4 +612,8 @@ return {
 	GATE_FLAG = "sys.facilities",
 	-- Pure text helper shared by the G5 systems for state.derived effect strings: (ModEntry) -> string
 	describeMod = describeMod,
+	-- Pure income estimate shared by the G5 systems for state.derived (gain / payback fields).
+	ECON_WEIGHTS = ECON_WEIGHTS,
+	estimateGain = estimateGain,
+	paybackMinutes = paybackMinutes,
 }

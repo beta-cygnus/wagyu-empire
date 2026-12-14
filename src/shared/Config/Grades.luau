@@ -5,6 +5,10 @@
 --
 -- The authentic rule: quality (1..5) is the LOWEST of four sub-scores (marbling, colour, firmness, fat).
 -- That is why every stat the player looks after matters.
+--
+-- Icons (round D, real-engine glyph rule): one code point each, default emoji presentation, Unicode 10 or
+-- older, no U+FE0F / ZWJ. These are the canonical icons per concept: screens should read them from here
+-- (Grades.byQuality[q].icon, Grades.subScoreById[id].icon) so a grade looks the same everywhere.
 
 export type QualityEntry = {
 	id: string, -- "q1".."q5"
@@ -46,7 +50,7 @@ local QUALITIES: { QualityEntry } = {
 		quality = 1,
 		name = "Poor",
 		desc = "Sold before it was ready, or raised without care.",
-		icon = "▫️",
+		icon = "⬜",
 		colorHex = "#8A8A8A",
 		priceMult = 1.0,
 	},
@@ -55,7 +59,7 @@ local QUALITIES: { QualityEntry } = {
 		quality = 2,
 		name = "Below Average",
 		desc = "Honest beef. The buyers nod politely.",
-		icon = "🟩",
+		icon = "💚",
 		colorHex = "#6A994E",
 		priceMult = 1.6,
 	},
@@ -64,7 +68,7 @@ local QUALITIES: { QualityEntry } = {
 		quality = 3,
 		name = "Average",
 		desc = "Solid wagyu with a respectable marbling plate.",
-		icon = "🟦",
+		icon = "💙",
 		colorHex = "#2B4162",
 		priceMult = 2.6,
 	},
@@ -73,7 +77,7 @@ local QUALITIES: { QualityEntry } = {
 		quality = 4,
 		name = "Good",
 		desc = "Restaurants start asking where it came from.",
-		icon = "🟪",
+		icon = "💜",
 		colorHex = "#7B4BA8",
 		priceMult = 4.5,
 	},
@@ -134,7 +138,7 @@ local SUBSCORES: { SubScoreEntry } = {
 	{
 		id = "marbling",
 		name = "Marbling",
-		icon = "❄️",
+		icon = "🌸",
 		desc = "The BMS plate: how much fine intramuscular fat the animal built up.",
 		tip = "Raise marbling: finish on a richer feed plan, use the Marbling boost, and breed for the marbling gene.",
 	},
@@ -155,7 +159,7 @@ local SUBSCORES: { SubScoreEntry } = {
 	{
 		id = "fat",
 		name = "Fat Quality",
-		icon = "🧈",
+		icon = "🥓",
 		desc = "Lustre and quality of the fat: a running record of what the animal has eaten.",
 		tip = "Improve fat quality: keep it on a high fat-quality feed plan for its whole life, not just at the end.",
 	},

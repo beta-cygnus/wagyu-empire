@@ -326,11 +326,70 @@ function AppLogic.repProgress(points: number, tier: number, tiers: { any }): Rep
 	return { tier = t, nextTier = t + 1, current = current, nextPoints = nextDef.points, progress = p }
 end
 
+-- What the reputation chip shows, read straight from ReputationTiers.list (round D, G6a: no local copy of the
+-- tier names / icons in the client). nil when the list is missing or empty (the chip then hides).
+export type RepView = { tier: number, name: string, icon: string, nextName: string?, nextPoints: number?, progress: number }
+
+AppLogic.REP_ICON_FALLBACK = "🏮" -- only for a tier row that has no icon
+
+function AppLogic.repView(points: number, tier: number, tiers: any): RepView?
+	if type(tiers) ~= "table" or #tiers == 0 then
+		return nil
+	end
+	local p = AppLogic.repProgress(points, tier, tiers)
+	local def = tiers[p.tier]
+	if type(def) ~= "table" then
+		return nil
+	end
+	local nextDef = if p.nextTier then tiers[p.nextTier] else nil
+	local icon = if type(def.icon) == "string" and def.icon ~= "" then def.icon else AppLogic.REP_ICON_FALLBACK
+	return {
+		tier = p.tier,
+		name = tostring(def.name or def.id or "?"),
+		icon = icon,
+		nextName = if type(nextDef) == "table" then tostring(nextDef.name or nextDef.id) else nil,
+		nextPoints = p.nextPoints,
+		progress = p.progress,
+	}
+end
+
+------------------------------------------------------------------------------------------- ticker / fx
+-- Default coin glyph for Fx.coinBurst: U+1F4B0 (Unicode 6). The earlier U+1FA99 (Unicode 13) is newer than
+-- the engine font is proven to carry (round D, G9a).
+AppLogic.COIN_ICON = "💰"
+
+-- Market ticker: when a line is pushed, the deadline of the line on screen. A rotation line gives way after a
+-- short beat; a pushed line (Global shout) keeps its own full duration so a following shout queues behind it
+-- instead of cutting it short (round D, E4).
+AppLogic.TICKER_INTERRUPT_SECONDS = 0.3
+
+function AppLogic.tickerPushDeadline(nextAt: number, now: number, showingPushed: boolean): number
+	if showingPushed then
+		return nextAt
+	end
+	return math.min(nextAt, now + AppLogic.TICKER_INTERRUPT_SECONDS)
+end
+
 ------------------------------------------------------------------------------------------- real-engine safety
--- Glyphs the real engine's fonts may draw as a missing-glyph box (STUDIO round C): emoji newer than Emoji 13
--- (Unicode 14 / 15 pictographs). Plain older emoji render fine.
+-- Glyphs the real engine's fonts may draw as a missing-glyph box (STUDIO round C): emoji newer than Unicode 12
+-- (Unicode 13 / 14 / 15 pictographs). Plain emoji up to Unicode 12 were measured to render (round D).
 local function riskyGlyph(cp: number): boolean
-	return (cp >= 0x1F6DC and cp <= 0x1F6DF)
+	return (cp >= 0x1F6D6 and cp <= 0x1F6D7) -- Unicode 13
+		or (cp >= 0x1F6FB and cp <= 0x1F6FC)
+		or cp == 0x1F90C
+		or cp == 0x1F972
+		or (cp >= 0x1F977 and cp <= 0x1F978)
+		or (cp >= 0x1F9A3 and cp <= 0x1F9A4)
+		or (cp >= 0x1F9AB and cp <= 0x1F9AD)
+		or cp == 0x1F9CB
+		or cp == 0x1FA74
+		or (cp >= 0x1FA83 and cp <= 0x1FA86)
+		or (cp >= 0x1FA96 and cp <= 0x1FAA8)
+		or (cp >= 0x1FAB0 and cp <= 0x1FAB6)
+		or (cp >= 0x1FAC0 and cp <= 0x1FAC2)
+		or (cp >= 0x1FAD0 and cp <= 0x1FAD6)
+		or (cp >= 0x1F6DC and cp <= 0x1F6DF) -- Unicode 14+
+
 		or cp == 0x1F7F0
 		or cp == 0x1F979
 		or cp == 0x1F9CC

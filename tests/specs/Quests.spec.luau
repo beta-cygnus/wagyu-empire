@@ -5,6 +5,8 @@ local Stats = require("../../src/shared/Core/Stats")
 local Util = require("../../src/shared/Core/Util")
 local Quests = require("../../src/shared/Core/Systems/Quests")
 local QuestDefs = require("../../src/shared/Config/QuestDefs")
+local Config = require("../../src/shared/Config/Config") :: any
+local Rewards = require("../../src/shared/Core/Lib/Rewards")
 
 local DAY = 86400
 local START = DAY * 20000 + 3600 -- one hour into a UTC day
@@ -558,6 +560,63 @@ return function(T: TestKit.T)
 			-- the next real day still redraws
 			game.sim:step(game.state, 1, START + DAY)
 			T.expect(game.state.quests.daily.day).toBe(Util.dayIndex(START + DAY))
+		end)
+	end)
+
+	T.describe("Rewards stay a top-up (round D, BH)", function()
+		T.it("pays line quests a quarter of the authored minutes and never more than the per-claim cap", function()
+			local cap = QuestDefs.MAX_CLAIM_YEN_MINUTES
+			T.expect(QuestDefs.LINE_YEN_SCALE).toBe(0.25)
+			T.expect(cap).toBe(15)
+			T.expect(QuestDefs.quests["tut.first_calf"].reward.yenMinutes).toBeCloseTo(0.25, 1e-9)
+			T.expect(QuestDefs.quests["tut.first_legacy"].reward.yenMinutes).toBeCloseTo(15, 1e-9)
+			T.expect(QuestDefs.quests["care.4"].reward.yenMinutes).toBeCloseTo(6.25, 1e-9)
+			local count = 0
+			for _, q in QuestDefs.quests do
+				local m = q.reward.yenMinutes or 0
+				T.expect(m >= 0 and m <= cap).toBe(true)
+				count += 1
+			end
+			T.expect(count >= 52).toBe(true)
+			T.expect((QuestDefs.DAILY_BONUS.yenMinutes or 0) <= cap).toBe(true)
+		end)
+
+		T.it("clamps scaled yenMinutes to the cap only when one is given", function()
+			T.expect(Quests.scaleReward({ yenMinutes = 12 }, 2, 15).yenMinutes).toBe(15)
+			T.expect(Quests.scaleReward({ yenMinutes = 12 }, 2).yenMinutes).toBe(24)
+			T.expect(Quests.scaleReward({ yenMinutes = 4, rep = 9 }, 1.5, 15).yenMinutes).toBeCloseTo(6, 1e-9)
+		end)
+
+		T.it("caps what a line-quest claim actually pays", function()
+			local cfg = table.clone(Config) :: any
+			cfg.QuestDefs = table.clone(Config.QuestDefs)
+			cfg.QuestDefs.MAX_CLAIM_YEN_MINUTES = 0.1
+			local game = Helpers.newGame({ seed = 11, now = START, config = cfg })
+			Stats.inc(game.state, "cows.bought", 1)
+			game:advance(1)
+			local rate = Rewards.incomeRate(game.state, cfg)
+			local yenBefore = game.state.wallet.yen
+			local ok, res = game:cmd("Quests.Claim", { questId = "tut.first_calf" })
+			T.expect(ok).toBe(true)
+			T.expect(res.reward.yenMinutes).toBeCloseTo(0.1, 1e-9)
+			T.expect(math.abs(res.yen - 0.1 * rate) <= 1).toBe(true)
+			T.expect(game.state.wallet.yen - yenBefore).toBe(res.yen)
+		end)
+
+		T.it("caps the daily bonus claim", function()
+			local cfg = table.clone(Config) :: any
+			cfg.QuestDefs = table.clone(Config.QuestDefs)
+			cfg.QuestDefs.MAX_CLAIM_YEN_MINUTES = 0.5
+			local game = Helpers.newGame({ seed = 11, now = START, config = cfg })
+			game:advance(1)
+			for n = 1, 3 do
+				local slot = game.state.quests.daily.slots[tostring(n)]
+				slot.done = true
+				slot.claimed = true
+			end
+			local ok, res = game:cmd("Quests.Claim", { questId = "daily.bonus" })
+			T.expect(ok).toBe(true)
+			T.expect(res.reward.yenMinutes).toBeCloseTo(0.5, 1e-9)
 		end)
 	end)
 end

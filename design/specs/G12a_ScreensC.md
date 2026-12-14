@@ -147,9 +147,11 @@ Refresh.
 
 ## 9. Not done / limits
 
-* No pure modules. `tests/specs/ScreensCGlyphs.spec.luau` (round C) checks every non-comment line of the six files
-  against a real-engine glyph allowlist (ASCII, Latin-1, – — … •, Theme.Glyph ★ ▲ ▼ −, single-codepoint emoji
-  from Unicode ≤ 10 with emoji presentation: no U+FE0F, no U+200D, no ✓ ✗ → ≈ ↺) plus the rail short title,
-  unlock-text and VIP-gift wiring.
+* No pure modules. `tests/specs/ScreensCGlyphs.spec.luau` (round C, tightened round D) checks every non-comment
+  line of the six files against a real-engine glyph allowlist (ASCII, Latin-1, – — … •, single-codepoint emoji
+  from Unicode ≤ 10 with emoji presentation: no U+FE0F, no U+200D, no ✓ ✗ → ≈ ↺, and since round D no unverified
+  ★ ▲ ▼ − either: negative modifiers print ASCII "-", max-rank perks "⭐ Max rank") plus the rail short title,
+  unlock-text, VIP-gift wiring and the Store skip bar icon (read from the `skip` category in Config.Products).
+* Leaderboard medals 🥇🥈🥉 (Unicode 9) are kept: the real engine renders emoji up to Unicode 12.
 * The payback hint compares the price with current income; it does not estimate the upgrade's own yen return
   (modifiers have no direct yen value).

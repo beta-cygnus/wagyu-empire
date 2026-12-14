@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Base = require(script.Parent.Base)
 local Env = require(script.Parent.Env)
+local KitMath = require(script.Parent.KitMath)
 local Tooltip = require(script.Parent.Tooltip)
 local Tween = require(script.Parent.Tween)
 local Theme = require(script.Parent.Parent.Theme)
@@ -17,10 +18,12 @@ local ButtonModule = {}
 
 local C = Theme.Color
 
+-- Heights include the lip; the tappable Face is height - lip and is >= 44 dp for every size
+-- (KitMath.buttonFaceHeight; checked by the KitMath spec).
 local SIZES = {
-	sm = { height = Theme.Size.buttonSm, text = 13, sub = 10, icon = 18, padX = 12, lip = 2, minW = 44 },
-	md = { height = Theme.Size.buttonMd, text = 15, sub = 11, icon = 20, padX = 16, lip = 3, minW = 96 },
-	lg = { height = Theme.Size.buttonLg, text = 18, sub = 12, icon = 24, padX = 22, lip = 4, minW = 140 },
+	sm = { height = Theme.Size.buttonSm, text = 13, sub = 10, icon = 18, padX = 12, lip = KitMath.BUTTON_LIP.sm, minW = 44 },
+	md = { height = Theme.Size.buttonMd, text = 15, sub = 11, icon = 20, padX = 16, lip = KitMath.BUTTON_LIP.md, minW = 96 },
+	lg = { height = Theme.Size.buttonLg, text = 18, sub = 12, icon = 24, padX = 22, lip = KitMath.BUTTON_LIP.lg, minW = 140 },
 }
 
 local function variantTone(variant: string?): any

@@ -678,7 +678,7 @@ function Inputs.Stepper(props: any?): any
 
 	local root = Base.frame()
 	root.Name = p.name or "Stepper"
-	root.Size = UDim2.fromOffset(44 * 2 + valueWidth + 8, Theme.Size.buttonSm)
+	root.Size = UDim2.fromOffset(Theme.Size.buttonSm * 2 + valueWidth + 8, Theme.Size.buttonSm)
 	local layout = Base.list(root, "horizontal", 4, "start", "center")
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 

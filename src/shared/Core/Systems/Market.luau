@@ -9,6 +9,9 @@
 -- * Personal saturation: each sale adds load that decays with a half-life; heavy dumping lowers your own price.
 -- * Selling whole animals (Market.SellCow / Market.SellAllFinished), auto-sell policy (Market.SetPolicy) and
 --   auto-sell in step when Mods "auto.sell" > 0.
+-- * Offline sales (round D, balance lane BH): during offline catch-up / time skips (ctx.offline) finished cows
+--   are sold under the same policy even without a Sales Agent, one per AUTO_INTERVAL, unless the player turned
+--   policy.offlineSell (or policy.enabled) off. Idling is respected (GAME_FRAME §2 pillar 2).
 -- * Market.quoteCuts / Market.recordSale for the butchery (G4).
 --
 -- Pure: no Roblox API, no clock, no global randomness. Time = ctx.now, randomness = ctx.rng (via Grading).
@@ -32,6 +35,7 @@ export type Policy = {
 	enabled: boolean, -- auto-sell allowed at all (only acts while Mods "auto.sell" > 0)
 	minQuality: number, -- 1..5: only auto-sell when the worst-case estimated quality reaches this
 	holdForEvent: boolean, -- wait out gluts / wait for a festival starting soon (≤ HOLD_WINDOW)
+	offlineSell: boolean, -- while away (ctx.offline) sell finished cows under this policy even without auto.sell
 }
 
 export type Saturation = { load: number, t: number } -- kg-equivalent load at unix time t (decays from there)
@@ -473,7 +477,7 @@ function Market.priceCow(state: State, cow: any, grade: GradeResult, ctx: Ctx): 
 
 	local stars = clamp(math.floor(finite(cow.stars, 1)), 1, 5)
 	table.insert(factors, {
-		label = `{stars}★ pedigree`,
+		label = `{stars}-star pedigree`,
 		mult = finite(tuning.STAR_PREMIUM[stars], 1),
 		always = false,
 	})
@@ -611,7 +615,7 @@ local function policyOf(state: State): Policy
 	if type(m) == "table" and type(m.policy) == "table" then
 		return m.policy
 	end
-	return { enabled = true, minQuality = 1, holdForEvent = false }
+	return { enabled = true, minQuality = 1, holdForEvent = false, offlineSell = true }
 end
 
 -- Whether the butchery's auto-queue (G4 Processing) would take this finished cow, so auto-sell leaves it
@@ -787,6 +791,7 @@ local function sellOne(state: State, cow: any, ctx: Ctx, auto: boolean): { [stri
 		channel = "auction",
 		auto = auto,
 		-- G3 additions
+		offline = type(ctx) == "table" and ctx.offline == true, -- sold during offline catch-up / a time skip
 		pricePerKg = price.pricePerKg,
 		rep = rep, -- reputation credited for this sale; always numeric => Reputation.onEvent does not credit it again
 		repMult = repMult, -- market event reputation multiplier that applied (1 = none)
@@ -817,7 +822,7 @@ local function sortedKeysOf(dict: { [any]: any }): { string }
 end
 
 local function defaultPolicy(): Policy
-	return { enabled = true, minQuality = 1, holdForEvent = false }
+	return { enabled = true, minQuality = 1, holdForEvent = false, offlineSell = true }
 end
 
 function Market.init(state: State, ctx: Ctx)
@@ -836,6 +841,9 @@ function Market.init(state: State, ctx: Ctx)
 	end
 	if type(p.holdForEvent) ~= "boolean" then
 		p.holdForEvent = false
+	end
+	if type(p.offlineSell) ~= "boolean" then
+		p.offlineSell = true
 	end
 	p.minQuality = clamp(math.floor(finite(p.minQuality, 1)), 1, 5)
 
@@ -927,9 +935,13 @@ function Market.step(state: State, dt: number, ctx: Ctx)
 		end
 	end
 
+	-- Auto-sell: online it needs Mods "auto.sell" > 0 (Sales Agents); while away (ctx.offline: catch-up or a
+	-- time skip) finished cows are also sold without staff, one per interval, when policy.offlineSell is on.
 	local strength = finite(Mods.get(state, "auto.sell", 0), 0)
 	local policy = m.policy
-	if strength <= 0 or type(policy) ~= "table" or not policy.enabled then
+	local offline = type(ctx) == "table" and ctx.offline == true
+	local offlineSell = strength <= 0 and offline and type(policy) == "table" and policy.offlineSell ~= false
+	if type(policy) ~= "table" or not policy.enabled or (strength <= 0 and not offlineSell) then
 		m.autoTimer = 0
 		return
 	end
@@ -946,7 +958,7 @@ function Market.step(state: State, dt: number, ctx: Ctx)
 		return
 	end
 
-	local budget = checks * math.max(1, math.floor(strength))
+	local budget = checks * (if strength > 0 then math.max(1, math.floor(strength)) else 1)
 	local cows = cowsTable(state)
 	for _, id in sortedCowIds(state) do
 		if budget <= 0 then
@@ -1036,6 +1048,7 @@ function Market.derive(state: State, ctx: Ctx)
 			enabled = policy.enabled,
 			minQuality = policy.minQuality,
 			holdForEvent = policy.holdForEvent,
+			offlineSell = policy.offlineSell ~= false,
 			holding = hold ~= nil,
 			holdReason = hold or "",
 		},
@@ -1114,8 +1127,8 @@ function commands.SellAllFinished(state: State, args: any, ctx: Ctx): (boolean, 
 	return true, { count = #sales, total = total, sales = sales }
 end
 
--- Market.SetPolicy { enabled: boolean?, minQuality: integer 1..5?, holdForEvent: boolean? } -> (true, Policy)
--- At least one field required. Errors: BadArgs.
+-- Market.SetPolicy { enabled: boolean?, minQuality: integer 1..5?, holdForEvent: boolean?, offlineSell: boolean? }
+-- -> (true, Policy). At least one field required. Errors: BadArgs.
 function commands.SetPolicy(state: State, args: any, ctx: Ctx): (boolean, any)
 	if type(args) ~= "table" then
 		return false, "BadArgs"
@@ -1123,6 +1136,10 @@ function commands.SetPolicy(state: State, args: any, ctx: Ctx): (boolean, any)
 	local enabled = args.enabled
 	local minQuality = args.minQuality
 	local holdForEvent = args.holdForEvent
+	local offlineSell = args.offlineSell
+	if offlineSell ~= nil and type(offlineSell) ~= "boolean" then
+		return false, "BadArgs"
+	end
 	if enabled ~= nil and type(enabled) ~= "boolean" then
 		return false, "BadArgs"
 	end
@@ -1140,7 +1157,7 @@ function commands.SetPolicy(state: State, args: any, ctx: Ctx): (boolean, any)
 			return false, "BadArgs"
 		end
 	end
-	if enabled == nil and minQuality == nil and holdForEvent == nil then
+	if enabled == nil and minQuality == nil and holdForEvent == nil and offlineSell == nil then
 		return false, "BadArgs"
 	end
 	local m = (state :: any).market
@@ -1157,7 +1174,16 @@ function commands.SetPolicy(state: State, args: any, ctx: Ctx): (boolean, any)
 	if holdForEvent ~= nil then
 		p.holdForEvent = holdForEvent
 	end
-	return true, { enabled = p.enabled, minQuality = p.minQuality, holdForEvent = p.holdForEvent }
+	if offlineSell ~= nil then
+		p.offlineSell = offlineSell
+	end
+	return true,
+		{
+			enabled = p.enabled,
+			minQuality = p.minQuality,
+			holdForEvent = p.holdForEvent,
+			offlineSell = p.offlineSell ~= false,
+		}
 end
 
 Market.commands = commands

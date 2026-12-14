@@ -86,6 +86,9 @@ local SIM_ERR_LOG_MAX = 5
 local SHUTDOWN_RELEASE_ALL_WAIT = 3
 
 -- Kick texts for DataService.load error codes (G7). Anything not listed gets the generic text.
+-- Error text sim:prepare throws for a save written by a newer build (K, round C).
+local SCHEMA_TOO_NEW: string = if type((Sim :: any).ERR_SCHEMA_TOO_NEW) == "string" then (Sim :: any).ERR_SCHEMA_TOO_NEW else "SchemaTooNew"
+
 local LOAD_MESSAGES: { [string]: string } = {
 	SessionLocked = "Your ranch is still open on another server. Please wait about a minute, then rejoin.",
 	StoreUnavailable = "Roblox saving is having trouble right now, so we can't open your ranch safely. Your progress is safe - please try again a little later.",
@@ -713,7 +716,10 @@ local function beginSession(player: Player)
 	end)
 	if not okState or type(stateOrErr) ~= "table" then
 		warn(`[GameService] create/prepare failed for {userId}: {tostring(stateOrErr)}`)
-		abandon(s, "PrepareFailed")
+		-- sim:prepare throws exactly Sim.ERR_SCHEMA_TOO_NEW (level 0) for a save written by a newer build: the
+		-- save is untouched and released without a write; tell the player in the SchemaTooNew words.
+		local tooNew = not okState and string.find(tostring(stateOrErr), SCHEMA_TOO_NEW, 1, true) ~= nil
+		abandon(s, if tooNew then "SchemaTooNew" else "PrepareFailed")
 		return
 	end
 	s.state = stateOrErr

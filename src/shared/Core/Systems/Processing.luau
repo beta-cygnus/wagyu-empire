@@ -399,6 +399,62 @@ function Processing.quoteRack(state: any, rack: any, ctx: any): number
 	)
 end
 
+-- Butchery quote of a live animal (BH round C: "what would the butchery pay for this cow?"). Deterministic: it
+-- grades with Grading.estimate (central BMS, no rng), cuts the estimated carcass with the current
+-- processing.yield and values every cut at today's wholesale price × the animal's pedigree, exactly like the
+-- grade-reveal `value` of Processing.Send (which may differ by the reveal roll of the final grade).
+-- `perKg` is an optional cache { ["<cutId>:<q>"] = yen per kg } shared across cows by derive (one quote per lot
+-- key instead of one per cow and cut); each cut is then valued as kg × perKg instead of a rounded quote.
+-- Returns nil when the animal cannot be graded.
+function Processing.quoteCow(state: any, cow: any, ctx: any, perKg: { [string]: number }?): any
+	if type(cow) ~= "table" then
+		return nil
+	end
+	local okEst, est = pcall(Grading.estimate, cow, state, ctx)
+	if not okEst or type(est) ~= "table" or type(est.grade) ~= "table" then
+		return nil
+	end
+	local grade = est.grade
+	local quality = math.clamp(math.floor(tonumber(grade.quality) or 1), 1, 5)
+	local carcassKg = tonumber(grade.carcassKg) or 0
+	if not Util.isFiniteNumber(carcassKg) or carcassKg < 0 then
+		carcassKg = 0
+	end
+	local t = tuning(ctx).PROCESSING
+	local yields, totalKg = Processing.yieldsFor(state, carcassKg, ctx)
+	local pedigree = pedigreeOf(cow, ctx)
+	local value = 0
+	for _, cut in cutsCfg(ctx).list do
+		local kg = yields[cut.id]
+		if kg ~= nil and kg > 0 then
+			if perKg ~= nil then
+				local key = Inventory.key(cut.id, quality)
+				local price = perKg[key]
+				if price == nil then
+					local refKg = t.PRICE_REF_KG or 1000
+					price = safeQuote(state, cut.id, quality, refKg, ctx) / refKg
+					perKg[key] = price
+				end
+				value += math.floor(kg * price * pedigree + 0.5)
+			else
+				value += math.floor(safeQuote(state, cut.id, quality, kg, ctx) * pedigree + 0.5)
+			end
+		end
+	end
+	local label = if type(grade.label) == "string" then grade.label else "A" .. tostring(quality)
+	return {
+		value = value,
+		kg = totalKg,
+		carcassKg = roundTo(carcassKg, 1),
+		label = label,
+		labelMin = if type(est.labelMin) == "string" then est.labelMin else label,
+		labelMax = if type(est.labelMax) == "string" then est.labelMax else label,
+		quality = quality,
+		pedigree = roundTo(pedigree, 3),
+		seconds = math.ceil(Processing.workFor(carcassKg, ctx) / Processing.speed(state)),
+	}
+end
+
 -- Queue mechanics ----------------------------------------------------------------------------------------------------------
 
 local function outputPedigree(p: ProcessingState, key: string): number
@@ -1011,9 +1067,36 @@ function Processing.derive(state: any, ctx: any)
 			aged[rackId] = Processing.quoteRack(state, rack, ctx)
 		end
 	end
+	-- Per-cow butchery quotes (finisher / finished animals, id order, capped) so players and bots can compare
+	-- with derived.market.quotes[cowId].total before sending. Only once the butchery is open.
+	local unlocked = Unlocks.has(state, "sys.processing")
+	local quotes: { [string]: any } = {}
+	local herd = state.herd
+	if unlocked and type(herd) == "table" and type(herd.cows) == "table" then
+		local cap = tuning(ctx).PROCESSING.QUOTES_CAP or 40
+		local perKg: { [string]: number } = {}
+		local n = 0
+		for _, cowId in Util.sortedKeys(herd.cows) do
+			if n >= cap then
+				break
+			end
+			local cow = herd.cows[cowId]
+			if type(cow) == "table" and (cow.stage == "finisher" or cow.stage == "finished") then
+				local q = Processing.quoteCow(state, cow, ctx, perKg)
+				if q ~= nil then
+					n += 1
+					local ok, code = Processing.canSend(state, cowId)
+					q.canSend = ok
+					q.reason = code
+					quotes[cowId] = q
+				end
+			end
+		end
+	end
 	local outputKg = Processing.outputKg(state)
 	state.derived.processing = {
-		unlocked = Unlocks.has(state, "sys.processing"),
+		quotes = quotes,
+		unlocked = unlocked,
 		slots = slots,
 		speed = roundTo(speed, 3),
 		yieldMult = roundTo(Processing.yieldMult(state), 3),

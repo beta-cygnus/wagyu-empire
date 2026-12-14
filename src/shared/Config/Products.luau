@@ -68,6 +68,13 @@ Products.BOOST_IDS = {
 Products.RECEIPT_CAP = 200
 Products.PENDING_SKIP_CAP = 2592000 -- seconds (30 days)
 Products.SKIP_SLICE = 30 -- seconds simulated per fastForward call by the server pump
+-- Flat "auto.sell" strength contributed while a purchased skip is playing out: finished animals go to auction
+-- as they finish instead of eating feed for the rest of the skip (Market's auto-sell policy, keep flags,
+-- locks and butchery claims still apply). 0 = off.
+Products.SKIP_AUTO_SELL = 1
+-- Time-skip seconds purchasable per server day (prompts beyond it are refused with "Limit"; a receipt that
+-- arrives anyway is always granted). 14400 = two Two-Hour Leaps a day.
+Products.SKIP_DAILY_CAP = 14400
 -- Organic income reference (Monetization.yenPerMin): average of sales income over the last
 -- INCOME_WINDOW_BUCKETS x INCOME_BUCKET_SECONDS of ONLINE play (30 min), divided by at least
 -- INCOME_MIN_MINUTES so a single lump sale can size at most 1/20 of itself per minute.
@@ -249,9 +256,14 @@ local list: { ProductDef } = {
 		order = 6,
 		category = "skip",
 		name = "Half-Hour Leap",
-		desc = "Your ranch lives through 30 minutes in a moment, at full efficiency.",
+		desc = "Your ranch lives through 30 minutes in a moment, at full efficiency. Animals that finish during the leap are sold at auction (your auto-sell rules apply).",
 		icon = "⏩",
-		lines = { "30 minutes of ranch time, instantly" },
+		lines = {
+			"30 minutes of ranch time, instantly",
+			"Finished animals are auctioned as they finish",
+			"Feed and wages are paid as usual",
+			"Up to 4 hours of leaps per day",
+		},
 		effects = { timeSkip = 1800 },
 		hideWhenRestricted = false,
 		robux = 39,
@@ -262,9 +274,14 @@ local list: { ProductDef } = {
 		order = 7,
 		category = "skip",
 		name = "Two-Hour Leap",
-		desc = "Your ranch lives through 2 hours in a moment, at full efficiency.",
+		desc = "Your ranch lives through 2 hours in a moment, at full efficiency. Animals that finish during the leap are sold at auction (your auto-sell rules apply).",
 		icon = "⌛", -- U+231B has emoji presentation by default; U+23ED (next-track) drew a missing-glyph box risk
-		lines = { "2 hours of ranch time, instantly" },
+		lines = {
+			"2 hours of ranch time, instantly",
+			"Finished animals are auctioned as they finish",
+			"Feed and wages are paid as usual",
+			"Up to 4 hours of leaps per day",
+		},
 		effects = { timeSkip = 7200 },
 		hideWhenRestricted = false,
 		robux = 119,

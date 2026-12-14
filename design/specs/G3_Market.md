@@ -56,7 +56,8 @@ Works on a frame-minimum GradeResult (extras optional).
 
 ```lua
 state.market = {
-  policy = { enabled: boolean (default true), minQuality: 1..5 (default 1), holdForEvent: boolean (default false) },
+  policy = { enabled: boolean (default true), minQuality: 1..5 (default 1), holdForEvent: boolean (default false),
+             offlineSell: boolean (default true; round D) },
   sat = { [channel] = { load: number (kg-equiv), t: number (unix) } },   -- decays lazily by the clock; step also decays time skips; pruned in step
   history = { SaleRecord },          -- newest first, cap 20: { cowId, name, breedId, stars, label, bms, total, at, auto }
   autoTimer = number,
@@ -74,7 +75,7 @@ to [0, AUTO_INTERVAL] (a corrupted timer cannot buy a burst of auto-sale checks)
 |---|---|---|---|
 | `Market.SellCow` | `{ cowId: string }` (1..64 chars) | the `Market.CowSold` payload (§4) | `BadArgs`, `NotFound`, `Busy` (cow.lock set), `NotReady` (stage not in grower/finisher/finished) |
 | `Market.SellAllFinished` | `{}` or nil | `{ count, total, sales = { { cowId, name, label, total } } }` | `BadArgs` (non-table), `NotReady` (nothing to sell) |
-| `Market.SetPolicy` | `{ enabled: boolean?, minQuality: int 1..5?, holdForEvent: boolean? }` (≥ 1 field) | `{ enabled, minQuality, holdForEvent }` | `BadArgs` |
+| `Market.SetPolicy` | `{ enabled: boolean?, minQuality: int 1..5?, holdForEvent: boolean?, offlineSell: boolean? }` (≥ 1 field) | `{ enabled, minQuality, holdForEvent, offlineSell }` | `BadArgs` |
 
 SellAllFinished sells stage `finished`, unlocked, `keep ~= true` cows in id order (each sale saturates the next).
 Selling one animal: `Grading.evaluate` → price (§5) → `Herd.removeCow(state, id, "sold", ctx)` → `Wallet.earn(total, "auction")`
@@ -88,6 +89,11 @@ worst-case estimate quality (`qualityMin`) ≥ `minQuality`, and not claimed by 
 estimate `bmsMax ≥ processing.auto.minBms`; minBms ≤ 0 = every finished cow). With `holdForEvent`, nothing sells while `Market.holdReason(now)`
 is non-nil (an active glut ends within 15 min, or no favourable auction event is running and one starts within 15 min).
 
+**Offline sales** (round D, BH "idling is respected"): while `ctx.offline` (offline catch-up or a time skip) and
+`auto.sell <= 0`, the same auto-sell runs at strength 1 (one cow per 2 s) when `policy.enabled` and `policy.offlineSell`
+(default true) are on, with the same eligibility, quality bar, butchery claim and hold-for-event. Online play still
+needs Sales Agents. Payload `auto = true`, `offline = true`.
+
 ## 4. Events emitted
 
 `Market.CowSold` (GAME_FRAME §12 payload plus G3 extras):
@@ -95,7 +101,7 @@ is non-nil (an active glut ends within 15 min, or no favourable auction event is
 { cowId, cow = { id, name, breedId, stars, sex, gen }, grade = GradeResult, total = number,
   lines = { { label, value } },     -- values sum exactly to total; first line = carcass base
   personalBest = boolean,           -- total > previous lifetime best.sale
-  channel = "auction", auto = boolean,
+  channel = "auction", auto = boolean, offline = boolean (sold during catch-up / a time skip),
   pricePerKg, rep (points credited by Market incl. reputation.gain and event bonus; always numeric = already credited),
   repMult (market-event rep multiplier, 1 = none), index (auction index used), saturation (factor used),
   events = { eventName }, bestBms = boolean, firstOfLabel = boolean,
@@ -113,6 +119,8 @@ auction total = carcassKg × BASE_PRICE_PER_KG (¥5.6; tier-1 1★ ≈ 400–485
   × Market.index("auction") × Mods market.sellPrice × Mods market.auctionPrice × saturation("auction")
 cuts (quoteCuts) = kg × ¥5.6 × CUTS_VALUE_ADD 1.25 × Cuts.byId[cutId].priceMult × QUALITY_MULT[q]
   × index("cuts") × market.sellPrice × market.cutPrice × saturation("cuts")       -- whole yen; 0 for unknown cut / kg ≤ 0
+  quoteCuts is pedigree-free on purpose: G4 stores Market.pedigreeMult(cow) on each lot and multiplies it onto the quote
+  (Processing.sellLot, Retail.pricePerKg; Contracts has its own), so applying it here would count it twice.
 saturation = max(0.65, 1 - 0.35 × load / (load + softKg)), softKg = 400 + 120 × Herd.capacity(state)
 load decays with half-life 300 s; recordSale adds kg × Mods market.saturationMult
 rep per sale = Reputation.saleValue(grade, total, "auction") (G6a formula) × eventMult("rep"), credited by Market via
@@ -158,7 +166,7 @@ Channels (`MarketTuning.list`): `auction` (Live Auction 🔨; trend ±0.2/2 h, w
 | `auction_festival` | Auction Festival 🏮 | minutes 0–10 of every hour | auction ×1.25, rep ×1.5 |
 | `export_boom` | Weekend Export Boom 🚢 | Saturday 00:00 → Monday 00:00 | auction ×1.08, cuts ×1.2 |
 | `market_glut` | Market Glut 📉 | 40 % of 3 h slots, 20 min, seeded start | auction ×0.82 |
-| `gourmet_fair` | Gourmet Fair 🍽️ | 50 % of 4 h slots, 15 min, seeded start | cuts ×1.3 |
+| `gourmet_fair` | Gourmet Fair 🍴 | 50 % of 4 h slots, 15 min, seeded start | cuts ×1.3 |
 
 Timers (ctx.now is frozen during `sim:fastForward`): `autoTimer` counts by dt in step (progresses in time skips);
 saturation decays by the clock and step additionally decays simulated time the clock did not cover (progresses in
@@ -168,6 +176,9 @@ time skips). Deliberately on the clock: price indices, market events, hold-for-e
 Grades: quality entries `q1..q5` (Poor / Below Average / Average / Good / Excellent, colours per GAME_FRAME §11,
 `byQuality[q]`), `BMS[1..12]` (name, minMarbling, score, priceMult), `YIELDS` A/B/C, `SUBSCORES` (name, icon, desc, tip;
 `subScoreById`). UI may read `Grades.byQuality[q].colorHex` / `.name` and `Grades.subScoreById[id].tip`.
+Icons (round D glyph rule: one code point, emoji presentation, Unicode ≤ 10, no FE0F / ZWJ; Market spec checks it) are
+the canonical icon per concept, screens should read them: quality ⬜ 💚 💙 💜 🥇 (`byQuality[q].icon`), sub-scores
+marbling 🌸, colour 🎨, firmness 💪, fat 🥓 (`subScoreById[id].icon`). Price line for stars reads `3-star pedigree`.
 
 ## 8. Modifiers, flags, stats
 
@@ -184,7 +195,7 @@ Grades: quality entries `q1..q5` (Poor / Below Average / Average / Good / Excell
 { now, index = { auction, cuts }, baseIndex = { auction, cuts }, trend = { auction = -1|0|1, cuts },   -- vs 60 s ago
   events = { MarketEvent }, upcoming = { MarketEvent } (≤ 5, next 6 h),
   saturation = { auction, cuts } (factor), load = { auction, cuts } (kg), softKg,
-  autoSell = { active (auto.sell > 0), strength, enabled, minQuality, holdForEvent, holding, holdReason ("" when not holding) },
+  autoSell = { active (auto.sell > 0), strength, enabled, minQuality, holdForEvent, offlineSell, holding, holdReason ("" when not holding) },
   quotes = { [cowId] = { total, pricePerKg, label, labelMin, labelMax, bmsMin, bmsMax, quality, limiting } } }  -- finisher + finished cows, ≤ 40
 ```
 Clients may also call the pure functions directly (`Market.indexAt` for charts, `Market.eventsAt`, `Grading.estimate`).

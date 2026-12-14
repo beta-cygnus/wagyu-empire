@@ -272,4 +272,76 @@ return function(T: TestKit.T)
 			T.expect(#KitMath.checkmark(0 / 0)).toBe(2)
 		end)
 	end)
+
+	T.describe("KitMath touch targets and tooltip placement (round D, E2)", function()
+		-- Theme tokens are read from source (Theme needs the engine's Color3 / Enum); without a file system
+		-- (Studio unit suite) the source part is skipped.
+		local okFs, fs = pcall(function(): any
+			return (require :: any)("@lune/fs")
+		end)
+		local function token(src: string, name: string): number?
+			local v = string.match(src, "\n%s*" .. name .. "%s*=%s*(%d+)")
+			return if v then tonumber(v) else nil
+		end
+
+		T.it("every Button size and the Tabs row give a face of at least 44 dp", function()
+			T.expect(KitMath.buttonFaceHeight(46, 2)).toBe(44)
+			T.expect(KitMath.buttonFaceHeight(10, 20)).toBe(0)
+			if not okFs or not fs.isFile("src/client/UI/Theme.luau") then
+				return
+			end
+			local src = fs.readFile("src/client/UI/Theme.luau")
+			local touch = token(src, "touch")
+			T.expect(touch).toBe(KitMath.TOUCH_MIN)
+			for sizeName, lip in KitMath.BUTTON_LIP do
+				local key = "button" .. string.upper(string.sub(sizeName, 1, 1)) .. string.sub(sizeName, 2)
+				local height = token(src, key)
+				T.expect(height ~= nil).toBe(true)
+				T.expect(KitMath.buttonFaceHeight(height :: number, lip)).toBeGreaterThanOrEqual(KitMath.TOUCH_MIN)
+			end
+			T.expect(token(src, "tab") :: number).toBeGreaterThanOrEqual(KitMath.TOUCH_MIN)
+		end)
+
+		T.it("the tooltip holder is exactly the bubble size and re-placing it is a fixed point", function()
+			local a = KitMath.tooltipPlace(800, 500, 126, 42, 1920, 1080, 295.4, 66.2, nil, 10)
+			T.expect(a.w).toBe(296)
+			T.expect(a.h).toBe(67)
+			T.expect(a.above).toBe(true)
+			T.expect(a.y).toBe(500 - 67 - 10)
+			T.expect(a.arrowY).toBe(a.h)
+			for _ = 1, 5 do
+				local b = KitMath.tooltipPlace(800, 500, 126, 42, 1920, 1080, a.w, a.h, nil, 10)
+				T.expect(b.w).toBe(a.w)
+				T.expect(b.h).toBe(a.h)
+				T.expect(b.x).toBe(a.x)
+				T.expect(b.y).toBe(a.y)
+			end
+		end)
+
+		T.it("the tooltip flips, clamps inside the layer and keeps its arrow over the target", function()
+			local top = KitMath.tooltipPlace(10, 6, 40, 40, 390, 844, 200, 60, "above", 10)
+			T.expect(top.above).toBe(false)
+			T.expect(top.y).toBe(6 + 40 + 10)
+			T.expect(top.arrowY).toBe(0)
+			T.expect(top.x).toBe(4)
+			T.expect(top.arrowX).toBeCloseTo(26, 1e-9)
+			local bottom = KitMath.tooltipPlace(300, 800, 60, 40, 390, 844, 200, 60, "below", 10)
+			T.expect(bottom.above).toBe(true)
+			T.expect(bottom.x + bottom.w).toBeLessThanOrEqual(390 - 4)
+			T.expect(bottom.arrowX).toBeLessThanOrEqual(bottom.w - 12)
+			local bad = KitMath.tooltipPlace(0 / 0, 0, 0, 0, 100, 100, 0 / 0, 20, nil, nil)
+			T.expect(bad.w).toBe(0)
+			T.expect(bad.x == bad.x and bad.y == bad.y).toBe(true)
+		end)
+
+		T.it("the Tooltip module sizes its holder from the bubble, not from itself", function()
+			if not okFs or not fs.isFile("src/client/UI/Kit/Tooltip.luau") then
+				return
+			end
+			local src = fs.readFile("src/client/UI/Kit/Tooltip.luau")
+			T.expect(string.find(src, "holder:GetPropertyChangedSignal(\"AbsoluteSize\")", 1, true)).toBeNil()
+			T.expect(string.find(src, "holder.AutomaticSize = Enum.AutomaticSize.XY", 1, true)).toBeNil()
+			T.expect(string.find(src, "tip:GetPropertyChangedSignal(\"AbsoluteSize\")", 1, true) ~= nil).toBe(true)
+		end)
+	end)
 end

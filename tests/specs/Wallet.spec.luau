@@ -219,6 +219,75 @@ return function(T: TestKit.T)
 		end)
 	end)
 
+	T.describe("Wallet.incomeAvgPerMin (slow companion, BH round D)", function()
+		T.it("steady income reads exactly 60r on both averages; a pause dents the slow one less", function()
+			local s = walletState(0)
+			for _ = 1, 4 * 3600 do
+				Wallet.earn(s, 10, "market:sell", CTX)
+				Wallet.tick(s, 1, CTX)
+			end
+			expect(Wallet.incomePerMin(s)).toBeCloseTo(600, 1)
+			expect(Wallet.incomeAvgPerMin(s)).toBeCloseTo(600, 5)
+			-- a 5-minute pause: the slow figure moves less than the fast one and keeps over 95 %
+			for _ = 1, 300 do
+				Wallet.tick(s, 1, CTX)
+			end
+			expect(Wallet.incomePerMin(s)).toBeLessThan(600 * 0.95)
+			expect(Wallet.incomeAvgPerMin(s)).toBeGreaterThan(Wallet.incomePerMin(s))
+			expect(Wallet.incomeAvgPerMin(s)).toBeGreaterThan(600 * 0.95)
+		end)
+
+		T.it("one lump sale never reads as more than about 0.012 of itself per minute", function()
+			local s = walletState(0)
+			local lump = 319251
+			Wallet.earn(s, lump, "market:sell", CTX)
+			expect(Wallet.incomeAvgPerMin(s)).toBe(0)
+			local peak, peakAt = 0, 0
+			for t = 1, 4 * 3600 do
+				Wallet.tick(s, 1, CTX)
+				local v = Wallet.incomeAvgPerMin(s)
+				if v > peak then
+					peak, peakAt = v, t
+				end
+			end
+			expect(peak).toBeGreaterThan(0)
+			expect(peak).toBeLessThan(lump * 0.0125)
+			expect(peakAt).toBeGreaterThan(1500)
+			expect(peakAt).toBeLessThan(2100)
+		end)
+
+		T.it("decays by half every INCOME_AVG_HALFLIFE without income; ignores excluded reasons", function()
+			local s = walletState(0)
+			s.wallet.incomeAvg = 800
+			Wallet.tick(s, Balance.INCOME_AVG_HALFLIFE, CTX)
+			expect(Wallet.incomeAvgPerMin(s)).toBeCloseTo(400, 1e-6)
+			Wallet.tick(s, Balance.INCOME_AVG_HALFLIFE * 40, CTX)
+			expect(Wallet.incomeAvgPerMin(s)).toBe(0)
+			Wallet.earn(s, 5000, "iap:yen_small", CTX)
+			Wallet.earn(s, 5000, "daily:7", CTX)
+			Wallet.tick(s, 60, CTX)
+			expect(Wallet.incomeAvgPerMin(s)).toBe(0)
+		end)
+
+		T.it("is 0 for a missing, negative or non-finite field and uses the injected half-life", function()
+			expect(Wallet.incomeAvgPerMin({} :: any)).toBe(0)
+			expect(Wallet.incomeAvgPerMin({ wallet = { incomeAvg = 0 / 0 } } :: any)).toBe(0)
+			expect(Wallet.incomeAvgPerMin({ wallet = { incomeAvg = -4 } } :: any)).toBe(0)
+			local s = walletState(0)
+			local ctx = { config = { Balance = { INCOME_AVG_HALFLIFE = 60 } } }
+			s.wallet.incomeAvg = 100
+			Wallet.tick(s, 60, ctx)
+			expect(Wallet.incomeAvgPerMin(s)).toBeCloseTo(50, 1e-9)
+		end)
+
+		T.it("reset clears it", function()
+			local s = walletState(0)
+			s.wallet.incomeAvg = 123
+			Wallet.reset(s, 10)
+			expect(Wallet.incomeAvgPerMin(s)).toBe(0)
+		end)
+	end)
+
 	T.describe("Wallet.refund", function()
 		T.it("credits rounded yen and takes it back off yen.spent without counting as income", function()
 			local s = walletState(1000)

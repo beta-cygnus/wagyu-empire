@@ -383,4 +383,86 @@ return function(T: TestKit.T)
 			expect(AppLogic.avoidBand(40, 8, 600, 344, 360, nil, 8).y).toBe(8)
 		end)
 	end)
+
+	T.describe("AppLogic.tickerPushDeadline (round D, E4: shouts stay readable)", function()
+		T.it("a push cuts a rotation line short after a short beat", function()
+			expect(AppLogic.tickerPushDeadline(105, 100, false)).toBe(100 + AppLogic.TICKER_INTERRUPT_SECONDS)
+			expect(AppLogic.tickerPushDeadline(100.1, 100, false)).toBe(100.1)
+		end)
+		T.it("a push never shortens a pushed line still on screen", function()
+			-- A5Landed shown at t=0 for 6 s, Milestone pushed at t=2: the A5 line keeps its 6 s
+			expect(AppLogic.tickerPushDeadline(6, 2, true)).toBe(6)
+		end)
+		T.it("a burst of shouts each keep their own duration", function()
+			local nextAt, showingPushed, shownAt = 0, false, {}
+			local queue: { number } = {}
+			local function advance(now: number)
+				local secs = table.remove(queue, 1)
+				if secs then
+					table.insert(shownAt, now)
+					nextAt, showingPushed = now + secs, true
+				else
+					nextAt, showingPushed = now + 5, false
+				end
+			end
+			advance(0) -- rotation line
+			for _, at in { 1, 3, 3.5 } do
+				-- run due advances up to the push time, then push a 6 s shout
+				while nextAt <= at do
+					advance(nextAt)
+				end
+				table.insert(queue, 6)
+				nextAt = AppLogic.tickerPushDeadline(nextAt, at, showingPushed)
+			end
+			while #queue > 0 do
+				advance(nextAt)
+			end
+			expect(#shownAt).toBe(3)
+			expect(math.abs(shownAt[2] - shownAt[1] - 6) < 1e-9).toBe(true)
+			expect(math.abs(shownAt[3] - shownAt[2] - 6) < 1e-9).toBe(true)
+		end)
+	end)
+
+	T.describe("AppLogic glyph safety of the shell's own icons (round D)", function()
+		T.it("drops Unicode 13 pictographs such as the coin U+1FA99", function()
+			expect(AppLogic.safeText("\u{1FA99} 500")).toBe("500")
+			expect(AppLogic.safeText("\u{1FAB4} plant")).toBe("plant")
+		end)
+		T.it("keeps Unicode 12 and older emoji", function()
+			expect(AppLogic.safeText("🥩 🐄 🏮 🦩")).toBe("🥩 🐄 🏮 🦩")
+		end)
+		T.it("the default coin-burst glyph survives safeText", function()
+			expect(AppLogic.COIN_ICON).toBe("💰")
+			expect(AppLogic.safeText(AppLogic.COIN_ICON)).toBe(AppLogic.COIN_ICON)
+		end)
+	end)
+
+	T.describe("AppLogic.repView (round D, G6a: tier names / icons from config)", function()
+		local ReputationTiers = require("../../src/shared/Config/ReputationTiers")
+		T.it("reads name and icon of every tier from ReputationTiers.list", function()
+			local list = ReputationTiers.list
+			for i, def in list do
+				local view = AppLogic.repView(def.points, i, list)
+				expect(view).never.toBeNil()
+				local v = view :: AppLogic.RepView
+				expect(v.name).toBe(def.name)
+				expect(v.icon).toBe(def.icon)
+				expect(AppLogic.safeText(v.icon)).toBe(v.icon)
+				if list[i + 1] then
+					expect(v.nextName).toBe(list[i + 1].name)
+				else
+					expect(v.nextName).toBeNil()
+				end
+			end
+		end)
+		T.it("hides the chip when the list is missing or empty", function()
+			expect(AppLogic.repView(10, 1, nil)).toBeNil()
+			expect(AppLogic.repView(10, 1, {})).toBeNil()
+		end)
+		T.it("uses the lantern only for a tier row without an icon", function()
+			local v = AppLogic.repView(5, 1, { { id = "a", name = "A", points = 0 }, { id = "b", name = "B", points = 10 } })
+			expect((v :: AppLogic.RepView).icon).toBe(AppLogic.REP_ICON_FALLBACK)
+			expect((v :: AppLogic.RepView).progress).toBe(0.5)
+		end)
+	end)
 end

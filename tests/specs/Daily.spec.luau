@@ -5,6 +5,8 @@ local Stats = require("../../src/shared/Core/Stats")
 local Util = require("../../src/shared/Core/Util")
 local Daily = require("../../src/shared/Core/Systems/Daily")
 local DailyRewards = require("../../src/shared/Config/DailyRewards")
+local QuestDefs = require("../../src/shared/Config/QuestDefs")
+local Config = require("../../src/shared/Config/Config") :: any
 
 local DAY = 86400
 local START = DAY * 20000 + 3600
@@ -258,6 +260,48 @@ return function(T: TestKit.T)
 			T.expect(code).toBe("Invalid")
 			local last = DailyRewards.playtime.list[#DailyRewards.playtime.list]
 			T.expect(game.state.daily.playtime.claimed[last.id]).toBeNil()
+		end)
+	end)
+
+	T.describe("Rewards stay a top-up (round D, BH)", function()
+		T.it("keeps every login day and gift at or under the shared per-claim cap", function()
+			T.expect(DailyRewards.MAX_CLAIM_YEN_MINUTES).toBe(QuestDefs.MAX_CLAIM_YEN_MINUTES)
+			for _, d in DailyRewards.list do
+				T.expect((d.reward.yenMinutes or 0) <= DailyRewards.MAX_CLAIM_YEN_MINUTES).toBe(true)
+			end
+			for _, g in DailyRewards.playtime.list do
+				T.expect((g.reward.yenMinutes or 0) <= DailyRewards.MAX_CLAIM_YEN_MINUTES).toBe(true)
+			end
+		end)
+
+		T.it("caps the week bonus of a long streak at the per-claim cap", function()
+			local game = newGame()
+			local today = Util.dayIndex(game.now)
+			game.state.daily.login.streak = 7 * DailyRewards.WEEK_BONUS_MAX_WEEKS + 6
+			game.state.daily.login.lastClaimDay = today - 1
+			local preview = Daily.preview(game.state, game.sim.config, game.now)
+			T.expect(preview.day).toBe(7)
+			T.expect(preview.weekMult > 1).toBe(true)
+			T.expect(preview.reward.yenMinutes).toBe(DailyRewards.MAX_CLAIM_YEN_MINUTES)
+			local ok, res = game:cmd("Daily.Claim", {})
+			T.expect(ok).toBe(true)
+			T.expect(res.reward.yenMinutes <= DailyRewards.MAX_CLAIM_YEN_MINUTES).toBe(true)
+		end)
+
+		T.it("caps what a login claim and a playtime gift actually pay", function()
+			local cfg = table.clone(Config) :: any
+			cfg.DailyRewards = table.clone(Config.DailyRewards)
+			cfg.DailyRewards.MAX_CLAIM_YEN_MINUTES = 1
+			local game = Helpers.newGame({ seed = 4, now = START, config = cfg })
+			local yenBefore = game.state.wallet.yen
+			local ok, res = game:cmd("Daily.Claim", {})
+			T.expect(ok).toBe(true)
+			T.expect(res.reward.yenMinutes).toBe(1)
+			T.expect(game.state.wallet.yen - yenBefore).toBe(res.yen)
+			game.state.daily.playtime.seconds = 3600
+			local ok2, res2 = game:cmd("Daily.ClaimPlaytime", { giftId = "play60" })
+			T.expect(ok2).toBe(true)
+			T.expect(res2.reward.yenMinutes).toBe(1)
 		end)
 	end)
 end

@@ -1,5 +1,6 @@
 --!strict
--- The player's yen (TECH_FRAME §3.6). state.wallet = { yen: number, incomeEma: number, incomePending: number }.
+-- The player's yen (TECH_FRAME §3.6).
+-- state.wallet = { yen: number, incomeEma: number, incomePending: number, incomeAvg: number }.
 -- Money is a whole number of yen at every transaction. earn/spend apply NO multipliers.
 --
 -- Income EMA (Wallet.incomePerMin): an exponentially decaying average of income in yen / minute with
@@ -15,6 +16,12 @@
 -- one of EMA_EXCLUDED_PREFIXES are excluded: purchased / gifted yen ("iap:", "gift:") and reward payouts
 -- ("quest:", "daily:", "achievement:", "collection.") must not inflate "minutes of income" rewards, otherwise
 -- rewards claimed back-to-back would feed each other.
+--
+-- Slow companion (BH, round D): wallet.incomeAvg (Wallet.incomeAvgPerMin) is fed by the same drained rate on the
+-- same clock (online and offline sub-steps) but decays with half-life Balance.INCOME_AVG_HALFLIFE (1800 s), so it
+-- moves over tens of minutes instead of seconds: steady income still reads exactly 60r, a lump L peaks near
+-- 0.0116 L / min about 30 minutes later, and a short pause between sales barely dents it. Meant for the HUD,
+-- planning and reward sizing; incomePerMin stays the fast, reactive figure.
 --
 -- Wallet.refund gives back yen that was spent (cancelled research, aborted orders): it is not income, so it
 -- neither bumps "yen.earned" nor feeds the EMA, and it takes the amount back off "yen.spent".
@@ -44,7 +51,7 @@ end
 local function walletOf(state: any): any
 	local w = state.wallet
 	if type(w) ~= "table" then
-		w = { yen = 0, incomeEma = 0, incomePending = 0 }
+		w = { yen = 0, incomeEma = 0, incomePending = 0, incomeAvg = 0 }
 		state.wallet = w
 	end
 	return w
@@ -172,7 +179,17 @@ function Wallet.incomePerMin(state: any): number
 	return if v > 0 then v else 0
 end
 
--- Kernel: advance the income average by dt simulated seconds (drain part of the pool into it, then decay).
+-- Slow companion of incomePerMin in yen per minute (>= 0): same input, half-life INCOME_AVG_HALFLIFE (1800 s).
+function Wallet.incomeAvgPerMin(state: any): number
+	local w = state.wallet
+	if type(w) ~= "table" then
+		return 0
+	end
+	local v = num(w.incomeAvg)
+	return if v > 0 then v else 0
+end
+
+-- Kernel: advance both income averages by dt simulated seconds (drain part of the pool into them, then decay).
 function Wallet.tick(state: any, dt: number, ctx: any?)
 	if not finite(dt) or dt <= 0 then
 		return
@@ -186,12 +203,19 @@ function Wallet.tick(state: any, dt: number, ctx: any?)
 	if ema < 0 then
 		ema = 0
 	end
-	if ema == 0 and pending == 0 then
+	local avg = num(w.incomeAvg)
+	if avg < 0 then
+		avg = 0
+	end
+	if ema == 0 and pending == 0 and avg == 0 then
 		if w.incomeEma ~= 0 then
 			w.incomeEma = 0
 		end
 		if w.incomePending ~= nil and w.incomePending ~= 0 then
 			w.incomePending = 0
+		end
+		if w.incomeAvg ~= nil and w.incomeAvg ~= 0 then
+			w.incomeAvg = 0
 		end
 		return
 	end
@@ -205,21 +229,29 @@ function Wallet.tick(state: any, dt: number, ctx: any?)
 		end
 	end
 	-- exact discrete EMA of the drained rate: a constant rate of r yen/s settles at exactly r * 60
+	local rate = (drained / dt) * 60
 	local keep = 0.5 ^ (dt / balanceConst(ctx, "INCOME_EMA_HALFLIFE"))
-	ema = ema * keep + (drained / dt) * 60 * (1 - keep)
+	ema = ema * keep + rate * (1 - keep)
 	if ema < EMA_EPSILON then
 		ema = 0
 	end
+	local keepAvg = 0.5 ^ (dt / balanceConst(ctx, "INCOME_AVG_HALFLIFE"))
+	avg = avg * keepAvg + rate * (1 - keepAvg)
+	if avg < EMA_EPSILON then
+		avg = 0
+	end
 	w.incomeEma = ema
 	w.incomePending = pending
+	w.incomeAvg = avg
 end
 
--- Kernel (Legacy reset): set the balance to round(yen) and clear the income average and pool. No stats.
+-- Kernel (Legacy reset): set the balance to round(yen) and clear both income averages and the pool. No stats.
 function Wallet.reset(state: any, yen: number)
 	local w = walletOf(state)
 	w.yen = if finite(yen) and yen > 0 then math.round(yen) else 0
 	w.incomeEma = 0
 	w.incomePending = 0
+	w.incomeAvg = 0
 end
 
 return Wallet

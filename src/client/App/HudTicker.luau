@@ -1,6 +1,7 @@
 --!strict
 -- HudTicker (G9b, internal): the market ticker at the bottom centre (HintId Hud.Ticker). One line every 5 s:
--- pushed lines first (Hud.pushTicker, Global shouts; queue cap 6, shown once for their own duration), then the
+-- pushed lines first (Hud.pushTicker, Global shouts; queue cap 6, each shown once for its full own duration;
+-- a push cuts a rotation line short but queues behind a pushed line), then the
 -- rotation of market indices and active market events. Tap opens Market.
 
 local RunService = game:GetService("RunService")
@@ -54,6 +55,7 @@ function HudTicker.new(app: any, parent: Frame): Ticker
 	local pushed: { { text: string, seconds: number } } = {}
 	local rotation = 0
 	local nextAt = 0
+	local showingPushed = false -- the line on screen came from `pushed` (it keeps its full duration)
 
 	local function show(raw: string)
 		local text = AppLogic.safeText(raw)
@@ -78,8 +80,10 @@ function HudTicker.new(app: any, parent: Frame): Ticker
 			local item = table.remove(pushed, 1) :: { text: string, seconds: number }
 			show(item.text)
 			nextAt = now + item.seconds
+			showingPushed = true
 			return
 		end
+		showingPushed = false
 		local state = app.State.get()
 		if state == nil then
 			nextAt = now + 1
@@ -117,8 +121,8 @@ function HudTicker.new(app: any, parent: Frame): Ticker
 		while #pushed > PUSH_CAP do
 			table.remove(pushed, 1)
 		end
-		-- a pushed line interrupts a rotation line after a short beat
-		nextAt = math.min(nextAt, os.clock() + 0.3)
+		-- a pushed line interrupts a rotation line after a short beat, but never a pushed line still on screen
+		nextAt = AppLogic.tickerPushDeadline(nextAt, os.clock(), showingPushed)
 	end
 
 	local function layout(compact: boolean, bottom: number)

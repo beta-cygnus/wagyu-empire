@@ -55,13 +55,17 @@ local function isInt(x: any): boolean
 	return isFinite(x) and x % 1 == 0
 end
 
-local function scaleReward(reward: Reward, mult: number): Reward
+-- `capMinutes`: DailyRewards.MAX_CLAIM_YEN_MINUTES (round D, BH); nil when an injected config has none.
+local function scaleReward(reward: Reward, mult: number, capMinutes: number?): Reward
 	local out: Reward = table.clone(reward)
 	if out.yen ~= nil then
 		out.yen = math.max(0, math.floor(out.yen * mult + 0.5))
 	end
 	if out.yenMinutes ~= nil then
 		out.yenMinutes = math.max(0, math.floor(out.yenMinutes * mult * 100 + 0.5) / 100)
+		if isFinite(capMinutes) and (capMinutes :: number) >= 0 then
+			out.yenMinutes = math.min(out.yenMinutes :: number, capMinutes :: number)
+		end
 	end
 	return out
 end
@@ -114,7 +118,7 @@ function Daily.preview(state: State, config: any, now: number): LoginPreview
 		streak = nextStreak,
 		continues = continues,
 		weekMult = weekMult,
-		reward = scaleReward(entry.reward, weekMult),
+		reward = scaleReward(entry.reward, weekMult, defs.MAX_CLAIM_YEN_MINUTES),
 	}
 end
 
@@ -256,7 +260,7 @@ local function cmdClaim(state: State, args: any, ctx: Ctx): (boolean, any)
 	local preview = Daily.preview(state, ctx.config, ctx.now)
 
 	-- mutate
-	local reward = scaleReward(preview.reward, rewardMult(state))
+	local reward = scaleReward(preview.reward, rewardMult(state), ctx.config.DailyRewards.MAX_CLAIM_YEN_MINUTES)
 	local yen, rep = grant(state, ctx, reward, "daily:login:day" .. tostring(preview.day))
 	d.login.streak = preview.streak
 	d.login.lastClaimDay = Util.dayIndex(ctx.now)
@@ -299,7 +303,7 @@ local function cmdClaimPlaytime(state: State, args: any, ctx: Ctx): (boolean, an
 	end
 
 	-- mutate
-	local reward = scaleReward(gift.reward, rewardMult(state))
+	local reward = scaleReward(gift.reward, rewardMult(state), defs.MAX_CLAIM_YEN_MINUTES)
 	local yen, rep = grant(state, ctx, reward, "daily:playtime:" .. giftId)
 	d.playtime.claimed[giftId] = true
 	Stats.inc(state, "daily.gifts", 1)

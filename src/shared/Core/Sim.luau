@@ -461,6 +461,9 @@ local function ensureKernel(self: any, state: any, now: number)
 	local emaCap = earned * math.log(2) / self._b.INCOME_EMA_HALFLIFE * 60
 	w.incomeEma = if finite(w.incomeEma) and w.incomeEma > 0 then math.min(w.incomeEma, emaCap) else 0
 	w.incomePending = if finite(w.incomePending) and w.incomePending > 0 then math.min(w.incomePending, earned) else 0
+	-- the slow companion average is fed by the same drained rate, so its exact bound is earned x ln2 / INCOME_AVG_HALFLIFE x 60
+	local avgCap = earned * math.log(2) / self._b.INCOME_AVG_HALFLIFE * 60
+	w.incomeAvg = if finite(w.incomeAvg) and w.incomeAvg > 0 then math.min(w.incomeAvg, avgCap) else 0
 	for flag, v in state.unlocks do
 		if type(flag) ~= "string" or v ~= true then
 			state.unlocks[flag] = nil
@@ -478,7 +481,7 @@ function Sim.createState(self: any, now: number, seed: number?): State
 	local state: any = {
 		v = Migrations.CURRENT,
 		meta = { createdAt = t, lastSeen = t, playTime = 0, seed = s, nextId = 1, rng = { s = Rng.seedState(s) } },
-		wallet = { yen = b.START_YEN, incomeEma = 0, incomePending = 0 },
+		wallet = { yen = b.START_YEN, incomeEma = 0, incomePending = 0, incomeAvg = 0 },
 		stats = {},
 		runStats = {},
 		unlocks = {},

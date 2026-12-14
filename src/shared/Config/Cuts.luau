@@ -4,7 +4,7 @@
 --   share      fraction of the carcass weight that becomes this cut. Shares sum to exactly 1
 --              ("trim" absorbs everything that is not a named cut, so no weight is lost).
 --   priceMult  relative price per kg, read by G3 `Market.quoteCuts`. The carcass-weighted average
---              (Σ share × priceMult) is ≈ 1.0 (see WEIGHTED_PRICE) so a whole carcass sold as cuts is
+--              (Σ share × priceMult) is ~ 1.0 (see WEIGHTED_PRICE) so a whole carcass sold as cuts is
 --              worth what the cuts channel index says, and the spread between cuts is the interest.
 --   demand     relative shop demand (G4 Retail): kg per minute a menu slot sells at base rate.
 --              Cheap everyday cuts sell fast, luxury cuts slowly, so a varied menu beats a single item.
@@ -67,7 +67,7 @@ local list: { Cut } = {
 		demand = 0.4,
 		agingable = false,
 		order = 4,
-		icon = "🟥",
+		icon = "🥓",
 		desc = "The 'cushion' of the chuck. A chef's secret with ribeye-level marbling.",
 	},
 	{
@@ -89,7 +89,7 @@ local list: { Cut } = {
 		demand = 0.45,
 		agingable = false,
 		order = 6,
-		icon = "🍽️",
+		icon = "👅",
 		desc = "A grill-house favourite: thick-cut, salted and finished with lemon.",
 	},
 	{
@@ -173,7 +173,7 @@ return {
 	list = list,
 	byId = byId,
 	TOTAL_SHARE = totalShare, -- 1.0 (asserted by the Processing spec)
-	WEIGHTED_PRICE = weighted, -- ≈ 1.01: carcass-weighted average priceMult
+	WEIGHTED_PRICE = weighted, -- ~ 1.01: carcass-weighted average priceMult
 	QUALITY_MIN = 1,
 	QUALITY_MAX = 5,
 }

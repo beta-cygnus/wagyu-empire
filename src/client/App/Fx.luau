@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Layers = require(script.Parent.Layers)
+local AppLogic = require(script.Parent.AppLogic)
 
 local Fx = {}
 
@@ -356,7 +357,7 @@ function Fx.new(app: any, layers: Layers.LayerSet): any
 		if app.Device.lowDetail() then
 			count = math.min(count, 4)
 		end
-		local icon = if type(o.icon) == "string" and o.icon ~= "" then o.icon else "🪙"
+		local icon = if type(o.icon) == "string" and o.icon ~= "" then o.icon else AppLogic.COIN_ICON
 		local rng = Random.new()
 		local flight = 0.7
 		local endPos = finish :: Vector2

@@ -33,10 +33,8 @@ local PUNCTUATION: { [number]: boolean } = {
 	[0x2014] = true, -- — em dash
 	[0x2022] = true, -- • bullet
 	[0x2026] = true, -- … ellipsis
-	[0x2605] = true, -- ★ Theme.Glyph.star
-	[0x25B2] = true, -- ▲ Theme.Glyph.up
-	[0x25BC] = true, -- ▼ Theme.Glyph.down
-	[0x2212] = true, -- − Theme.Glyph.minus
+	-- Round D: ★ ▲ ▼ − (Theme.Glyph) are "not yet verified" on the real engine; Screens C use ⭐ and ASCII "-"
+	-- instead, so they are no longer allowed here.
 }
 
 -- Emoji_Presentation=Yes, single code point, Unicode <= 10.0.
@@ -112,6 +110,8 @@ return function(T: TestKit.T)
 			T.expect(allowed(0x2248)).toBe(false) -- ≈
 			T.expect(allowed(0x21BA)).toBe(false) -- ↺
 			T.expect(allowed(0x1F3D7)).toBe(false) -- 🏗 (needs FE0F to be an emoji)
+			T.expect(allowed(0x2212)).toBe(false) -- − (round D: ASCII "-" instead)
+			T.expect(allowed(0x2605)).toBe(false) -- ★ (round D: ⭐ instead)
 			T.expect(allowed(0xBB)).toBe(true) -- » (before » after)
 			T.expect(allowed(0x1F3ED)).toBe(true) -- 🏭
 		end)
@@ -124,6 +124,9 @@ return function(T: TestKit.T)
 			T.expect(string.find(rs, "unlockEffects", 1, true) ~= nil).toBe(true)
 			local st: string = fs.readFile("src/client/UI/Screens/Store.luau")
 			T.expect(string.find(st, "vipGiftYen", 1, true) ~= nil).toBe(true)
+			-- round D, one icon per concept: the skip bar reads the "skip" category icon from Config.Products
+			T.expect(string.find(st, 'setCaption("⏩', 1, true)).toBe(nil)
+			T.expect(string.find(st, "skipIcon(app)", 1, true) ~= nil).toBe(true)
 		end)
 	end)
 end

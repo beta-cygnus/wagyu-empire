@@ -22,6 +22,8 @@ DailyRewards.WEEK_BONUS_MAX_WEEKS = 4
 DailyRewards.STREAK_CAP = 9999
 DailyRewards.SESSION_GAP_SECONDS = 1800
 DailyRewards.PLAYTIME_CAP_SECONDS = 86400
+-- Per-claim yenMinutes cap after the week bonus and quests.rewardMult (round D, BH: rewards are a top-up).
+DailyRewards.MAX_CLAIM_YEN_MINUTES = QuestDefs.MAX_CLAIM_YEN_MINUTES
 
 DailyRewards.list = {
 	{ id = "day1", day = 1, name = "Day 1", icon = "🍙", reward = { yenMinutes = 3, rep = 5 } },
@@ -30,7 +32,7 @@ DailyRewards.list = {
 	{ id = "day4", day = 4, name = "Day 4", icon = "🎐", reward = { yenMinutes = 8, rep = 15 } },
 	{ id = "day5", day = 5, name = "Day 5", icon = "⛄", reward = { yenMinutes = 10, rep = 15, boost = { id = "marbling", seconds = 900 } } },
 	{ id = "day6", day = 6, name = "Day 6", icon = "🏮", reward = { yenMinutes = 12, rep = 30 } },
-	{ id = "day7", day = 7, name = "Day 7", icon = "🎁", reward = { yenMinutes = 25, rep = 60, boost = { id = "sell", seconds = 1800 } } },
+	{ id = "day7", day = 7, name = "Day 7", icon = "🎁", reward = { yenMinutes = 14, rep = 60, boost = { id = "sell", seconds = 1800 } } },
 } :: { LoginDay }
 
 DailyRewards.byId = {} :: { [string]: LoginDay }

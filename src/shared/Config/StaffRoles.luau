@@ -32,7 +32,7 @@ local list: { Role } = {
 	{
 		id = "ranch_hand",
 		name = "Ranch Hand",
-		icon = "🧑‍🌾",
+		icon = "🤠",
 		desc = "Keeps every trough topped up with the right ration. Automates feeding.",
 		order = 1,
 		hireCost = 20000,
@@ -49,7 +49,7 @@ local list: { Role } = {
 	{
 		id = "groomer",
 		name = "Groomer",
-		icon = "🪮",
+		icon = "💆",
 		desc = "Brushes, massages and talks to the herd. Automates care (a full trained crew is about 70% as good as you).",
 		order = 2,
 		hireCost = 50000,
@@ -65,7 +65,7 @@ local list: { Role } = {
 	{
 		id = "vet",
 		name = "Veterinarian",
-		icon = "🩺",
+		icon = "💉",
 		desc = "Daily check-ups. Cattle recover health faster and shrug off stress.",
 		order = 3,
 		hireCost = 40000,
@@ -161,6 +161,10 @@ return {
 	WAGE_BY_LEVEL = { 1, 1.5, 2.2, 3.2, 4.5 },
 	STRENGTH_BY_LEVEL = { 1, 1.2, 1.4, 1.6, 1.8 },
 	RESUME_MINUTES = 1, -- idle staff return once the wallet holds this many minutes of wages
+	-- Automation that keeps running while the crew is idle (unpaid wages are simply not owed). These are the
+	-- jobs that bring money IN: switching them off with the rest let an empty wallet stay empty (BH round C
+	-- death spiral). Only the switch keys stay on; every bonus (prices, speed, ...) still stops while idle.
+	IDLE_WORKING_KEYS = { ["auto.sell"] = true, ["auto.process"] = true, ["auto.deliver"] = true },
 	MIN_WAGE_MULT = 0.25, -- floor for staff.wageMult so discounts can never make wages free or negative
 	MIN_EFFICIENCY = 0.25,
 	MAX_EFFICIENCY = 3,

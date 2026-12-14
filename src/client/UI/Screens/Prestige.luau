@@ -136,7 +136,7 @@ local function modValueText(app: App, key: string, kind: string, v: number): str
 	if kind == "mult" then
 		return "×" .. trim(v)
 	end
-	local sign = if v >= 0 then "+" else "−"
+	local sign = if v >= 0 then "+" else "-" -- ASCII minus: U+2212 is not yet verified on the real engine
 	local a = math.abs(v)
 	if kind == "pct" or unit == "pct" or unit == "prob" then
 		return sign .. trim(a * 100) .. "%"
@@ -740,7 +740,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			local bg, strokeColor, text
 			local textColor = C.inkSoft
 			if rank >= def.maxRank then
-				bg, strokeColor, text = C.goldTint, C.gold, "★ Max rank"
+				bg, strokeColor, text = C.goldTint, C.gold, "⭐ Max rank"
 			elseif code == "Requirements" then
 				bg, strokeColor, text = C.paperDeep, C.paperEdge, "🔒 Locked"
 			else

@@ -150,15 +150,29 @@ local function rewardMultOf(state: State, defs: any): number
 end
 
 -- Copy of `reward` with yen / yenMinutes multiplied by `mult` (rep, boosts and the rest unchanged).
-function Quests.scaleReward(reward: Reward, mult: number): Reward
+-- `capMinutes` (optional, additive round D): the scaled yenMinutes never exceed it (QuestDefs.MAX_CLAIM_YEN_MINUTES
+-- on every claim, so one claim stays a top-up of at most that many minutes of income).
+function Quests.scaleReward(reward: Reward, mult: number, capMinutes: number?): Reward
 	local out: Reward = table.clone(reward)
 	if out.yen ~= nil then
 		out.yen = math.max(0, math.floor(out.yen * mult + 0.5))
 	end
 	if out.yenMinutes ~= nil then
 		out.yenMinutes = math.max(0, math.floor(out.yenMinutes * mult * 100 + 0.5) / 100)
+		if isFinite(capMinutes) and (capMinutes :: number) >= 0 then
+			out.yenMinutes = math.min(out.yenMinutes :: number, capMinutes :: number)
+		end
 	end
 	return out
+end
+
+-- The per-claim yenMinutes cap of the quest config (nil = uncapped, for configs injected by tests without it).
+local function claimCapOf(defs: any): number?
+	local cap = defs.MAX_CLAIM_YEN_MINUTES
+	if isFinite(cap) and cap >= 0 then
+		return cap
+	end
+	return nil
 end
 
 -- Player stage 1..MAX_STAGE = 1 + number of QuestDefs.STAGE_FLAGS held.
@@ -709,7 +723,7 @@ end
 ---------------------------------------------------------------------------------------------- commands
 
 local function grantScaled(state: State, ctx: Ctx, defs: any, reward: Reward, reason: string): (Reward, number, number)
-	local scaled = Quests.scaleReward(reward, rewardMultOf(state, defs))
+	local scaled = Quests.scaleReward(reward, rewardMultOf(state, defs), claimCapOf(defs))
 	local granted = Rewards.grant(state, scaled, reason, ctx)
 	local yen = if type(granted) == "table" and isFinite(granted.yen) then granted.yen else 0
 	local rep = if type(granted) == "table" and isFinite(granted.rep) then granted.rep else 0

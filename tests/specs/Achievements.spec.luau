@@ -5,6 +5,8 @@ local Stats = require("../../src/shared/Core/Stats")
 local Util = require("../../src/shared/Core/Util")
 local Achievements = require("../../src/shared/Core/Systems/Achievements")
 local AchievementDefs = require("../../src/shared/Config/AchievementDefs")
+local QuestDefs = require("../../src/shared/Config/QuestDefs")
+local Config = require("../../src/shared/Config/Config") :: any
 
 local START = 86400 * 20000 + 3600
 
@@ -214,6 +216,35 @@ return function(T: TestKit.T)
 			T.expect(game.state.achievements.unlocked.finishing_school).toBe(2)
 			T.expect(game.state.achievements.claimed.finishing_school).toBe(1)
 			T.expect(Stats.get(game.state, "achievements.unlocked")).toBe(unlockedStat)
+		end)
+	end)
+
+	T.describe("Rewards stay a top-up (round D, BH)", function()
+		T.it("keeps every tier at or under the shared per-claim cap", function()
+			T.expect(AchievementDefs.MAX_CLAIM_YEN_MINUTES).toBe(QuestDefs.MAX_CLAIM_YEN_MINUTES)
+			for _, def in AchievementDefs.list do
+				for _, tier in def.tiers do
+					local m = tier.reward.yenMinutes or 0
+					T.expect(m > 0 and m <= AchievementDefs.MAX_CLAIM_YEN_MINUTES).toBe(true)
+				end
+			end
+		end)
+
+		T.it("caps what a tier claim actually pays", function()
+			local cfg = table.clone(Config) :: any
+			cfg.AchievementDefs = table.clone(Config.AchievementDefs)
+			cfg.AchievementDefs.MAX_CLAIM_YEN_MINUTES = 1
+			local game = Helpers.newGame({ seed = 9, now = START, config = cfg })
+			Stats.inc(game.state, "cows.sold", 100)
+			game:advance(1)
+			local yenBefore = game.state.wallet.yen
+			local ok, res = game:cmd("Achievements.Claim", { id = "going_once" })
+			T.expect(ok).toBe(true)
+			T.expect(res.reward.yenMinutes).toBe(1)
+			T.expect(game.state.wallet.yen - yenBefore).toBe(res.yen)
+			local ok2, res2 = game:cmd("Achievements.Claim", { id = "going_once" })
+			T.expect(ok2).toBe(true)
+			T.expect(res2.reward.yenMinutes).toBe(1)
 		end)
 	end)
 end

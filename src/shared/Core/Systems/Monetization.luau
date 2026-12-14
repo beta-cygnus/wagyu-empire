@@ -46,6 +46,8 @@ export type MonetizationState = {
 	robuxSpent: number,
 	pendingSkip: number,
 	skipTotal: number,
+	skipDay: number, -- server day index of skipToday
+	skipToday: number, -- skip seconds bought on skipDay (Products.SKIP_DAILY_CAP)
 	income: IncomeRef,
 	vipDay: number,
 	vipBase: number, -- organic lifetime earnings at the last VIP gift claim (caps the next gift)
@@ -53,7 +55,8 @@ export type MonetizationState = {
 	praise: PraiseState,
 }
 -- vipGiftYen = exactly what ClaimVipDaily would pay now (0 while not claimable).
-export type DerivedMonetization = { yenPerMin: number, vipDailyReady: boolean, vipGiftYen: number }
+-- skipLeftToday = time-skip seconds still purchasable today (Products.SKIP_DAILY_CAP).
+export type DerivedMonetization = { yenPerMin: number, vipDailyReady: boolean, vipGiftYen: number, skipLeftToday: number }
 
 local DAY = 86400
 local DEFAULT_MIN_INCOME = 600
@@ -277,6 +280,30 @@ function Monetization.pendingSkip(state: State): number
 	return if m then nonNeg(m.pendingSkip, 0) else 0
 end
 
+-- Skip seconds that may still be bought today (Products.SKIP_DAILY_CAP per server day, BH round D: skips
+-- are a convenience, never a grind; the cap keeps the store from selling a day's worth of leaps at once).
+function Monetization.skipLeftToday(state: State, config: any, now: number): number
+	local cap = nonNeg(productsOf(config).SKIP_DAILY_CAP, math.huge)
+	if cap == math.huge then
+		return math.huge
+	end
+	local m = sliceOf(state)
+	if not m then
+		return 0
+	end
+	local used = if nonNegInt(m.skipDay, -1) == dayIndex(now) then nonNeg(m.skipToday, cap) else 0
+	return math.max(0, cap - used)
+end
+
+-- True when buying this time-skip product now would exceed today's skip allowance (prompt refused).
+function Monetization.isSkipCapped(state: State, productId: string, config: any, now: number): boolean
+	local def = productsOf(config).byId[productId]
+	if not def or type(def.effects) ~= "table" or not isFinite(def.effects.timeSkip) or def.effects.timeSkip <= 0 then
+		return false
+	end
+	return def.effects.timeSkip > Monetization.skipLeftToday(state, config, now)
+end
+
 function Monetization.hasReceipt(state: State, purchaseId: string): boolean
 	local m = sliceOf(state)
 	if not m or type(m.receipts) ~= "table" then
@@ -351,10 +378,14 @@ local function refreshDerived(state: State, now: number, config: any)
 	local y = Monetization.yenPerMin(state, config)
 	local v = Monetization.canClaimVipDaily(state, now)
 	local g = if v then Monetization.vipGiftYen(state, config) else 0
+	local k = Monetization.skipLeftToday(state, config, now)
 	local d = derived.monetization
 	if type(d) ~= "table" then
-		derived.monetization = { yenPerMin = y, vipDailyReady = v, vipGiftYen = g }
+		derived.monetization = { yenPerMin = y, vipDailyReady = v, vipGiftYen = g, skipLeftToday = k }
 		return
+	end
+	if d.skipLeftToday ~= k then
+		d.skipLeftToday = k
 	end
 	if d.yenPerMin ~= y then
 		d.yenPerMin = y
@@ -435,6 +466,22 @@ function Monetization.init(state: State, ctx: Ctx)
 		m.skipTotal = 0
 	else
 		m.skipTotal = math.min(P.PENDING_SKIP_CAP, math.max(nonNeg(m.skipTotal, 0), m.pendingSkip))
+	end
+	-- Daily skip ledger: an unreadable counter fails closed (today's allowance used up), never re-opens it.
+	local skipCap = nonNeg(P.SKIP_DAILY_CAP, 0)
+	if m.skipDay == nil and m.skipToday == nil then
+		m.skipDay = 0
+		m.skipToday = 0
+	else
+		local day = nonNegInt(m.skipDay, -1)
+		local used = nonNeg(m.skipToday, -1)
+		if day < 0 or used < 0 then
+			m.skipDay = dayIndex(ctx.now)
+			m.skipToday = skipCap
+		else
+			m.skipDay = day
+			m.skipToday = used
+		end
 	end
 
 	local organic = Monetization.organicEarned(state)
@@ -557,11 +604,21 @@ function Monetization.contribute(state: State, add: ModAdder, ctx: Ctx)
 	if not m or type(m.passes) ~= "table" then
 		return
 	end
-	for _, pass in productsOf(ctx.config).passes do
+	local P = productsOf(ctx.config)
+	for _, pass in P.passes do
 		if m.passes[pass.id] ~= nil then
 			for _, mod in pass.mods do
 				add(mod.key, mod.kind, mod.value)
 			end
+		end
+	end
+	-- While a purchased time skip is being played out, finished animals go to auction as they finish
+	-- (Market's auto-sell; the player's own policy, keep flags, locks and butchery claims still apply),
+	-- so a skip never leaves them eating feed for hours (BH round D). Invalidated when a skip starts / ends.
+	if nonNeg(m.pendingSkip, 0) > 0 then
+		local strength = nonNeg(P.SKIP_AUTO_SELL, 0)
+		if strength > 0 then
+			add("auto.sell", "flat", strength)
 		end
 	end
 end
@@ -755,9 +812,18 @@ local function grantProduct(state: State, args: any, ctx: Ctx): (boolean, any)
 		skipAdded = m.pendingSkip - before
 		if before <= 0 then
 			m.skipTotal = m.pendingSkip
+			if m.pendingSkip > 0 then
+				Mods.invalidate(state) -- skip auto-sell starts (contribute)
+			end
 		else
 			m.skipTotal = math.min(P.PENDING_SKIP_CAP, m.skipTotal + skipAdded)
 		end
+		local today = dayIndex(ctx.now)
+		if m.skipDay ~= today then
+			m.skipDay = today
+			m.skipToday = 0
+		end
+		m.skipToday += effects.timeSkip
 	end
 
 	if effects.unlock ~= nil then
@@ -822,6 +888,7 @@ local function consumeSkip(state: State, args: any, ctx: Ctx): (boolean, any)
 	if remaining == 0 then
 		local total = m.skipTotal
 		m.skipTotal = 0
+		Mods.invalidate(state) -- skip auto-sell ends (contribute)
 		ctx.emit("Monetization.SkipFinished", { seconds = total })
 	end
 	return true, { consumed = consumed, remaining = remaining }

@@ -28,6 +28,26 @@ local Screen: any = {
 	lockedText = "🔒 Build the Sales Office on the Facilities screen to receive restaurant contracts.",
 }
 
+-- Kg-weighted pedigree of the meat delivered so far (G4 round C: contract.pedigreeKg = sum of kg x lot pedigree;
+-- mirrors Contracts.pedigreeMult, tolerant of partial data). derived.contracts payouts already include it; this
+-- only explains the bonus. Returns 1 before any delivery.
+local function deliveredPedigree(contract: any): number
+	local pk = tonumber(contract.pedigreeKg)
+	if pk == nil or pk ~= pk or type(contract.lines) ~= "table" then
+		return 1
+	end
+	local delivered = 0
+	for _, line in contract.lines do
+		if type(line) == "table" then
+			delivered += math.min(tonumber(line.delivered) or 0, tonumber(line.kg) or 0)
+		end
+	end
+	if delivered <= 0 then
+		return 1
+	end
+	return Inventory.clampPedigree(pk / delivered)
+end
+
 local KIND_NAMES: { [string]: string } = {
 	restaurant = "Restaurant",
 	izakaya = "Izakaya",
@@ -496,7 +516,8 @@ function Screen.build(app: any): any
 		local progress = math.clamp(tonumber(d.progress) or 0, 0, 1)
 		row.bar.setValue(progress)
 		row.bar.setText(F.percent(progress, 0))
-		row.reward.setText("On completion: " .. F.yen(tonumber(d.payout) or 0) .. " · +" .. F.number(tonumber(d.rep) or 0) .. " reputation")
+		local pedigree = deliveredPedigree(contract)
+		row.reward.setText("On completion: " .. F.yen(tonumber(d.payout) or 0) .. " · +" .. F.number(tonumber(d.rep) or 0) .. " reputation" .. (if math.abs(pedigree - 1) >= 0.005 then string.format(" · pedigree ×%.2f on delivered meat", pedigree) else ""))
 		row.deadline.setEndsAt(app.State.stamp() + (tonumber(d.secondsLeft) or tonumber(contract.remaining) or 0))
 		local deliverable = tonumber(d.deliverableKg) or 0
 		row.status.setText(if deliverable > 0 then ("📦 " .. F.kg(deliverable) .. " ready to deliver") else "")

@@ -150,86 +150,93 @@ BreedingTuning.COLLECTION_SCAN_SECONDS = 1
 -- Collection contributes Mods "breeding.geneBonus" (flat, gene points) = owned breeds * this (15 breeds => +3).
 BreedingTuning.COLLECTION_GENE_BONUS_PER_BREED = 0.2
 
+-- Round D (balance BH): collection yen is a garnish, not an income source. Milestones are lifetime
+-- (never reset by Legacy) but land in the first run, so a big yenMinutes payout there shortened the first
+-- Legacy from 5-6 h to under 2 h. Every milestone pays at most MILESTONE_MAX_YEN_MINUTES of income (all 16
+-- together ~103 min, was 610); the late milestones carry their weight in Legacy points, genes boosts and
+-- straws instead (Legacy total 9 over the whole collection).
+BreedingTuning.MILESTONE_MAX_YEN_MINUTES = 10
+
 local list: { Milestone } = {
 	{
 		id = "discover_5", name = "Bloodline Scout", icon = "🔍", kind = "discovered", count = 5,
 		desc = "Discover 5 bloodlines.",
-		reward = { yenMinutes = 5, rep = 25 },
+		reward = { yenMinutes = 3, rep = 25 },
 	},
 	{
 		id = "discover_10", name = "Herdbook Keeper", icon = "📖", kind = "discovered", count = 10,
 		desc = "Discover 10 bloodlines.",
-		reward = { yenMinutes = 15, rep = 300 },
+		reward = { yenMinutes = 6, rep = 300, boost = { id = "genes", seconds = 900 } },
 	},
 	{
 		id = "discover_all", name = "Living Herdbook", icon = "📚", kind = "discovered", count = 15,
 		desc = "Discover every bloodline in Mizuho Province.",
-		reward = { yenMinutes = 45, rep = 5000, boost = { id = "genes", seconds = 1800 } },
+		reward = { yenMinutes = 8, rep = 5000, boost = { id = "genes", seconds = 1800 }, legacy = 1 },
 	},
 	{
 		id = "own_3", name = "Three Lines", icon = "🐄", kind = "owned", count = 3,
 		desc = "Raise animals of 3 different bloodlines.",
-		reward = { yenMinutes = 5, rep = 20 },
+		reward = { yenMinutes = 3, rep = 20 },
 	},
 	{
 		id = "own_6", name = "Mixed Pastures", icon = "🌾", kind = "owned", count = 6,
 		desc = "Raise animals of 6 different bloodlines.",
-		reward = { yenMinutes = 15, rep = 250, straw = { breedId = "kasumi_red", quality = 0.7 } },
+		reward = { yenMinutes = 6, rep = 250, straw = { breedId = "kasumi_red", quality = 0.7 } },
 	},
 	{
 		id = "own_10", name = "Master of Lines", icon = "🏯", kind = "owned", count = 10,
 		desc = "Raise animals of 10 different bloodlines.",
-		reward = { yenMinutes = 30, rep = 4000, straw = { breedId = "momiji_royal", quality = 0.6 } },
+		reward = { yenMinutes = 8, rep = 4000, straw = { breedId = "momiji_royal", quality = 0.6 }, boost = { id = "genes", seconds = 1800 } },
 	},
 	{
 		id = "own_all", name = "The Complete Herdbook", icon = "👑", kind = "owned", count = 15,
 		desc = "Raise animals of every bloodline.",
-		reward = { yenMinutes = 90, rep = 50000, legacy = 3 },
+		reward = { yenMinutes = 8, rep = 50000, legacy = 3, boost = { id = "genes", seconds = 3600 } },
 	},
 	{
 		id = "tier_1", name = "Valley Roots", icon = "🌱", kind = "tier", tier = 1, count = 3,
 		desc = "Raise every tier 1 bloodline.",
-		reward = { yenMinutes = 5, rep = 30 },
+		reward = { yenMinutes = 3, rep = 30 },
 	},
 	{
 		id = "tier_2", name = "Mist and Cream", icon = "🌁", kind = "tier", tier = 2, count = 3,
 		desc = "Raise every tier 2 bloodline.",
-		reward = { yenMinutes = 15, rep = 300, boost = { id = "genes", seconds = 900 } },
+		reward = { yenMinutes = 6, rep = 300, boost = { id = "genes", seconds = 900 } },
 	},
 	{
 		id = "tier_3", name = "Ridge and Iron", icon = "🗻", kind = "tier", tier = 3, count = 3,
 		desc = "Raise every tier 3 bloodline.",
-		reward = { yenMinutes = 25, rep = 3000, straw = { breedId = "kurogane", quality = 0.9 } },
+		reward = { yenMinutes = 8, rep = 3000, straw = { breedId = "kurogane", quality = 0.9 } },
 	},
 	{
 		id = "tier_4", name = "Royal Stables", icon = "🍁", kind = "tier", tier = 4, count = 3,
 		desc = "Raise every tier 4 bloodline.",
-		reward = { yenMinutes = 40, rep = 20000, straw = { breedId = "ginrei_silver", quality = 0.9 } },
+		reward = { yenMinutes = 8, rep = 20000, straw = { breedId = "ginrei_silver", quality = 0.9 } },
 	},
 	{
 		id = "tier_5", name = "Legends of Mizuho", icon = "🐉", kind = "tier", tier = 5, count = 3,
 		desc = "Raise every tier 5 bloodline.",
-		reward = { yenMinutes = 120, rep = 150000, straw = { breedId = "kinsei_imperial", quality = 0.9 } },
+		reward = { yenMinutes = 8, rep = 150000, straw = { breedId = "kinsei_imperial", quality = 0.9 }, legacy = 2 },
 	},
 	{
 		id = "stars4_3", name = "Four-Star Herd", icon = "⭐", kind = "stars", min = 4, count = 3,
 		desc = "Own a 4-star or better animal in 3 different bloodlines.",
-		reward = { yenMinutes = 20, rep = 1500 },
+		reward = { yenMinutes = 6, rep = 1500, boost = { id = "genes", seconds = 1800 } },
 	},
 	{
 		id = "stars5_3", name = "Constellation", icon = "🌟", kind = "stars", min = 5, count = 3,
 		desc = "Own a 5-star animal in 3 different bloodlines.",
-		reward = { yenMinutes = 60, rep = 25000, boost = { id = "genes", seconds = 3600 } },
+		reward = { yenMinutes = 8, rep = 25000, boost = { id = "genes", seconds = 3600 }, legacy = 1 },
 	},
 	{
 		id = "grade4_5", name = "Quality Across the Board", icon = "🏅", kind = "grade", min = 4, count = 5,
 		desc = "Earn a quality 4 grade or better in 5 different bloodlines.",
-		reward = { yenMinutes = 30, rep = 5000 },
+		reward = { yenMinutes = 6, rep = 5000, boost = { id = "genes", seconds = 1800 } },
 	},
 	{
 		id = "grade5_3", name = "A5 Pedigree", icon = "🏆", kind = "grade", min = 5, count = 3,
 		desc = "Earn a quality 5 grade in 3 different bloodlines.",
-		reward = { yenMinutes = 90, rep = 60000, legacy = 2 },
+		reward = { yenMinutes = 8, rep = 60000, legacy = 2 },
 	},
 }
 

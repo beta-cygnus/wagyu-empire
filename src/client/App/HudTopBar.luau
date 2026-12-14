@@ -99,7 +99,7 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 	------------------------------------------------------------------------------------------ reputation chip
 	local repChip = chip(theme, "Reputation", "Hud.Reputation", row, 2)
 	repChip.Size = UDim2.new(0, 150, 1, 0)
-	local repIcon = UiBits.label(theme, { Name = "Icon", Text = "🌾", TextSize = 18, Size = UDim2.new(0, 28, 1, 0), Position = UDim2.fromOffset(4, -2), Parent = repChip })
+	local repIcon = UiBits.label(theme, { Name = "Icon", Text = "", TextSize = 18, Size = UDim2.new(0, 28, 1, 0), Position = UDim2.fromOffset(4, -2), Parent = repChip })
 	-- STUDIO round C: the tier name alone ("Unknown") read like a missing value, so the chip says what it is.
 	local repCaption = UiBits.label(theme, {
 		Name = "Caption",

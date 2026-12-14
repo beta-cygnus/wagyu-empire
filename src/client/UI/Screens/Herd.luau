@@ -246,23 +246,47 @@ function Screen.build(app: any): any
 		LayoutOrder = 2,
 		Parent = root,
 	})
+	-- Filters: a segmented tab row when the window is wide enough for four readable tabs (each >= 88 dp
+	-- beside the 168 dp sort field), otherwise (phones, E2 round C: tabs were 21 px wide) a filter
+	-- Dropdown that shares the row 50/50 with the sort field. Both controls stay in sync; only one is
+	-- visible. Option texts carry the counts the tab badges show.
+	local FILTER_ITEMS = {
+		{ id = "all", text = "All", icon = "🐄" },
+		{ id = "growing", text = "Growing", icon = "📈" },
+		{ id = "ready", text = "Ready", icon = "✅" },
+		{ id = "care", text = "Needs care", icon = "🤲" },
+	}
+	local filterDrop: any = nil
 	local tabs = maid:add(Kit.Tabs({
 		parent = row2,
 		size = UDim2.new(1, -176, 1, 0),
 		hint = "Herd.Filter",
-		items = {
-			{ id = "all", text = "All", icon = "🐄" },
-			{ id = "growing", text = "Growing", icon = "📈" },
-			{ id = "ready", text = "Ready", icon = "✅" },
-			{ id = "care", text = "Needs care", icon = "🤲" },
-		},
+		items = FILTER_ITEMS,
 		selected = "all",
 		onChanged = function(id: string)
 			filter = id
+			if filterDrop then
+				filterDrop.setSelected(id, true)
+			end
 			refresh()
 		end,
 	}))
-	maid:add(Kit.Dropdown({
+	filterDrop = maid:add(Kit.Dropdown({
+		parent = row2,
+		name = "FilterPicker",
+		size = UDim2.new(0.5, -4, 0, 44),
+		position = UDim2.fromOffset(0, 1),
+		hint = "Herd.Filter",
+		visible = false,
+		options = FILTER_ITEMS,
+		selected = "all",
+		onChanged = function(id: string)
+			filter = id
+			tabs.setSelected(id, true)
+			refresh()
+		end,
+	}))
+	local sortDrop = maid:add(Kit.Dropdown({
 		parent = row2,
 		size = UDim2.fromOffset(168, 44),
 		position = UDim2.new(1, 0, 0, 1),
@@ -282,6 +306,57 @@ function Screen.build(app: any): any
 			refresh()
 		end,
 	}))
+
+	local FILTER_TABS_MIN_DP = 176 + 4 * 88 -- sort field + gap, four tabs of at least 88 dp
+	local filtersCompact: boolean? = nil
+	local function layoutFilters()
+		local scale = math.max(0.01, tonumber(app.Device.scale()) or 1)
+		local widthDp = row2.AbsoluteSize.X / scale
+		if widthDp <= 0 then
+			return -- not laid out yet; the AbsoluteSize signal calls again
+		end
+		local compact = widthDp < FILTER_TABS_MIN_DP
+		if compact == filtersCompact then
+			return
+		end
+		filtersCompact = compact
+		if compact then
+			tabs.instance.Visible = false
+			filterDrop.setSelected(filter, true)
+			filterDrop.instance.Visible = true
+			sortDrop.instance.Size = UDim2.new(0.5, -4, 0, 44)
+		else
+			filterDrop.close()
+			filterDrop.instance.Visible = false
+			tabs.setSelected(filter, true)
+			tabs.instance.Visible = true
+			sortDrop.instance.Size = UDim2.fromOffset(168, 44)
+		end
+	end
+	maid:add(row2:GetPropertyChangedSignal("AbsoluteSize"):Connect(layoutFilters))
+	layoutFilters()
+
+	-- Dropdown option texts mirror the tab badges; setOptions only when a count changed.
+	local filterOptionsKey = ""
+	local function setFilterCounts(growing: number, ready: number, care: number)
+		local key = `{growing}|{ready}|{care}`
+		if key == filterOptionsKey then
+			return
+		end
+		filterOptionsKey = key
+		local counts: { [string]: number } = { growing = growing, ready = ready, care = care }
+		local options = {}
+		for _, item in FILTER_ITEMS do
+			local n = counts[item.id]
+			table.insert(options, {
+				id = item.id,
+				icon = item.icon,
+				text = if n and n > 0 then `{item.text} ({n})` else item.text,
+			})
+		end
+		filterDrop.setOptions(options)
+		filterDrop.setSelected(filter, true)
+	end
 
 	---------------------------------------------------------------------------------------------- list
 	local list = maid:add(Kit.ScrollList({
@@ -720,6 +795,7 @@ function Screen.build(app: any): any
 		tabs.setBadge("growing", if growing > 0 then growing else nil)
 		tabs.setBadge("ready", if ready > 0 then ready else nil)
 		tabs.setBadge("care", if care > 0 then care else nil)
+		setFilterCounts(growing, ready, care)
 
 		emptyHerd.instance.Visible = count == 0
 		list.instance.Visible = count > 0
@@ -751,7 +827,7 @@ function Screen.build(app: any): any
 			Kit.hideTooltip()
 		end,
 		defaultFocus = function(): GuiObject?
-			return tabs.instance
+			return if filtersCompact then filterDrop.instance else tabs.instance
 		end,
 		destroy = function()
 			maid:destroy()

@@ -217,14 +217,16 @@ Theme.Text = {
 ------------------------------------------------------------------------------------------ Dimensions
 Theme.Size = {
 	touch = 44, -- minimum touch target (TECH_FRAME §6.3)
-	buttonSm = 44,
+	-- Button heights include the lip (sm 2, md 3, lg 4); the tappable face is height - lip, so every face
+	-- is >= touch (sm 46 - 2 = 44).
+	buttonSm = 46,
 	buttonMd = 48,
 	buttonLg = 56,
 	icon = 20,
 	iconLg = 28,
 	row = 64, -- standard list row height
 	rowCompact = 52,
-	tab = 40,
+	tab = 44, -- height of one tab button (>= touch)
 	toggleW = 52,
 	toggleH = 30,
 	sliderTrack = 6,

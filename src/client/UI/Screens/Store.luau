@@ -53,6 +53,20 @@ local function boostName(app: App, id: string): string
 	return if b then `{b.icon} {b.name}` else id
 end
 
+-- One icon per concept (round D): the running-skip bar shows the "skip" store category's own icon from
+-- Config.Products, so it always matches the section header above the skip products.
+local function skipIcon(app: App): string
+	local cats = app.Config.Products and app.Config.Products.categories
+	if type(cats) == "table" then
+		for _, cat in cats do
+			if type(cat) == "table" and cat.id == "skip" and type(cat.icon) == "string" and cat.icon ~= "" then
+				return app.Format.safeText(cat.icon)
+			end
+		end
+	end
+	return "⏩"
+end
+
 local function yenPerMin(app: App, state: any): number
 	local d = state.derived and state.derived.monetization
 	if type(d) == "table" and type(d.yenPerMin) == "number" then
@@ -411,7 +425,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local total = if type(mon) == "table" then mon.skipTotal or 0 else 0
 		skipBar.instance.Visible = pending > 0
 		if pending > 0 then
-			skipBar.setCaption("⏩ Time skip running")
+			skipBar.setCaption(`{skipIcon(app)} Time skip running`)
 			skipBar.setValue(if total > 0 then math.clamp(1 - pending / total, 0, 1) else 0)
 			skipBar.setText(`{app.Format.duration(pending)} left`)
 		end

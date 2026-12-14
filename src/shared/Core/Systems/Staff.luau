@@ -2,7 +2,8 @@
 -- Systems/Staff (G5 Investment) — hired roles, training levels and continuous wages.
 -- Slice: state.staff = {
 --   roles = { [roleId] = { count: integer >= 0, level: integer 1..MAX_LEVEL } },
---   idle = boolean,      -- true when wages could not be paid: every staff modifier is switched off
+--   idle = boolean,      -- true when wages could not be paid: every staff modifier is switched off except the
+--                        -- income automation of StaffRoles.IDLE_WORKING_KEYS (auto.sell/process/deliver), unpaid
 --   owed = number,       -- fractional yen of wages accrued but not yet charged (0 <= owed < 1 normally)
 --   eff = number,        -- cached Mods.get("staff.efficiency", 1), refreshed in step (avoids reading mods in contribute)
 --   wagesPaid = number,  -- yen paid in wages this run (UI)
@@ -287,21 +288,35 @@ function Staff.init(state: State, ctx: Ctx)
 	end
 end
 
+-- Whether a staff modifier is active: everything while paid; while idle only the income-bringing
+-- automation switches of cfg.IDLE_WORKING_KEYS (auto.sell / auto.process / auto.deliver), so an empty
+-- wallet can refill itself and the crew resumes (no death spiral, never a negative balance).
+local function keyActive(cfg: any, idle: boolean, key: string): boolean
+	if not idle then
+		return true
+	end
+	local keep = cfg.IDLE_WORKING_KEYS
+	return type(keep) == "table" and keep[key] == true
+end
+
 function Staff.contribute(state: State, add: ModAdder, ctx: Ctx)
 	local slice = (state :: any).staff
-	if type(slice) ~= "table" or slice.idle == true then
+	if type(slice) ~= "table" then
 		return
 	end
 	local cfg = cfgOf(ctx)
+	local idle = slice.idle == true
 	local eff = if isFinite(slice.eff) then slice.eff else 1
 	for _, role in cfg.list do
 		local count = Staff.count(state, role.id)
 		if count > 0 then
 			local strength = count * levelIndex(cfg.STRENGTH_BY_LEVEL, Staff.level(state, role.id))
 			for _, m in role.perStaff do
-				-- staff.efficiency itself is never scaled by efficiency (no feedback loop)
-				local scale = if m.key == "staff.efficiency" then strength else strength * eff
-				add(m.key, m.kind, m.value * scale)
+				if keyActive(cfg, idle, m.key) then
+					-- staff.efficiency itself is never scaled by efficiency (no feedback loop)
+					local scale = if m.key == "staff.efficiency" then strength else strength * eff
+					add(m.key, m.kind, m.value * scale)
+				end
 			end
 		end
 	end
@@ -366,6 +381,18 @@ function Staff.onPrestige(state: State, _ctx: Ctx)
 	Mods.invalidate(state)
 end
 
+-- Inputs of the shared income estimate (Config/Facilities.estimateGain).
+local function econInfo(state: State, ctx: Ctx, wageBill: number): { income: number, herdCap: number, wageBill: number }
+	local bal = (ctx.config :: any).Balance
+	local base = if type(bal) == "table" and type(bal.BASE_PEN_CAPACITY) == "number" then bal.BASE_PEN_CAPACITY else 2
+	local income = Wallet.incomePerMin(state)
+	return {
+		income = if isFinite(income) then math.max(0, income) else 0,
+		herdCap = Mods.get(state, "herd.capacity", base),
+		wageBill = wageBill,
+	}
+end
+
 function Staff.derive(state: State, ctx: Ctx)
 	local s = state :: any
 	if type(s.derived) ~= "table" or type(s.staff) ~= "table" then
@@ -379,6 +406,11 @@ function Staff.derive(state: State, ctx: Ctx)
 	local byId: { [string]: any } = {}
 	local totals: { any } = {}
 	local totalIndex: { [string]: any } = {}
+	local perMinAll = Staff.wagePerMin(state, cfg)
+	local econ = econInfo(state, ctx, perMinAll)
+	local fcfg = (ctx.config :: any).Facilities
+	local estimate = if type(fcfg) == "table" and type(fcfg.estimateGain) == "function" then fcfg.estimateGain else nil
+	local payback = if type(fcfg) == "table" and type(fcfg.paybackMinutes) == "function" then fcfg.paybackMinutes else nil
 	for _, role in cfg.list do
 		table.insert(order, role.id)
 		local count = Staff.count(state, role.id)
@@ -389,7 +421,7 @@ function Staff.derive(state: State, ctx: Ctx)
 		for _, m in role.perStaff do
 			local scale = if m.key == "staff.efficiency" then strength else strength * slice.eff
 			table.insert(eachMods, { key = m.key, kind = m.kind, value = math.round(m.value * scale * 10000) / 10000 })
-			if count > 0 and not slice.idle then
+			if count > 0 and keyActive(cfg, slice.idle, m.key) then
 				local k = m.key .. "|" .. m.kind
 				local t = totalIndex[k]
 				if t == nil then
@@ -421,10 +453,23 @@ function Staff.derive(state: State, ctx: Ctx)
 			requirementsMet = reqMet,
 			missing = if reqMet then {} else Requirements.missing(state, role.requirement),
 		}
+		-- Estimated yen/min one more hire adds (BH round C). Automation switches are not counted: their value
+		-- is the player's time. hireNetPerMin subtracts the new member's wage; payback uses the net.
+		local automates = false
+		for _, m in role.perStaff do
+			if string.sub(m.key, 1, 5) == "auto." then
+				automates = true
+			end
+		end
+		entry.automates = automates
+		local gain = if estimate then estimate(eachMods, econ) else 0
+		entry.hireGainPerMin = gain
+		entry.hireNetPerMin = math.round(gain - wageEach)
 		if count < cap then
 			entry.hireCost = hireCost
 			entry.canAffordHire = Wallet.canAfford(state, hireCost)
 			entry.canHire = unlocked and reqMet and entry.canAffordHire
+			entry.hirePaybackMin = if payback then payback(hireCost, entry.hireNetPerMin) else nil
 		else
 			entry.canAffordHire = false
 			entry.canHire = false
@@ -440,10 +485,21 @@ function Staff.derive(state: State, ctx: Ctx)
 	for _, t in totals do
 		t.value = math.round(t.value * 10000) / 10000
 	end
-	local perMin = Staff.wagePerMin(state, cfg)
+	local perMin = perMinAll
+	-- while idle: readable list of the automation that keeps running unpaid (UI: "still working: ...")
+	local idleWorking: { any } = {}
+	if slice.idle then
+		for _, t in totals do
+			if t.value ~= 0 then
+				table.insert(idleWorking, t)
+			end
+		end
+	end
 	s.derived.staff = {
 		unlocked = unlocked,
 		idle = slice.idle,
+		idleWorking = describe(ctx, idleWorking),
+		incomePerMin = math.round(econ.income),
 		wagePerMin = math.round(perMin),
 		wageMult = math.round(wm * 1000) / 1000,
 		efficiency = math.round(slice.eff * 1000) / 1000,

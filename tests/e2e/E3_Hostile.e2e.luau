@@ -199,15 +199,14 @@ return function(t)
 		local fa2 = fingerprint(g, a)
 		t.eq(fa2.cows, fa.cows, "the flood did not change A's herd")
 		-- a sustained flood: more than 300 RateLimited in 10 s kicks
-		g:inClient(a, function()
-			local remote = g.game.ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Command")
-			for _ = 1, 400 do
-				task.spawn(function()
-					remote:InvokeServer("Herd.CareAll", {})
-				end)
-			end
-			task.wait(0.5)
-		end)
+		-- (fired from a detached client thread: the kick ends the client realm and every thread in it)
+		local remote = g.game.ReplicatedStorage:FindFirstChild("Remotes"):FindFirstChild("Command")
+		for _ = 1, 400 do
+			g.world.scheduler:spawnRealm(g.world:realmOf(a), function()
+				remote:InvokeServer("Herd.CareAll", {})
+			end)
+		end
+		g.world:flush()
 		g:expectWait(function()
 			return g.world.kicked[4706] ~= nil
 		end, 5, "the flooder is kicked")

@@ -71,6 +71,9 @@ Round D teams were told NOT to run RT files or E2_EveryScreen or the full produc
 round. After round D: product specs (all non-RT names), smoke boot, analyzers, 4 RT files, `tests/e2e/run.luau`,
 then `node tools/studio/run.mjs --suite boot` (+ the other suites once the Studio lane has delivered them).
 
+VIDEO BATCH finished 22:14: 21 of 22 storyboards rendered (all 1080x1920, 30 fps, h264 + AAC stereo, 14-36 s; checked with ffprobe); story_004_the_rival failed (speech step timed out during the 21:23 memory shortage). There are 22 storyboards, not 24.
+LAUNCHED 22:35: video review, 6 reviewers (contact sheets, claims against the current config, safe areas, storyboard fixes) then PF (renderer fixes, sheet/probe tools, real-screenshot shots, changed-only batch) | `tools/workflows/video-review-v1.js` | `wf_fb07b1dc-be1` | task `wygq31lrc`. Nobody renders the batch in that workflow: after it finishes I run the batch command PF reports (background, low priority), then a fresh verification pass, then present to the owner. Nothing is published.
+
 ## State at 21:50
 
 OWNER DECISIONS at 21:20: "Yes, private only" (publish the game as a private Roblox place so real saves can be

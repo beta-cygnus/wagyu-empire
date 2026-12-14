@@ -417,6 +417,29 @@ return function(T: TestKit.T)
 			end
 		end)
 
+		T.it("milestone yen stays a garnish: capped per milestone, small in total, late value in Legacy/boosts/straws (BH)", function()
+			local cap = BreedingTuning.MILESTONE_MAX_YEN_MINUTES
+			T.expect(cap).toBeLessThanOrEqual(20)
+			local total, legacy = 0, 0
+			for _, m in BreedingTuning.list do
+				local mins = m.reward.yenMinutes or 0
+				T.expect(mins).toBeGreaterThanOrEqual(0)
+				T.expect(mins).toBeLessThanOrEqual(cap)
+				total += mins
+				legacy += m.reward.legacy or 0
+				if m.kind == "tier" and m.tier == 5 or m.count == #Breeds.list then
+					-- the endgame milestones must pay in something other than yen
+					local other = (m.reward.legacy or 0) > 0 or m.reward.boost ~= nil or m.reward.straw ~= nil
+					T.expect(other).toBe(true)
+				end
+			end
+			-- all milestones together pay at most two hours of income (the round C tree paid 610 minutes)
+			T.expect(total).toBeLessThanOrEqual(120)
+			-- Legacy from the whole lifetime collection stays below one first run's worth (~10 points)
+			T.expect(legacy).toBeGreaterThan(0)
+			T.expect(legacy).toBeLessThanOrEqual(10)
+		end)
+
 		T.it("has one gestation length per tier and sane thresholds", function()
 			T.expect(#BreedingTuning.GESTATION_SECONDS).toBe(5)
 			T.expect(#BreedingTuning.STRAW_PRICE_BY_TIER).toBe(5)

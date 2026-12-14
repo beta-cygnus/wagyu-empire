@@ -416,7 +416,8 @@ export type StoreInfo = {
 	yenPerMin: number,
 	passes: { [string]: { forSale: boolean, owned: boolean, price: number? } },
 	products: {
-		[string]: { forSale: boolean, hidden: boolean, soldOut: boolean, count: number, price: number?, yen: number? },
+		-- dailyCapped: a time skip whose daily allowance is used up (soldOut is also true; back tomorrow)
+		[string]: { forSale: boolean, hidden: boolean, soldOut: boolean, dailyCapped: boolean, count: number, price: number?, yen: number? },
 	},
 }
 
@@ -444,12 +445,16 @@ function MonetizationService.getStore(player: Player): StoreInfo?
 		}
 	end
 	local list = {}
+	local now = GameService.now()
 	for _, product in P.list do
 		local yen = if product.effects.yenMinutes ~= nil then Monetization.quoteYen(state, product.id, c) else nil
+		local isSkip = product.effects.timeSkip ~= nil and product.effects.timeSkip > 0
+		local dailyCapped = isSkip and Monetization.isSkipCapped(state, product.id, c, now)
 		list[product.id] = {
 			forSale = productForSale(product),
 			hidden = Monetization.isHidden(state, product.id, c),
-			soldOut = Monetization.isSoldOut(state, product.id, c),
+			soldOut = Monetization.isSoldOut(state, product.id, c) or dailyCapped,
+			dailyCapped = dailyCapped,
 			count = Monetization.productCount(state, product.id),
 			price = productPrice(product),
 			yen = yen,
@@ -530,6 +535,9 @@ local function promptProduct(player: Player, args: { [string]: any }, state: any
 	end
 	if Monetization.isSoldOut(state, productId, c) then
 		return false, "Limit"
+	end
+	if Monetization.isSkipCapped(state, productId, c, GameService.now()) then
+		return false, "Limit" -- today's time-skip allowance (Products.SKIP_DAILY_CAP) is used up
 	end
 	if not productForSale(def) then
 		return false, "Invalid"

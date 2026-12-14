@@ -562,5 +562,102 @@ return function(T: TestKit.T)
 				T.expect(game.state.processing.jobs[res.jobId]).toBeNil()
 			end)
 		end)
+
+		T.describe("butchery quote and glyphs (round D)", function()
+			T.it("derived.processing.quotes shows what the butchery would pay for each finished animal", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local cowId = addFinishedCow(game)
+				local ctx = testCtx(game)
+				Processing.derive(game.state, ctx)
+				local q = game.state.derived.processing.quotes[cowId]
+				T.expect(q).never.toBeNil()
+				T.expect(q.value).toBeGreaterThan(0)
+				T.expect(q.kg).toBeGreaterThan(0)
+				T.expect(q.canSend).toBe(true)
+				T.expect(q.reason).toBeNil()
+				T.expect(type(q.label)).toBe("string")
+				T.expect(q.seconds).toBeGreaterThan(0)
+				-- the per-kg cache used by derive agrees with exact per-cut quotes to within a yen per cut
+				local direct = Processing.quoteCow(game.state, Herd.getCow(game.state, cowId), ctx)
+				T.expect(math.abs(direct.value - q.value)).toBeLessThanOrEqual(#Cuts.list)
+				T.expect(direct.kg).toBe(q.kg)
+				-- a quote is a preview: it never changes the herd or the rng
+				local rngBefore = game.state.meta.rng.s
+				Processing.derive(game.state, ctx)
+				T.expect(game.state.meta.rng.s).toBe(rngBefore)
+				T.expect(Herd.getCow(game.state, cowId)).never.toBeNil()
+			end)
+
+			T.it("quotes nothing before the butchery is open", function()
+				local game = Helpers.newGame()
+				addFinishedCow(game)
+				Processing.derive(game.state, testCtx(game))
+				T.expect(next(game.state.derived.processing.quotes)).toBeNil()
+			end)
+
+			T.it("a high-star animal's butchery quote carries its pedigree (BH: 4-star cuts were ~2 % of auction)", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				local cowId = addFinishedCow(game)
+				local ctx = testCtx(game)
+				local live = Herd.getCow(game.state, cowId) :: any
+				live.stars = 1
+				local one = Processing.quoteCow(game.state, live, ctx)
+				live.stars = 4
+				local four = Processing.quoteCow(game.state, live, ctx)
+				local ratio = Inventory.clampPedigree(Market.pedigreeMult(live, game.sim.config)) / one.pedigree
+				T.expect(ratio).toBeGreaterThan(1)
+				T.expect(four.value / one.value).toBeCloseTo(ratio, ratio * 0.02)
+				local auction = Market.quoteCow(game.state, live, ctx).total
+				T.expect(auction).toBeGreaterThan(0)
+				T.expect(four.value / auction).toBeGreaterThan(0.5)
+				-- and Send's grade-reveal value lands near the quote (only the reveal roll differs)
+				Processing.derive(game.state, ctx)
+				local shown = game.state.derived.processing.quotes[cowId].value
+				local ok, res = game:cmd("Processing.Send", { cowId = cowId })
+				T.expect(ok).toBe(true)
+				T.expect(res.value).toBeGreaterThan(shown * 0.4)
+				T.expect(res.value).toBeLessThan(shown * 2.5)
+			end)
+
+			T.it("cut and buyer icons are single code points the real engine draws (STUDIO round C)", function()
+				-- Emoji_Presentation=Yes, one code point, Unicode <= 10: no U+FE0F, no joiners, no Unicode 12 squares.
+				local SAFE: { [number]: boolean } = {}
+				for _, cp in
+					{
+						0x1F451, 0x1F969, 0x1F356, 0x1F953, 0x1F362, 0x1F445, 0x1F52A, 0x1F372, 0x1F958, 0x1F959,
+						0x1F35C, 0x1F4E6, 0x1F373, 0x1F3EE, 0x1F371, 0x1F525, 0x1F354, 0x1F6C1, 0x1F3E8, 0x1F962,
+						0x1F3EC, 0x1F684, 0x1F363, 0x1F6A2, 0x1F5FC, 0x1F426,
+					}
+				do
+					SAFE[cp] = true
+				end
+				local Buyers = require("../../src/shared/Config/Buyers") :: any
+				local seen: { [string]: string } = {}
+				local function check(kind: string, id: string, icon: any)
+					T.expect(type(icon)).toBe("string")
+					local n = 0
+					local first = 0
+					for _, cp in utf8.codes(icon) do
+						n += 1
+						first = cp
+					end
+					if n ~= 1 or not SAFE[first] then
+						error(`{kind} {id}: icon {icon} is not a single engine-safe emoji (U+{string.format("%X", first)})`)
+					end
+					-- one icon per concept: no two cuts (or two buyers) share an icon
+					local tag = kind .. icon
+					if seen[tag] ~= nil then
+						error(`{kind} {id} reuses the icon of {seen[tag]}`)
+					end
+					seen[tag] = id
+				end
+				for _, cut in Cuts.list do
+					check("cut", cut.id, cut.icon)
+				end
+				for _, buyer in Buyers.list do
+					check("buyer", buyer.id, buyer.icon)
+				end
+			end)
+		end)
 	end)
 end

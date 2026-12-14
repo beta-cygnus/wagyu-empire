@@ -56,14 +56,6 @@ export type Rep = {
 export type BoostChip = { id: string, name: string, icon: string, desc: string, remaining: number, color: string? }
 export type Tracked = { id: string, title: string, progress: number, target: number, claimable: boolean, isTutorial: boolean }
 
-local FALLBACK_TIERS = {
-	{ id = "unknown", name = "Unknown", icon = "🌾", points = 0 },
-	{ id = "local", name = "Local", icon = "🏠", points = 100 },
-	{ id = "regional", name = "Regional", icon = "🗻", points = 1000 },
-	{ id = "national", name = "National", icon = "🗾", points = 10000 },
-	{ id = "international", name = "International", icon = "🌏", points = 100000 },
-	{ id = "legendary", name = "Legendary", icon = "👑", points = 1000000 },
-}
 
 function HudData.yen(state: any): (number, number)
 	local balance = try(function()
@@ -89,20 +81,19 @@ function HudData.reputation(state: any, config: any): Rep?
 	if type(points) ~= "number" or type(tier) ~= "number" then
 		return nil
 	end
-	local tiers = if config.ReputationTiers and type(config.ReputationTiers.list) == "table" and #config.ReputationTiers.list > 0
-		then config.ReputationTiers.list
-		else FALLBACK_TIERS
-	local p = AppLogic.repProgress(points, tier, tiers)
-	local def = tiers[p.tier] or FALLBACK_TIERS[1]
-	local nextDef = if p.nextTier then tiers[p.nextTier] else nil
+	-- names and icons come only from Config.ReputationTiers.list (no client copy, round D G6a)
+	local view = AppLogic.repView(points, tier, if type(config.ReputationTiers) == "table" then config.ReputationTiers.list else nil)
+	if view == nil then
+		return nil
+	end
 	return {
-		tier = p.tier,
-		name = tostring(def.name),
-		icon = tostring(def.icon or "🏮"),
+		tier = view.tier,
+		name = view.name,
+		icon = view.icon,
 		points = points,
-		nextName = if nextDef then tostring(nextDef.name) else nil,
-		nextPoints = p.nextPoints,
-		progress = p.progress,
+		nextName = view.nextName,
+		nextPoints = view.nextPoints,
+		progress = view.progress,
 	}
 end
 

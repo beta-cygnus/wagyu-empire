@@ -58,13 +58,17 @@ local function reachedTier(def: AchievementDef, value: number, from: number): nu
 	return t
 end
 
-local function scaleReward(reward: Reward, mult: number): Reward
+-- `capMinutes`: AchievementDefs.MAX_CLAIM_YEN_MINUTES (round D, BH); nil when an injected config has none.
+local function scaleReward(reward: Reward, mult: number, capMinutes: number?): Reward
 	local out: Reward = table.clone(reward)
 	if out.yen ~= nil then
 		out.yen = math.max(0, math.floor(out.yen * mult + 0.5))
 	end
 	if out.yenMinutes ~= nil then
 		out.yenMinutes = math.max(0, math.floor(out.yenMinutes * mult * 100 + 0.5) / 100)
+		if isFinite(capMinutes) and (capMinutes :: number) >= 0 then
+			out.yenMinutes = math.min(out.yenMinutes :: number, capMinutes :: number)
+		end
 	end
 	return out
 end
@@ -265,7 +269,7 @@ local function cmdClaim(state: State, args: any, ctx: Ctx): (boolean, any)
 	-- mutate
 	latch(state, ctx, def, a)
 	local tier = c + 1
-	local reward = scaleReward(def.tiers[tier].reward, rewardMult(state))
+	local reward = scaleReward(def.tiers[tier].reward, rewardMult(state), defs.MAX_CLAIM_YEN_MINUTES)
 	local granted = Rewards.grant(state, reward, "achievement:" .. id .. ":" .. tostring(tier), ctx)
 	local yen = if type(granted) == "table" and isFinite(granted.yen) then granted.yen else 0
 	local rep = if type(granted) == "table" and isFinite(granted.rep) then granted.rep else 0

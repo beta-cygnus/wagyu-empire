@@ -525,11 +525,15 @@ return function(T: TestKit.T)
 			local game = Helpers.newGame()
 			local ok, p = game:cmd("Market.SetPolicy", { minQuality = 4 })
 			T.expect(ok).toBe(true)
-			T.expect(p).toEqual({ enabled = true, minQuality = 4, holdForEvent = false })
+			T.expect(p).toEqual({ enabled = true, minQuality = 4, holdForEvent = false, offlineSell = true })
 			local ok2, p2 = game:cmd("Market.SetPolicy", { enabled = false, holdForEvent = true })
 			T.expect(ok2).toBe(true)
-			T.expect(p2).toEqual({ enabled = false, minQuality = 4, holdForEvent = true })
+			T.expect(p2).toEqual({ enabled = false, minQuality = 4, holdForEvent = true, offlineSell = true })
 			T.expect(game.state.market.policy).toEqual(p2)
+			local ok3, p3 = game:cmd("Market.SetPolicy", { offlineSell = false })
+			T.expect(ok3).toBe(true)
+			T.expect(p3.offlineSell).toBe(false)
+			T.expect(game.state.market.policy.offlineSell).toBe(false)
 		end)
 
 		T.it("rejects hostile args without changing the policy", function()
@@ -549,8 +553,10 @@ return function(T: TestKit.T)
 				{ enabled = "yes" },
 				{ holdForEvent = 1 },
 				{ enabled = true, minQuality = 9 },
+				{ offlineSell = "no" },
+				{ offlineSell = 0, enabled = true },
 			}
-			for i = 1, 13 do
+			for i = 1, 15 do
 				local ok, code = game:cmd("Market.SetPolicy", bad[i])
 				T.expect(ok).toBe(false)
 				T.expect(code).toBe("BadArgs")
@@ -647,6 +653,46 @@ return function(T: TestKit.T)
 			T.expect(Herd.getCow(game.state, "z1")).never.toBeNil()
 		end)
 
+		T.it("sells finished cows during offline catch-up without a Sales Agent (BH round D)", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			T.expect(game:mod("auto.sell", 0)).toBe(0)
+			addCow(game.state, game.sim.config, game.now, { id = "of1" })
+			addCow(game.state, game.sim.config, game.now, { id = "of2", keep = true })
+			game:events()
+			local yenBefore = game.state.wallet.yen
+			local summary: any = game:offline(1200)
+			T.expect(summary).never.toBeNil()
+			T.expect(Herd.getCow(game.state, "of1")).toBeNil()
+			T.expect(Herd.getCow(game.state, "of2")).never.toBeNil()
+			T.expect(game.state.wallet.yen).toBeGreaterThan(yenBefore)
+			T.expect(game.state.market.history[1].cowId).toBe("of1")
+			T.expect(game.state.market.history[1].auto).toBe(true)
+			local sold = findEvent(game:events(), "Market.CowSold")
+			T.expect(sold).never.toBeNil()
+			T.expect((sold :: any).payload.auto).toBe(true)
+			T.expect((sold :: any).payload.offline).toBe(true)
+		end)
+
+		T.it("offline selling honours policy.offlineSell, policy.enabled and the quality bar", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			addCow(game.state, game.sim.config, game.now, { id = "oh1" })
+			T.expect((game:cmd("Market.SetPolicy", { offlineSell = false }))).toBe(true)
+			game:offline(1200)
+			T.expect(Herd.getCow(game.state, "oh1")).never.toBeNil()
+			T.expect((game:cmd("Market.SetPolicy", { offlineSell = true, enabled = false }))).toBe(true)
+			game:offline(1200)
+			T.expect(Herd.getCow(game.state, "oh1")).never.toBeNil()
+			T.expect((game:cmd("Market.SetPolicy", { enabled = true, minQuality = 5 }))).toBe(true)
+			game:offline(1200)
+			T.expect(Herd.getCow(game.state, "oh1")).never.toBeNil()
+			T.expect((game:cmd("Market.SetPolicy", { minQuality = 1 }))).toBe(true)
+			-- online play still needs the auto.sell modifier
+			game:advance(30, 1)
+			T.expect(Herd.getCow(game.state, "oh1")).never.toBeNil()
+			game:offline(1200)
+			T.expect(Herd.getCow(game.state, "oh1")).toBeNil()
+		end)
+
 		T.it("hold-for-event waits for a festival that starts soon", function()
 			local config = Helpers.newGame().sim.config
 			-- 5 minutes before the hour: festival starts within HOLD_WINDOW
@@ -667,7 +713,7 @@ return function(T: TestKit.T)
 			}
 			Market.init(game.state, ctx)
 			local m = game.state.market
-			T.expect(m.policy).toEqual({ enabled = true, minQuality = 5, holdForEvent = false })
+			T.expect(m.policy).toEqual({ enabled = true, minQuality = 5, holdForEvent = false, offlineSell = true })
 			T.expect(m.sat.auction.load).toBe(50)
 			T.expect(m.sat.bogus).toBeNil()
 			T.expect(m.sat.cuts).toBeNil()
@@ -762,6 +808,73 @@ return function(T: TestKit.T)
 			T.expect(d.autoSell.active).toBe(false)
 			T.expect(d.quotes.v1).never.toBeNil()
 			T.expect(d.quotes.v1.total).toBeGreaterThan(0)
+		end)
+	end)
+
+	T.describe("config icons (real-engine glyph rule, round D)", function()
+		-- One code point, no variation selector / joiner, not in the Unicode 12+ emoji blocks the engine font lacks.
+		local RECENT = {
+			{ 0x1FA70, 0x1FAFF }, { 0x1F7E0, 0x1F7FF }, { 0x1F6D5, 0x1F6DF }, { 0x1F6FA, 0x1F6FF },
+			{ 0x1F90C, 0x1F90F }, { 0x1F971, 0x1F972 }, { 0x1F976, 0x1F978 }, { 0x1F97B, 0x1F97B },
+			{ 0x1F9A3, 0x1F9AF }, { 0x1F9BA, 0x1F9BF }, { 0x1F9C3, 0x1F9CF },
+		}
+		local function problem(icon: any): string?
+			if type(icon) ~= "string" or #icon == 0 then
+				return "missing"
+			end
+			local n = utf8.len(icon)
+			if n ~= 1 then
+				return `{tostring(n)} code points`
+			end
+			local cp = utf8.codepoint(icon, 1)
+			if cp < 0x2000 then
+				return "not an emoji"
+			end
+			-- text-presentation symbols in the BMP draw as plain glyphs or boxes; allow only emoji-presentation ones
+			if cp < 0x1F000 and cp ~= 0x2B1C and cp ~= 0x2B50 and cp ~= 0x26A1 and cp ~= 0x2705 then
+				return string.format("text-presentation symbol U+%04X", cp)
+			end
+			for _, r in RECENT do
+				if cp >= r[1] and cp <= r[2] then
+					return string.format("emoji too new U+%X", cp)
+				end
+			end
+			return nil
+		end
+
+		T.it("every Grades and MarketTuning icon is a single, long-standing emoji", function()
+			local config = Helpers.newGame().sim.config
+			local bad = {}
+			local function check(where: string, icon: any)
+				local why = problem(icon)
+				if why then
+					table.insert(bad, `{where}: {why}`)
+				end
+			end
+			for _, q in config.Grades.list do
+				check("Grades " .. q.id, q.icon)
+			end
+			for _, sub in config.Grades.SUBSCORES do
+				check("Grades sub-score " .. sub.id, sub.icon)
+			end
+			for _, ch in config.MarketTuning.list do
+				check("MarketTuning channel " .. ch.id, ch.icon)
+			end
+			for _, ev in config.MarketTuning.EVENTS do
+				check("MarketTuning event " .. ev.id, ev.icon)
+			end
+			T.expect(table.concat(bad, "; ")).toBe("")
+		end)
+
+		T.it("price breakdown labels stay ASCII / Latin-1 (no unverified symbols such as the star)", function()
+			local game = Helpers.newGame({ now = T0 + 1800 })
+			local cow = addCow(game.state, game.sim.config, game.now, { id = "gl1", stars = 3 })
+			local q = Market.quoteCow(game.state, cow, plainCtx(game))
+			for _, line in q.lines do
+				for _, cp in utf8.codes(line.label) do
+					T.expect(cp < 0x100).toBe(true)
+				end
+			end
 		end)
 	end)
 

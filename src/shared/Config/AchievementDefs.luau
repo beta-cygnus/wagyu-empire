@@ -48,13 +48,17 @@ AchievementDefs.CATEGORIES = {
 	{ id = "dedication", name = "Dedication", icon = "📅" },
 } :: { Category }
 
+-- Per-claim yenMinutes cap (after quests.rewardMult), shared with quests and the daily login (round D, BH).
+AchievementDefs.MAX_CLAIM_YEN_MINUTES = QuestDefs.MAX_CLAIM_YEN_MINUTES
+
+-- Round D (BH): yen parts cut from 5 / 15 / 40 (feats 15) so achievements stay a top-up; rep and boosts unchanged.
 local function tierReward(tier: number, boostId: string): Reward
 	if tier == 1 then
-		return { yenMinutes = 5, rep = 10 }
+		return { yenMinutes = 2, rep = 10 }
 	elseif tier == 2 then
-		return { yenMinutes = 15, rep = 40 }
+		return { yenMinutes = 5, rep = 40 }
 	end
-	return { yenMinutes = 40, rep = 150, boost = { id = boostId, seconds = 1800 } }
+	return { yenMinutes = 12, rep = 150, boost = { id = boostId, seconds = 1800 } }
 end
 
 local list: { AchievementDef } = {}
@@ -83,7 +87,7 @@ end
 local function feat(id: string, name: string, icon: string, category: string, desc: string, stats: { string }, target: number)
 	table.insert(list, {
 		id = id, name = name, desc = desc, icon = icon, category = category, stats = stats, unit = "count",
-		tiers = { { target = target, reward = { yenMinutes = 15, rep = 30 } } }, order = #list + 1,
+		tiers = { { target = target, reward = { yenMinutes = 5, rep = 30 } } }, order = #list + 1,
 	})
 end
 

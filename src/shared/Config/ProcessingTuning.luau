@@ -13,13 +13,14 @@ local PROCESSING = {
 	WORK_BASE_SECONDS = 40, -- work time = (base + carcassKg × perKg) / processing.speed
 	WORK_SECONDS_PER_KG = 0.08,
 	MIN_SPEED = 0.1, -- processing.speed is floored here
-	BASE_YIELD = 1, -- Mods "processing.yield" base: carcass kg → cut kg factor
+	BASE_YIELD = 1, -- Mods "processing.yield" base: carcass kg -> cut kg factor
 	MAX_YIELD = 1.5,
 	KG_DECIMALS = 1, -- cut yields are rounded to 0.1 kg
 	OUTPUT_BLOCK_KG = 2000, -- new jobs are refused while this much finished meat waits for storage
 	AUTO_INTERVAL = 2, -- seconds between auto-queue scans (auto.process > 0)
 	HISTORY_MAX = 10, -- recent butchery results kept for the UI
 	REVEAL_LINES = 4, -- top cuts listed individually in the grade-reveal payload
+	QUOTES_CAP = 40, -- derived.processing.quotes: at most this many finisher / finished animals are quoted
 	-- Wholesale of part of a lot (Processing.SellCuts with kg): selling a slice must never pay more than its
 	-- share of the lot, so slices are valued exactly (per-kg price from a PRICE_REF_KG quote) and paid from a
 	-- fractional-yen till (floor), and slices below MIN_PARTIAL_SELL_KG are refused unless they empty the lot.
@@ -56,7 +57,7 @@ local AGING: {
 	MAX_RACK_KG_MULT: number,
 	unlock: Requirement,
 } = {
-	FULL_SECONDS = 1200, -- seconds at aging.speed 1 to reach full maturity (progress 0 → 1)
+	FULL_SECONDS = 1200, -- seconds at aging.speed 1 to reach full maturity (progress 0 -> 1)
 	MAX_BONUS = 0.6, -- value per kg at full maturity: × (1 + MAX_BONUS × aging.bonus)
 	WEIGHT_LOSS = 0.1, -- kg lost to moisture at full maturity (fraction of the starting weight)
 	BASE_RACKS = 2, -- Mods "aging.racks" (flat) base
@@ -75,7 +76,7 @@ local CONTRACTS = {
 	OFFER_LIFETIME = 600, -- seconds an un-accepted offer stays on the board
 	REFILL_SECONDS = 75, -- one new offer per this many seconds (÷ contracts.refreshMult)
 	MIN_REFRESH_MULT = 0.1,
-	EXTRA_TIME_PER_LINE = 0.15, -- deadline × (1 + this × (lines − 1))
+	EXTRA_TIME_PER_LINE = 0.15, -- deadline × (1 + this × (lines - 1))
 	STREAK_STEP = 0.1, -- reward × (1 + STEP × min(streak, CAP)) for consecutive completions per buyer
 	STREAK_CAP = 5,
 	FAIL_REP_FRACTION = 0.25, -- reputation lost on failure = ceil(offer rep × this)
@@ -95,7 +96,7 @@ local CONTRACTS = {
 	-- cut and quality multipliers, no market index, mods or saturation) × the buyer's premium × the largest
 	-- contracts.quality boost × this slack. A stored
 	-- reward above the ceiling is lowered to it (RT4: a corrupted 1e12 reward was paid).
-	LOAD_YEN_SLACK = 20, -- covers index × events (≤ ~2.4) × market.sellPrice × market.cutPrice (≤ ~5 late game)
+	LOAD_YEN_SLACK = 20, -- covers index × events (<= ~2.4) × market.sellPrice × market.cutPrice (<= ~5 late game)
 }
 
 -- Retail shop / steakhouse (Systems/Retail) ---------------------------------------------------------------

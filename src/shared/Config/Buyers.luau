@@ -150,7 +150,7 @@ local list: { Buyer } = {
 		patience = 900,
 		rep = 45,
 		weight = 6,
-		icon = "♨️",
+		icon = "🛁",
 		desc = "A hot-spring inn whose kaiseki dinners end with a single perfect slice of steak.",
 	},
 	-- Tier 3: Regional -------------------------------------------------------------------------
@@ -306,7 +306,7 @@ local list: { Buyer } = {
 		patience = 2400,
 		rep = 80000,
 		weight = 6,
-		icon = "🕊️",
+		icon = "🐦",
 		desc = "State banquets and once-in-a-lifetime celebrations. Only legends supply them.",
 	},
 }

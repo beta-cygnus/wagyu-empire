@@ -1,7 +1,8 @@
 --!strict
 -- Rewards (G6a, layer L2): the single reward granter every system uses (GAME_FRAME §5).
 --   yen         -> Wallet.earn (rounded)
---   yenMinutes  -> minutes of max(Wallet.incomePerMin, Balance.REWARD_MIN_INCOME_PER_MIN), rounded
+--   yenMinutes  -> minutes of Rewards.incomeRate, rounded: max(Balance.REWARD_MIN_INCOME_PER_MIN,
+--                  min(Wallet.incomePerMin, Monetization's 30-min organic income reference)) (round D, BH)
 --   rep         -> Reputation.add (applies "reputation.gain")
 --   boost       -> Boosts.add (extends if active)
 --   unlock      -> Unlocks.grant
@@ -45,15 +46,37 @@ local function positive(x: any): number?
 	return nil
 end
 
+-- The slow income reference G8's Monetization keeps in state.monetization.income.ref: organic sales averaged
+-- over the last 30 minutes of online play (any system may read any slice, TECH_FRAME section 2). nil when the
+-- slice is absent or unreadable (a bare test state), so the fast average alone then prices rewards.
+local function slowIncomeRef(state: State): number?
+	local m = (state :: any).monetization
+	if type(m) ~= "table" or type(m.income) ~= "table" then
+		return nil
+	end
+	local ref = m.income.ref
+	if not Util.isFiniteNumber(ref) or ref < 0 then
+		return nil
+	end
+	return ref
+end
+
 -- Pure: the income rate (yen per minute) a yenMinutes reward is paid at.
+-- Round D (BH): Wallet.incomePerMin is a fast average (2-min half-life) that a big sale lifts for a while, so
+-- rewards claimed right after one paid several times the steady income. The rate is therefore the LOWER of the
+-- fast average and the slow 30-min organic reference, floored at Balance.REWARD_MIN_INCOME_PER_MIN.
 function Rewards.incomeRate(state: State, config: any?): number
 	local floor = DEFAULT_MIN_INCOME
 	if config ~= nil and config.Balance ~= nil and Util.isFiniteNumber(config.Balance.REWARD_MIN_INCOME_PER_MIN) then
 		floor = config.Balance.REWARD_MIN_INCOME_PER_MIN
 	end
 	local rate = Wallet.incomePerMin(state)
-	if not Util.isFiniteNumber(rate) then
+	if not Util.isFiniteNumber(rate) or rate < 0 then
 		rate = 0
+	end
+	local slow = slowIncomeRef(state)
+	if slow ~= nil and slow < rate then
+		rate = slow
 	end
 	return math.max(rate, floor)
 end

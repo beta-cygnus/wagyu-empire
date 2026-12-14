@@ -297,6 +297,40 @@ function Facilities.onPrestige(state: State, _ctx: Ctx)
 	Mods.invalidate(state)
 end
 
+-- What a level adds over the previous one: `after` minus `before`, by key + kind (zero entries dropped).
+local function modsDelta(before: { any }, after: { any }): { any }
+	local out: { any } = {}
+	for _, m in after do
+		local prev = 0
+		for _, p in before do
+			if p.key == m.key and p.kind == m.kind then
+				prev = p.value
+			end
+		end
+		local d = m.value - prev
+		if d ~= 0 then
+			table.insert(out, { key = m.key, kind = m.kind, value = d })
+		end
+	end
+	return out
+end
+
+-- Inputs of the shared income estimate (Config/Facilities.estimateGain). The wage bill is read from the
+-- Staff display slice (same layer: no require); it only weighs staff.efficiency contributions.
+local function econInfo(state: State, ctx: Ctx): { income: number, herdCap: number, wageBill: number }
+	local bal = (ctx.config :: any).Balance
+	local base = if type(bal) == "table" and type(bal.BASE_PEN_CAPACITY) == "number" then bal.BASE_PEN_CAPACITY else 2
+	local income = Wallet.incomePerMin(state)
+	local d = (state :: any).derived
+	local staffD = if type(d) == "table" then d.staff else nil
+	local wages = if type(staffD) == "table" and type(staffD.wagePerMin) == "number" then staffD.wagePerMin else 0
+	return {
+		income = if type(income) == "number" and income == income and income < math.huge then math.max(0, income) else 0,
+		herdCap = Mods.get(state, "herd.capacity", base),
+		wageBill = wages,
+	}
+end
+
 function Facilities.derive(state: State, ctx: Ctx)
 	local cfg = cfgOf(ctx)
 	local s = state :: any
@@ -304,6 +338,9 @@ function Facilities.derive(state: State, ctx: Ctx)
 		return
 	end
 	local unlocked = Unlocks.has(state, cfg.GATE_FLAG or GATE_FLAG_DEFAULT)
+	local econ = econInfo(state, ctx)
+	local estimate = if type(cfg.estimateGain) == "function" then cfg.estimateGain else nil
+	local payback = if type(cfg.paybackMinutes) == "function" then cfg.paybackMinutes else nil
 	local byId: { [string]: any } = {}
 	local order: { string } = {}
 	local built = 0
@@ -343,6 +380,10 @@ function Facilities.derive(state: State, ctx: Ctx)
 			entry.requirementsMet = met
 			entry.missing = if met then {} else Requirements.missing(state, nextLv.requirement)
 			entry.canUpgrade = unlocked and met and afford
+			-- estimated yen/min the next level adds at the current income, and its payback (BH round C)
+			local gain = if estimate then estimate(modsDelta(if cur then cur.mods else {}, nextLv.mods), econ) else 0
+			entry.nextGainPerMin = gain
+			entry.nextPaybackMin = if payback then payback(nextLv.cost, gain) else nil
 			if entry.canUpgrade then
 				upgradable += 1
 			end
@@ -361,6 +402,7 @@ function Facilities.derive(state: State, ctx: Ctx)
 		built = built,
 		totalLevels = totalLevels,
 		upgradable = upgradable,
+		incomePerMin = math.round(econ.income),
 	}
 end
 

@@ -419,7 +419,7 @@ local function townRows(info: TownBoard): { string }
 		end
 		local name = entry.name
 		if utf8.len(name) ~= nil and (utf8.len(name) :: number) > TOWN_NAME_MAX then
-			name = string.sub(name, 1, (utf8.offset(name, TOWN_NAME_MAX + 1) :: number) - 1) .. "…"
+			name = string.sub(name, 1, (utf8.offset(name, TOWN_NAME_MAX + 1) :: number) - 1) .. "..." -- ASCII: U+2026 is not verified on the engine font
 		end
 		local value = if board.format == "yen" then Format.yen(entry.value) else Format.number(entry.value)
 		table.insert(rows, `{entry.rank}. {name}  {value}`)

@@ -66,6 +66,37 @@ return function(T: TestKit.T)
 			T.expect(got.yen).toBe(math.floor(rate * 2 + 0.5))
 		end)
 
+		T.it("prices yenMinutes at the lower of the fast income average and the slow 30-min reference (BH)", function()
+			local game = Helpers.newGame({ seed = 1 })
+			local ctx = makeCtx(game)
+			local cfg = game.sim.config
+			local floor = cfg.Balance.REWARD_MIN_INCOME_PER_MIN
+			-- a big sale just lifted the fast average far above the organic income of the last 30 minutes
+			game.state.wallet.incomeEma = 3_300_000
+			game.state.monetization.income.ref = 400_000
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(400_000)
+			local got = Rewards.grant(game.state, { yenMinutes = 2 }, "quest:test", ctx)
+			T.expect(got.yen).toBe(800_000)
+			T.expect(Rewards.yenValue(game.state, { yenMinutes = 2 }, cfg)).toBe(800_000)
+			-- the fast average is the lower one: it prices the reward
+			game.state.wallet.incomeEma = 250_000
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(250_000)
+			-- both below the floor: the floor
+			game.state.wallet.incomeEma = floor * 10
+			game.state.monetization.income.ref = 0
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor)
+			-- an unreadable reference is ignored, never lifts the rate
+			game.state.monetization.income.ref = 0 / 0
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor * 10)
+			game.state.monetization.income.ref = -5
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor * 10)
+			-- a bare state without the Monetization slice falls back to the fast average
+			local bare: any = { wallet = { yen = 0, incomeEma = floor * 3 }, stats = {}, runStats = {} }
+			T.expect(Rewards.incomeRate(bare, cfg)).toBe(floor * 3)
+			bare.wallet.incomeEma = 1
+			T.expect(Rewards.incomeRate(bare, cfg)).toBe(floor)
+		end)
+
 		T.it("accepts fractional yenMinutes and always returns { yen, rep } (G6b)", function()
 			local game = Helpers.newGame({ seed = 1 })
 			local ctx = makeCtx(game)

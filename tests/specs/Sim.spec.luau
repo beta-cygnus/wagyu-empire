@@ -852,6 +852,36 @@ return function(T: TestKit.T)
 			expect(none.wallet.incomeEma).toBe(0)
 		end)
 
+		T.it("bounds a loaded slow income average by lifetime earnings and keeps an honest one", function()
+			local game = newGame()
+			expect(game.state.wallet.incomeAvg).toBe(0)
+			local saved: any = game:copy()
+			saved.stats["yen.earned"] = 10000
+			saved.wallet.incomeAvg = 1e12
+			game.sim:prepare(saved, game.now)
+			local cap = 10000 * math.log(2) / Balance.INCOME_AVG_HALFLIFE * 60
+			expect(saved.wallet.incomeAvg).toBeCloseTo(cap, 1e-6)
+			local honest: any = game:copy()
+			honest.stats["yen.earned"] = 10000
+			honest.wallet.incomeAvg = 50
+			game.sim:prepare(honest, game.now)
+			expect(honest.wallet.incomeAvg).toBe(50)
+			local bad: any = game:copy()
+			bad.wallet.incomeAvg = "lots"
+			game.sim:prepare(bad, game.now)
+			expect(bad.wallet.incomeAvg).toBe(0)
+			-- a real lump sale followed by an hour of play stays inside the clamp
+			game.sim:mutate(game.state, game.now, function(state: any, ctx: any)
+				Wallet.earn(state, 1e6, "sale", ctx)
+			end)
+			game:advance(3600)
+			local avg = game.state.wallet.incomeAvg
+			expect(avg).toBeGreaterThan(0)
+			local again: any = game:copy()
+			game.sim:prepare(again, game.now)
+			expect(again.wallet.incomeAvg).toBe(avg)
+		end)
+
 		T.it("the income average reached by real earnings never exceeds the load clamp", function()
 			local game = newGame()
 			game.sim:mutate(game.state, game.now, function(state: any, ctx: any)

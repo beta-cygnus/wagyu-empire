@@ -89,9 +89,19 @@ QuestDefs.MAX_STAGE = 9
 QuestDefs.DAILY_COUNT = 3
 QuestDefs.DAILY_REROLLS = 1 -- free re-rolls per UTC day
 QuestDefs.DAILY_STAGE_REWARD_GROWTH = 0.12 -- daily reward minutes and rep x (1 + 0.12 * (stage - 1))
-QuestDefs.DAILY_BONUS = { yenMinutes = 20, rep = 25, boost = { id = "growth", seconds = 900 } } :: Reward
+QuestDefs.DAILY_BONUS = { yenMinutes = 12, rep = 25, boost = { id = "growth", seconds = 900 } } :: Reward
 QuestDefs.REWARD_MULT_MAX = 10 -- clamp on Mods "quests.rewardMult"
 QuestDefs.MAX_ID_LENGTH = 64
+-- Balance (round D, BH): quest, daily and achievement yen were 66-86 % of all yen earned and pulled every early
+-- anchor 3-10x forward. Rewards are a top-up, not the economy:
+-- * tutorial and side-line yenMinutes are authored below on the old scale and multiplied by LINE_YEN_SCALE
+--   (rounded to 0.01 min) when the line is built, so the relative step sizes stay readable;
+-- * every single claim (line quest, daily quest, daily bonus, achievement tier, login day, playtime gift) pays
+--   at most MAX_CLAIM_YEN_MINUTES minutes of income AFTER quests.rewardMult and the login week bonus.
+--   AchievementDefs / DailyRewards re-export this cap so each system reads it from its own config.
+--   Clients pricing a reward preview: min(scaled yenMinutes, MAX_CLAIM_YEN_MINUTES) (Quests.scaleReward does it).
+QuestDefs.LINE_YEN_SCALE = 0.25
+QuestDefs.MAX_CLAIM_YEN_MINUTES = 15
 
 local function reach(stats: { string }, target: number, unit: Unit?, scope: ("run" | "life")?): Objective
 	return { stats = stats, mode = "reach", target = target, unit = unit or "count", scope = scope or "run" }
@@ -103,8 +113,9 @@ local function hint(screen: string, element: string, world: string?): Hint
 	local hintId = if screen == "Hud" then "Hud." .. element else screen .. "." .. element
 	return { screen = screen, hintId = hintId, world = world }
 end
+-- Line reward: `minutes` is authored on the pre-round-D scale and stored x LINE_YEN_SCALE (0.01 min steps).
 local function r(minutes: number, rep: number?, boostId: string?, boostSeconds: number?): Reward
-	local out: Reward = { yenMinutes = minutes }
+	local out: Reward = { yenMinutes = math.floor(minutes * QuestDefs.LINE_YEN_SCALE * 100 + 0.5) / 100 }
 	if rep and rep > 0 then
 		out.rep = rep
 	end

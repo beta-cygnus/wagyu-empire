@@ -104,16 +104,19 @@ Tabs `butchery` (badge: finished cows) / `storage` (dot: output waiting) / `agei
 
 * **Butchery**: pills Working w/slots, Queue q/max, Speed × / Yield ×, storage kg / capacity. Warning panel when
   `derived.processing.outputKg > 0` with **Sell waiting cuts** → `Processing.SellOutput {}`. Jobs in `processing.order`
-  (grade pill, BMS, kg of cuts, progress bar `fraction`, countdown `stamp() + secondsLeft`, "Waiting for a free slot").
+  (grade pill, BMS, kg of cuts, pedigree note when `job.pedigree` ≠ 1, progress bar `fraction`, countdown
+  `stamp() + secondsLeft`, "Waiting for a free slot"; a working job at fraction 1 while `derived.processing.blocked`
+  shows a gold bar, 📦 icon and "Waiting for storage" instead of the countdown, round D).
   **Ready to send**: finished cows with grade estimate + auction quote; **Send** → confirm → `Processing.Send { cowId }`;
   disabled per `Processing.canSend` (queue full / cold storage blocked / busy). Recent batches from `processing.history`.
 * **Storage**: capacity bar (`derived.inventory.fill`, kg / capacity, rack kg), wholesale value
   (`derived.processing.wholesaleTotal`), cuts index pill, **Sell all** → confirm → `Processing.SellAll { keepReserved = true }`.
   Lots sorted by `Cuts.order`, quality desc: value (`derived.processing.wholesale[lotKey]`), ¥/kg or kg owed to contracts,
+  "pedigree ×n" when `Inventory.pedigree(state, cutId, q)` ≠ 1 (prices already include it; round D),
   **Sell** → `Processing.SellCuts { cutId, quality, kg? }` selling only `Inventory.sellableKg` (kg omitted when that is
   the whole lot; disabled when everything is owed), **Age** (agingable cuts) → dialog.
 * **Ageing**: locked EmptyState (→ Facilities) until `derived.inventory.agingUnlocked`; racks (cut, kg, start kg,
-  `valueMult`, progress bar, countdown `secondsLeft`, **Sell** with `derived.processing.aged[rackId]` →
+  `valueMult`, pedigree note from `rack.pedigree`, progress bar, countdown `secondsLeft`, **Sell** with `derived.processing.aged[rackId]` →
   `Processing.SellAged { rackId }`); ageable lots with **Age**. Age dialog: `Kit.Modal` + Stepper kg
   `[max(1, AGING.RACK_MIN_KG), floor(min(sellable, rackMaxKg))]` → `Inventory.StartAging { cutId, quality, kg }`.
 * **Auto**: status (Butcher needed / paused / on), Toggle `enabled`, Stepper `minBms` 0..12 ("Any") →
@@ -131,7 +134,8 @@ Tabs `offers` (badge: offer count) / `active` (badge: deliverable count, dot whe
   delivery time (`deadline`), stock pill (`canFill`), streak pill (`streakMult > 1`), expiry countdown
   (`stamp() + expiresIn`). **Decline** → `Contracts.Decline { offerId }`; **Accept** → `Contracts.Accept { offerId }`
   (disabled with reason when `activeCount >= slots`).
-* **Active** (sorted by time left): progress bar, per-line ✅ / delivered / stock, payout + rep, deadline countdown
+* **Active** (sorted by time left): progress bar, per-line ✅ / delivered / stock, payout + rep (+ "pedigree ×n on
+  delivered meat" from `contract.pedigreeKg` / delivered kg when ≠ 1, round D), deadline countdown
   (urgent < 60 s), **Deliver** → `Contracts.Deliver { contractId }` (all lines; highlighted when `deliverableKg > 0`,
   else disabled naming the missing cuts), **Abandon** (danger, hold 1.2 s) → `Contracts.Abandon { contractId }`.
   Auto-deliver note when `derived.contracts.autoActive`.

@@ -122,7 +122,7 @@ local EVENTS: { EventDef } = {
 		id = "gourmet_fair",
 		name = "Gourmet Fair",
 		desc = "Chefs from the city are in town hunting for premium cuts.",
-		icon = "🍽️",
+		icon = "🍴",
 		kind = "random",
 		slot = 4 * 3600,
 		chance = 0.5,
@@ -164,8 +164,8 @@ local MarketTuning = {
 	-- Wholesale cuts (Market.quoteCuts): carcass-kg base × CUTS_VALUE_ADD × cut priceMult × quality mult.
 	-- GAME_FRAME §9: wholesale cuts ≈ ×1.25 over auction.
 	CUTS_VALUE_ADD = 1.25,
-	-- Lots carry no breed, BMS or yield, so a cut lot is priced as yield B, BMS premium 1, breed ×1
-	-- unless the caller's quality already reflects it (see design/specs/G3_Market.md, open issue).
+	-- quoteCuts carries no breed, stars, BMS or yield: G4 stores Market.pedigreeMult (breed × STAR_PREMIUM) on each
+	-- lot and multiplies it onto the quote, so the pedigree is applied exactly once.
 
 	-- Event multipliers on a channel are multiplied together, then clamped to this range.
 	EVENT_MULT_MIN = 0.5,

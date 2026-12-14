@@ -106,7 +106,7 @@ local function valueText(cfg: any, key: string, kind: string, value: number?): s
 	local labels = cfg.MOD_LABELS
 	local info = if type(labels) == "table" then labels[key] else nil
 	local unit = if info then info.unit else (if kind == "flat" then "count" else "pct")
-	local sign = if v >= 0 then "+" else "−"
+	local sign = if v >= 0 then "+" else "-" -- ASCII minus: U+2212 is not yet verified on the real engine
 	local a = math.abs(v)
 	if unit == "pct" or unit == "prob" then
 		return sign .. trim(a * 100) .. "%"
