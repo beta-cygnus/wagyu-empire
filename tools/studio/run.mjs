@@ -442,7 +442,16 @@ async function main() {
 
   // 1. build the place
   const placePath = path.join(runDir, "place.rbxlx");
-  const b = spawnSync(process.execPath, [path.join(ROOT, "tools", "build-rbxlx.mjs"), "--project", projectFile, "--out", placePath], { cwd: ROOT, encoding: "utf8" });
+  // other engineers edit files while we build: a "Source differs" verify failure means a file changed between
+  // write and verify, so build again (up to 3 attempts)
+  let b;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    b = spawnSync(process.execPath, [path.join(ROOT, "tools", "build-rbxlx.mjs"), "--project", projectFile, "--out", placePath], { cwd: ROOT, encoding: "utf8" });
+    const racy = b.status !== 0 && /^VERIFY-FAIL .*Source differs/m.test(b.stdout || "") && !/^VERIFY-FAIL (?!.*Source differs)/m.test(b.stdout || "");
+    if (!racy || attempt === 3) break;
+    console.log(`BUILD a source file changed during the build (attempt ${attempt}); building again`);
+    await sleep(2000);
+  }
   fs.writeFileSync(path.join(runDir, "build.txt"), (b.stdout || "") + (b.stderr || ""));
   const buildLine = ((b.stdout || "").match(/^RESULT .*$/m) || ["RESULT ?"])[0];
   const verifyFails = ((b.stdout || "").match(/^VERIFY-FAIL .*$/gm) || []).length;

@@ -203,11 +203,22 @@ local function observe(ctx)
 	obs.s = s
 	s.GS.onDiagnostic(function(_player, kind, detail)
 		table.insert(obs.diags, { t = os.clock(), kind = kind, detail = tostring(detail) })
+		if kind == "LoadFailed" and ctx.flushShadow then
+			-- GameService kicks right after this diagnostic and Studio ends the play test ~1 s after the kicked
+			-- player left, before EndTest. Yielding here (observer, inside GameService's pcall) delays the kick so
+			-- the main thread records its checks, then the results go to the test store for the driver.
+			task.wait(1)
+			ctx.flushShadow()
+		end
 	end)
 	s.GS.onSessionLoaded(function()
 		obs.loadedAt = os.clock()
 	end)
 	game:GetService("LogService").MessageOut:Connect(function(m, kind)
+		if string.find(m, "Server Kick Message", 1, true) and ctx.flushShadow then
+			ctx.note("kick message the player sees: " .. (string.match(m, "Server Kick Message: (.-); Metadata") or m))
+			task.spawn(ctx.flushShadow)
+		end
 		if string.find(m, "DataService", 1, true) or string.find(m, "DataStore", 1, true) or string.find(m, "LeaderboardService", 1, true) or string.find(m, "GameService", 1, true) then
 			table.insert(obs.logs, { t = os.clock(), kind = kind.Name, m = m })
 		end
@@ -338,12 +349,20 @@ local function buildRich(ctx, obs, iterations: number)
 		return ok
 	end
 	local t0 = os.clock()
+	-- what a paying late-game player owns: every pass (Monetization.GrantPass, as MonetizationService does)
+	for _, passId in { "vip", "offline_plus", "auto_care", "big_ranch", "lucky_genes" } do
+		cmd("Monetization.GrantPass", { passId = passId, source = "studio-test" })
+	end
 	for i = 1, iterations do
 		if player.Parent == nil or GS.getState(player) == nil or os.clock() - t0 > 150 then
 			ctx.note("late-game builder stopped after " .. (i - 1) .. " iterations")
 			break
 		end
-		GS.fastForward(player, 1800)
+		GS.fastForward(player, 3 * 3600)
+		-- purchases the way ProcessReceipt applies them (one receipt each, so the receipt history grows too)
+		for _, productId in { "yen_xl", "boost_l" } do
+			cmd("Monetization.GrantProduct", { productId = productId, purchaseId = string.format("studio-rich-%s-%d-%s", tostring(ctx.args.runId), i, productId), robux = 0 })
+		end
 		cmd("Herd.CareAll", {})
 		cmd("Herd.SetFeed", { feedId = "auto", all = true })
 		cmd("Market.SellAllFinished", {})
@@ -370,7 +389,7 @@ local function buildRich(ctx, obs, iterations: number)
 		table.insert(names, k .. "=" .. v)
 	end
 	table.sort(names)
-	ctx.note(string.format("late-game builder: %d iterations x 30 min skip in %.1f s; commands ok: %s", iterations, os.clock() - t0, table.concat(names, " ")))
+	ctx.note(string.format("late-game builder: %d iterations x 3 h skip in %.1f s; commands ok: %s", iterations, os.clock() - t0, table.concat(names, " ")))
 	return counts
 end
 
@@ -733,8 +752,11 @@ function S.staleLock(ctx, obs)
 	end
 	ctx.metric("readyAfter", math.floor(elapsed * 10) / 10)
 	local took = false
-	for _, l in obs.logs do
-		if string.find(l.m, "took over a stale lock", 1, true) then
+	local okH, history = pcall(function()
+		return game:GetService("LogService"):GetLogHistory()
+	end)
+	for _, h in (if okH then history else {}) do
+		if string.find(tostring(h.message), "took over a stale lock", 1, true) then
 			took = true
 		end
 	end
@@ -772,7 +794,8 @@ function S.staleLock(ctx, obs)
 	ctx.metric("lateSaveSeconds", math.floor(dt * 100) / 100)
 	ctx.metric("lateCows", cowCount(state))
 	local b1 = budgets()
-	ctx.note("request budget before the builder: " .. budgetText(b0) .. " | after builder + saveNow: " .. budgetText(b1))
+	ctx.note("request budget before the builder: " .. budgetText(b0))
+	ctx.note("request budget after builder + saveNow: " .. budgetText(b1))
 	ctx.note("game DataStore calls this session: " .. opsText(obs))
 	-- ends with the player present: shutdown save, checked after the session
 end
@@ -832,8 +855,40 @@ function saves.run(ctx)
 		ctx.fail("saves", "unknown session " .. tostring(ctx.args.sessionName))
 		return
 	end
+	-- shadow copy of this session's results in the test store (RealSaves.play merges it when Studio ends the session
+	-- before EndTest, which it does ~1 s after the game kicked the only player)
+	local shadow = { passed = 0, failed = 0, failures = {}, notes = {}, metrics = {} }
+	local check, fail, note, metric = ctx.check, ctx.fail, ctx.note, ctx.metric
+	ctx.check = function(name, cond, msg)
+		if cond then
+			shadow.passed += 1
+		else
+			shadow.failed += 1
+			table.insert(shadow.failures, { name = name, message = string.sub(tostring(msg or "check failed"), 1, 400) })
+		end
+		return check(name, cond, msg)
+	end
+	ctx.fail = function(name, msg)
+		shadow.failed += 1
+		table.insert(shadow.failures, { name = name, message = string.sub(tostring(msg or "failed"), 1, 400) })
+		return fail(name, msg)
+	end
+	ctx.note = function(text)
+		table.insert(shadow.notes, string.sub(tostring(text), 1, 400))
+		return note(text)
+	end
+	ctx.metric = function(name, value)
+		shadow.metrics[name] = value
+		return metric(name, value)
+	end
+	ctx.flushShadow = function()
+		pcall(function()
+			game:GetService("DataStoreService"):GetDataStore(RealSaves.TEST_STORE):SetAsync(RealSaves.shadowKey(ctx.args.sessionName), shadow)
+		end)
+	end
 	local obs = observe(ctx)
 	fn(ctx, obs)
+	ctx.flushShadow()
 end
 
 -- ---------------------------------------------------------------------------------------------------------

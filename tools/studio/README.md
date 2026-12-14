@@ -229,3 +229,103 @@ node tools/studio/run.mjs --suite saves --real-saves --restore-only       # no p
   and `carry` = metrics of earlier sessions as `<session>.<metric>`); `prep` / `after` run in edit mode with
   `api.read/write/readBoard/writeBoard/check/note/metric/carry`. The driver merges the reports (names prefixed
   `[i:name]`, edit-mode checks `[i:name] edit:`). `--args '{"only":"fresh,reload","short":true}'` runs a subset.
+
+## Review session (owner: SO)
+
+The owner plays the game in Studio and directs changes. One command opens that session:
+
+```
+node tools/studio/review.mjs [--play] [--no-saves] [--force] [--lock-wait s] [--settle s]
+node tools/studio/review.mjs --status          # running? play session? window in front? memory
+node tools/studio/review.mjs --stop [--force]  # stops the review Studio (its process id only)
+node tools/studio/review.mjs --log [--grep re] [--max n] [--until re --timeout s]   # the session's output, masked
+```
+
+| Option | Meaning |
+|---|---|
+| (none) | real saves, Studio left in **edit mode**: press Play (F5) to play, Stop to end, Play again as often as you like |
+| `--play` | real saves, and a play session starts by itself about `--settle` (10) s after the place opened |
+| `--no-saves` | the place ids are not set: the game uses its in-memory store, nothing persists (2 expected `[DataService]`/`[LeaderboardService]` warnings per session) |
+| `--force` | open even when the headless boot check reports errors (it still runs and warns) |
+| `--lock-wait s` | how long to wait for a running test to release the Studio lock (default 1800) |
+
+What a start does: refuses if a review Studio is already running (`REVIEW NOT OPENED: a review session is already
+running (Studio pid …)`) -> builds `default.project.json` (the plain game, no test scripts) into
+`build/review/<stamp>/WagyuEmpire.rbxlx` -> runs the headless boot check
+(`node tools/luau-node/run.mjs --co tools/rbxmock/tests/smoke-boot.luau`, about 70 s; must end with `errors=0`,
+else it refuses unless `--force`; output in `build/review/<stamp>/boot-check.txt`) -> writes
+`build/review/<stamp>/driver.luau` from `tools/studio/review-driver.template.luau` (with saves: the private place's
+ids, read from `tools/studio/published.local.json`; they stay under `build/`) -> takes the Studio lock
+(`build/run/studio.lock`, run.mjs protocol) -> starts Studio with `-task RunScript` and NO `-quitAfterExecution`
+-> waits until the driver ran (about 8 s) -> brings its own window to the top -> releases the lock -> writes
+`build/review/review.pid` (and `review.json`) -> prints one line, e.g.
+
+```
+REVIEW open: Studio pid 4242 with build/review/<stamp>/WagyuEmpire.rbxlx, REAL saves (private place), edit mode: press Play (F5) to play, Stop to end. Stop: node tools/studio/review.mjs --stop
+```
+
+Total about 85 s when the lock is free (boot check 70 s, Studio about 10 s). Exit code 0 when open, 1 refused,
+2 usage/setup.
+
+`--stop` checks that the pid's command line names this project's `build\review` and is a Roblox Studio, then
+stops that process id; Studio's crash-handler child exits with it (measured: 4 of 4 stops, nothing left). While
+a play session is running it refuses (`press Stop in Studio first`): the game saves when the session ends, and
+a killed session loses progress since the last autosave (90 s) and leaves its session lock in the save for
+5 minutes. `--stop --force` stops it anyway. Closing Studio by hand is fine too: Studio asks "save place?"
+(measured, even without any edit, because the driver set the place ids); "Don't Save" is right, as the file is a
+throw-away build.
+
+### Measured (2026-12-13, Studio 0.750, four review runs)
+
+* **Studio stays open and usable after the driver returns.** The driver returns at once in edit mode; the process
+  stays, its window answers (`responding=yes`), and threads the driver spawned keep running after the return
+  (a heartbeat printed for 70 s and started a play session 20 s after the return). Without `--play` the driver
+  returns 0.0 s after start; with `--play` it returns when the session(s) end, and Studio stays in edit mode.
+* **The ids survive Stop and Play again.** After a session ended, the edit place still had the private ids
+  (`idsKept=true`); the next session ran with them (`placeId=<place> gameId=<universe>`) and real DataStores.
+* **Real saves are active** (the one run with saves and play): no `[DataService]`/`[LeaderboardService]`
+  warning; the owner's profile was read (read-only) in two sessions: session 1 `schema=1 seq=5 dataKeys=25`,
+  session 2 `seq=7` with `savedAt` = the second session 1 ended: the game's own shutdown save landed and was
+  loaded again. Both sessions ended through the game's normal shutdown, so the key holds a valid save written by
+  the game and no session lock.
+* **A play session started by the driver versus the Play button.** The driver uses
+  `StudioTestService:ExecutePlayModeAsync(args)`: `nil` is refused ("Argument 1 missing or nil"), so it passes
+  `{}`; `GetTestArgs()` then returns an empty table `[]` on server and client (the Play button gives `nil`; the
+  plain game never reads it, and the review build has no test scripts). Everything else looked like a normal play
+  solo: Roblox top bar on (`GuiService:GetGuiInset()` = 0x58, `TopbarEnabled=true`), Roblox menu closed, viewport
+  1922x1004, mouse and keyboard enabled, character and HUD up within 10 s, server Heartbeat 60/s, render 52/s
+  with focus and 15/s without. The Stop button is the normal one (the engine treats it as an ordinary playtest:
+  `initiatePlaySolo … StartingPlayTest` … `StopPlaySolo with playtest running`, `Handling test has ended`). When
+  the session ends, Studio goes back to edit mode with the place and ids intact. The driver cannot end a session
+  itself: `EndTest` from the edit context is refused ("can only be called from the server DataModel of a running
+  Studio play session"); only Stop (or a server script) ends it. Not measured: the Stop button pressed by a person
+  (needs the owner's mouse); `--status`/`--stop` read the session state from the same log lines either way.
+* **Window.** Studio opens normal-sized (2108x1232 here), visible, not minimised. Started by itself from a
+  background shell it was NOT in front (`front=no`); the tool therefore raises its own window (topmost and back,
+  then a foreground request), after which `--status` showed `front=yes` in all three later runs. Other programs
+  on this machine may take the focus back later (seen within a minute); `--status` shows the current state.
+* Memory: 2.2 GB in edit mode, 2.8 GB during a play session.
+
+### Running tests while the review session is open
+
+The review session holds the Studio lock only while Studio starts. Afterwards `node tools/studio/run.mjs` runs
+normally, so a test run then starts a **second** Studio beside the owner's: about 3 GB more memory (the machine
+has 31 GB shared with other programs), a minimised extra window (the runner gives the focus back) and the same
+signed-in user. The test place has no ids, so tests never touch the private place's DataStores, and the review
+Studio is not affected (run.mjs only ever stops processes under `build\run`). Whether tests run during a review
+is the owner's call; a start of the review session itself waits while a test holds the lock
+(`REVIEW waiting for the Studio lock: test run … is using Studio`).
+
+### Caution for the owner
+
+* **File > Publish to Roblox inside the review session would publish this build over the private place**: the
+  place ids are set. Publishing is a separate, deliberate decision.
+* `--no-saves` for anything you do not want in the saved profile.
+
+### Test hooks (the tool's own verification only; never needed for a review)
+
+`--probe <dir>` injects `<dir>/server.luau` (Script in ServerScriptService) and `<dir>/client.luau` (LocalScript in
+StarterPlayerScripts); `--driver-json <json>` merges into the driver config (`sessions`, `gap`,
+`sessionAttributes`, `endFromEditAfter`, `after`, `testArgs`: see the template's header); `--hold-lock <s>` keeps
+the Studio lock pinned (`until`) until `--stop` or s seconds, so no test Studio runs beside a verification
+session. `WAGYU_REVIEW_BOOT_SCRIPT=<file.luau>` replaces the boot check script (used to test the refusal).

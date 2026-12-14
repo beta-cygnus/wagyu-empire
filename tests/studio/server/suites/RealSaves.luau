@@ -156,6 +156,11 @@ function RealSaves.descText(d): string
 	return string.format("%s json=%s hash=%s", d.type, RealSaves.fmt(d.json), d.hash)
 end
 
+-- test-store key where a session mirrors its results (read when Studio ended the session before EndTest)
+function RealSaves.shadowKey(sessionName: string): string
+	return "shadow_" .. tostring(sessionName)
+end
+
 function RealSaves.keyFor(userId: number): string
 	return "u_" .. string.format("%d", userId)
 end
@@ -559,6 +564,10 @@ function RealSaves.play(cfg, args, say)
 			end
 		end
 		a.carry = flat
+		local testStore = DSS():GetDataStore(RealSaves.TEST_STORE)
+		pcall(function()
+			testStore:RemoveAsync(RealSaves.shadowKey(sess.name))
+		end)
 		say(string.format("session %d %s start", i, sess.name))
 		local s0 = os.clock()
 		local okS, value = pcall(function()
@@ -583,8 +592,21 @@ function RealSaves.play(cfg, args, say)
 				carry[sess.name .. "." .. k] = v
 			end
 		else
-			merged.failed += 1
-			table.insert(merged.failures, { name = prefix .. "session report", message = string.format("ExecutePlayModeAsync ok=%s returned %s after %.1f s (no EndTest report)", tostring(okS), if okS then typeof(value) else tostring(value), secs) })
+			-- Studio ends a play test ~1 s after the game kicked its only player: take the session's mirrored results
+			local okSh, shadow = pcall(function()
+				return testStore:GetAsync(RealSaves.shadowKey(sess.name), uncached())
+			end)
+			if okSh and type(shadow) == "table" and shadow.passed ~= nil then
+				report = shadow
+				mergeReport(merged, shadow, prefix)
+				for k, v in shadow.metrics or {} do
+					carry[sess.name .. "." .. k] = v
+				end
+				table.insert(merged.notes, prefix .. string.format("Studio ended this session %.1f s after start without EndTest (the kicked player left); results mirrored by the session to the test store", secs))
+			else
+				merged.failed += 1
+				table.insert(merged.failures, { name = prefix .. "session report", message = string.format("ExecutePlayModeAsync ok=%s returned %s after %.1f s (no EndTest report, no mirrored results)", tostring(okS), if okS then typeof(value) else tostring(value), secs) })
+			end
 		end
 		if sess.after and state.guardOk then
 			local okA, errA = pcall(sess.after, api, report)

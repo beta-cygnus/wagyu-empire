@@ -60,6 +60,17 @@ OPEN after round C (inputs for ROUND D, not launched yet):
   step tut.first_care completes by itself). The boot lane (`wuqts2073`) is still running.
 - Router at 22:06: 227 requests, 14 teams with NEW lines (not marked yet: run `--mark` right before round D).
 
+LAUNCHED 22:20 (requests marked with `--mark` at 22:19):
+| what | script | run id | task id |
+|---|---|---|---|
+| Round D, 15 teams with NEW lines (K, G1–G6b, G8–G12b; not G7, G13a, G13b) | `reconcile-v1.js` | `wf_4b8357df-e3b` | `wd3nah1b4` |
+| Maintenance: RTM (adjudicate the 6 red-team failures, make RT files fast, 12 new attacks) + AN (analyzer false positives, 3 new checks) → `design/requests/MAINT.md` | `maint-v1.js` | `wf_09137132-9dc` | `wrd72gdb5` |
+Red-team baseline on round C code (my run, 22:11, 7.4 min for all four in parallel on an idle machine):
+RT_Gates 114/0, RT_Money 98/1, RT_Saves 129/1, RT_Time 96/4 = 437 of 443.
+Round D teams were told NOT to run RT files or E2_EveryScreen or the full product suite: I run those after the
+round. After round D: product specs (all non-RT names), smoke boot, analyzers, 4 RT files, `tests/e2e/run.luau`,
+then `node tools/studio/run.mjs --suite boot` (+ the other suites once the Studio lane has delivered them).
+
 ## State at 21:50
 
 OWNER DECISIONS at 21:20: "Yes, private only" (publish the game as a private Roblox place so real saves can be
