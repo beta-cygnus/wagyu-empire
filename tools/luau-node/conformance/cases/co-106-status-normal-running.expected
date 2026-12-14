@@ -1,0 +1,8 @@
+suspended
+A sees A	running
+B sees A	normal
+B sees B	running
+true	nil
+A after B	dead
+dead	dead
+false	cannot resume dead coroutine

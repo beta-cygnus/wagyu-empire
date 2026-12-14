@@ -660,7 +660,8 @@ return function(world, Instance, D, Enum)
 			return node
 		end
 		local cs = P(obj, "CanvasSize", UD2.new(0, 0, 2, 0))
-		local CW, CH = math.max(0, ud(cs.X, W, kk)), math.max(0, ud(cs.Y, H, kk))
+		-- the canvas is never smaller than the frame itself
+		local CW, CH = math.max(W, ud(cs.X, W, kk)), math.max(H, ud(cs.Y, H, kk))
 		local ex, ey = placeKids(obj, CW, CH, kk, node)
 		local aut = nameOf(P(obj, "AutomaticCanvasSize", nil))
 		if aut ~= "" and aut ~= "None" then
@@ -1205,6 +1206,11 @@ return function(world, Instance, D, Enum)
 			d("Text", "")
 		end
 		if lib.isA(c, "GuiButton") or c == "TextBox" then
+			-- Roblox: Instance.new("TextButton").Active == true, although GuiObject's default is false; the class
+			-- database inherits GuiObject's false, so this one is forced (an explicit value is kept).
+			if rec.props.Active == nil then
+				rec.props.Active = true
+			end
 			d("Active", true)
 			d("Selectable", true)
 			d("AutoButtonColor", true)

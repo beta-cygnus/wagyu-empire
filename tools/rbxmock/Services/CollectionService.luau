@@ -49,14 +49,13 @@ return function(world, Instance, D, Enum)
 		return out
 	end
 
-	local function svcFire(name, tag)
+	local function svcWants(name)
 		local svc = world.services.CollectionService
-		if svc then
-			local rec = lib.rec(svc)
-			if rec.signals and rec.signals[name] then
-				lib.fire(svc, name, tag)
-			end
-		end
+		local rec = svc and lib.rec(svc)
+		return rec ~= nil and rec.signals ~= nil and rec.signals[name] ~= nil
+	end
+	local function svcFire(name, tag)
+		lib.fire(world.services.CollectionService, name, tag)
 	end
 
 	lib.TagAdded:Connect(function(inst, tag)
@@ -66,7 +65,7 @@ return function(world, Instance, D, Enum)
 		if added[tag] then
 			Signal.fire(added[tag], inst)
 		end
-		if #M.tagged(tag) == 1 then
+		if svcWants("TagAdded") and #M.tagged(tag) == 1 then
 			svcFire("TagAdded", tag)
 		end
 	end)
@@ -77,7 +76,7 @@ return function(world, Instance, D, Enum)
 		if removed[tag] then
 			Signal.fire(removed[tag], inst)
 		end
-		if #M.tagged(tag) == 0 then
+		if svcWants("TagRemoved") and #M.tagged(tag) == 0 then
 			svcFire("TagRemoved", tag)
 		end
 	end)

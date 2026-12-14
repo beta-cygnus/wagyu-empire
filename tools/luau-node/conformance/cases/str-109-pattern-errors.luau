@@ -1,0 +1,6 @@
+print((pcall(string.find, "a", "[a")))
+print((pcall(string.find, "a", "%")))
+print((pcall(string.match, "a", "(a")))
+print((pcall(string.gsub, "a", "a", "%2")))
+print((pcall(string.rep)))
+print((pcall(string.match, "a", "a)")))

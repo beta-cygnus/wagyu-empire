@@ -1,0 +1,5 @@
+local t = setmetatable({}, {__metatable = "locked"})
+print(getmetatable(t))
+local ok, e = pcall(setmetatable, t, {})
+print(ok, e)
+print(getmetatable("abc").__index == string)

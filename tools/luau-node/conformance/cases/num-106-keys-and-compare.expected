@@ -1,0 +1,5 @@
+float	1	big
+float	str
+true	false	false
+true	true	true	true	true	true
+nil	nil

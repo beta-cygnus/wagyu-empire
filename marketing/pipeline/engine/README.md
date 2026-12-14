@@ -53,6 +53,9 @@ const rgba = engine.frame({
   `{ actors: { id: { visible, x, y (feet), topX, topY (head top), panel? } }, panels: { banner | menu_board | monitor: { x, y, w, h, cx, cy } }, camera }`.
   Use it to place burned-in text: a signboard's `label` goes in `actors[id].panel`, and the auction banner text goes in `panels.banner`.
 * `engine.project(idOrPoint)` returns `{ x, y, depth, visible }` for an actor id or for `[x, y, z]` / `[x, z]`, using the last frame's camera.
+  `engine.project(idOrPoint, camera, t, actors)` (added in integration) first poses the camera for those frame arguments
+  without drawing anything. For a signboard id it returns the centre of its washi text panel plus
+  `panel: { x, y, w, h, cx, cy }`. The director uses this to place and size signboard labels before rendering.
 * `engine.stats` gives `{ ms, tris, staticTris, dynTris }` for the last frame.
 
 ## describe()
@@ -83,7 +86,7 @@ at -z and at the sides, and the front stays open.
 | barn_interior | -8.5..8.5 / -5..8 | center · stall_left -5.4,-5.8 · stall_mid 0,-5.8 · stall_right 5.4,-5.8 · hay -7.5,2 · door 0,9 · front 0,5 | stalls at the back wall. Lanterns are always lit. Window colour follows the time of day |
 | auction_hall | -10..10 / -9..10 | center 0,1 · stage_center 0,-6 (y 0.7) · stage_left -4,-6 · stage_right 4,-6 · podium 5.2,-5.4 · banner 0,-10.6 · crowd_front 0,4 · crowd_back 0,8 · aisle 0,6 | raised stage x -8..8, z -10.7..-2.5. Text area: `panels.banner`. Benches at z 3.3..9.3 (place `crowd` there) |
 | town | -12..12 / -7..10 | center · torii 0,-9 · street_left -7,0 · street_right 7,0 · shop_a -8.5,-6 · shop_b 8.5,-6 · stall_left -10,3.4 · stall_right 10,3.4 · front 0,8 | stone plaza z -4..11, torii and a shrine behind it, shop fronts with noren curtains, lantern strings |
-| butchery_shop | -8..8 / -1.2..8 | center 0,2 · counter_front 0,-0.6 · behind_counter 0,-4.2 · crates -6.5,-2.5 · door 0,9 · menu_board 4.6,-7.7 · front 0,5 | counter x -5..5 at z -2.6 (put the chef at behind_counter). Text area: `panels.menu_board` |
+| butchery_shop | -8..8 / -7..8 | center 0,2 · counter_front 0,-0.6 · behind_counter 0,-4.2 · crates -6.5,-2.5 · door 0,9 · menu_board 4.6,-7.7 · front 0,5 | counter occupies x -5..5, z -3.25..-1.95: keep actors out of that box (put the chef at behind_counter). Text area: `panels.menu_board`. (Bounds were -1.2..8 before integration, which excluded the scene's own anchors.) |
 | lab | -8.5..8.5 / -4.5..9 | center 0,1 · bench_left -6.5,-2 · bench_back 0,-5.6 · tube_rack -2.6,-7.2 · monitor 3.5,-8.4 · tank 7,-5.5 · front 0,6 | glowing tube racks, monitors (`panels.monitor`), storage tank |
 | title_card | -8..8 / -4..8 | center · pedestal 0,0 (y 0.5) · left -3.6,1.2 · right 3.6,1.2 · front 0,4 · sun_disc 0,-16 | round pedestal radius 3. The upper ~35 % of the frame stays free for the logo |
 
@@ -113,7 +116,8 @@ Approximate heights: cow 1.85 × size, people 2.0 (chef 2.35), crowd 1.9, truck 
 
 * `static`: no motion · `orbit`: azimuth sweeps ±55° × intensity around the target
 * `push_in`: distance goes from 1.2× to 0.6× (at intensity 1) · `pull_out`: 0.65× to 1.45×, rising slightly
-* `pan_left` / `pan_right`: camera and target slide ±4.5 m × intensity sideways
+* `pan_left` / `pan_right`: camera and target slide sideways by ±min(4.5 m, 0.3 × shot distance) × intensity (scaled
+  in integration: a fixed ±4.5 m slid a 3.7 m close-up of a person out of frame)
 * `follow`: tracks the target actor's current position with a slow azimuth drift
 * `crane_up`: elevation rises from −9° to +25° (× intensity) while the camera lifts
 * `shake`: deterministic jitter plus a slight roll (driven by `t`)

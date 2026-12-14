@@ -71,7 +71,8 @@ for (const team of [...inbox.keys()].sort()) {
 		path.join(outDir, team + '.md'),
 		`# Requests addressed to ${team}\n\nRouted mechanically from design/requests/*.md. One line per request: NEW or seen (already routed in an earlier round) | who asks | which file | what they need.\n\n${out.join('\n')}\n`,
 	)
-	fs.writeFileSync(seenFile, items.map(it => `${it.from} | ${it.rest}`).join('\n') + '\n')
+	// Only --mark records the current requests as "seen" (do it when a round that will handle them is launched).
+	if (process.argv.includes('--mark')) fs.writeFileSync(seenFile, items.map(it => `${it.from} | ${it.rest}`).join('\n') + '\n')
 	summary.push(`${team}=${items.length}${fresh !== items.length ? `(${fresh} new)` : ''}`)
 }
 if (unrouted.length) fs.writeFileSync(path.join(outDir, '_unrouted.md'), unrouted.map(u => '- ' + u).join('\n') + '\n')

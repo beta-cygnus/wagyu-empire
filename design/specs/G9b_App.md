@@ -1,7 +1,8 @@
-# G9b — Client application shell (`App`) — interface spec v1
+# G9b — Client application shell (`App`) — AS-BUILT interface (v1, frozen API + §13 implementation notes)
 
 Owner: group **G9b App**. Files: `src/client/Main.client.luau`, `src/client/App/*.luau`,
-`src/shared/Config/SettingsDefs.luau`, this file, `design/requests/G9b_App.md`.
+`src/shared/Config/SettingsDefs.luau`, `tests/specs/{AppLogic,SettingsDefs}.spec.luau`, this file,
+`design/requests/G9b.md` (TECH_FRAME §8 name).
 Audience: screens (G10, G11, G12a, G12b), client world (G13b), UI kit (G9a), kernel Settings (K), server (G8).
 
 Reading key
@@ -56,6 +57,8 @@ What the player gets:
 | `App/Device.luau`, `App/Layers.luau` | `app.Device`, `app.Layers`, the ScreenGui layers of §10.1 |
 | `App/Loading.luau` | loading screen |
 | `App/SafeSignal.luau` | `Lib/Signal`-compatible, error-isolated signal used for every App signal |
+| `App/AppLogic.luau` | pure decision logic (error texts, dedupe keys, token bucket, slices, clock, rail layout, toast rules) — headless-tested |
+| `App/UiBits.luau` | internal raw-Instance helpers with palette fallbacks (HUD, windows) |
 | `Config/SettingsDefs.luau` | settings definitions (§3) |
 
 Rule: no module outside G9b requires anything under `src/client/App` except `Types`. Use the `app` you are handed.
@@ -995,7 +998,7 @@ and `app.Hud.anchor`, not by path.
 ## 11. Dependencies on other groups
 
 "Frame" = promised by TF / GF and used exactly as written. "Needs" = not promised by the frames; also filed
-in `design/requests/G9b_App.md` for the auditor. Every need has a fallback, so nothing here blocks the build.
+in `design/requests/G9b.md` for the auditor. Every need has a fallback, so nothing here blocks the build.
 
 | Group | Relies on (frame) | Needs beyond the frames | Fallback if not granted |
 |---|---|---|---|
@@ -1063,3 +1066,33 @@ World modules (G13b)
 
 UI kit (G9a): sizes in dp, no ScreenGuis, popups under `WE_Popups.Root`, reduced motion through
 `app.Fx.reducedMotion()` or the `WE_ReducedMotion` attribute, button sound `ui.click`.
+
+## 13. Implementation notes (as built — the API above is unchanged)
+
+Every signature, field and behaviour of §2–§12 is implemented as written. Details the text leaves open:
+
+| Area | As built |
+|---|---|
+| Dependencies verified | K `Settings.normalise` (client uses the kernel rule itself), `StateDiff.apply`, `Rng.new`; G6a `Reputation.tier/points`, `Boosts.remaining`, `Prestige.points`, `ReputationTiers.list[i].points`; G6b `Quests.tracked(state, config)`, `Daily.canClaim(state, now)`; G3 `Market.indexAt/eventsAt` (`name`, `icon`, `endsAt`); G8 `Remotes.state/events/global/ready/command`. All §11 fallbacks remain in code. |
+| `State.serverNow()` | max-offset estimator over every `State` stamp, monotonic; before the first message it follows `workspace:GetServerTimeNow()` (not the raw device clock). |
+| `State.ctx()` | `rng = Rng.new(1)` fresh per call; `emit` is a no-op. |
+| Patch with path `""` | treated like a `full` for `changed` (`full == true`, all old + new keys). |
+| `Net.command` | dedupe key = `opts.key` or `name` + value-serialised args (sorted keys). A server code outside the 15 `Errors` strings becomes `Internal` (original string in `detail`). `Net.finished` fires for rows 4–8. |
+| `Net.onEvent("*")` | receives every event and every `Global.<kind>`; handler gets `(payload, name)`. |
+| Global shouts | ticker lines are built by G9b from G8 kinds: `A5Landed`, `Milestone` (`legacy` / `bms12` / `tier`), `Praise`; a payload `text` (+ `icon`) is used verbatim. `Global.Shutdown` → persistent warn toast "Server restarting — your ranch is saved." |
+| G8 extras | `Server.SaveStatus { ok = false }` → persistent warn toast until `{ ok = true }`; `state.monetization.pendingSkip > 0` → "⏩ Skipping… {duration}" pill with progress (`skipTotal`) at the start of the boost row. |
+| `Input.bind` | when several bindings share a key, only the highest `priority` fires (ties: the newest binding). Keys are ignored while a TextBox has focus or the press was processed by Roblox UI. G9b's own bindings: `App.CycleNext` (R1), `App.CyclePrev` (L1), `App.Rail` (Y), `App.MoreDrawer` (Tab) — do not reuse these names. |
+| Back | Backspace / ButtonB / Escape → `onBack` stack (newest first) → ScreenManager fallback. A non-closable top overlay swallows Back. |
+| `Input.onWorldTap` | `screenPos` is in GUI space (AbsolutePosition space); `ray = camera:ScreenPointToRay(screenPos)`. Gamepad X taps the screen centre (only when no GUI object is selected). |
+| More drawer | lives in `WE_Popups.Root` (above windows); tiles are named `Tile_<id>` and also carry `HintId Hud.<id>`. `Hints.find("Hud.<id>")` returns the tile while the drawer is open, the rail button when shown, `Button_More` when the button sits in the closed drawer. |
+| Rail sizing | 1 column 68 dp (compact 54), 2 columns 130 dp (compact 104); the window slot follows `hud` geometry live. |
+| Windows | header rule in vermilion, ✕ is a 44 dp `TextButton` named `Close`; back hint shows `"<label> to close"` in gamepad / keyboard mode. Overlay containers are `Overlay_<id>` Frames in `WE_Overlay.Root`; pass-through overlays sit at ZIndex 100000. |
+| Callbacks | run through a fresh thread; an error is printed with traceback (`[App] <callback> <id> failed`), a yield prints a warning. 3 consecutive errors → close + `destroy` + rebuild on next open. |
+| Daily auto-open | only when the module has no `autoOpen` field: `Daily.canClaim(state, serverNow)` and `Stats.get(state, "logins") > 1`. The main auto-open check waits at most 180 s for ceremonies / windows to clear, then gives up for the session. |
+| Ceremony hold | ceremonies enqueued before boot step 12 (e.g. `Offline.Summary`, a GradeReveal from a buffered event) wait and start in FIFO order at step 12. |
+| Low detail | also disables the Lighting PostEffects `WorldBloom`, `WorldGrade`, `WorldSunRays` locally (G13a names); fps watchdog ignores the first 20 s after join. |
+| Sounds | `music = true` keys only play through `setMusic`; effects are one-shot `Sound` instances in SoundService (group `WE_Sfx`), destroyed on end. |
+| Toast stack | under the HUD top bar; text 15 pt, kind icon (ℹ️ ✅ 🎁 ⚠️ ⛔) and kind-coloured outline; persistent toasts (save status, shutdown) are internal only. |
+
+Tests: `tests/specs/AppLogic.spec.luau` (pure shell logic), `tests/specs/SettingsDefs.spec.luau` (content, kernel
+normalise round-trip, `Settings.Set` with the shipped defs).

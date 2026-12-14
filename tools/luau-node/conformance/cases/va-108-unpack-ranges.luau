@@ -1,0 +1,6 @@
+print(table.unpack({1, 2, 3}, 2))
+print(table.unpack({1, 2, 3}, 2, 5))
+print(select("#", table.unpack({}, 1, 3)))
+print(table.unpack({1, 2, 3}, 3, 1))
+print(select("#", table.unpack({1, 2, 3}, 3, 1)))
+print(unpack({"x", "y"}))

@@ -1,0 +1,7 @@
+1
+false	true
+false	cannot resume dead coroutine
+false	plain
+false	attempt to index nil with 'x'
+from inner
+false	true

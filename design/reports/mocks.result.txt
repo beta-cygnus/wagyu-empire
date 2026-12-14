@@ -1,0 +1,201 @@
+{
+  "summary": "Roblox mock part 2: survey of the Roblox API the game really uses, class database with enums, platform services, interaction and visual services",
+  "agentCount": 4,
+  "logs": [
+    "Survey and three mock builders start together; an integration run wires them into the core afterwards"
+  ],
+  "result": {
+    "survey": {
+      "role": "SV",
+      "summary": "Wrote survey.mjs, which walks the 33 game .luau files outside Core and Config with the luau-node parser. It does light static typing: service locals, Instance.new, Kit.create and findOrCreate factory helpers, datatypes and enums. It writes surface.json and SURFACE.md, including the \"Hard for a mock\" section with file:line sites. Cross-checking the 3 largest server and 3 largest client files found one gap (PascalCase calls on self.* fields, such as self.store:SetAsync), now reported under fieldReceiver. The other differences were false positives.",
+      "files": 3,
+      "loc": 900,
+      "results": "RESULT files=33 services=16 classes=42 enums=33 datatypes=12 globals=11 attributes=38 tags=1 parseErrors=0. Other counts: unknownReceiver methods=22, props=77, events=11; enum items=92; childAccess=53; tweenGoals=2; factories=2 (create, findOrCreate); hard categories: camera 1, input 14, layout 9, physics 5, replication 11, time 11, yield 13 members. survey.mjs is 900 lines.",
+      "gameDefects": [],
+      "openIssues": [
+        "Type annotations are discarded by the parser, so values arriving as function parameters land in unknownReceiver. That bucket is filtered to PascalCase names and excludes receivers known to be game tables.",
+        "Dot access used as a path step (ReplicatedStorage.Shared, PlayerGui.X) is guessed to be child access and listed under childAccess. Unknown props are therefore a heuristic.",
+        "Factory helpers are matched by final function name, and only when every definition of that name agrees. An ambiguous name loses its class inference.",
+        "The Hard-for-a-mock section is name-based, so it can include false hits (Size, Touched on non-Roblox values).",
+        "Extra top-level keys beyond the spec: fieldReceiver, tweenGoals, childAccess, luauStdlib, factories, factoryCandidates, dynamic, hard, parseErrors. Leaves may also carry w (write count) and ops (attributes and tags).",
+        "Instances reached only through the Remotes wrapper, such as Remotes.get(...).OnServerEvent, are listed as unknown-receiver members."
+      ],
+      "startedAt": "2026-12-13T19:56:35.2180362-08:00",
+      "finishedAt": "2026-12-13T20:06:32-08:00"
+    },
+    "classes": {
+      "role": "M2",
+      "summary": "I built the section 4.2 class database. Classes.build(D, Enum) loads the enum data through D.setEnums, builds datatype and enum defaults with D, and returns get, isA, services, plus names, raw, stats and problems. It defines 218 classes and 99 enums with real inheritance and creatable/service flags. Enum property types are \"Enum.X\", because the core's typeMatches checks that prefix. \"EnumItem:X\" would make every enum assignment fail. Classes.spec passes 10 of 10, including a table-driven check of about 450 known members. A diagnostic test boots the real game on the mock with validation on: 0 errors and 0 unknown members. Requests for M1 are in requests/M2.md.",
+      "files": 7,
+      "loc": 2229,
+      "results": "Database (db.stats): classes=218 props=861 methods=481 events=185 enums=99 enumItems=657 services=42; db.problems is empty.\nSpec: node tools/luau-node/run.mjs --co tools/rbxmock/tests/run.luau Classes -> RESULT passed=10 failed=0 files=1 (the table-driven test checks about 450 member specs; the requirement was at least 150).\nBoot probe: node tools/luau-node/run.mjs --co tools/rbxmock/tests/run.luau boot-probe. The real game is booted with classes=db, strict=warn: startServer, then 3 s, addPlayer, startClient, then 10 s. Result: PROBE errors=0 unknown=0. The only unimplemented-method stub hit was PolicyService.GetPolicyInfoForPlayerAsync x1 (M3a area). Before I set Humanoid.HipHeight's default to 0, the first probe had 1 error at PlotService.luau:85: arithmetic on a nil HipHeight, caused by my missing default and not by the game.\nCoverage: every class, property, method, event, service and enum item in tools/rbxmock/SURFACE.md / surface.json is in the database. This includes Workspace.FilteringEnabled, which default.project.json sets through $properties.\nLine counts: Classes 291, ClassesGui 339, Classes3D 539, ClassesMisc 310, Enums 182, Classes.spec 538, requests/M2.md 30.",
+      "gameDefects": [],
+      "openIssues": [
+        "Enum property type names are 'Enum.<Name>', not the briefed 'EnumItem:<Name>'. The core's typeMatches only understands 'Enum.', so 'EnumItem:' would reject every enum assignment. The prefix is one constant (Classes.ENUM_PREFIX). requests/M2.md asks M1 to accept both forms.",
+        "SEED in DataTypes.luau (M1) has HumanoidStateType.Seated=6; Roblox uses 13 (6 is Flying). setEnums never overrides SEED items, so the wrong value wins. Request filed.",
+        "Enum values filled by guessing: the Material 2024 additions (Cardboard, Carpet, CeramicTiles, ClayRoofTiles, RoofShingles, Leather, Plaster, Rubber get placeholder values 1400-1407; the game uses Plaster), Technology, AnalyticsEconomyTransactionType, AnalyticsProgressionType, and the BuilderSans/Arimo items of Font (46-51).",
+        "Defaults I am only moderately confident of: GuiObject.BackgroundColor3=(163,162,165) and TextColor3/BorderColor3=(27,42,53). The text classes override BackgroundColor3 with no default. Also Part.Size=(4,1.2,2), TextBox.Text='TextBox', UIListLayout.SortOrder=LayoutOrder, Humanoid.HipHeight=0, ScreenGui.ScreenInsets=CoreUISafeInsets, GuiService.PreferredTransparency=1.",
+        "Left without defaults because I am unsure: LayerCollector.ZIndexBehavior, Lighting Ambient/Brightness/OutdoorAmbient/ShadowSoftness/EnvironmentScales/GeographicLatitude, Atmosphere Density/Offset/colours, BasePart TopSurface/BottomSurface, Humanoid RigType/UseJumpPower/NameOcclusion, SurfaceGui/BillboardGui LightInfluence/MaxDistance, and the constraint parameters. Reading them gives nil until the game sets them.",
+        "Existence I am moderately sure of: GuiService.ReducedMotionEnabled and PreferredTransparency (the game reads ReducedMotionEnabled), ScreenGui.SafeAreaCompatibility, UIFlexItem/ItemLineAlignment members, Players.BanAsync/UnbanAsync/GetBanHistoryAsync.",
+        "Left out on purpose: Player GetRankInGroupAsync/IsInGroupAsync/IsFriendsWithAsync, MarketplaceService.GetProductInfoAsync, UserInputService.PreferredInput, UIStroke BorderOffset/StrokeSizingMode/ZIndex, UIDragDetector/DragDetector, SelectionBox/HandleAdornments, SoundEffect subclasses, HumanoidDescription members, Dev* camera/movement properties and their enums, the TextBox.TextInputType enum, and deprecated lowercase aliases.",
+        "StarterPlayerScripts and StarterCharacterScripts are flagged not-creatable, not services. Instance.SERVICE_NAMES lists StarterPlayerScripts as a service, so GetService('StarterPlayerScripts') errors once the database is on, which I believe matches Roblox.",
+        "Callback properties (ProcessReceipt, OnServerInvoke, OnInvoke, OnIncomingMessage...) use type 'function'. Unlike Roblox, reading them back is not an error.",
+        "The boot probe only covers server start plus one client for 13 virtual seconds. src/client/UI/Screens and src/client/World are empty at the moment, so screens were not exercised."
+      ],
+      "startedAt": "2026-12-13T19:56:31.9076796-08:00",
+      "finishedAt": "2026-12-13T20:10:29.6821659-08:00"
+    },
+    "platform": {
+      "role": "M3a",
+      "summary": "All 16 M3a service files, InstallPlatform.luau and the four specs are written. All 34 tests pass under node run.mjs --co, and check-syntax parses all 21 files with no failures. Values are stored in world.storage as strict JSON, so two worlds given one storage table act as two servers. The datastore covers limits with Roblox error codes, budgets, the throttle queue, the 6 s cooldown, the 4 s GetAsync cache, UpdateAsync conflict retry and cancel, yield detection, ordered pages, failNext/failWhen/dump and a calls log. ProcessReceipt redelivers NotProcessedYet receipts on rejoin on any server. Every Roblox API the game uses in this area (checked against surface.json) is implemented. Optional core requests are in tools/rbxmock/requests/M3a.md.",
+      "files": 22,
+      "loc": 4712,
+      "results": "node tools/luau-node/run.mjs --co tools/rbxmock/tests/run.luau <filter>, run once per spec (every run exited 0, no FAIL lines):\nJson.spec: RESULT passed=8 failed=0 files=1\nDataStore.spec: RESULT passed=11 failed=0 files=1\nMarketplace.spec: RESULT passed=7 failed=0 files=1\nPlatform.spec: RESULT passed=8 failed=0 files=1\nTotal: 34 passed, 0 failed.\nnode tools/luau-node/check-syntax.mjs on the 21 M3a files: RESULT parsed=21 failed=0 lines=4733.\nCoverage: checked against tools/rbxmock/surface.json. Every API the game uses in the M3a area is implemented and tested: DataStoreService GetDataStore / GetOrderedDataStore / GetRequestBudgetForRequestType and the store's GetAsync / SetAsync / UpdateAsync / GetSortedAsync with pages; HttpService GenerateGUID; MarketplaceService GetProductInfo, PromptGamePassPurchase, PromptProductPurchase, UserOwnsGamePassAsync, ProcessReceipt and both *PurchaseFinished events; PolicyService GetPolicyInfoForPlayerAsync; UserService GetUserInfosByUserIdsAsync; AnalyticsService LogCustomEvent / LogOnboardingFunnelStepEvent / LogProgressionCompleteEvent / LogEconomyEvent; the enums ProductPurchaseDecision, InfoType, DataStoreRequestType and the three Analytics enums.",
+      "gameDefects": [
+        "No definite defects found in the M3a area of game code.",
+        "Doubt for the receipt owner: src/server/Services/MonetizationService.luau:263 reads info.CurrencySpent. To my knowledge that is Roblox's real receipt field, so the mock delivers CurrencySpent. The task text named the field CurrencySpentInRobux. If that name is right, this line always reads nil and records 0 Robux spent.",
+        "Low risk, not a bug with today's values: src/server/Services/AnalyticsService.luau:165 indexes Enum.AnalyticsEconomyTransactionType[transactionType] and expects nil for an unknown name. Real Roblox throws instead, which the safe() pcall would catch and only warn about. The current values (Gameplay, IAP, Shop) are all valid."
+      ],
+      "openIssues": [
+        "Error texts I am not sure of: the yielding-transform error ('Callbacks cannot yield ...'), the OrderedDataStore non-integer error (I use the 103 code), the IncrementAsync errors for a non-integer delta or stored value, the page-size and 'No pages to advance to' errors, the DataStore name/scope length messages, and the 104 wording, which names the outer container as Roblox seems to (e.g. 'Cannot store Dictionary in data store') with the inner type added in parentheses.",
+        "Json behaviour I am not sure of: NaN and infinity encode as the bare tokens nan / inf / -inf (and decode leniently). Values HttpService:JSONEncode cannot serialise (functions, Instances, Roblox datatypes) become null and are logged in report.marshal; Roblox may raise an error instead. Dictionary keys are emitted sorted.",
+        "Request-budget model is approximate: the per-minute rates follow the published formulas, but the bucket starts full and is capped at one minute of budget, and UpdateAsync draws from both the Get and the Set budgets. The real initial budget and cap are unknown.",
+        "ProcessReceipt redelivery happens on PlayerAdded (after redeliverDelay, default 1 s) and when the callback is set while players with pending receipts are in the server. The second trigger is my best guess at Roblox behaviour. Roblox's periodic retry inside a session is not modelled.",
+        "GetProductInfo errors with 'HTTP 400' for any pass or product id that was not defined (world.market:definePass / defineProduct or Mock.new opts.market). To boot the game with prices, an integrator should feed the ids from Config/Products into these definitions.",
+        "Not implemented, because the game does not use them: DataStore ListKeysAsync, GetVersionAsync and ListVersionsAsync, ListDataStoresAsync, the OnUpdate listener, MessagingService publish budgets, and real expiry of MemoryStore queue items. With a ClassDB loaded, calls to them become stubs counted in report.unimplemented.",
+        "GroupService.luau overrides Player:IsInGroup, GetRankInGroup and GetRoleInGroup per world, through the registerMethods hook, so they answer from world.groups. The defaults match M1's: false, 0 and 'Guest'.",
+        "TextService size estimates use a 0.5 x font size glyph advance (0.56 for bold faces) and a 1.0 x font size line height. Gui.luau (M3b) should use the same world.text.measure for TextBounds; this request is in requests/M3a.md.",
+        "Specs install the services themselves through InstallPlatform because Kit.world sets loadServices=false. With Mock.new's default auto-loader, the modules install once (guarded by world._m3a), and a test covers this."
+      ],
+      "startedAt": "2026-12-13T19:56:31.7924604-08:00",
+      "finishedAt": "2026-12-13T20:16:33.5529005-08:00"
+    },
+    "visual": {
+      "role": "M3b",
+      "summary": "I built 14 Luau service modules plus InstallVisual. Together they cover parts and models, raycasts and the camera, GUI layout and sizes, change signals, clicks, typing and gamepad, tweens with all easings, user input and key bindings, core GUI calls, tags, Debris, sounds, prompts, lighting, and characters (Humanoid). Each module is installed once per world, so Mock.new's auto-load and the specs can both install it. world.click/type/key/trigger now delegate to world.input. My four specs run twice, with and without the class database, and all 68 tests pass. The full suite passes 166/166. Booting the real game reports no unknown members. Its 4 errors all come from one game parse error in ScreenManager.luau:510, which I did not fix. Requests for M1 and M2 are in requests/M3b.md.",
+      "files": 20,
+      "loc": 6456,
+      "results": "Executed with node tools/luau-node/run.mjs --co tools/rbxmock/tests/run.luau <filter>. Each M3b spec runs every test twice, once permissive and once with the class database. Final runs: 'RESULT passed=16 failed=0 files=1' (Parts.spec), 'RESULT passed=14 failed=0 files=1' (Tween.spec), 'RESULT passed=16 failed=0 files=1' (Input.spec), 'RESULT passed=22 failed=0 files=1' (Gui.spec, after fixing the class-database Active default; the run before the fix gave passed=20 failed=2). Full suite: 'RESULT passed=166 failed=0 files=15'. Smoke boot (smoke-boot.luau -- --require-all): 'SMOKE scripts=1 localScripts=1 modules=162 errors=4 unknown=0 unimplemented=0 marshal=0 warnings=0 failedStages=0'. Unknown was 6 before I removed the three enum defaults. All 4 errors come from the game parse error at ScreenManager.luau:510.",
+      "gameDefects": [
+        "src/client/App/ScreenManager.luau:510: the interpolated string `[App] screen {e.id}: build must return { root: GuiObject, update, destroy }` has unescaped braces. Luau parses `{ root: GuiObject, ... }` as an expression and fails ('Expected function call arguments after '(', got ','). ScreenManager and App.App therefore fail to load and the whole client UI does not start; escape them as \\{ \\}."
+      ],
+      "openIssues": [
+        "Mock.luau has no input extension point. world.click/type/key/trigger are shadowed by per-world instance fields that delegate to world.input.*. Requests §1 asks M1 for a one-line delegation in each Mock method.",
+        "Changes to Name bypass registered setters, so after a rename UIListLayout/UIGridLayout with SortOrder.Name does not re-sort until some other change happens. Requests §2 asks for a lib.propHooks write hook.",
+        "Under the class database, GuiButton/TextBox inherit Active=false from GuiObject, which is wrong. Gui.luau now forces Active=true when no explicit value is set. Requests §3 asks M2 to fix this in ClassesGui.",
+        "The enums LightingStyle, ReverbType and RtlTextSupport are missing from the class database. I dropped the defaults for those three properties so they no longer report UNKNOWN. Requests §4 asks M2 to add the enums.",
+        "ResetOnSpawn re-cloning of the PlayerGui on CharacterAdded is not done. It belongs in core Players (requests §5).",
+        "Changes to a SurfaceGui adornee's Size do not invalidate the GUI layout.",
+        "click does no overlap, ZIndex or Modal hit-testing. A visible, Interactable GuiButton is always clickable.",
+        "Uncertain Roblox fidelity: an inactive button (Active=false) still fires MouseButton1Click but not Activated. The InputBegan / MouseButton1Down order is uncertain. Input sunk by ContextActionService reports gameProcessed=true. DelayTime is applied before every tween repetition.",
+        "Color3 tweens lerp component-wise in RGB. TextBounds uses an approximate glyph width (0.5/0.56 bold/0.6 mono times TextSize) and is scaled by UIScale.",
+        "AbsolutePosition with IgnoreGuiInset follows the convention that y is measured from below the top bar, so it can be negative. ScreenInsets and SafeAreaCompatibility are ignored.",
+        "The Camera ViewportSize change signal is shared across realms. setViewport for one player fires every realm's connected handlers, though the value read stays per realm.",
+        "Raycast and overlap queries use axis-aligned bounding boxes, so rotated parts are approximate. Spherecast/Blockcast inflate the boxes. CollisionGroups are ignored. There is no physics simulation; welds are followed only through Model PivotTo.",
+        "Lighting, Atmosphere and post-effect ranges and defaults are approximate.",
+        "In permissive mode, a tween on an unknown property with a nil current value starts at its goal.",
+        "SmoothDamp supports numbers and vectors, not CFrame.",
+        "surface.json was checked. Every service, class, event and tween goal it lists for my area is implemented (GuiService, UserInputService, TweenService, Workspace, Camera, Lighting and effects, CollectionService, GUI classes, Humanoid.HipHeight, the Rotation/Scale tween goals). UIStroke, UICorner and UIGradient get no layout behaviour (only stored values), which is correct for layout."
+      ],
+      "startedAt": "2026-12-13T19:56:31.5615672-08:00",
+      "finishedAt": "2026-12-13T20:28:45.6386480-08:00"
+    }
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Mocks"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "SV:api-survey",
+      "phaseIndex": 1,
+      "phaseTitle": "Mocks",
+      "agentId": "a00aaecc192a2303e",
+      "model": "claude-sonnet-5-5",
+      "state": "done",
+      "startedAt": 1797220590196,
+      "queuedAt": 1797220590078,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "SV",
+      "promptPreview": "You are an engineer on the verification toolchain for \"Wagyu Empire\", a Roblox game written in Luau by other teams who cannot run it: there is no Roblox engine here. Your team builds a headless stand-in for the engine so the real game code can be booted and exercised in tests.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3f…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221204673,
+      "tokens": 153348,
+      "toolCalls": 20,
+      "durationMs": 614476,
+      "resultPreview": "{\"role\":\"SV\",\"summary\":\"Wrote survey.mjs, which walks the 33 game .luau files outside Core and Config with the luau-node parser. It does light static typing: service locals, Instance.new, Kit.create and findOrCreate factory helpers, datatypes and enums. It writes surface.json and SURFACE.md, including the \\\"Hard for a mock\\\" section with file:line sites. Cross-checking the 3 largest server and 3 l…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "M2:class-db",
+      "phaseIndex": 1,
+      "phaseTitle": "Mocks",
+      "agentId": "adb997cb7c5440812",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797220590197,
+      "queuedAt": 1797220590078,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "M2: class database and enums",
+      "promptPreview": "You are an engineer on the verification toolchain for \"Wagyu Empire\", a Roblox game written in Luau by other teams who cannot run it: there is no Roblox engine here. Your team builds a headless stand-in for the engine so the real game code can be booted and exercised in tests.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3f…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221455690,
+      "tokens": 246467,
+      "toolCalls": 41,
+      "durationMs": 865493,
+      "resultPreview": "{\"role\":\"M2: class database and enums\",\"startedAt\":\"2026-12-13T19:56:31.9076796-08:00\",\"finishedAt\":\"2026-12-13T20:10:29.6821659-08:00\",\"summary\":\"I built the section 4.2 class database. Classes.build(D, Enum) loads the enum data through D.setEnums, builds datatype and enum defaults with D, and returns get, isA, services, plus names, raw, stats and problems. It defines 218 classes and 99 enums wit…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "M3a:platform-services",
+      "phaseIndex": 1,
+      "phaseTitle": "Mocks",
+      "agentId": "a8adbaad105da3a25",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797220590197,
+      "queuedAt": 1797220590078,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "M3a platform services",
+      "promptPreview": "You are an engineer on the verification toolchain for \"Wagyu Empire\", a Roblox game written in Luau by other teams who cannot run it: there is no Roblox engine here. Your team builds a headless stand-in for the engine so the real game code can be booted and exercised in tests.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3f…",
+      "promptFramed": true,
+      "lastProgressAt": 1797221835701,
+      "tokens": 308897,
+      "toolCalls": 68,
+      "durationMs": 1245503,
+      "resultPreview": "{\"role\":\"M3a platform services\",\"startedAt\":\"2026-12-13T19:56:31.7924604-08:00\",\"finishedAt\":\"2026-12-13T20:16:33.5529005-08:00\",\"summary\":\"All 16 M3a service files, InstallPlatform.luau and the four specs are written. All 34 tests pass under node run.mjs --co, and check-syntax parses all 21 files with no failures. Values are stored in world.storage as strict JSON, so two worlds given one storage …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "M3b:visual-services",
+      "phaseIndex": 1,
+      "phaseTitle": "Mocks",
+      "agentId": "a2f9159d8c8e589cf",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797220590197,
+      "queuedAt": 1797220590078,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "M3b (interaction and visual services)",
+      "promptPreview": "You are an engineer on the verification toolchain for \"Wagyu Empire\", a Roblox game written in Luau by other teams who cannot run it: there is no Roblox engine here. Your team builds a headless stand-in for the engine so the real game code can be booted and exercised in tests.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc\\scratch-workspaces\\3f…",
+      "promptFramed": true,
+      "lastProgressAt": 1797222565612,
+      "tokens": 133010,
+      "toolCalls": 78,
+      "durationMs": 1975414,
+      "resultPreview": "{\"role\":\"M3b (interaction and visual services)\",\"summary\":\"I built 14 Luau service modules plus InstallVisual. Together they cover parts and models, raycasts and the camera, GUI layout and sizes, change signals, clicks, typing and gamepad, tweens with all easings, user input and key bindings, core GUI calls, tags, Debris, sounds, prompts, lighting, and characters (Humanoid). Each module is install…"
+    }
+  ],
+  "totalTokens": 841722,
+  "totalToolCalls": 207
+}

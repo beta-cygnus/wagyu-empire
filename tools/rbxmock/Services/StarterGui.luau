@@ -165,7 +165,7 @@ return function(world, Instance, D, Enum)
 		ShowDevelopmentGui = { "boolean", true },
 		ResetPlayerGuiOnSpawn = { "boolean", true },
 		ScreenOrientation = { "Enum.ScreenOrientation", Enum.ScreenOrientation.LandscapeSensor },
-		RtlTextSupport = { "Enum.RtlTextSupport", Enum.RtlTextSupport.Default },
+		RtlTextSupport = { "Enum.RtlTextSupport" }, -- no default: enum absent from the class database
 	})
 
 	world.coreGui = M

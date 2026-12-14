@@ -1,129 +1,602 @@
 {
   "_note": "Tycoon progress, hard-cut before/after with the biggest change first (R2 F3). Numbers from GAME_FRAME s9: start 2 pens + 3,000 yen, calf ~600, first sale ~2.5-4k at B2-B3, ~5M/min income around hour 4, first Legacy near 1B lifetime at hour 5-6. Captions carry it, no voice.",
-  "id": "play_001_minute1_vs_hour5",
+  "_idNote": "id shortened from play_001_minute1_vs_hour5 by content QA 2026-12-13: the director names its work folder <id>_<pid>_<ms>, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it).",
+  "id": "play_001_min1_vs_hr5",
   "title": "Minute 1 vs hour 5",
   "format": "satisfying",
   "pillar": "ranch_glowup",
   "hook": "Minute 1 vs hour 5",
   "music": "triumphant",
-  "voice": { "name": "none", "rate": 1.0 },
+  "voice": {
+    "name": "none",
+    "rate": 1
+  },
   "captions": "line",
   "cover": 0.6,
   "post": {
-    "caption": "Wagyu Empire: minute 1 vs hour 5 of a wagyu ranch tycoon. Animated explainer, not gameplay. Made with code and AI tools.",
-    "hashtags": ["#WagyuEmpire", "#roblox", "#tycoon", "#wagyu", "#cowgame"],
-    "cta": "Wagyu Empire. Coming to Roblox.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: minute 1 vs hour 5 of a wagyu ranch tycoon, as designed. Made with code and AI tools.",
+    "hashtags": [
+      "#WagyuEmpire",
+      "#roblox",
+      "#tycoon",
+      "#wagyu",
+      "#cowgame"
+    ],
+    "cta": "Wagyu Empire. In development.",
     "aiDisclosure": true
   },
   "shots": [
     {
       "dur": 2.2,
-      "scene": "ranch_big", "time": "day",
-      "camera": { "move": "crane_up", "target": null, "intensity": 0.8 },
+      "scene": "ranch_big",
+      "time": "day",
+      "camera": {
+        "move": "crane_up",
+        "target": null,
+        "intensity": 0.8
+      },
       "actors": [
-        { "id": "c1", "type": "cow", "coat": "gold", "size": 1.3, "stars": 5, "accessory": "crown", "action": "happy", "at": [0, 0], "heading": 180 },
-        { "id": "c2", "type": "cow", "coat": "black", "size": 1.2, "stars": 4, "action": "graze", "at": [-4, 2], "heading": 120 },
-        { "id": "c3", "type": "cow", "coat": "black", "size": 1.1, "stars": 4, "action": "eat", "at": [4, 3], "heading": 220 },
-        { "id": "c4", "type": "cow", "coat": "silver", "size": 1.2, "stars": 5, "action": "graze", "at": [-7, -3], "heading": 90 },
-        { "id": "c5", "type": "cow", "coat": "brown", "size": 1.0, "stars": 3, "action": "walk", "path": [[6, -4], [9, -1]] },
-        { "id": "truck1", "type": "truck", "action": "drive", "path": [[-11, 8], [11, 8]] }
+        {
+          "id": "c1",
+          "type": "cow",
+          "coat": "gold",
+          "size": 1.3,
+          "stars": 5,
+          "accessory": "crown",
+          "action": "happy",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 180
+        },
+        {
+          "id": "c2",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.2,
+          "stars": 4,
+          "action": "graze",
+          "at": [
+            -4,
+            2
+          ],
+          "heading": 120
+        },
+        {
+          "id": "c3",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.1,
+          "stars": 4,
+          "action": "eat",
+          "at": [
+            4,
+            3
+          ],
+          "heading": 220
+        },
+        {
+          "id": "c4",
+          "type": "cow",
+          "coat": "silver",
+          "size": 1.2,
+          "stars": 5,
+          "action": "graze",
+          "at": [
+            -7,
+            -3
+          ],
+          "heading": 90
+        },
+        {
+          "id": "c5",
+          "type": "cow",
+          "coat": "brown",
+          "size": 1,
+          "stars": 3,
+          "action": "walk",
+          "path": [
+            [
+              6,
+              -4
+            ],
+            [
+              9,
+              -1
+            ]
+          ]
+        },
+        {
+          "id": "truck1",
+          "type": "truck",
+          "action": "drive",
+          "path": [
+            [
+              -11,
+              8
+            ],
+            [
+              11,
+              8
+            ]
+          ]
+        }
       ],
       "narration": "Hour five.",
       "overlay": [
-        { "kind": "bigText", "text": "Minute 1 vs hour 5", "at": "top", "start": 0.0, "dur": 2.2 },
-        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 1.8 }
+        {
+          "kind": "bigText",
+          "text": "Minute 1 vs hour 5",
+          "at": "top",
+          "start": 0,
+          "dur": 2.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "fx": [{ "kind": "sparkles", "at": "c1", "start": 0.2, "dur": 1.8 }],
-      "sfx": [{ "name": "whoosh", "at": 0.0 }]
+      "fx": [
+        {
+          "kind": "sparkles",
+          "at": "c1",
+          "start": 0.2,
+          "dur": 1.8
+        }
+      ],
+      "sfx": [
+        {
+          "name": "whoosh",
+          "at": 0
+        }
+      ]
     },
     {
       "dur": 2.4,
-      "scene": "ranch_small", "time": "dawn",
-      "camera": { "move": "static", "target": "calf", "intensity": 0.3 },
+      "scene": "ranch_small",
+      "time": "dawn",
+      "camera": {
+        "move": "static",
+        "target": "calf",
+        "intensity": 0.3
+      },
       "actors": [
-        { "id": "calf", "type": "cow", "coat": "black", "size": 0.55, "stars": 1, "action": "idle", "at": [1, 0], "heading": 200 },
-        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "straw", "action": "shocked", "at": [-2, 1], "heading": 90 }
+        {
+          "id": "calf",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.55,
+          "stars": 1,
+          "action": "idle",
+          "at": [
+            1,
+            0
+          ],
+          "heading": 200
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "indigo",
+          "hat": "straw",
+          "action": "shocked",
+          "at": [
+            -2,
+            1
+          ],
+          "heading": 90
+        }
       ],
       "narration": "Minute one. Two pens, one calf.",
       "overlay": [
-        { "kind": "bigText", "text": "MINUTE 1", "at": "top", "start": 0.0, "dur": 2.4 },
-        { "kind": "counter", "prefix": "¥", "from": 3000, "to": 2400, "label": "after first calf", "at": "center", "start": 0.6, "dur": 1.2 }
+        {
+          "kind": "bigText",
+          "text": "MINUTE 1",
+          "at": "top",
+          "start": 0,
+          "dur": 2.4
+        },
+        {
+          "kind": "counter",
+          "prefix": "¥",
+          "from": 3000,
+          "to": 2400,
+          "label": "after first calf",
+          "at": "center",
+          "start": 0.6,
+          "dur": 1.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "moo", "at": 0.4, "gain": 0.6 }, { "name": "coin", "at": 1.0 }]
+      "sfx": [
+        {
+          "name": "moo",
+          "at": 0.4,
+          "gain": 0.6
+        },
+        {
+          "name": "coin",
+          "at": 1
+        }
+      ]
     },
     {
       "dur": 2.6,
-      "scene": "auction_hall", "time": "day",
-      "camera": { "move": "push_in", "target": "calf", "intensity": 0.5 },
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "push_in",
+        "target": "calf",
+        "intensity": 0.5
+      },
       "actors": [
-        { "id": "calf", "type": "cow", "coat": "black", "size": 0.9, "stars": 1, "action": "idle", "at": [0, 0], "heading": 180 },
-        { "id": "judge", "type": "judge", "action": "point", "at": [3, -1], "heading": 250 }
+        {
+          "id": "calf",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.9,
+          "stars": 1,
+          "action": "idle",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 180
+        },
+        {
+          "id": "judge",
+          "type": "judge",
+          "action": "point",
+          "at": [
+            3,
+            -1
+          ],
+          "heading": 250
+        }
       ],
       "narration": "First sale, three minutes in.",
       "overlay": [
-        { "kind": "gradeStamp", "text": "B3", "at": "center", "start": 0.5 },
-        { "kind": "counter", "prefix": "¥", "from": 0, "to": 3200, "label": "first sale", "at": "bottom", "start": 1.1, "dur": 1.2 }
+        {
+          "kind": "gradeStamp",
+          "text": "B3",
+          "at": "center",
+          "start": 0.5
+        },
+        {
+          "kind": "counter",
+          "prefix": "¥",
+          "from": 0,
+          "to": 3200,
+          "label": "first sale",
+          "at": "top",
+          "start": 1.1,
+          "dur": 1.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "stamp", "at": 0.5 }, { "name": "coin", "at": 1.3 }]
+      "sfx": [
+        {
+          "name": "stamp",
+          "at": 0.5
+        },
+        {
+          "name": "coin",
+          "at": 1.3
+        }
+      ]
     },
     {
       "dur": 2.8,
-      "scene": "ranch_big", "time": "sunset",
-      "camera": { "move": "pan_right", "target": null, "intensity": 0.6 },
+      "scene": "ranch_big",
+      "time": "sunset",
+      "camera": {
+        "move": "pan_right",
+        "target": null,
+        "intensity": 0.6
+      },
       "actors": [
-        { "id": "c1", "type": "cow", "coat": "black", "size": 1.2, "stars": 4, "action": "graze", "at": [-5, 1], "heading": 90 },
-        { "id": "c2", "type": "cow", "coat": "red", "size": 1.1, "stars": 3, "action": "graze", "at": [-1, 3], "heading": 60 },
-        { "id": "c3", "type": "cow", "coat": "black", "size": 1.3, "stars": 5, "action": "eat", "at": [3, 0], "heading": 140 },
-        { "id": "staff", "type": "rancher", "outfit": "green", "hat": "cap", "action": "brush", "at": [4, 1], "heading": 270 }
+        {
+          "id": "c1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.2,
+          "stars": 4,
+          "action": "graze",
+          "at": [
+            -5,
+            1
+          ],
+          "heading": 90
+        },
+        {
+          "id": "c2",
+          "type": "cow",
+          "coat": "red",
+          "size": 1.1,
+          "stars": 3,
+          "action": "graze",
+          "at": [
+            -1,
+            3
+          ],
+          "heading": 60
+        },
+        {
+          "id": "c3",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.3,
+          "stars": 5,
+          "action": "eat",
+          "at": [
+            3,
+            0
+          ],
+          "heading": 140
+        },
+        {
+          "id": "staff",
+          "type": "rancher",
+          "outfit": "green",
+          "hat": "cap",
+          "action": "brush",
+          "at": [
+            4,
+            1
+          ],
+          "heading": 270
+        }
       ],
       "narration": "Hour five. Staff run most of it.",
       "overlay": [
-        { "kind": "bigText", "text": "HOUR 5", "at": "top", "start": 0.0, "dur": 2.8 },
-        { "kind": "counter", "prefix": "¥", "from": 2000, "to": 5000000, "compact": true, "label": "income per minute", "at": "center", "start": 0.4, "dur": 2.0 }
+        {
+          "kind": "bigText",
+          "text": "HOUR 5",
+          "at": "top",
+          "start": 0,
+          "dur": 2.8
+        },
+        {
+          "kind": "counter",
+          "prefix": "¥",
+          "from": 2000,
+          "to": 5000000,
+          "compact": true,
+          "label": "income per minute",
+          "at": "center",
+          "start": 0.4,
+          "dur": 2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "coin", "at": 0.6 }, { "name": "coin", "at": 1.2 }, { "name": "coin", "at": 1.8 }]
+      "sfx": [
+        {
+          "name": "coin",
+          "at": 0.6
+        },
+        {
+          "name": "coin",
+          "at": 1.2
+        },
+        {
+          "name": "coin",
+          "at": 1.8
+        }
+      ]
     },
     {
       "dur": 2.6,
-      "scene": "auction_hall", "time": "night",
-      "camera": { "move": "orbit", "target": "star", "intensity": 0.6 },
+      "scene": "auction_hall",
+      "time": "night",
+      "camera": {
+        "move": "orbit",
+        "target": "star",
+        "intensity": 0.6
+      },
       "actors": [
-        { "id": "star", "type": "cow", "coat": "gold", "size": 1.4, "stars": 5, "accessory": "crown", "action": "happy", "at": [0, 0], "heading": 180 },
-        { "id": "crowd", "type": "crowd", "count": 40, "action": "cheer", "at": [0, -8] }
+        {
+          "id": "star",
+          "type": "cow",
+          "coat": "gold",
+          "size": 1.4,
+          "stars": 5,
+          "accessory": "crown",
+          "action": "happy",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 180
+        },
+        {
+          "id": "crowd",
+          "type": "crowd",
+          "count": 40,
+          "action": "cheer",
+          "at": [
+            0,
+            -8
+          ]
+        }
       ],
       "narration": "A five-star A5.",
       "overlay": [
-        { "kind": "gradeStamp", "text": "A5", "at": "center", "start": 0.4 },
-        { "kind": "counter", "prefix": "¥", "from": 3200, "to": 6000000, "compact": true, "label": "one sale", "at": "bottom", "start": 1.0, "dur": 1.4 }
+        {
+          "kind": "gradeStamp",
+          "text": "A5",
+          "at": "center",
+          "start": 0.4
+        },
+        {
+          "kind": "counter",
+          "prefix": "¥",
+          "from": 3200,
+          "to": 6000000,
+          "compact": true,
+          "label": "one sale",
+          "at": "top",
+          "start": 1,
+          "dur": 1.4
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "fx": [{ "kind": "confetti", "at": "star", "start": 0.5, "dur": 2.0 }],
-      "sfx": [{ "name": "stamp", "at": 0.4 }, { "name": "cheer", "at": 0.7 }]
+      "fx": [
+        {
+          "kind": "confetti",
+          "at": "star",
+          "start": 0.5,
+          "dur": 2
+        }
+      ],
+      "sfx": [
+        {
+          "name": "stamp",
+          "at": 0.4
+        },
+        {
+          "name": "cheer",
+          "at": 0.7
+        }
+      ]
     },
     {
       "dur": 2.4,
-      "scene": "ranch_big", "time": "night",
-      "camera": { "move": "pull_out", "target": null, "intensity": 0.7 },
+      "scene": "ranch_big",
+      "time": "night",
+      "camera": {
+        "move": "pull_out",
+        "target": null,
+        "intensity": 0.7
+      },
       "actors": [
-        { "id": "c1", "type": "cow", "coat": "black", "size": 1.2, "stars": 4, "action": "sleep", "at": [-3, 0], "heading": 90 },
-        { "id": "c2", "type": "cow", "coat": "gold", "size": 1.3, "stars": 5, "action": "sleep", "at": [2, 2], "heading": 200 }
+        {
+          "id": "c1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.2,
+          "stars": 4,
+          "action": "sleep",
+          "at": [
+            -3,
+            0
+          ],
+          "heading": 90
+        },
+        {
+          "id": "c2",
+          "type": "cow",
+          "coat": "gold",
+          "size": 1.3,
+          "stars": 5,
+          "action": "sleep",
+          "at": [
+            2,
+            2
+          ],
+          "heading": 200
+        }
       ],
       "narration": "Next stop: a Legacy run.",
       "overlay": [
-        { "kind": "progress", "label": "Lifetime earnings to Legacy", "from": 0.0, "to": 0.9, "at": "center", "start": 0.2, "dur": 2.0 }
+        {
+          "kind": "progress",
+          "label": "Lifetime earnings to Legacy",
+          "from": 0,
+          "to": 0.9,
+          "at": "center",
+          "start": 0.2,
+          "dur": 2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "sparkle", "at": 1.6 }]
+      "sfx": [
+        {
+          "name": "sparkle",
+          "at": 1.6
+        }
+      ]
     },
     {
       "dur": 2.8,
-      "scene": "title_card", "time": "day",
-      "camera": { "move": "static", "target": null, "intensity": 0.2 },
+      "scene": "title_card",
+      "time": "day",
+      "camera": {
+        "move": "static",
+        "target": null,
+        "intensity": 0.2
+      },
       "actors": [
-        { "id": "mascot", "type": "cow", "coat": "black", "size": 1.0, "stars": 5, "accessory": "bell", "action": "moo", "at": [0, 0], "heading": 180 }
+        {
+          "id": "mascot",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 5,
+          "accessory": "bell",
+          "action": "moo",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 180
+        }
       ],
       "overlay": [
-        { "kind": "cta", "text": "Wagyu Empire", "sub": "Coming to Roblox", "at": "center", "start": 0.2 }
+        {
+          "kind": "cta",
+          "text": "Wagyu Empire",
+          "sub": "In development",
+          "at": "top",
+          "start": 0.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "center",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "moo", "at": 0.4 }]
+      "sfx": [
+        {
+          "name": "moo",
+          "at": 0.4
+        }
+      ]
     }
   ]
 }

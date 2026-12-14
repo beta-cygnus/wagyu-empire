@@ -7,9 +7,28 @@ and it never posts anything. Every output is a draft for the owner to approve.
 ```
 node marketing/pipeline/validate.mjs <storyboard.json | folder> [--json] [--strict] [--quiet] [--engine auto|real|stub]
 node marketing/pipeline/render.mjs   <storyboard.json | folder> [--draft] [--wide] [--out <file|dir>]
-                                     [--from-shot N] [--to-shot M] [--engine auto|real|stub]
+                                     [--from-shot N] [--to-shot M] [--seconds N] [--engine real|stub|auto]
                                      [--captions word|line|none] [--threads N] [--keep] [--quiet]
 ```
+
+Quick start (run from the project root; one render at a time):
+
+```
+node marketing/pipeline/validate.mjs marketing/pipeline/samples                      # both samples: OK
+node marketing/pipeline/render.mjs marketing/pipeline/samples --draft                # -> marketing/out/sample_*_draft.mp4
+node marketing/pipeline/render.mjs marketing/pipeline/samples/sample_story.json      # final 1080x1920 @ 30
+node marketing/pipeline/render.mjs marketing/pipeline/samples/sample_story.json --seconds 8   # first 8 s only, final preset
+node marketing/pipeline/render.mjs <file> --draft --engine stub                      # flat-colour stub, for tests only
+```
+
+* `--engine real` is the **default**: PV1's engine in `engine/index.mjs`, and a load failure is an error.
+  `--engine stub` uses `director/stub_engine.mjs` (flat colours) for fast tests; the storyboard is still validated
+  against the real engine's vocabulary. `--engine auto` uses the real engine and falls back to the stub.
+* `--seconds N` renders only the first N seconds (all audio, text and frames are cut there). The output name gets
+  a `_Ns` suffix, for example `sample_story_8s.mp4`.
+* `marketing/pipeline/samples/` holds two reference storyboards. Between them they use every scene, every actor type,
+  every camera move, every overlay kind, every fx, every sfx, all four times of day and both voices:
+  `sample_story.json` (story, about 21.5 s, David) and `sample_gameplay.json` (gameplay, about 16 s, Zira).
 
 | Preset | Size | fps | Encode |
 |---|---|---|---|
@@ -24,7 +43,7 @@ Both x264 and the filter graph are capped (`-threads 2`, `-filter_threads 1`). N
 run at below-normal priority.
 Exit codes: 0 = ok, 1 = invalid storyboard or render failure, 2 = bad usage, 3 = ffmpeg missing.
 
-## Files (owner: PV2 director, except `engine/`)
+## Files (written by PV2 director and PV1 engine; the pipeline integrator owns `pipeline/**` and `out/**` since integration)
 
 | File | Role |
 |---|---|
@@ -38,7 +57,9 @@ Exit codes: 0 = ok, 1 = invalid storyboard or render failure, 2 = bad usage, 3 =
 | `director/synth.mjs` | 5 music presets and 9 effects, synthesized as PCM in pure JS |
 | `director/ffmpeg.mjs` | ffmpeg discovery, filter-path escaping, audio mix, streaming encoder, cover frame |
 | `director/wav.mjs`, `jsonpos.mjs`, `vocab.mjs`, `util.mjs` | WAV I/O; a JSON parser that keeps line numbers; the vocabulary (from `engine.describe()` or the section 4.1 fallback); helpers |
-| `director/stub_engine.mjs` | A stand-in engine (flat colours and rectangles) used until `engine/index.mjs` exists |
+| `director/stub_engine.mjs` | A stand-in engine (flat colours and rectangles), used only with `--engine stub` (or as the `auto` fallback) |
+| `engine/` | PV1's software rasterizer; see `engine/README.md` |
+| `samples/sample_story.json`, `samples/sample_gameplay.json` | Reference storyboards that cover the whole vocabulary (integrator) |
 | `director/test/director_selftest.json` | Self-test storyboard that uses every overlay kind, fx, sfx, a path, cues and a signboard |
 | `director/test/invalid/` | A deliberately broken storyboard, for checking the validator's messages |
 
@@ -63,7 +84,9 @@ Both can be deleted at any time.
    is refused if it runs over 60 s after narration.
 4. **Audio**: the voice track and the effects track are assembled in JS. The music bed is synthesized at
    the exact length and cached. ffmpeg then mixes them: music ducked under speech with
-   `sidechaincompress`, effects at their times, and a two-pass `loudnorm` to -14 LUFS / -1.5 dBTP.
+   `sidechaincompress` (music gain 0.55 under a voice, 0.85 without), effects at their times on a bus at gain 0.6, and
+   a two-pass `loudnorm` to -14 LUFS / -2 dBTP. The -2 leaves room for AAC overshoot: the measured true peak after
+   encoding is -1.6 to -1.9 dBFS.
 5. **Text**: one ASS file with fixed PlayRes (1080x1920, or 1920x1080 for wide) so the layout does not
    depend on resolution. ffmpeg's `ass` filter burns it in, using fonts by family name from
    `C:/Windows/Fonts`.
@@ -94,8 +117,13 @@ Both can be deleted at any time.
 * **lowerThird** is a sliding vermilion stripe with a gold edge, plus text and an optional `sub` line.
 * **cta** is a washi end-card panel with a vermilion foot; its text pulses gently every 1.2 s. The text
   is the overlay's `text`, falling back to `post.cta`, with an optional `sub` line.
-* **Signboard labels** are drawn by the director at `engine.project([x, 1.6, z], camera, t)`, sampled at
-  15 Hz. If the engine has no `project`, the labels are skipped with a warning.
+* **Signboard labels** are drawn by the director, sampled at 15 Hz. With the real engine the position and size
+  come from `engine.project(id, camera, t, actors)`, which returns the board's text panel; the label is fitted
+  inside the panel (two lines at most) and skipped when it would be smaller than 16 px. With the stub, the
+  label goes at `project([x, 1.6, z], camera, t)` at a fixed size. If the engine has no `project`, labels are
+  skipped with a warning.
+* **Captions** never overlap: a chunk lingers 0.12 s after its last word, but never past the start of the
+  next chunk.
 
 **Safe area (9:16)**: all text and HUD shapes stay clear of the top 14%, the bottom 22% and the right
 14% of the frame, where TikTok, Reels and Shorts put their interface. In normalized coordinates the slots
@@ -167,10 +195,59 @@ Any key that starts with `_` is a comment.
   * Implied Roblox endorsement.
 * **Pressure wording** (warnings): "buy now", fake urgency, and mentions of Robux or passes.
 
+## Integration notes (what was changed when the two halves met)
+
+PV1 and PV2 were built without seeing each other's code. Mismatches found against MARKETING_FRAME 4.1, and their fixes:
+
+| Mismatch | Fix |
+|---|---|
+| The director called `project([x,y,z], camera, t)` and expected `[sx, sy]`. The engine's `project(at)` returned `{x, y, ...}` and used the last rendered frame's camera, but labels are laid out before any frame is drawn. | The engine's `project(at, camera, t, actors)` poses the camera without drawing and returns the signboard's panel. The director normalizes both return shapes. |
+| The grade-stamp ring stroke was sent as `w`, but the engine reads `thick`. | Both keys are sent. |
+| A 2D fx `[x, z]` was sent as `[x, 0, z]`, which puts the effect under the auction stage (y 0.7) and the title pedestal (y 0.5). | 2D points are passed through, and the engine puts them on the scene floor. |
+| The engine's `butchery_shop` bounds (z ≥ -1.2) excluded its own `behind_counter` and `crates` anchors. Five writer storyboards failed validation because of this. | Bounds are now z -7..8. The counter box (x -5..5, z -3.25..-1.95) is documented. |
+| `pan_left` / `pan_right` slid the camera ±4.5 m even in close-ups, which pushed the subject out of frame. | Pan travel now scales with shot distance. |
+| A stub render validated against the 4.1 fallback vocabulary, which rejected engine anchors and props. | The stub now validates against the real engine's vocabulary. |
+| Found in frame review: caption chunks overprinted each other for 0.12 s; the lower-third sub line (42 px) was unreadable on a phone; a top-slot end card breached the top 14 %; the cow showed through the stamp disc; effects were as loud as the narration. | Captions are clamped to the next chunk. The sub line is 54 px Segoe UI Black. The end-card panel is clamped to the safe box. The disc alpha is 0.96. The effects bus is at 0.6. |
+
+## Measured performance (this machine, 2026-12-13, one render at a time, `-threads 2`)
+
+| Job | Wall time | Compute per second of video |
+|---|---|---|
+| `sample_story` draft (540x960 @ 15, 21.6 s) | 12.7 s (engine ~40 frames/s) | ~0.6 s |
+| both samples, draft, one command (37.8 s of video) | 19.4 s | ~0.5 s |
+| `sample_story --seconds 8` final (1080x1920 @ 30, ssaa 2, CRF 18) | 70.1 s (68.5 s inside the director; engine ~3.7 frames/s) | **~8.8 s** |
+
+The final preset spends most of its time in the engine, at 2x supersampling of 1080x1920 (about 3.6 frames/s). A
+45 s final takes about 6–7 minutes. TTS lines and music beds are cached, so re-renders skip them.
+Audio, measured with ebur128 on the outputs: integrated loudness -14.2 to -15.0 LUFS, true peak -1.6 to -1.9 dBFS,
+LRA 2.5–3.3 LU. Narration sits about 14 dB above the ducked music.
+
 ## Known limits
 
 * Word timings are estimates from character counts within each measured line. They are close, but not
-  forced alignment.
-* Signboard labels need `engine.project`; the stub has it.
-* Until PV1's engine lands, `--engine auto` falls back to the stub and says so. Render with
-  `--engine real` to make a missing engine an error.
+  forced alignment. A stamp or counter meant to land on a spoken word should be timed by eye from a draft.
+* The text slots (top 0.225, center 0.43, bottom 0.585, captions 0.695) share the safe column with the
+  subject. An actor camera target sits at frame centre (y 0.5), so a `center` overlay covers the subject. Use
+  `center` for the grade stamp (the stamp is meant to slam onto the cow) and keep it short (1.5 s) so the
+  animal is seen afterwards. Use at most two text slots plus captions per shot.
+* On `title_card`, put the `cta` at `top`: the pedestal and its actor sit in the lower half of the frame.
+* Wide establishing shots (`ranch_big` / `town` without a target) make actors small on a phone. Give the
+  hero of the shot a camera target.
+* Actors near the camera can be cut by the frame edge, and a signboard label is cut with its board. Keep
+  boards and walkers within about ±2 m of an actor target in close shots.
+* The engine has no collision checks. Actors placed inside set pieces (the butchery counter, pens, the
+  auction podium) intersect them.
+* `validate.mjs --engine stub` still checks against the 4.1 fallback vocabulary (no anchors, no extra props).
+  Validate with the default engine.
+
+## Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| `engine failed to load` / `engine not found` | `engine/index.mjs` is missing or throws on import. Run `node marketing/pipeline/engine/selftest.mjs --only scenes --no-png` to see the error, or render with `--engine stub` meanwhile |
+| `outside the stage` validation error | Use a named anchor from `engine/README.md` or stay inside the scene bounds listed there |
+| exit code 3, `ffmpeg was not found` / lacks `ass` | Put the full ffmpeg build on PATH or set `FFMPEG` / `FFPROBE` |
+| Narration missing or `tts` error | `powershell -File marketing/pipeline/tts.ps1 -List` must list David and Zira; delete `director/.cache/tts/` if a cached WAV is corrupt |
+| Text in the wrong font | libass looks fonts up by family name in `C:/Windows/Fonts`: Arial Black, Segoe UI Black, Segoe UI Bold, Bahnschrift |
+| Render too slow for iteration | Use `--draft`, `--from-shot N --to-shot M`, or `--seconds N`. Final renders take about 9 s of compute per second of video |
+| Stale music or voice after editing `synth.mjs` or `tts.ps1` | Delete `director/.cache/` (safe at any time) |

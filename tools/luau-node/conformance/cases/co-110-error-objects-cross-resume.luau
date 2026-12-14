@@ -1,0 +1,8 @@
+local co = coroutine.create(function()
+  local t = setmetatable({}, {__index = function(_, k) return k .. "!" end})
+  coroutine.yield(t.a)
+  error(setmetatable({}, {__tostring = function() return "custom" end}))
+end)
+print(coroutine.resume(co))
+local ok, e = coroutine.resume(co)
+print(ok, tostring(e), type(e))

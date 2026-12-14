@@ -487,7 +487,9 @@ export const SCENES = {
   butchery_shop: {
     desc: 'A clean craft butchery: tiled floor, long counter with a lit display of marbled cuts, crates stacked by the wall, menu board, indigo noren over the back door.',
     interior: true,
-    bounds: { minX: -8, maxX: 8, minZ: -1.2, maxZ: 8 },
+    // integration fix: minZ was -1.2, which excluded the scene's own `behind_counter` (z -4.2) and `crates`
+    // (z -2.5) anchors. The counter itself occupies x -5..5, z -3.25..-1.95: keep actors out of that box.
+    bounds: { minX: -8, maxX: 8, minZ: -7, maxZ: 8 },
     anchors: { center: [0, 0, 2], counter_front: [0, 0, -0.6], behind_counter: [0, 0, -4.2], crates: [-6.5, 0, -2.5], door: [0, 0, 9], menu_board: [4.6, 3.6, -7.7], front: [0, 0, 5] },
     camera: { target: [0, 1.3, -2.2], dist: 9, elev: 13, az: 0 }, shadowHalf: 14,
     panels: { menu_board: { c: [4.6, 3.6, -7.62], w: 4.0, h: 2.0 } },

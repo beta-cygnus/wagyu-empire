@@ -1,0 +1,3 @@
+false	5	attempt to index nil with 'field'
+false	12	after yield
+dead

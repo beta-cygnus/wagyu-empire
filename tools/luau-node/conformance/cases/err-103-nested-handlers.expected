@@ -1,0 +1,5 @@
+false	handled:outer
+inner:inner handler:outer
+true	5
+false	table
+true	caught deep

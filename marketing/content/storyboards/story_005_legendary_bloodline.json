@@ -1,113 +1,474 @@
 {
-  "id": "story_005_legendary_bloodline",
+  "_idNote": "id shortened from story_005_legendary_bloodline by content QA 2026-12-13: the director names its work folder <id>_<pid>_<ms>, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it).",
+  "id": "story_005_bloodline",
   "title": "Five generations to breed this cow",
   "format": "story",
   "pillar": "bloodline_lab",
   "hook": "Five generations to breed this cow.",
   "music": "triumphant",
-  "voice": { "name": "none", "rate": 1.0 },
+  "voice": {
+    "name": "none",
+    "rate": 1
+  },
   "captions": "word",
   "_note": "Captions-only cut (voice A/B, STRATEGY 4.4). Breeding is free and shows offspring trait ranges + mutation odds before you commit (GAME_FRAME 10); sire straws, mutations, stars 1..5 and the collection are real (GAME_FRAME 3-4). Opens on the payoff (gold 5-star) then rewinds.",
   "post": {
-    "caption": "Wagyu Empire: two ordinary parents, five generations, one five-star line. Animated story, not gameplay. Made with code and AI tools.",
-    "hashtags": ["#wagyuempire", "#roblox", "#breeding", "#wagyu", "#simulator"],
-    "cta": "Wagyu Empire. Coming to Roblox.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: two ordinary parents, five generations, one five-star line. Made with code and AI tools.",
+    "hashtags": [
+      "#wagyuempire",
+      "#roblox",
+      "#breeding",
+      "#wagyu",
+      "#simulator"
+    ],
+    "cta": "Wagyu Empire. In development.",
     "aiDisclosure": true
   },
   "shots": [
     {
-      "dur": 3.0, "scene": "lab", "time": "day",
-      "camera": { "move": "orbit", "target": "gold", "intensity": 0.7 },
+      "dur": 3,
+      "scene": "lab",
+      "time": "day",
+      "camera": {
+        "move": "orbit",
+        "target": "gold",
+        "intensity": 0.7
+      },
       "actors": [
-        { "id": "gold", "type": "cow", "coat": "gold", "size": 1.1, "stars": 5, "accessory": "crown", "action": "happy", "at": [0, 0], "heading": 0 }
+        {
+          "id": "gold",
+          "type": "cow",
+          "coat": "gold",
+          "size": 1.1,
+          "stars": 5,
+          "accessory": "crown",
+          "action": "happy",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 0
+        }
       ],
       "narration": "Five generations to breed this one cow.",
       "overlay": [
-        { "kind": "bigText", "text": "5 GENERATIONS", "at": "top", "start": 0, "dur": 2.6 },
-        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.6 }
+        {
+          "kind": "bigText",
+          "text": "Five generations to breed this cow.",
+          "at": "top",
+          "start": 0,
+          "dur": 2.6
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "fx": [{ "kind": "sparkles", "at": "gold", "start": 0, "dur": 3.0 }],
-      "sfx": [{ "name": "sparkle", "at": 0 }]
-    },
-    {
-      "dur": 3.0, "scene": "ranch_small", "time": "dawn",
-      "camera": { "move": "pan_left", "intensity": 0.3 },
-      "actors": [
-        { "id": "dam", "type": "cow", "coat": "black", "size": 1.0, "stars": 2, "action": "graze", "at": [-2, 0], "heading": 30 },
-        { "id": "sire", "type": "cow", "coat": "black", "size": 1.2, "stars": 2, "action": "idle", "at": [2, 0], "heading": 150 }
+      "fx": [
+        {
+          "kind": "sparkles",
+          "at": "gold",
+          "start": 0,
+          "dur": 3
+        }
       ],
-      "narration": "Generation one: two ordinary parents.",
-      "overlay": [{ "kind": "badge", "text": "GEN 1", "at": "top", "start": 0.2 }],
-      "sfx": [{ "name": "whoosh", "at": 0 }]
-    },
-    {
-      "dur": 3.2, "scene": "lab", "time": "day",
-      "camera": { "move": "push_in", "target": "me", "intensity": 0.5 },
-      "actors": [
-        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "none", "action": "point", "at": [0, 1], "heading": 30 },
-        { "id": "dam", "type": "cow", "coat": "black", "size": 1.0, "stars": 2, "action": "idle", "at": [3, -1], "heading": -90 }
-      ],
-      "narration": "The lab shows every trait range before you breed.",
-      "overlay": [{ "kind": "bigText", "text": "RANGES SHOWN FIRST", "at": "top", "start": 0.4 }],
-      "sfx": [{ "name": "click", "at": 0.4 }]
-    },
-    {
-      "dur": 3.0, "scene": "ranch_small", "time": "day",
-      "camera": { "move": "follow", "target": "gen2", "intensity": 0.4 },
-      "actors": [
-        { "id": "gen2", "type": "cow", "coat": "black", "size": 0.7, "stars": 3, "action": "walk", "path": [[-4, 2], [2, 0]] }
-      ],
-      "narration": "Gen two kept the best marbling.",
-      "overlay": [
-        { "kind": "badge", "text": "GEN 2", "at": "top", "start": 0.1 },
-        { "kind": "counter", "from": 48, "to": 61, "label": "marbling gene", "at": "bottom", "start": 0.6, "dur": 1.6 }
+      "sfx": [
+        {
+          "name": "sparkle",
+          "at": 0
+        }
       ]
     },
     {
-      "dur": 3.2, "scene": "barn_interior", "time": "sunset",
-      "camera": { "move": "push_in", "target": "gen3", "intensity": 0.7 },
+      "dur": 3,
+      "scene": "ranch_small",
+      "time": "dawn",
+      "camera": {
+        "move": "pan_left",
+        "intensity": 0.3
+      },
       "actors": [
-        { "id": "gen3", "type": "cow", "coat": "silver", "size": 0.7, "stars": 4, "action": "happy", "at": [0, 0], "heading": 90 }
+        {
+          "id": "dam",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 2,
+          "action": "graze",
+          "at": [
+            -2,
+            0
+          ],
+          "heading": 30
+        },
+        {
+          "id": "sire",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.2,
+          "stars": 2,
+          "action": "idle",
+          "at": [
+            2,
+            0
+          ],
+          "heading": 150
+        }
+      ],
+      "narration": "Generation one: two ordinary parents.",
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "GEN 1",
+          "at": "top",
+          "start": 0.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "whoosh",
+          "at": 0
+        }
+      ]
+    },
+    {
+      "dur": 3.2,
+      "scene": "lab",
+      "time": "day",
+      "camera": {
+        "move": "push_in",
+        "target": "me",
+        "intensity": 0.5
+      },
+      "actors": [
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "indigo",
+          "hat": "none",
+          "action": "point",
+          "at": [
+            0,
+            1
+          ],
+          "heading": 30
+        },
+        {
+          "id": "dam",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 2,
+          "action": "idle",
+          "at": [
+            3,
+            -1
+          ],
+          "heading": -90
+        }
+      ],
+      "narration": "The lab shows every trait range before you breed.",
+      "overlay": [
+        {
+          "kind": "bigText",
+          "text": "RANGES SHOWN FIRST",
+          "at": "top",
+          "start": 0.4
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "click",
+          "at": 0.4
+        }
+      ]
+    },
+    {
+      "dur": 3,
+      "scene": "ranch_small",
+      "time": "day",
+      "camera": {
+        "move": "follow",
+        "target": "gen2",
+        "intensity": 0.4
+      },
+      "actors": [
+        {
+          "id": "gen2",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.7,
+          "stars": 3,
+          "action": "walk",
+          "path": [
+            [
+              -4,
+              2
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        }
+      ],
+      "narration": "Gen two kept the best marbling.",
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "GEN 2",
+          "at": "top",
+          "start": 0.1
+        },
+        {
+          "kind": "counter",
+          "from": 48,
+          "to": 61,
+          "label": "marbling gene",
+          "at": "center",
+          "start": 0.6,
+          "dur": 1.6
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ]
+    },
+    {
+      "dur": 3.2,
+      "scene": "barn_interior",
+      "time": "sunset",
+      "camera": {
+        "move": "push_in",
+        "target": "gen3",
+        "intensity": 0.7
+      },
+      "actors": [
+        {
+          "id": "gen3",
+          "type": "cow",
+          "coat": "silver",
+          "size": 0.7,
+          "stars": 4,
+          "action": "happy",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 90
+        }
       ],
       "narration": "Gen three: a mutation. Four stars.",
       "overlay": [
-        { "kind": "badge", "text": "GEN 3", "at": "top", "start": 0.1 },
-        { "kind": "bigText", "text": "MUTATION", "at": "center", "start": 1.0 }
+        {
+          "kind": "badge",
+          "text": "GEN 3",
+          "at": "top",
+          "start": 0.1
+        },
+        {
+          "kind": "bigText",
+          "text": "MUTATION",
+          "at": "center",
+          "start": 1
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "fx": [{ "kind": "sparkles", "at": "gen3", "start": 1.0, "dur": 1.8 }],
-      "sfx": [{ "name": "sparkle", "at": 1.0 }]
+      "fx": [
+        {
+          "kind": "sparkles",
+          "at": "gen3",
+          "start": 1,
+          "dur": 1.8
+        }
+      ],
+      "sfx": [
+        {
+          "name": "sparkle",
+          "at": 1
+        }
+      ]
     },
     {
-      "dur": 3.4, "scene": "lab", "time": "night",
-      "camera": { "move": "pan_right", "intensity": 0.4 },
+      "dur": 3.4,
+      "scene": "lab",
+      "time": "night",
+      "camera": {
+        "move": "pan_right",
+        "intensity": 0.4
+      },
       "actors": [
-        { "id": "gen4", "type": "cow", "coat": "silver", "size": 1.0, "stars": 4, "action": "idle", "at": [-1, 0], "heading": 60 },
-        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "none", "action": "idle", "at": [2, 1], "heading": -90 }
+        {
+          "id": "gen4",
+          "type": "cow",
+          "coat": "silver",
+          "size": 1,
+          "stars": 4,
+          "action": "idle",
+          "at": [
+            -1,
+            0
+          ],
+          "heading": 60
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "indigo",
+          "hat": "none",
+          "action": "idle",
+          "at": [
+            2,
+            1
+          ],
+          "heading": -90
+        }
       ],
-      "narration": "Gen four got the best sire straw I owned.",
-      "overlay": [{ "kind": "badge", "text": "GEN 4", "at": "top", "start": 0.1 }]
+      "narration": "Gen four got the best sire straw Mei owned.",
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "GEN 4",
+          "at": "top",
+          "start": 0.1
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ]
     },
     {
-      "dur": 3.4, "scene": "barn_interior", "time": "dawn",
-      "camera": { "move": "shake", "target": "gold", "intensity": 0.3 },
+      "dur": 3.4,
+      "scene": "barn_interior",
+      "time": "dawn",
+      "camera": {
+        "move": "shake",
+        "target": "gold",
+        "intensity": 0.3
+      },
       "actors": [
-        { "id": "gold", "type": "cow", "coat": "gold", "size": 0.6, "stars": 5, "action": "happy", "at": [0, 0], "heading": 90 },
-        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "none", "action": "shocked", "at": [-2, 1], "heading": 60 }
+        {
+          "id": "gold",
+          "type": "cow",
+          "coat": "gold",
+          "size": 0.6,
+          "stars": 5,
+          "action": "happy",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 90
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "indigo",
+          "hat": "none",
+          "action": "shocked",
+          "at": [
+            -2,
+            1
+          ],
+          "heading": 60
+        }
       ],
       "narration": "Gen five. Five stars. Gold.",
       "overlay": [
-        { "kind": "badge", "text": "GEN 5", "at": "top", "start": 0.1 },
-        { "kind": "bigText", "text": "FIVE STARS", "at": "center", "start": 0.8 }
+        {
+          "kind": "badge",
+          "text": "GEN 5",
+          "at": "top",
+          "start": 0.1
+        },
+        {
+          "kind": "bigText",
+          "text": "FIVE STARS",
+          "at": "center",
+          "start": 0.8
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "fx": [{ "kind": "confetti", "at": "gold", "start": 0.8, "dur": 2.4 }],
-      "sfx": [{ "name": "cheer", "at": 0.8 }]
+      "fx": [
+        {
+          "kind": "confetti",
+          "at": "gold",
+          "start": 0.8,
+          "dur": 2.4
+        }
+      ],
+      "sfx": [
+        {
+          "name": "cheer",
+          "at": 0.8
+        }
+      ]
     },
     {
-      "dur": 3.2, "scene": "title_card", "time": "day",
+      "dur": 3.2,
+      "scene": "title_card",
+      "time": "day",
       "actors": [],
-      "narration": "Her line is in my collection now.",
-      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
-      "sfx": [{ "name": "pop", "at": 0.2 }]
+      "narration": "Her line is in Mei's collection now.",
+      "overlay": [
+        {
+          "kind": "cta",
+          "text": "Wagyu Empire",
+          "sub": "In development",
+          "at": "top",
+          "start": 0.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "center",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "pop",
+          "at": 0.2
+        }
+      ]
     }
   ]
 }

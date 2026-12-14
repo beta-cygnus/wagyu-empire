@@ -1,0 +1,8 @@
+false	E!	true
+attempt to concatenate string with table
+attempt to get length of a nil value
+attempt to compare nil < number
+attempt to index nil with 'z'
+attempt to index nil with 'g'
+attempt to perform arithmetic (unm) on table
+attempt to compare number < string

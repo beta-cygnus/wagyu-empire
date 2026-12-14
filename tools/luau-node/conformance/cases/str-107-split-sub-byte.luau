@@ -1,0 +1,6 @@
+local parts = ("a,b,,c,"):split(",")
+print(#parts, table.concat(parts, "|"))
+print(#(""):split(","))
+print(("abc"):sub(0), ("abc"):sub(-100, 2), ("abc"):sub(3, 2) == "", ("abc"):sub(2, 100), ("abc"):sub(-1))
+print(("hello"):byte(-1), ("hello"):byte(10), ("hello"):byte(0))
+print(#("a\0b"), ("a\0b"):byte(2), ("a\0b"):upper():byte(1, -1))

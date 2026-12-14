@@ -24,12 +24,13 @@ async function main() {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const filters = [];
-let withCo = false, withUncertain = false, verbose = false;
+let withCo = false, withUncertain = false, verbose = false, shuffle;
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--co') withCo = true;
   else if (a === '--uncertain') withUncertain = true;
   else if (a === '--verbose' || a === '-v') verbose = true;
+  else if (a.startsWith('--shuffle=')) shuffle = Number(a.slice(10));
   else if (a === '--filter') filters.push(args[++i] ?? '');
   else if (a.startsWith('--filter=')) filters.push(a.slice(9));
   else { log(`unknown argument: ${a}`); process.exit(2); }
@@ -81,6 +82,7 @@ async function runOne(dir, name, co) {
   try {
     const rt = createRuntime({
       co,
+      shuffle,
       root: here,
       args: [],
       stdout: (s) => { out.push(s); },

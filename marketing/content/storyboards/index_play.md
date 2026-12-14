@@ -1,3 +1,5 @@
+> **Content QA 2026-12-13:** superseded by `marketing/content/RENDER_QUEUE.json`. All storyboards were moved to STRATEGY v2: third-person narration (fictional rancher Mei), an "Animated concept, not gameplay" badge on every shot, end card "In development", caption first line + AI line. Ids over 20 chars were shortened (see `_idNote`). play_008 and play_009 moved to `marketing/content/rejected/`.
+
 # Writers room B: non-story storyboards (`play_*.json`)
 
 Written 2026-12-13. Twelve storyboards: gameplay-system explainers, tips, satisfying loops, memes and

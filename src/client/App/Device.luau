@@ -3,6 +3,7 @@
 -- the safe-area viewport in dp, the compact flag and the low-detail decision (performanceMode + fps watchdog).
 -- Mirrors WE_UiScale / WE_LowDetail on the LocalPlayer.
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -15,6 +16,7 @@ local Device = {}
 local FPS_WINDOW = 10 -- seconds
 local FPS_THRESHOLD = 40
 local COMPACT_HEIGHT = 480
+local LIGHTING_EFFECTS = { "WorldBloom", "WorldGrade", "WorldSunRays" } -- PostEffects only (Atmosphere stays)
 
 export type Controller = { api: any, relayout: () -> () }
 
@@ -73,6 +75,18 @@ function Device.new(app: any, layers: Layers.LayerSet): Controller
 		return computeLow()
 	end
 
+	-- Low detail also switches off the world's post effects locally (G13a names them; Lighting replicates from
+	-- the server, so this only changes what this client renders).
+	local lightingLow = false
+	local function applyLighting(low: boolean)
+		for _, name in LIGHTING_EFFECTS do
+			local effect = Lighting:FindFirstChild(name)
+			if effect and effect:IsA("PostEffect") then
+				effect.Enabled = not low
+			end
+		end
+	end
+
 	local function relayout()
 		local scale = computeScale()
 		Layers.applyScale(layers, scale)
@@ -90,6 +104,10 @@ function Device.new(app: any, layers: Layers.LayerSet): Controller
 		current.lowDetail = low
 		player:SetAttribute("WE_UiScale", scale)
 		player:SetAttribute("WE_LowDetail", low)
+		if low ~= lightingLow then
+			lightingLow = low
+			applyLighting(low)
+		end
 		if differs then
 			changed:fire()
 		end

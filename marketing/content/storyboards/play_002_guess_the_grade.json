@@ -1,106 +1,503 @@
 {
   "_note": "Satisfying grade reveal with a truthful twist: quality = the MIN of the four sub-scores (GAME_FRAME s4), so three 5s and one 4 stamps A4, not A5. Sub-scores tick in one by one (GAME_FRAME s11). Loopable: the last line sends viewers back to look for the weak score. No voice; staccato cuts.",
-  "id": "play_002_guess_the_grade",
+  "_idNote": "id shortened from play_002_guess_the_grade by content QA 2026-12-13: the director names its work folder <id>_<pid>_<ms>, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it).",
+  "id": "play_002_guess_grade",
   "title": "Guess the grade before the stamp",
   "format": "satisfying",
   "pillar": "grade_reveal",
   "hook": "Guess the grade before the stamp",
   "music": "tension_build",
-  "voice": { "name": "none", "rate": 1.0 },
+  "voice": {
+    "name": "none",
+    "rate": 1
+  },
   "captions": "line",
   "cover": 0.5,
   "post": {
-    "caption": "Wagyu Empire grade reveal: three perfect scores and one 4. Guess before the stamp. Animated, not gameplay. Made with code and AI tools.",
-    "hashtags": ["#WagyuEmpire", "#roblox", "#simulator", "#wagyu", "#A5"],
-    "cta": "Wagyu Empire. Coming to Roblox.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire grade reveal: three perfect scores and one 4. Guess the grade first. Made with code and AI tools.",
+    "hashtags": [
+      "#WagyuEmpire",
+      "#roblox",
+      "#simulator",
+      "#wagyu",
+      "#A5"
+    ],
+    "cta": "Wagyu Empire. In development.",
     "aiDisclosure": true
   },
   "shots": [
     {
-      "dur": 2.0,
-      "scene": "auction_hall", "time": "day",
-      "camera": { "move": "push_in", "target": "hana", "intensity": 0.7 },
+      "dur": 2,
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "push_in",
+        "target": "hana",
+        "intensity": 0.7
+      },
       "actors": [
-        { "id": "hana", "type": "cow", "coat": "black", "size": 1.25, "stars": 4, "accessory": "ribbon", "action": "idle", "at": [0, 0], "heading": 180 },
-        { "id": "judge", "type": "judge", "action": "walk", "path": [[5, -2], [2.5, -1]] }
+        {
+          "id": "hana",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.25,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "idle",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 20
+        },
+        {
+          "id": "judge",
+          "type": "judge",
+          "action": "walk",
+          "path": [
+            [
+              5,
+              -2
+            ],
+            [
+              2.5,
+              -1
+            ]
+          ]
+        }
       ],
-      "narration": "Twelve minutes of care. Grade?",
+      "narration": "Four scores. Guess the grade.",
       "overlay": [
-        { "kind": "bigText", "text": "Guess the grade first", "at": "top", "start": 0.0, "dur": 2.0 },
-        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 1.7 }
+        {
+          "kind": "bigText",
+          "text": "Guess the grade before the stamp",
+          "at": "top",
+          "start": 0,
+          "dur": 2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "drum", "at": 0.0 }]
+      "sfx": [
+        {
+          "name": "drum",
+          "at": 0
+        }
+      ]
     },
     {
       "dur": 1.3,
-      "scene": "auction_hall", "time": "day",
-      "camera": { "move": "static", "target": "hana", "intensity": 0.3 },
-      "actors": [{ "id": "hana", "type": "cow", "coat": "black", "size": 1.25, "stars": 4, "accessory": "ribbon", "action": "idle", "at": [0, 0], "heading": 160 }],
-      "overlay": [{ "kind": "badge", "text": "Marbling 5", "at": "center", "start": 0.1, "color": "gold" }],
-      "sfx": [{ "name": "click", "at": 0.1 }]
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "static",
+        "target": "hana",
+        "intensity": 0.3
+      },
+      "actors": [
+        {
+          "id": "hana",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.25,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "idle",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 0
+        }
+      ],
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "Marbling 5",
+          "at": "center",
+          "start": 0.1,
+          "color": "gold"
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "click",
+          "at": 0.1
+        }
+      ]
     },
     {
       "dur": 1.3,
-      "scene": "auction_hall", "time": "day",
-      "camera": { "move": "pan_left", "target": "hana", "intensity": 0.3 },
-      "actors": [{ "id": "hana", "type": "cow", "coat": "black", "size": 1.25, "stars": 4, "accessory": "ribbon", "action": "idle", "at": [0, 0], "heading": 200 }],
-      "overlay": [{ "kind": "badge", "text": "Colour 5", "at": "center", "start": 0.1, "color": "gold" }],
-      "sfx": [{ "name": "click", "at": 0.1 }]
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "pan_left",
+        "target": "hana",
+        "intensity": 0.3
+      },
+      "actors": [
+        {
+          "id": "hana",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.25,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "idle",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 340
+        }
+      ],
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "Colour 5",
+          "at": "center",
+          "start": 0.1,
+          "color": "gold"
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "click",
+          "at": 0.1
+        }
+      ]
     },
     {
       "dur": 1.3,
-      "scene": "auction_hall", "time": "day",
-      "camera": { "move": "pan_right", "target": "hana", "intensity": 0.3 },
-      "actors": [{ "id": "hana", "type": "cow", "coat": "black", "size": 1.25, "stars": 4, "accessory": "ribbon", "action": "moo", "at": [0, 0], "heading": 180 }],
-      "overlay": [{ "kind": "badge", "text": "Firmness 5", "at": "center", "start": 0.1, "color": "gold" }],
-      "sfx": [{ "name": "click", "at": 0.1 }]
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "pan_right",
+        "target": "hana",
+        "intensity": 0.3
+      },
+      "actors": [
+        {
+          "id": "hana",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.25,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "moo",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 20
+        }
+      ],
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "Firmness 5",
+          "at": "center",
+          "start": 0.1,
+          "color": "gold"
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "click",
+          "at": 0.1
+        }
+      ]
     },
     {
       "dur": 1.6,
-      "scene": "auction_hall", "time": "day",
-      "camera": { "move": "push_in", "target": "hana", "intensity": 0.9 },
-      "actors": [{ "id": "hana", "type": "cow", "coat": "black", "size": 1.25, "stars": 4, "accessory": "ribbon", "action": "idle", "at": [0, 0], "heading": 180 }],
-      "overlay": [{ "kind": "badge", "text": "Fat 4", "at": "center", "start": 0.1, "color": "purple" }],
-      "sfx": [{ "name": "click", "at": 0.1 }, { "name": "drum", "at": 0.6 }]
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "push_in",
+        "target": "hana",
+        "intensity": 0.9
+      },
+      "actors": [
+        {
+          "id": "hana",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.25,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "idle",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 0
+        }
+      ],
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "Fat 4",
+          "at": "center",
+          "start": 0.1,
+          "color": "purple"
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "click",
+          "at": 0.1
+        },
+        {
+          "name": "drum",
+          "at": 0.6
+        }
+      ]
     },
     {
       "dur": 1.8,
-      "scene": "auction_hall", "time": "day",
-      "camera": { "move": "static", "target": "hana", "intensity": 0.3 },
-      "actors": [{ "id": "hana", "type": "cow", "coat": "black", "size": 1.25, "stars": 4, "accessory": "ribbon", "action": "idle", "at": [0, 0], "heading": 180 }],
-      "overlay": [{ "kind": "progress", "label": "BMS plate", "from": 0.0, "to": 0.75, "at": "center", "start": 0.1, "dur": 1.4 }],
-      "sfx": [{ "name": "sparkle", "at": 1.3 }]
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "static",
+        "target": "hana",
+        "intensity": 0.3
+      },
+      "actors": [
+        {
+          "id": "hana",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.25,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "idle",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 0
+        }
+      ],
+      "overlay": [
+        {
+          "kind": "progress",
+          "label": "BMS plate",
+          "from": 0,
+          "to": 0.75,
+          "at": "center",
+          "start": 0.1,
+          "dur": 1.4
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "sparkle",
+          "at": 1.3
+        }
+      ]
     },
     {
       "dur": 2.4,
-      "scene": "auction_hall", "time": "day",
-      "camera": { "move": "shake", "target": "hana", "intensity": 0.6 },
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "shake",
+        "target": "hana",
+        "intensity": 0.6
+      },
       "actors": [
-        { "id": "hana", "type": "cow", "coat": "black", "size": 1.25, "stars": 4, "accessory": "ribbon", "action": "happy", "at": [0, 0], "heading": 180 },
-        { "id": "judge", "type": "judge", "action": "point", "at": [2.5, -1], "heading": 250 }
+        {
+          "id": "hana",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.25,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "happy",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 20
+        },
+        {
+          "id": "judge",
+          "type": "judge",
+          "action": "point",
+          "at": [
+            2.5,
+            -1
+          ],
+          "heading": 250
+        }
       ],
       "narration": "A4. So close.",
-      "overlay": [{ "kind": "gradeStamp", "text": "A4", "at": "center", "start": 0.2 }],
-      "fx": [{ "kind": "sparkles", "at": "hana", "start": 0.3, "dur": 1.5 }],
-      "sfx": [{ "name": "stamp", "at": 0.2 }]
-    },
-    {
-      "dur": 2.6,
-      "scene": "barn_interior", "time": "dawn",
-      "camera": { "move": "follow", "target": "me", "intensity": 0.4 },
-      "actors": [
-        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "point", "at": [-1, 1], "heading": 90 },
-        { "id": "hana", "type": "cow", "coat": "black", "size": 1.25, "stars": 4, "accessory": "ribbon", "action": "eat", "at": [2, 0], "heading": 270 }
+      "overlay": [
+        {
+          "kind": "gradeStamp",
+          "text": "A4",
+          "at": "center",
+          "start": 0.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "narration": "The lowest sub-score sets the grade.",
-      "overlay": [{ "kind": "bigText", "text": "Lowest score sets it", "at": "top", "start": 0.2, "dur": 2.2 }]
+      "fx": [
+        {
+          "kind": "sparkles",
+          "at": "hana",
+          "start": 0.3,
+          "dur": 1.5
+        }
+      ],
+      "sfx": [
+        {
+          "name": "stamp",
+          "at": 0.2
+        }
+      ]
     },
     {
       "dur": 2.6,
-      "scene": "title_card", "time": "day",
-      "camera": { "move": "static", "target": null, "intensity": 0.2 },
-      "actors": [{ "id": "hana", "type": "cow", "coat": "black", "size": 1.0, "stars": 4, "accessory": "ribbon", "action": "idle", "at": [0, 0], "heading": 180 }],
-      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming to Roblox", "at": "center", "start": 0.2 }]
+      "scene": "barn_interior",
+      "time": "dawn",
+      "camera": {
+        "move": "orbit",
+        "target": "hana",
+        "intensity": 0.3
+      },
+      "actors": [
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "point",
+          "at": [
+            -1.6,
+            1.2
+          ],
+          "heading": 90
+        },
+        {
+          "id": "hana",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.25,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "eat",
+          "at": [
+            1,
+            0
+          ],
+          "heading": 270
+        }
+      ],
+      "narration": "In the game, the lowest score sets the grade.",
+      "overlay": [
+        {
+          "kind": "bigText",
+          "text": "Lowest score sets it",
+          "at": "top",
+          "start": 0.2,
+          "dur": 2.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ]
+    },
+    {
+      "dur": 2.6,
+      "scene": "title_card",
+      "time": "day",
+      "camera": {
+        "move": "static",
+        "target": null,
+        "intensity": 0.2
+      },
+      "actors": [
+        {
+          "id": "hana",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 4,
+          "accessory": "ribbon",
+          "action": "idle",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 180
+        }
+      ],
+      "overlay": [
+        {
+          "kind": "cta",
+          "text": "Wagyu Empire",
+          "sub": "In development",
+          "at": "top",
+          "start": 0.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "center",
+          "start": 0,
+          "color": "indigo"
+        }
+      ]
     }
   ]
 }

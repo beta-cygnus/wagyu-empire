@@ -1,0 +1,15 @@
+local trace = {}
+local ok, e = xpcall(function()
+  local ok2, e2 = pcall(function() error({lvl = "inner"}) end)
+  table.insert(trace, "inner:" .. e2.lvl)
+  error("outer", 0)
+end, function(m) table.insert(trace, "handler:" .. m); return "handled:" .. m end)
+print(ok, e)
+print(table.concat(trace, " "))
+print(xpcall(function(a, b) return a + b end, print, 2, 3))
+print(xpcall(error, function(m) return type(m) end, {}))
+local ok3, r3 = pcall(function()
+  local ok4, r4 = pcall(function() error("deep", 0) end)
+  return "caught " .. r4
+end)
+print(ok3, r3)

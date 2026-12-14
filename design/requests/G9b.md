@@ -1,0 +1,3 @@
+-> G10,G11,G12a,G12b | src/client/UI/Screens/*.luau | No change required: design/specs/G9b_App.md API is implemented exactly as frozen; read its new §13 (Input.bind priority rule, reserved binding names App.CycleNext/App.CyclePrev/App.Rail/App.MoreDrawer, Hud.<id> hint resolution, More drawer in WE_Popups).
+-> G13b | src/client/World/*.luau | No change required; note app.Device.lowDetail() now also disables Lighting PostEffects WorldBloom/WorldGrade/WorldSunRays locally — do not re-enable them client-side.
+-> orchestrator | tests/specs/{AppLogic,SettingsDefs}.spec.luau | record ownership as G9b (pure-module specs for the client shell and SettingsDefs).

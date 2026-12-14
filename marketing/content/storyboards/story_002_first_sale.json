@@ -5,99 +5,451 @@
   "pillar": "rags_to_ranch",
   "hook": "Her first grade decides everything.",
   "music": "upbeat_festival",
-  "voice": { "name": "david", "rate": 1.05 },
+  "voice": {
+    "name": "david",
+    "rate": 1.05
+  },
   "captions": "word",
   "_note": "Pays off story_001. True to GAME_FRAME: four sub-scores (marbling, colour, firmness, fat), quality = the lowest one; colour driven by calm + health; first sale ~¥2,500-4,000 at B2-B3; first sale grants sys.facilities; Grading.explain gives the best improvement.",
   "post": {
-    "caption": "Wagyu Empire, part 2: my first cow meets the auction judges. Every grade tells you why. Animated story, not gameplay. Made with code and AI tools.",
-    "hashtags": ["#wagyuempire", "#roblox", "#simulator", "#wagyu", "#tycoon"],
-    "cta": "Wagyu Empire. Coming to Roblox.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire, part 2: Mei's first cow meets the judges. Every grade tells you why. Made with code and AI tools.",
+    "hashtags": [
+      "#wagyuempire",
+      "#roblox",
+      "#simulator",
+      "#wagyu",
+      "#tycoon"
+    ],
+    "cta": "Wagyu Empire. In development.",
     "aiDisclosure": true
   },
   "shots": [
     {
-      "dur": 3.0, "scene": "auction_hall", "time": "day",
-      "camera": { "move": "push_in", "target": "cow1", "intensity": 0.8 },
+      "dur": 3,
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "push_in",
+        "target": "cow1",
+        "intensity": 0.8
+      },
       "actors": [
-        { "id": "cow1", "type": "cow", "coat": "black", "size": 1.0, "stars": 1, "action": "idle", "at": [0, 0], "heading": 0 },
-        { "id": "judge", "type": "judge", "action": "point", "at": [3, -1], "heading": -60 },
-        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "idle", "at": [-3, 1], "heading": 60 }
+        {
+          "id": "cow1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 1,
+          "action": "idle",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 0
+        },
+        {
+          "id": "judge",
+          "type": "judge",
+          "action": "point",
+          "at": [
+            3,
+            -1
+          ],
+          "heading": -60
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "idle",
+          "at": [
+            -3,
+            1
+          ],
+          "heading": 60
+        }
       ],
-      "narration": "My first cow ever, on the auction floor.",
+      "narration": "Mei's first cow ever, on the auction floor.",
       "overlay": [
-        { "kind": "bigText", "text": "HER FIRST GRADE", "at": "top", "start": 0, "dur": 2.4 },
-        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.6 }
+        {
+          "kind": "bigText",
+          "text": "Her first grade decides everything.",
+          "at": "top",
+          "start": 0,
+          "dur": 2.4
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "drum", "at": 0 }]
+      "sfx": [
+        {
+          "name": "drum",
+          "at": 0
+        }
+      ]
     },
     {
-      "dur": 4.0, "scene": "auction_hall", "time": "day",
-      "camera": { "move": "static", "target": "cow1" },
+      "dur": 4,
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "static",
+        "target": "cow1"
+      },
       "actors": [
-        { "id": "cow1", "type": "cow", "coat": "black", "size": 1.0, "stars": 1, "action": "idle", "at": [0, 0], "heading": 20 },
-        { "id": "judge", "type": "judge", "action": "idle", "at": [3, -1], "heading": -60 }
+        {
+          "id": "cow1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 1,
+          "action": "idle",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 20
+        },
+        {
+          "id": "judge",
+          "type": "judge",
+          "action": "idle",
+          "at": [
+            3,
+            -1
+          ],
+          "heading": -60
+        }
       ],
       "narration": "Marbling, color, firmness, fat. Four scores, one by one.",
       "overlay": [
-        { "kind": "progress", "label": "Marbling plate", "from": 0, "to": 0.35, "at": "top", "start": 0.3, "dur": 3.0 }
+        {
+          "kind": "progress",
+          "label": "Marbling plate",
+          "from": 0,
+          "to": 0.35,
+          "at": "top",
+          "start": 0.3,
+          "dur": 3
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "click", "at": 0.6 }, { "name": "click", "at": 1.4 }, { "name": "click", "at": 2.2 }, { "name": "click", "at": 3.0 }]
+      "sfx": [
+        {
+          "name": "click",
+          "at": 0.6
+        },
+        {
+          "name": "click",
+          "at": 1.4
+        },
+        {
+          "name": "click",
+          "at": 2.2
+        },
+        {
+          "name": "click",
+          "at": 3
+        }
+      ]
     },
     {
-      "dur": 3.8, "scene": "auction_hall", "time": "day",
-      "camera": { "move": "shake", "target": "cow1", "intensity": 0.3 },
+      "dur": 3.8,
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "shake",
+        "target": "cow1",
+        "intensity": 0.3
+      },
       "actors": [
-        { "id": "cow1", "type": "cow", "coat": "black", "size": 1.0, "stars": 1, "action": "moo", "at": [0, 0], "heading": 0 },
-        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "shocked", "at": [-3, 1], "heading": 60 }
+        {
+          "id": "cow1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 1,
+          "action": "moo",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 0
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "shocked",
+          "at": [
+            -3,
+            1
+          ],
+          "heading": 60
+        }
       ],
       "narration": "B2. Her weakest score was color. She was stressed.",
       "overlay": [
-        { "kind": "gradeStamp", "text": "B2", "at": "center", "start": 0.3 },
-        { "kind": "badge", "text": "COLOR: TOO STRESSED", "at": "bottom", "start": 1.6 }
+        {
+          "kind": "gradeStamp",
+          "text": "B2",
+          "at": "center",
+          "start": 0.3
+        },
+        {
+          "kind": "badge",
+          "text": "COLOR: TOO STRESSED",
+          "at": "top",
+          "start": 1.6
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "stamp", "at": 0.3 }]
+      "sfx": [
+        {
+          "name": "stamp",
+          "at": 0.3
+        }
+      ]
     },
     {
-      "dur": 3.6, "scene": "auction_hall", "time": "day",
-      "camera": { "move": "pull_out", "target": "me", "intensity": 0.5 },
+      "dur": 3.6,
+      "scene": "auction_hall",
+      "time": "day",
+      "camera": {
+        "move": "pull_out",
+        "target": "me",
+        "intensity": 0.5
+      },
       "actors": [
-        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "cheer", "at": [0, 0], "heading": 0 },
-        { "id": "crowd", "type": "crowd", "count": 20, "action": "cheer", "at": [0, 6] }
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "cheer",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 0
+        },
+        {
+          "id": "crowd",
+          "type": "crowd",
+          "count": 20,
+          "action": "cheer",
+          "at": [
+            0,
+            6
+          ]
+        }
       ],
-      "narration": "Still: two thousand eight hundred yen. My first sale.",
-      "overlay": [{ "kind": "counter", "prefix": "¥", "from": 0, "to": 2800, "label": "first sale", "at": "center", "start": 0.3, "dur": 1.6 }],
-      "fx": [{ "kind": "coins", "at": "me", "start": 0.5, "dur": 1.5 }],
-      "sfx": [{ "name": "coin", "at": 1.9 }]
+      "narration": "Still: two thousand eight hundred yen. Mei's first sale.",
+      "overlay": [
+        {
+          "kind": "counter",
+          "prefix": "¥",
+          "from": 0,
+          "to": 2800,
+          "label": "first sale",
+          "at": "center",
+          "start": 0.3,
+          "dur": 1.6
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "fx": [
+        {
+          "kind": "coins",
+          "at": "me",
+          "start": 0.5,
+          "dur": 1.5
+        }
+      ],
+      "sfx": [
+        {
+          "name": "coin",
+          "at": 1.9
+        }
+      ]
     },
     {
-      "dur": 3.4, "scene": "ranch_small", "time": "day",
-      "camera": { "move": "crane_up", "target": "sign", "intensity": 0.5 },
+      "dur": 3.4,
+      "scene": "ranch_small",
+      "time": "day",
+      "camera": {
+        "move": "crane_up",
+        "target": "sign",
+        "intensity": 0.5
+      },
       "actors": [
-        { "id": "sign", "type": "signboard", "label": "Facilities", "at": [2, -2] },
-        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "point", "at": [-1, 1], "heading": 45 }
+        {
+          "id": "sign",
+          "type": "signboard",
+          "label": "Facilities",
+          "at": [
+            2,
+            -2
+          ]
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "point",
+          "at": [
+            -1,
+            1
+          ],
+          "heading": 45
+        }
       ],
       "narration": "And that first sale unlocked facilities.",
-      "overlay": [{ "kind": "bigText", "text": "NEW: FACILITIES", "at": "top", "start": 0.6 }],
-      "fx": [{ "kind": "sparkles", "at": "sign", "start": 0.6, "dur": 1.4 }],
-      "sfx": [{ "name": "pop", "at": 0.6 }]
-    },
-    {
-      "dur": 4.0, "scene": "barn_interior", "time": "dawn",
-      "camera": { "move": "push_in", "target": "calf2", "intensity": 0.5 },
-      "actors": [
-        { "id": "calf2", "type": "cow", "coat": "black", "size": 0.6, "stars": 1, "action": "happy", "at": [0, 0], "heading": 90 },
-        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "brush", "at": [-1.5, 0.4], "heading": 90 }
+      "overlay": [
+        {
+          "kind": "bigText",
+          "text": "NEW: FACILITIES",
+          "at": "top",
+          "start": 0.6
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "narration": "Next calf, I kept her calm. Watch her color.",
-      "overlay": [{ "kind": "badge", "text": "NEXT TARGET: B3", "at": "top", "start": 0.8 }],
-      "fx": [{ "kind": "hearts", "at": "calf2", "start": 0.8, "dur": 2.0 }]
+      "fx": [
+        {
+          "kind": "sparkles",
+          "at": "sign",
+          "start": 0.6,
+          "dur": 1.4
+        }
+      ],
+      "sfx": [
+        {
+          "name": "pop",
+          "at": 0.6
+        }
+      ]
     },
     {
-      "dur": 3.0, "scene": "title_card", "time": "day",
+      "dur": 4,
+      "scene": "barn_interior",
+      "time": "dawn",
+      "camera": {
+        "move": "push_in",
+        "target": "calf2",
+        "intensity": 0.5
+      },
+      "actors": [
+        {
+          "id": "calf2",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.6,
+          "stars": 1,
+          "action": "happy",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 90
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "brush",
+          "at": [
+            -1.5,
+            0.4
+          ],
+          "heading": 90
+        }
+      ],
+      "narration": "Next calf, Mei kept her calm. Watch her color.",
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "NEXT TARGET: B3",
+          "at": "top",
+          "start": 0.8
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "fx": [
+        {
+          "kind": "hearts",
+          "at": "calf2",
+          "start": 0.8,
+          "dur": 2
+        }
+      ]
+    },
+    {
+      "dur": 3,
+      "scene": "title_card",
+      "time": "day",
       "actors": [],
       "narration": "Every grade tells you why.",
-      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
-      "sfx": [{ "name": "pop", "at": 0.2 }]
+      "overlay": [
+        {
+          "kind": "cta",
+          "text": "Wagyu Empire",
+          "sub": "In development",
+          "at": "top",
+          "start": 0.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "center",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "pop",
+          "at": 0.2
+        }
+      ]
     }
   ]
 }

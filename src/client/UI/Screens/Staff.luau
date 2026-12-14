@@ -155,7 +155,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 	root.BackgroundTransparency = 1
 	root.Size = UDim2.fromScale(1, 1)
 
-	local scroller = Kit.ScrollList({ parent = root, size = UDim2.fromScale(1, 1), gap = Theme.Space.sm })
+	local scroller = Kit.ScrollList({ parent = root, size = UDim2.fromScale(1, 1), gap = Theme.Space.sm, hint = "Staff.List" })
 	maid:add(scroller)
 
 	-- payroll panel (first row of the scroller, fixed key)

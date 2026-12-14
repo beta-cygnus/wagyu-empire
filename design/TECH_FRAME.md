@@ -439,3 +439,10 @@ You own only your own requests file.
 | G13b World (client) | `src/client/World/*.luau` |
 
 Every group with a spec stage also owns `design/specs/<Group>.md`.
+
+## 10. Ownership addenda (orchestrator, 2026-12-13)
+
+* `tests/specs/AppLogic.spec.luau`, `tests/specs/SettingsDefs.spec.luau` -> G9b.
+* `tests/specs/RT_*.spec.luau` -> the red team (RT1 Money, RT2 Time, RT3 Gates, RT4 Saves). Product teams never edit them; a failing RT test is the owner's repro.
+* `tools/balance/**`, `design/balance/**` -> balance lane (BH, BA). `tests/e2e/**` -> end-to-end lane (MI, E1-E4).
+* Backtick strings: a literal `{` must be written `\{` (an unescaped one starts an interpolation and is a syntax error).

@@ -1,0 +1,15 @@
+print(table.concat({1, 2.5, "x"}, "-"))
+print(table.concat({"a", "b", "c", "d"}, ",", 2, 3))
+print(table.concat({"a"}, ",", 2, 1) == "")
+print((pcall(table.concat, {1, {}, 3})))
+local t = {1, 2, 3, 4, 5}
+table.move(t, 2, 4, 1)
+print(table.concat(t, ","))
+t = {1, 2, 3, 4, 5}
+table.move(t, 1, 3, 3)
+print(table.concat(t, ","))
+local dst = table.move({1, 2, 3}, 1, 3, 2, {9})
+print(table.concat(dst, ","))
+print(table.unpack(table.pack(1, nil, 3), 1, 3))
+local p = table.pack()
+print(p.n, #p)

@@ -1,0 +1,1404 @@
+{
+  "_readme": "Draft plan only. Nothing here is scheduled or posted. Day 0 = public launch day (ASSUMED Wednesday; shift every day together if not). Days -13..-1 are the pre-launch sprint, days 0..29 the first 30 days. `window` is audience-local time; the owner records the timezone in the connector status file. `code` is null on every entry on purpose: promo codes are on hold (kits/community/CODES.md Gate) and are never put in a TikTok or Instagram post. `tier`: pre | core (kept at maintenance cadence) | sprint (launch-fortnight extra) | scale (only if the scale gate passed). Real storyboards are consumed in RENDER_QUEUE rank order, skipping only where a spacing rule applies (see RUNBOOK 'Calendar rules').",
+  "launchDayWeekdayAssumption": "Wednesday",
+  "generatedFrom": [
+    "marketing/content/RENDER_QUEUE.json",
+    "marketing/STRATEGY.md v2 sections 3-6",
+    "marketing/research/R2, R4, R6",
+    "marketing/kits/community/CODES.md"
+  ],
+  "cadence": {
+    "tiktok": {
+      "pre_launch": "3/week",
+      "launch_fortnight": "up to 5/week (weekdays)",
+      "days_14_29": "up to 4/week with scale gate, 2/week core",
+      "ceiling": "1/day"
+    },
+    "instagram": {
+      "pre_launch": "3/week, one day behind TikTok",
+      "launch_fortnight": "about 3.5/week",
+      "days_14_29": "up to 4/week with scale gate, 2/week core",
+      "ceiling": "1/day"
+    }
+  },
+  "counts": {
+    "tiktok:pre_launch_sprint": 6,
+    "instagram:pre_launch_sprint": 6,
+    "tiktok:launch_fortnight": 10,
+    "instagram:launch_fortnight": 7,
+    "instagram:days_14_29": 9,
+    "tiktok:days_14_29": 10
+  },
+  "total": 48,
+  "entries": [
+    {
+      "id": "dm13_tt",
+      "day": -13,
+      "weekday": "Thu",
+      "platform": "tiktok",
+      "phase": "pre_launch_sprint",
+      "pillar": "grade_reveal",
+      "storyboardId": "play_002_guess_grade",
+      "slot": null,
+      "status": "rendered_final",
+      "gates": [],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay. Three perfect scores and one 4. Guess the grade before the stamp lands. In development. Planned for age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#wagyu",
+        "#A5"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: rendered_final. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "dm12_ig",
+      "day": -12,
+      "weekday": "Fri",
+      "platform": "instagram",
+      "phase": "pre_launch_sprint",
+      "pillar": "grade_reveal",
+      "storyboardId": "play_002_guess_grade",
+      "slot": null,
+      "status": "rendered_final",
+      "gates": [],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay.\nFour sub-scores, one stamp. In the game the lowest score sets the grade. Which grade is it?\nIn development.\nPlanned for age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#satisfying",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: rendered_final. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "dm11_tt",
+      "day": -11,
+      "weekday": "Sat",
+      "platform": "tiktok",
+      "phase": "pre_launch_sprint",
+      "pillar": "wagyu_explained",
+      "storyboardId": "play_004_calm_cows",
+      "slot": null,
+      "status": "rendered_final",
+      "gates": [],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay. Perfect marbling. Still graded A2? Stress quietly wrecks grades: in the game, calm cows score higher on colour. In development. Planned for age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#wagyu",
+        "#cows"
+      ],
+      "window": "09:00-11:00",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: rendered_final. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "dm10_ig",
+      "day": -10,
+      "weekday": "Sun",
+      "platform": "instagram",
+      "phase": "pre_launch_sprint",
+      "pillar": "wagyu_explained",
+      "storyboardId": "play_004_calm_cows",
+      "slot": null,
+      "status": "rendered_final",
+      "gates": [],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay.\nA calmer cow, a better colour score. In the game, how relaxed an animal has been shows up in its grade.\nIn development.\nPlanned for age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#wagyu",
+        "#A5wagyu"
+      ],
+      "window": "10:00-12:00",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: rendered_final. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "d0m9_tt",
+      "day": -9,
+      "weekday": "Mon",
+      "platform": "tiktok",
+      "phase": "pre_launch_sprint",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_001_inherit",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "no yen figures or cycle minutes until GAME_STATUS.md",
+        "voice none until TTS terms confirmed"
+      ],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay. Part 1. Mei inherits a run-down hill ranch with two empty pens. In development. Planned for age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#wagyu",
+        "#cowgame"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "d0m8_ig",
+      "day": -8,
+      "weekday": "Tue",
+      "platform": "instagram",
+      "phase": "pre_launch_sprint",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_001_inherit",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "no yen figures or cycle minutes until GAME_STATUS.md",
+        "voice none until TTS terms confirmed"
+      ],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay.\nGrandpa left her two empty pens. A run-down ranch in a fictional province and a lot to learn about wagyu. Part 1 of Mei's story.\nIn development.\nPlanned for age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#farming",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "d0m6_tt",
+      "day": -6,
+      "weekday": "Thu",
+      "platform": "tiktok",
+      "phase": "pre_launch_sprint",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_002_first_sale",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "no yen figures until GAME_STATUS.md",
+        "voice none until TTS terms confirmed"
+      ],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay. Part 2. Mei's first cow meets the judges, and every grade tells you why. In development. Planned for age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#wagyu",
+        "#cowgame"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "d0m5_ig",
+      "day": -5,
+      "weekday": "Fri",
+      "platform": "instagram",
+      "phase": "pre_launch_sprint",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_002_first_sale",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "no yen figures until GAME_STATUS.md",
+        "voice none until TTS terms confirmed"
+      ],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay.\nHer first grade decides everything. The game shows the four sub-scores, so Mei can see exactly what held her cow back.\nIn development.\nPlanned for age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#farming",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "d0m4_tt",
+      "day": -4,
+      "weekday": "Sat",
+      "platform": "tiktok",
+      "phase": "pre_launch_sprint",
+      "pillar": "wagyu_explained",
+      "storyboardId": "play_003_subscores",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "voice none until TTS terms confirmed",
+        "post at least 7 days after play_002"
+      ],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay. A5 needs four perfect scores, and the lowest one sets the grade. In development. Planned for age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#wagyu",
+        "#cows"
+      ],
+      "window": "09:00-11:00",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "d0m3_ig",
+      "day": -3,
+      "weekday": "Sun",
+      "platform": "instagram",
+      "phase": "pre_launch_sprint",
+      "pillar": "wagyu_explained",
+      "storyboardId": "play_003_subscores",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "voice none until TTS terms confirmed",
+        "post at least 7 days after play_002"
+      ],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay.\nWhat A5 takes: marbling, colour, firmness and fat, each scored 1 to 5. The lowest one sets the grade.\nIn development.\nPlanned for age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#wagyu",
+        "#A5wagyu"
+      ],
+      "window": "10:00-12:00",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "d0m2_tt",
+      "day": -2,
+      "weekday": "Mon",
+      "platform": "tiktok",
+      "phase": "pre_launch_sprint",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_003_chasing_a5",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "minute counts and yen figures need GAME_STATUS.md (headline may not say 'eighty minutes' without it)",
+        "voice none until TTS terms confirmed"
+      ],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay. A3, then A4, then the stamp Mei wanted. In development. Planned for age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#wagyu",
+        "#cowgame"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "d0m1_ig",
+      "day": -1,
+      "weekday": "Tue",
+      "platform": "instagram",
+      "phase": "pre_launch_sprint",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_003_chasing_a5",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "minute counts and yen figures need GAME_STATUS.md (headline may not say 'eighty minutes' without it)",
+        "voice none until TTS terms confirmed"
+      ],
+      "tier": "pre",
+      "caption": "Animated concept, not gameplay.\nMei chases the legendary A5 one grade at a time: A3, then A4, then the stamp she wanted. The chase is the game.\nIn development.\nPlanned for age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#farming",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier pre: pre-launch sprint. Pre-launch: no 'Now on Roblox' wording; only 'In development'. No post before STRATEGY 6 Phase 0 entry conditions are met."
+    },
+    {
+      "id": "d000_tt",
+      "day": 0,
+      "weekday": "Wed",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "launch_announcement",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture. Wagyu Empire is on Roblox now. Raise a calf, grade it, sell it, and chase the A5. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#simulator",
+        "#wagyu"
+      ],
+      "window": "17:00-19:00",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture: title screen, first calf, first sale, first grade reveal (hide-HUD, free camera). 15-25 s. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d000_ig",
+      "day": 0,
+      "weekday": "Wed",
+      "platform": "instagram",
+      "phase": "launch_fortnight",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "launch_announcement",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture.\nThe ranch is open. Wagyu Empire, a ranch business sim: raise wagyu, read the grade, build the empire.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nCaptions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#tycoon",
+        "#cowgame"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture: title screen, first calf, first sale, first grade reveal (hide-HUD, free camera). 15-25 s. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d001_tt",
+      "day": 1,
+      "weekday": "Thu",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "bloodline_lab",
+      "storyboardId": "story_010_mutation",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "voice none until TTS terms confirmed",
+        "one bloodline post per fortnight"
+      ],
+      "tier": "sprint",
+      "caption": "Animated concept, not gameplay. Two 3-star parents, a marbling mutation, and a calf Mei will never sell. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#breeding",
+        "#cowgame",
+        "#simulator"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier sprint: launch-fortnight extra, dropped if the day-15 social read is under 0.5 players per 1,000 views."
+    },
+    {
+      "id": "d002_ig",
+      "day": 2,
+      "weekday": "Fri",
+      "platform": "instagram",
+      "phase": "launch_fortnight",
+      "pillar": "bloodline_lab",
+      "storyboardId": "story_010_mutation",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "voice none until TTS terms confirmed",
+        "one bloodline post per fortnight"
+      ],
+      "tier": "core",
+      "caption": "Animated concept, not gameplay.\nBreeding in the game shows the trait ranges and the mutation odds up front. Mei's first mutation.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#breeding",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d002_tt",
+      "day": 2,
+      "weekday": "Fri",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "grade_reveal",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "real_grade_reveal_1",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "sprint",
+      "caption": "In-game capture. A real grade reveal from the game. Four sub-scores, one stamp. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#wagyu",
+        "#A5"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture of a full grade reveal (sub-scores tick, plate fills, stamp). 10-20 s, no HUD clutter. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier sprint: launch-fortnight extra, dropped if the day-15 social read is under 0.5 players per 1,000 views."
+    },
+    {
+      "id": "d003_ig",
+      "day": 3,
+      "weekday": "Sat",
+      "platform": "instagram",
+      "phase": "launch_fortnight",
+      "pillar": "grade_reveal",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "real_grade_reveal_1",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "sprint",
+      "caption": "In-game capture.\nThis is the moment the game is built around: the sub-scores tick in, the plate fills, the stamp lands.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nCaptions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#satisfying",
+        "#wagyu"
+      ],
+      "window": "10:00-12:00",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture of a full grade reveal (sub-scores tick, plate fills, stamp). 10-20 s, no HUD clutter. Tier sprint: launch-fortnight extra, dropped if the day-15 social read is under 0.5 players per 1,000 views."
+    },
+    {
+      "id": "d005_tt",
+      "day": 5,
+      "weekday": "Mon",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "wagyu_explained",
+      "storyboardId": "play_005_feed_tip",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "voice none until TTS terms confirmed"
+      ],
+      "tier": "sprint",
+      "caption": "Animated concept, not gameplay. Cheap feed at the end? The fat score remembers every meal, not just the last one. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#wagyu",
+        "#cows"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier sprint: launch-fortnight extra, dropped if the day-15 social read is under 0.5 players per 1,000 views."
+    },
+    {
+      "id": "d006_tt",
+      "day": 6,
+      "weekday": "Tue",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "week_one_update",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture. Week one update: here is what changed in the ranch. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#simulator",
+        "#wagyu"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture of what changed in the week-one patch (only what shipped, shown in frame one). TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d007_ig",
+      "day": 7,
+      "weekday": "Wed",
+      "platform": "instagram",
+      "phase": "launch_fortnight",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "week_one_update",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture.\nA week in, here is what is new in Wagyu Empire. Everything shown shipped this week.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nCaptions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#tycoon",
+        "#cowgame"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture of what changed in the week-one patch (only what shipped, shown in frame one). Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d007_tt",
+      "day": 7,
+      "weekday": "Wed",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "ranch_glowup",
+      "storyboardId": "play_012_one_upgrade",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "'Hour 4' wording needs GAME_STATUS.md"
+      ],
+      "tier": "sprint",
+      "caption": "Animated concept, not gameplay. Two pens. Watch it grow, one upgrade at a time: pens, barn, feed mill, butchery, lab, farm shop. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#satisfying",
+        "#farm"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier sprint: launch-fortnight extra, dropped if the day-15 social read is under 0.5 players per 1,000 views."
+    },
+    {
+      "id": "d008_ig",
+      "day": 8,
+      "weekday": "Thu",
+      "platform": "instagram",
+      "phase": "launch_fortnight",
+      "pillar": "ranch_glowup",
+      "storyboardId": "play_012_one_upgrade",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "'Hour 4' wording needs GAME_STATUS.md"
+      ],
+      "tier": "sprint",
+      "caption": "Animated concept, not gameplay.\nFrom a run-down ranch to a full operation, one upgrade at a time. Pens, barn, feed mill, butchery, lab, farm shop.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#glowup",
+        "#cowgame"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier sprint: launch-fortnight extra, dropped if the day-15 social read is under 0.5 players per 1,000 views."
+    },
+    {
+      "id": "d008_tt",
+      "day": 8,
+      "weekday": "Thu",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "auction_night_teaser",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "sprint",
+      "caption": "In-game capture. Auction Night is tomorrow in Wagyu Empire. The market moves for every server at once. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#simulator",
+        "#wagyu"
+      ],
+      "window": "17:00-19:00",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture of the auction hall / market board for the registered Experience Event. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier sprint: launch-fortnight extra, dropped if the day-15 social read is under 0.5 players per 1,000 views."
+    },
+    {
+      "id": "d009_tt",
+      "day": 9,
+      "weekday": "Fri",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "auction_night_live",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture. Auction Night is on. Prices move for every server at once. Sell or hold? Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#simulator",
+        "#wagyu"
+      ],
+      "window": "16:00-18:00 (event-day, before the event hour)",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture from the live event (no player names or chat visible). TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d009_ig",
+      "day": 9,
+      "weekday": "Fri",
+      "platform": "instagram",
+      "phase": "launch_fortnight",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "auction_night_live",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture.\nAuction Night in Wagyu Empire. The market moves for every server at once, so timing matters.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nCaptions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#tycoon",
+        "#cowgame"
+      ],
+      "window": "15:00-17:00 (event-day)",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture from the live event (no player names or chat visible). Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d012_tt",
+      "day": 12,
+      "weekday": "Mon",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_004_the_rival",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "voice none until TTS terms confirmed",
+        "space from story_003"
+      ],
+      "tier": "core",
+      "caption": "Animated concept, not gameplay. The server shouted a neighbor's A5, so Mei went to see why. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#wagyu",
+        "#cowgame"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d013_ig",
+      "day": 13,
+      "weekday": "Tue",
+      "platform": "instagram",
+      "phase": "launch_fortnight",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_004_the_rival",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "voice none until TTS terms confirmed",
+        "space from story_003"
+      ],
+      "tier": "sprint",
+      "caption": "Animated concept, not gameplay.\nHer neighbor got an A5. She didn't. Ranches in the game can be visited, so Mei went to look and learn.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#farming",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier sprint: launch-fortnight extra, dropped if the day-15 social read is under 0.5 players per 1,000 views."
+    },
+    {
+      "id": "d013_tt",
+      "day": 13,
+      "weekday": "Tue",
+      "platform": "tiktok",
+      "phase": "launch_fortnight",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_007_zero_yen",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "yen counters need GAME_STATUS.md"
+      ],
+      "tier": "sprint",
+      "caption": "Animated concept, not gameplay. Mei upgraded too fast and hit zero yen. No debt, no dead ends. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#wagyu",
+        "#cowgame"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier sprint: launch-fortnight extra, dropped if the day-15 social read is under 0.5 players per 1,000 views."
+    },
+    {
+      "id": "d014_ig",
+      "day": 14,
+      "weekday": "Wed",
+      "platform": "instagram",
+      "phase": "days_14_29",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_007_zero_yen",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "yen counters need GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "Animated concept, not gameplay.\nZero yen is not game over. In the game there is no debt, and a starter calf is always on offer.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#farming",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d014_tt",
+      "day": 14,
+      "weekday": "Wed",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "bloodline_lab",
+      "storyboardId": "story_011_hanas_line",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "yen figure and voice need GAME_STATUS.md / TTS terms",
+        "one bloodline post per fortnight"
+      ],
+      "tier": "scale",
+      "caption": "Animated concept, not gameplay. BMS 8, then 10, then 11. Somewhere in Hana's line is a 12. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#breeding",
+        "#cowgame",
+        "#simulator"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    },
+    {
+      "id": "d016_tt",
+      "day": 16,
+      "weekday": "Fri",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "grade_reveal",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "real_grade_reveal_2",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "scale",
+      "caption": "In-game capture. Another real reveal. This one came down to the lowest sub-score. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#wagyu",
+        "#A5"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: A different real reveal (a different grade, cow and ranch than reveal_1). TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    },
+    {
+      "id": "d017_ig",
+      "day": 17,
+      "weekday": "Sat",
+      "platform": "instagram",
+      "phase": "days_14_29",
+      "pillar": "grade_reveal",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "real_grade_reveal_2",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "scale",
+      "caption": "In-game capture.\nA different cow, a different grade, the same rule: the lowest sub-score sets it.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nCaptions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#satisfying",
+        "#wagyu"
+      ],
+      "window": "10:00-12:00",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: A different real reveal (a different grade, cow and ranch than reveal_1). Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    },
+    {
+      "id": "d018_tt",
+      "day": 18,
+      "weekday": "Sun",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_009_contract",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "yen figures and voice need GAME_STATUS.md / TTS terms"
+      ],
+      "tier": "core",
+      "caption": "Animated concept, not gameplay. Chef wants 12 kg of A4. Mei's first restaurant order pays more than the auction. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#wagyu",
+        "#cowgame"
+      ],
+      "window": "09:00-11:00",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d019_ig",
+      "day": 19,
+      "weekday": "Mon",
+      "platform": "instagram",
+      "phase": "days_14_29",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_009_contract",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "yen figures and voice need GAME_STATUS.md / TTS terms"
+      ],
+      "tier": "core",
+      "caption": "Animated concept, not gameplay.\nA chef, an order, a deadline. Restaurant contracts in the game pay more than the auction house, and build reputation.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#farming",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d020_tt",
+      "day": 20,
+      "weekday": "Tue",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "poll_results",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture. The vote is in. Here is what the ranch builds next. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#simulator",
+        "#wagyu"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture of the feature that won the monthly vote and a plain results card (only if both options were genuinely planned). TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d021_ig",
+      "day": 21,
+      "weekday": "Wed",
+      "platform": "instagram",
+      "phase": "days_14_29",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "poll_results",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture.\nThe monthly vote is counted. This is the feature Wagyu Empire builds next, and a first look at it.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nCaptions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#tycoon",
+        "#cowgame"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture of the feature that won the monthly vote and a plain results card (only if both options were genuinely planned). Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d021_tt",
+      "day": 21,
+      "weekday": "Wed",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "ranch_glowup",
+      "storyboardId": "play_001_min1_vs_hr5",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "yen and hour figures need GAME_STATUS.md",
+        "one glow-up per fortnight"
+      ],
+      "tier": "scale",
+      "caption": "Animated concept, not gameplay. Minute 1 versus hour 5 of a wagyu ranch business sim. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#satisfying",
+        "#farm"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    },
+    {
+      "id": "d022_ig",
+      "day": 22,
+      "weekday": "Thu",
+      "platform": "instagram",
+      "phase": "days_14_29",
+      "pillar": "ranch_glowup",
+      "storyboardId": "play_001_min1_vs_hr5",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "yen and hour figures need GAME_STATUS.md",
+        "one glow-up per fortnight"
+      ],
+      "tier": "scale",
+      "caption": "Animated concept, not gameplay.\nMinute one and hour five of the same ranch. Wagyu Empire is a ranch business sim on Roblox.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#glowup",
+        "#cowgame"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    },
+    {
+      "id": "d023_tt",
+      "day": 23,
+      "weekday": "Fri",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "player_spotlight",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "showcase_ranch",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "scale",
+      "caption": "In-game capture. A showcase ranch built on the developer's own account. Hide-HUD tour. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#farm",
+        "#satisfying"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Showcase ranch built on an account the owner controls; names and chat hidden; build time stated only if verified. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    },
+    {
+      "id": "d024_ig",
+      "day": 24,
+      "weekday": "Sat",
+      "platform": "instagram",
+      "phase": "days_14_29",
+      "pillar": "player_spotlight",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "showcase_ranch",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "scale",
+      "caption": "In-game capture.\nA slow walk through a showcase ranch built on the developer's account. Pens, barn, butchery and farm shop.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nCaptions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#farming",
+        "#satisfying"
+      ],
+      "window": "10:00-12:00",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Showcase ranch built on an account the owner controls; names and chat hidden; build time stated only if verified. Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    },
+    {
+      "id": "d025_tt",
+      "day": 25,
+      "weekday": "Sun",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_008_slept",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "yen figure and voice need GAME_STATUS.md / TTS terms"
+      ],
+      "tier": "core",
+      "caption": "Animated concept, not gameplay. Mei hires her first ranch hand, logs off, and comes back to a full summary. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#wagyu",
+        "#cowgame"
+      ],
+      "window": "09:00-11:00",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d026_ig",
+      "day": 26,
+      "weekday": "Mon",
+      "platform": "instagram",
+      "phase": "days_14_29",
+      "pillar": "rags_to_ranch",
+      "storyboardId": "story_008_slept",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "yen figure and voice need GAME_STATUS.md / TTS terms"
+      ],
+      "tier": "core",
+      "caption": "Animated concept, not gameplay.\nThe ranch keeps working when you log off. Staff handle chores, and the game respects your time.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#farming",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d027_tt",
+      "day": 27,
+      "weekday": "Tue",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "month_one",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture. One month of Wagyu Empire. Here is what changed and what is coming. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#simulator",
+        "#wagyu"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture: month-one recap clip of real moments from the game (no player names), plus what is next. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d028_ig",
+      "day": 28,
+      "weekday": "Wed",
+      "platform": "instagram",
+      "phase": "days_14_29",
+      "pillar": "update_drop",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "month_one",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "core",
+      "caption": "In-game capture.\nOne month in. A look back at the ranch, and a preview of what comes next.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nCaptions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#tycoon",
+        "#cowgame"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: Real capture: month-one recap clip of real moments from the game (no player names), plus what is next. Tier core: kept at maintenance cadence (2/wk/platform)."
+    },
+    {
+      "id": "d028_tt",
+      "day": 28,
+      "weekday": "Wed",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "bloodline_lab",
+      "storyboardId": "story_005_legendary_bloodline",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "one bloodline post per fortnight"
+      ],
+      "tier": "scale",
+      "caption": "Animated concept, not gameplay. Two ordinary parents, five generations, one five-star line. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Made with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#breeding",
+        "#cowgame",
+        "#simulator"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    },
+    {
+      "id": "d029_ig",
+      "day": 29,
+      "weekday": "Thu",
+      "platform": "instagram",
+      "phase": "days_14_29",
+      "pillar": "bloodline_lab",
+      "storyboardId": "story_005_legendary_bloodline",
+      "slot": null,
+      "status": "needs_render",
+      "gates": [
+        "one bloodline post per fortnight"
+      ],
+      "tier": "scale",
+      "caption": "Animated concept, not gameplay.\nFive generations of careful breeding to make one five-star cow.\nSearch Wagyu Empire on Roblox.\nCurrently open to age-verified 16+ players on Roblox.\nMade with code and AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#tycoon",
+        "#breeding",
+        "#wagyu"
+      ],
+      "window": "12:00-13:30",
+      "code": null,
+      "shareLink": "ig_bio",
+      "aiLabel": true,
+      "notes": "Render: needs_render. Post-launch: the stored end card says 'In development'; render the 'Search Wagyu Empire on Roblox' end-card variant, or swap in real capture, before scheduling. Use the 30-45 s story cut for Reels if one exists; the TikTok file is acceptable otherwise. Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    },
+    {
+      "id": "d029_tt",
+      "day": 29,
+      "weekday": "Thu",
+      "platform": "tiktok",
+      "phase": "days_14_29",
+      "pillar": "grade_reveal",
+      "storyboardId": "needs_gameplay_capture",
+      "slot": "real_grade_reveal_3",
+      "status": "needs_gameplay_capture",
+      "gates": [
+        "real capture exists and was watched by the owner",
+        "claims match GAME_STATUS.md"
+      ],
+      "tier": "scale",
+      "caption": "In-game capture. The A5 stamp from the game itself. Search Wagyu Empire on Roblox. Currently open to age-verified 16+ players on Roblox. Captions and music made with AI tools.",
+      "hashtags": [
+        "#WagyuEmpire",
+        "#roblox",
+        "#simulator",
+        "#wagyu",
+        "#A5"
+      ],
+      "window": "18:00-20:30",
+      "code": null,
+      "shareLink": "tt_bio",
+      "aiLabel": true,
+      "notes": "needs gameplay capture: A real A4 or A5 moment if one has been captured; otherwise a fresh B/A3 reveal with the explanation card. TikTok bio has no link under 1,000 followers: the caption's search line is the call to action. Tier scale: only posted if the scale gate (STRATEGY 4.4) passed; otherwise skip."
+    }
+  ]
+}

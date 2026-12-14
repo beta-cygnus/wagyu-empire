@@ -1,0 +1,11 @@
+local E = setmetatable({}, {__tostring = function() return "E!" end})
+local ok, e = pcall(error, E)
+print(ok, tostring(e), e == E)
+local function m(f) local _, err = pcall(f) return (err:gsub("^.-:%d+: ", "")) end
+print(m(function() return "a" .. {} end))
+print(m(function() return #nil end))
+print(m(function() return nil < 1 end))
+print(m(function() local s = "x"; return s.y.z end))
+print(m(function() local t = {} ; t.f.g = 1 end))
+print(m(function() return -{} end))
+print(m(function() return 1 < "x" end))

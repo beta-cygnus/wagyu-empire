@@ -43,7 +43,7 @@ app.Screens.open("Prestige", { tab = "perks" })
 | `Facilities.Upgrade` | buy button of the first card that can be upgraded now; else the first whose requirements are met |
 | `Facilities.List` | the card list |
 | `Staff.Hire` | Hire button of the first role with `canHire`; else of the first role (`ranch_hand`) |
-| `Staff.<roleId>`, `Staff.Payroll`, `Staff.List`* | role card, payroll panel (*list has no id) |
+| `Staff.<roleId>`, `Staff.Payroll`, `Staff.List` | role card, payroll panel, role list |
 | `Research.Start` | "Queue research" button of the detail panel (a tech is always selected: first available by tier) |
 | `Research.Tree`, `Research.Queue`, `Research.Node.<techId>` | tree panel, queue heading, every tree node |
 | `Prestige.Overview` | explanation panel (Legacy tab) |

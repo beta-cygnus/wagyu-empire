@@ -1,0 +1,5 @@
+print(select("#"))
+print(select(3, "a", "b"))
+print(select(-3, "a", "b", "c"))
+print((pcall(select, -4, "a", "b", "c")))
+print(select(2.0, "a", "b"))

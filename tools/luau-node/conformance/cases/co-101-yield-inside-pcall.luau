@@ -1,0 +1,13 @@
+local co = coroutine.create(function(a)
+  local ok, v = pcall(function()
+    local x = coroutine.yield(a + 1)
+    error("boom" .. x, 0)
+  end)
+  local y = coroutine.yield(tostring(ok) .. ":" .. v)
+  return "done", y
+end)
+print(coroutine.resume(co, 1))
+print(coroutine.resume(co, "X"))
+print(coroutine.resume(co, "Y"))
+print(coroutine.status(co))
+print(coroutine.resume(co))

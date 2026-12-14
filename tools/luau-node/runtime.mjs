@@ -90,6 +90,40 @@ export function where(level = 1) {
   const f = framesHere()[level - 1];
   return f ? `${f.source}:${f.line}: ` : '';
 }
+// Verifier fix: levels as Luau counts them. Builtins ("C functions") are invisible to luaFrames(), so
+// `pcall(error, "x")` or `error("x", 2)` from a function that pcall called directly got the position of an
+// unrelated outer Lua frame. callerLevels() walks the JS stack of a running builtin and returns, from level 1
+// (its caller) upwards, either a Lua frame or null (a C function). A run of JS frames between two Lua frames
+// counts as one C level when it contains a library frame (stdlib/ or lune/); runtime.mjs plumbing alone
+// (metamethod dispatch) does not, like the Luau VM calling metamethods directly. A coroutine boundary ends it.
+const LIB_FRAME_RE = /[\\/](?:stdlib|lune)[\\/][^\\/:]+\.mjs:/;
+const PLUMB_FRAME_RE = /\bat (?:callgRaw|callRaw|rt\.callg|rt\.call)\b/;
+const THREAD_FRAME_RE = /\bat rt\.resume\b/;
+export function callerLevels(stack) {
+  const out = [];
+  if (typeof stack !== 'string') return out;
+  let first = true, plumb = false, cAbove = false, pendingC = false;
+  for (const ln of stack.split('\n')) {
+    if (ln.indexOf('@@luau/') >= 0) {
+      const fr = luaFrames(ln)[0];
+      if (!fr) continue;
+      if (first) { if (cAbove) out.push(null); first = false; }
+      else if (pendingC) out.push(null);
+      pendingC = false;
+      out.push(fr);
+      continue;
+    }
+    if (THREAD_FRAME_RE.test(ln)) break;
+    if (first) { if (PLUMB_FRAME_RE.test(ln)) plumb = true; else if (plumb && LIB_FRAME_RE.test(ln)) cAbove = true; }
+    else if (LIB_FRAME_RE.test(ln)) pendingC = true;
+  }
+  return out;
+}
+/** luaL_where(L, level) as seen from a running builtin: "chunk:line: " or "" when that level is C / absent. */
+export function whereC(level = 1) {
+  const f = callerLevels(new Error().stack)[level - 1];
+  return f ? `${f.source}:${f.line}: ` : '';
+}
 
 // ------------------------------------------------------------------ errors
 export class LuaError extends Error {
@@ -792,10 +826,11 @@ export function createRuntime(opts = {}) {
   rt.arith = (op, a, b) => drive(op === 'unm' ? $unm(a) : arith(op, a, b));
   rt.getmetamethod = getmm;
   rt.error = (message, level = 1) => {
-    if (typeof message === 'string' && level > 0) message = where(level) + message;
+    if (typeof message === 'string' && level > 0) message = whereC(level) + message;
     throw new LuaError(message);
   };
-  rt.makeError = rterr;
+  // luaL_error from a builtin: position of the builtin's caller (none when that caller is a C function)
+  rt.makeError = (msg) => { const e = new LuaError(msg); const w = whereC(1); if (w) { e.value = w + msg; e.message = e.value; } return e; };
   rt.newproxy = (mt) => new LuaUserdata(mt || null);
   rt.stackFrames = (level = 1) => framesHere().slice(Math.max(0, level - 1));
   rt.debugInfo = (level = 1) => {

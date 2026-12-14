@@ -1,96 +1,445 @@
 {
-  "id": "story_006_legacy_handover",
-  "title": "I gave away my empire. Deliberately.",
+  "_idNote": "id shortened from story_006_legacy_handover by content QA 2026-12-13: the director names its work folder <id>_<pid>_<ms>, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it).",
+  "id": "story_006_legacy",
+  "title": "She gave away her empire. On purpose.",
   "format": "story",
   "pillar": "ranch_glowup",
-  "hook": "I gave away my empire. Deliberately.",
+  "hook": "SHE GAVE IT AWAY",
   "music": "calm_koto",
-  "voice": { "name": "david", "rate": 0.92 },
+  "voice": {
+    "name": "david",
+    "rate": 0.92
+  },
   "captions": "line",
   "_note": "Legacy (prestige): unlocked at reputation tier 4; first Legacy at ~¥1B lifetime earnings gives ~10 Legacy points; perks are permanent; each run 30-40% faster for the first several runs (GAME_FRAME 9). Herd 18-30 at 4 h. Slow, reflective voice rate on purpose.",
   "post": {
-    "caption": "Wagyu Empire: one billion yen, thirty cows, a steakhouse. Then I handed the ranch to the next generation. Animated story, not gameplay.",
-    "hashtags": ["#wagyuempire", "#roblox", "#tycoon", "#prestige", "#wagyu"],
-    "cta": "Wagyu Empire. Coming to Roblox.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: a billion yen, then Mei hands the ranch to the next generation. Made with code and AI tools.",
+    "hashtags": [
+      "#wagyuempire",
+      "#roblox",
+      "#tycoon",
+      "#prestige",
+      "#wagyu"
+    ],
+    "cta": "Wagyu Empire. In development.",
     "aiDisclosure": true
   },
   "shots": [
     {
-      "dur": 4.2, "scene": "ranch_big", "time": "sunset",
-      "camera": { "move": "crane_up", "target": "me", "intensity": 0.6 },
+      "dur": 4.2,
+      "scene": "ranch_big",
+      "time": "sunset",
+      "camera": {
+        "move": "crane_up",
+        "target": "me",
+        "intensity": 0.6
+      },
       "actors": [
-        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "straw", "action": "idle", "at": [0, 3], "heading": 180 },
-        { "id": "c1", "type": "cow", "coat": "black", "size": 1.2, "stars": 5, "action": "graze", "at": [-5, -3], "heading": 30 },
-        { "id": "c2", "type": "cow", "coat": "black", "size": 1.1, "stars": 4, "action": "graze", "at": [4, -4], "heading": 120 },
-        { "id": "c3", "type": "cow", "coat": "brown", "size": 1.0, "stars": 4, "action": "sleep", "at": [7, 0], "heading": 200 }
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "indigo",
+          "hat": "straw",
+          "action": "idle",
+          "at": [
+            0,
+            3
+          ],
+          "heading": 180
+        },
+        {
+          "id": "c1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.2,
+          "stars": 5,
+          "action": "graze",
+          "at": [
+            -5,
+            -3
+          ],
+          "heading": 30
+        },
+        {
+          "id": "c2",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.1,
+          "stars": 4,
+          "action": "graze",
+          "at": [
+            4,
+            -4
+          ],
+          "heading": 120
+        },
+        {
+          "id": "c3",
+          "type": "cow",
+          "coat": "brown",
+          "size": 1,
+          "stars": 4,
+          "action": "sleep",
+          "at": [
+            7,
+            0
+          ],
+          "heading": 200
+        }
       ],
       "narration": "One billion yen. Thirty cows. A steakhouse in town.",
       "overlay": [
-        { "kind": "bigText", "text": "I GAVE IT AWAY", "at": "top", "start": 0, "dur": 2.6 },
-        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 3.0 },
-        { "kind": "counter", "prefix": "¥", "from": 3000, "to": 1000000000, "compact": true, "label": "lifetime earnings", "at": "center", "start": 1.0, "dur": 2.4 }
+        {
+          "kind": "bigText",
+          "text": "SHE GAVE IT AWAY",
+          "at": "top",
+          "start": 0,
+          "dur": 2.6
+        },
+        {
+          "kind": "counter",
+          "prefix": "¥",
+          "from": 3000,
+          "to": 1000000000,
+          "compact": true,
+          "label": "lifetime earnings",
+          "at": "center",
+          "start": 1,
+          "dur": 2.4
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ]
     },
     {
-      "dur": 3.0, "scene": "town", "time": "sunset",
-      "camera": { "move": "pan_left", "intensity": 0.4 },
+      "dur": 3,
+      "scene": "town",
+      "time": "sunset",
+      "camera": {
+        "move": "pan_left",
+        "intensity": 0.4
+      },
       "actors": [
-        { "id": "shop", "type": "signboard", "label": "Steakhouse", "at": [0, -2] },
-        { "id": "chef", "type": "chef", "action": "idle", "at": [2, 0], "heading": -150 },
-        { "id": "crowd", "type": "crowd", "count": 15, "action": "idle", "at": [-3, 3] }
+        {
+          "id": "shop",
+          "type": "signboard",
+          "label": "Steakhouse",
+          "at": [
+            0,
+            -2
+          ]
+        },
+        {
+          "id": "chef",
+          "type": "chef",
+          "action": "idle",
+          "at": [
+            2,
+            0
+          ],
+          "heading": -150
+        },
+        {
+          "id": "crowd",
+          "type": "crowd",
+          "count": 15,
+          "action": "idle",
+          "at": [
+            -3,
+            3
+          ]
+        }
       ],
-      "narration": "Then the game offered me a Legacy.",
-      "overlay": [{ "kind": "badge", "text": "LEGACY UNLOCKED", "at": "top", "start": 0.8 }],
-      "sfx": [{ "name": "sparkle", "at": 0.8 }]
+      "narration": "Then the game offered Mei a Legacy.",
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "LEGACY UNLOCKED",
+          "at": "top",
+          "start": 0.8
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "sparkle",
+          "at": 0.8
+        }
+      ]
     },
     {
-      "dur": 3.6, "scene": "ranch_small", "time": "dawn",
-      "camera": { "move": "push_in", "intensity": 0.4 },
+      "dur": 3.6,
+      "scene": "ranch_small",
+      "time": "dawn",
+      "camera": {
+        "move": "push_in",
+        "intensity": 0.4
+      },
       "actors": [
-        { "id": "sign", "type": "signboard", "label": "Two pens", "at": [0, -2] }
+        {
+          "id": "sign",
+          "type": "signboard",
+          "label": "Two pens",
+          "at": [
+            0,
+            -2
+          ]
+        }
       ],
       "narration": "Hand the ranch to the next generation. Start over.",
-      "overlay": [{ "kind": "bigText", "text": "START OVER?", "at": "top", "start": 1.0 }],
-      "sfx": [{ "name": "drum", "at": 1.0 }]
-    },
-    {
-      "dur": 4.0, "scene": "ranch_big", "time": "sunset",
-      "camera": { "move": "static", "target": "heir" },
-      "actors": [
-        { "id": "me", "type": "rancher", "outfit": "indigo", "hat": "straw", "action": "wave", "at": [-2, 1], "heading": 60 },
-        { "id": "heir", "type": "rancher", "outfit": "green", "hat": "cap", "action": "walk", "path": [[6, 5], [1, 1]] }
+      "overlay": [
+        {
+          "kind": "bigText",
+          "text": "START OVER?",
+          "at": "top",
+          "start": 1
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "narration": "I said yes. Ten Legacy points, kept forever.",
-      "overlay": [{ "kind": "counter", "from": 0, "to": 10, "label": "Legacy points", "at": "center", "start": 0.8, "dur": 1.6 }],
-      "fx": [{ "kind": "sparkles", "at": "heir", "start": 1.0, "dur": 1.8 }],
-      "sfx": [{ "name": "coin", "at": 2.4 }]
+      "sfx": [
+        {
+          "name": "drum",
+          "at": 1
+        }
+      ]
     },
     {
-      "dur": 3.6, "scene": "ranch_small", "time": "dawn",
-      "camera": { "move": "follow", "target": "heir", "intensity": 0.4 },
+      "dur": 4,
+      "scene": "ranch_big",
+      "time": "sunset",
+      "camera": {
+        "move": "static",
+        "target": "heir"
+      },
       "actors": [
-        { "id": "heir", "type": "rancher", "outfit": "green", "hat": "cap", "action": "walk", "path": [[-6, 3], [0, 1]] },
-        { "id": "calf", "type": "cow", "coat": "black", "size": 0.5, "stars": 2, "action": "walk", "path": [[-4, 2], [2, 0]] }
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "indigo",
+          "hat": "straw",
+          "action": "wave",
+          "at": [
+            -2,
+            1
+          ],
+          "heading": 60
+        },
+        {
+          "id": "heir",
+          "type": "rancher",
+          "outfit": "green",
+          "hat": "cap",
+          "action": "walk",
+          "path": [
+            [
+              6,
+              5
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        }
+      ],
+      "narration": "She said yes. Ten Legacy points, kept forever.",
+      "overlay": [
+        {
+          "kind": "counter",
+          "from": 0,
+          "to": 10,
+          "label": "Legacy points",
+          "at": "center",
+          "start": 0.8,
+          "dur": 1.6
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "fx": [
+        {
+          "kind": "sparkles",
+          "at": "heir",
+          "start": 1,
+          "dur": 1.8
+        }
+      ],
+      "sfx": [
+        {
+          "name": "coin",
+          "at": 2.4
+        }
+      ]
+    },
+    {
+      "dur": 3.6,
+      "scene": "ranch_small",
+      "time": "dawn",
+      "camera": {
+        "move": "follow",
+        "target": "heir",
+        "intensity": 0.4
+      },
+      "actors": [
+        {
+          "id": "heir",
+          "type": "rancher",
+          "outfit": "green",
+          "hat": "cap",
+          "action": "walk",
+          "path": [
+            [
+              -6,
+              3
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "id": "calf",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.5,
+          "stars": 2,
+          "action": "walk",
+          "path": [
+            [
+              -4,
+              2
+            ],
+            [
+              2,
+              0
+            ]
+          ]
+        }
       ],
       "narration": "Back to two pens. But with permanent perks.",
-      "overlay": [{ "kind": "badge", "text": "PERMANENT PERKS", "at": "top", "start": 0.8 }]
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "PERMANENT PERKS",
+          "at": "top",
+          "start": 0.8
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ]
     },
     {
-      "dur": 3.4, "scene": "ranch_small", "time": "day",
-      "camera": { "move": "pull_out", "target": "heir", "intensity": 0.6 },
+      "dur": 3.4,
+      "scene": "ranch_small",
+      "time": "day",
+      "camera": {
+        "move": "pull_out",
+        "target": "heir",
+        "intensity": 0.6
+      },
       "actors": [
-        { "id": "heir", "type": "rancher", "outfit": "green", "hat": "cap", "action": "cheer", "at": [0, 1], "heading": 180 },
-        { "id": "c1", "type": "cow", "coat": "black", "size": 1.0, "stars": 3, "action": "happy", "at": [-3, -1], "heading": 45 }
+        {
+          "id": "heir",
+          "type": "rancher",
+          "outfit": "green",
+          "hat": "cap",
+          "action": "cheer",
+          "at": [
+            0,
+            1
+          ],
+          "heading": 180
+        },
+        {
+          "id": "c1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 3,
+          "action": "happy",
+          "at": [
+            -3,
+            -1
+          ],
+          "heading": 45
+        }
       ],
       "narration": "The second run went about a third faster.",
-      "overlay": [{ "kind": "progress", "label": "Run two", "from": 0, "to": 0.66, "at": "top", "start": 0.3, "dur": 2.6 }]
+      "overlay": [
+        {
+          "kind": "progress",
+          "label": "Run two",
+          "from": 0,
+          "to": 0.66,
+          "at": "top",
+          "start": 0.3,
+          "dur": 2.6
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ]
     },
     {
-      "dur": 3.4, "scene": "title_card", "time": "sunset",
+      "dur": 3.4,
+      "scene": "title_card",
+      "time": "sunset",
       "actors": [],
       "narration": "Some empires are meant to be handed down.",
-      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
-      "sfx": [{ "name": "pop", "at": 0.2 }]
+      "overlay": [
+        {
+          "kind": "cta",
+          "text": "Wagyu Empire",
+          "sub": "In development",
+          "at": "top",
+          "start": 0.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "center",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "pop",
+          "at": 0.2
+        }
+      ]
     }
   ]
 }

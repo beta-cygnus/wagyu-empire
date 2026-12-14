@@ -51,6 +51,9 @@ The owner's master prompt attachment **never arrived**. The game is built from a
 | Roblox mock part 2 (API survey, class database, platform services, visual services), launched 19:55 | `tools/workflows/mocks-v1.js` | `wf_a7b01521-93f` | `w7vo3avic` |
 | Reconciliation round A (12 wave-1 teams: inbox requests + analyzer findings + specs), launched 20:07; `args.groups`, `args.note` | `tools/workflows/reconcile-v1.js` | `wf_22da8323-d78` | `wxtv2m1px` |
 
+| Balance bots + analysis + four red-team lenses (RT_Money, RT_Time, RT_Gates, RT_Saves specs under `tests/specs`), launched 20:19 | `tools/workflows/balance-v1.js` | `wf_5c6e1be1-951` | `wgujbxkz8` |
+
+Round A finished 20:15 (12 / 12 agents, 10 min, result saved in `design/reports/reconcile-A.result.txt`).
 Wave 1 finished 20:02 (26 min). Wave 2 started 20:03. Cross-team requests: `node tools/route-requests.mjs`
 routes `design/requests/*.md` into `design/inbox/<Team>.md` (delete `design/inbox/*.seen.txt` to mark all NEW).
 Round B (all 18 teams) is due after wave 2 + round A + mock integration: new requests, analyzer findings,
@@ -106,4 +109,7 @@ mechanical (`tools/luau-node`, `tools/analyze`) followed by targeted fix agents.
 | 20:08 | Checkpoint 3 | `36a1a61`, 984 tracked files (`core.longpaths` enabled for this repo) |
 | 20:09 | Usage | all-models 8 %, Fable 3 % (about 11 % per hour at ~28 agents) |
 | 20:09 | Video engine self-test stills looked at by eye | `marketing/out/engine_selftest/*.png`: scenes render; cow close-up framing is off |
+| 20:16 | Unit specs after round A, `run.mjs --co tests/run.luau` | `RESULT passed=798 failed=0 files=40 brokenFiles=0`; same with `--shuffle=7`; sync mode 797 / 1 (the one spec that needs coroutines) |
+| 20:16 | check-names / check-contracts / check-syntax | names `files=196 problems=0`; contracts `problems=15` (11 hint ids awaiting wave-2 screens, 2 false positives in negative tests); syntax `parsed=639 failed=1` (intentional fixture) |
+| 20:19 | Checkpoint 4 | `61e9db0`, 1,100 tracked files |
 | — | Real Luau VM (Lune), type analysis, lint, Rojo place build | NOT RUN (download not approved) |

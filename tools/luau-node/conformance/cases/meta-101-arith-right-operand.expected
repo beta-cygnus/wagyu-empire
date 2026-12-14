@@ -1,0 +1,5 @@
+add(number,table)
+add(table,number)
+add(table,table)
+7
+sub

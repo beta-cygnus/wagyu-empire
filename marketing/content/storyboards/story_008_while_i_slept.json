@@ -1,100 +1,448 @@
 {
-  "id": "story_008_while_i_slept",
-  "title": "I logged off. My staff didn't.",
+  "_idNote": "id shortened from story_008_while_i_slept by content QA 2026-12-13: the director names its work folder <id>_<pid>_<ms>, and at this project path ids over ~21 chars push text.ass past the Windows 260-char path limit (libass cannot open it).",
+  "id": "story_008_slept",
+  "title": "Mei logged off. Her staff didn't.",
   "format": "story",
   "pillar": "rags_to_ranch",
-  "hook": "I logged off. My ranch kept going.",
+  "hook": "SHE LOGGED OFF",
   "music": "none",
-  "voice": { "name": "david", "rate": 0.95 },
+  "voice": {
+    "name": "david",
+    "rate": 0.95
+  },
   "captions": "word",
   "_note": "Quiet, music-free cut (narration + sfx only) to vary the batch. True to GAME_FRAME: Bunkhouse unlocks staff; staff automate ~70% of care and feeding; offline progress with a base cap of 2 h that never feels punishing; Offline.Summary event on return. Deliberately does NOT mention the offline_plus pass. Hand care still grades best (pillar 2).",
   "post": {
-    "caption": "Wagyu Empire: I hired my first ranch hand, logged off, and came back to a full summary. Animated story, not gameplay. Made with code and AI tools.",
-    "hashtags": ["#wagyuempire", "#roblox", "#idlegame", "#tycoon", "#wagyu"],
-    "cta": "Wagyu Empire. Coming to Roblox.",
+    "caption": "Animated concept, not gameplay. Wagyu Empire: Mei hires her first ranch hand, logs off, and comes back to a full summary. Made with code and AI tools.",
+    "hashtags": [
+      "#wagyuempire",
+      "#roblox",
+      "#idlegame",
+      "#tycoon",
+      "#wagyu"
+    ],
+    "cta": "Wagyu Empire. In development.",
     "aiDisclosure": true
   },
   "shots": [
     {
-      "dur": 3.2, "scene": "ranch_big", "time": "night",
-      "camera": { "move": "pull_out", "target": "hand", "intensity": 0.5 },
+      "dur": 3.2,
+      "scene": "ranch_big",
+      "time": "night",
+      "camera": {
+        "move": "pull_out",
+        "target": "hand",
+        "intensity": 0.5
+      },
       "actors": [
-        { "id": "hand", "type": "rancher", "outfit": "green", "hat": "cap", "action": "brush", "at": [0, 0], "heading": 90 },
-        { "id": "c1", "type": "cow", "coat": "black", "size": 1.0, "stars": 2, "action": "happy", "at": [1.5, 0], "heading": -90 },
-        { "id": "c2", "type": "cow", "coat": "black", "size": 0.9, "stars": 2, "action": "sleep", "at": [-4, -2], "heading": 30 }
+        {
+          "id": "hand",
+          "type": "rancher",
+          "outfit": "green",
+          "hat": "cap",
+          "action": "brush",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 90
+        },
+        {
+          "id": "c1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 2,
+          "action": "happy",
+          "at": [
+            1.5,
+            0
+          ],
+          "heading": -90
+        },
+        {
+          "id": "c2",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.9,
+          "stars": 2,
+          "action": "sleep",
+          "at": [
+            -4,
+            -2
+          ],
+          "heading": 30
+        }
       ],
-      "narration": "I logged off. My ranch kept going.",
+      "narration": "Mei logged off. Her ranch kept going.",
       "overlay": [
-        { "kind": "bigText", "text": "I LOGGED OFF", "at": "top", "start": 0, "dur": 2.4 },
-        { "kind": "lowerThird", "text": "Animated. Not gameplay footage.", "at": "bottom", "start": 0.3, "dur": 2.8 }
+        {
+          "kind": "bigText",
+          "text": "SHE LOGGED OFF",
+          "at": "top",
+          "start": 0,
+          "dur": 2.4
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "sfx": [{ "name": "click", "at": 0 }]
+      "sfx": [
+        {
+          "name": "click",
+          "at": 0
+        }
+      ]
     },
     {
-      "dur": 5.6, "scene": "ranch_big", "time": "day",
-      "camera": { "move": "crane_up", "target": "sign", "intensity": 0.5 },
+      "dur": 5.6,
+      "scene": "ranch_big",
+      "time": "day",
+      "camera": {
+        "move": "crane_up",
+        "target": "sign",
+        "intensity": 0.5
+      },
       "actors": [
-        { "id": "sign", "type": "signboard", "label": "Bunkhouse", "at": [0, -3] },
-        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "point", "at": [-2, 0], "heading": 30 },
-        { "id": "hand", "type": "rancher", "outfit": "green", "hat": "cap", "action": "wave", "at": [2, 0], "heading": -90 }
+        {
+          "id": "sign",
+          "type": "signboard",
+          "label": "Bunkhouse",
+          "at": [
+            0,
+            -3
+          ]
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "point",
+          "at": [
+            -2,
+            0
+          ],
+          "heading": 30
+        },
+        {
+          "id": "hand",
+          "type": "rancher",
+          "outfit": "green",
+          "hat": "cap",
+          "action": "wave",
+          "at": [
+            2,
+            0
+          ],
+          "heading": -90
+        }
       ],
-      "narration": "Earlier that day I built a bunkhouse, and hired my first ranch hand.",
-      "overlay": [{ "kind": "badge", "text": "FIRST STAFF HIRED", "at": "top", "start": 1.2 }],
-      "sfx": [{ "name": "pop", "at": 1.2 }]
+      "narration": "Earlier that day she built a bunkhouse, and hired her first ranch hand.",
+      "overlay": [
+        {
+          "kind": "badge",
+          "text": "FIRST STAFF HIRED",
+          "at": "top",
+          "start": 1.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "pop",
+          "at": 1.2
+        }
+      ]
     },
     {
-      "dur": 3.4, "scene": "barn_interior", "time": "night",
-      "camera": { "move": "pan_left", "intensity": 0.3 },
+      "dur": 3.4,
+      "scene": "barn_interior",
+      "time": "night",
+      "camera": {
+        "move": "pan_left",
+        "intensity": 0.3
+      },
       "actors": [
-        { "id": "hand", "type": "rancher", "outfit": "green", "hat": "cap", "action": "carry", "path": [[4, 1], [-3, 1]] },
-        { "id": "c1", "type": "cow", "coat": "black", "size": 1.0, "stars": 2, "action": "eat", "at": [0, -1], "heading": 0 }
+        {
+          "id": "hand",
+          "type": "rancher",
+          "outfit": "green",
+          "hat": "cap",
+          "action": "carry",
+          "path": [
+            [
+              4,
+              1
+            ],
+            [
+              -3,
+              1
+            ]
+          ]
+        },
+        {
+          "id": "c1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1,
+          "stars": 2,
+          "action": "eat",
+          "at": [
+            0,
+            -1
+          ],
+          "heading": 0
+        }
       ],
       "narration": "Staff handle most of the feeding and brushing.",
-      "overlay": [{ "kind": "progress", "label": "Care automated", "from": 0, "to": 0.7, "at": "top", "start": 0.4, "dur": 2.4 }]
+      "overlay": [
+        {
+          "kind": "progress",
+          "label": "Care automated",
+          "from": 0,
+          "to": 0.7,
+          "at": "top",
+          "start": 0.4,
+          "dur": 2.4
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ]
     },
     {
-      "dur": 3.0, "scene": "ranch_big", "time": "dawn",
-      "camera": { "move": "static" },
+      "dur": 3,
+      "scene": "ranch_big",
+      "time": "dawn",
+      "camera": {
+        "move": "static"
+      },
       "actors": [
-        { "id": "c1", "type": "cow", "coat": "black", "size": 1.1, "stars": 2, "action": "idle", "at": [-2, 0], "heading": 30 },
-        { "id": "c2", "type": "cow", "coat": "black", "size": 1.1, "stars": 2, "action": "graze", "at": [2, -1], "heading": 150 }
+        {
+          "id": "c1",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.1,
+          "stars": 2,
+          "action": "idle",
+          "at": [
+            -2,
+            0
+          ],
+          "heading": 30
+        },
+        {
+          "id": "c2",
+          "type": "cow",
+          "coat": "black",
+          "size": 1.1,
+          "stars": 2,
+          "action": "graze",
+          "at": [
+            2,
+            -1
+          ],
+          "heading": 150
+        }
       ],
-      "narration": "Two hours later, I came back to this.",
-      "overlay": [{ "kind": "bigText", "text": "2 HOURS LATER", "at": "top", "start": 0.3 }],
-      "sfx": [{ "name": "whoosh", "at": 0.3 }]
+      "narration": "Two hours later, she came back to this.",
+      "overlay": [
+        {
+          "kind": "bigText",
+          "text": "2 HOURS LATER",
+          "at": "top",
+          "start": 0.3
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "whoosh",
+          "at": 0.3
+        }
+      ]
     },
     {
-      "dur": 3.6, "scene": "ranch_big", "time": "dawn",
-      "camera": { "move": "push_in", "target": "me", "intensity": 0.6 },
+      "dur": 3.6,
+      "scene": "ranch_big",
+      "time": "dawn",
+      "camera": {
+        "move": "push_in",
+        "target": "me",
+        "intensity": 0.6
+      },
       "actors": [
-        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "cheer", "at": [0, 1], "heading": 180 }
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "cheer",
+          "at": [
+            0,
+            1
+          ],
+          "heading": 180
+        }
       ],
       "narration": "Two cows finished, fed, and calm. Money waiting.",
       "overlay": [
-        { "kind": "badge", "text": "WHILE YOU WERE AWAY", "at": "top", "start": 0.2 },
-        { "kind": "counter", "prefix": "Â¥", "from": 0, "to": 46000, "label": "offline earnings", "at": "center", "start": 0.8, "dur": 1.8 }
+        {
+          "kind": "badge",
+          "text": "WHILE YOU WERE AWAY",
+          "at": "top",
+          "start": 0.2
+        },
+        {
+          "kind": "counter",
+          "prefix": "¥",
+          "from": 0,
+          "to": 46000,
+          "label": "offline earnings",
+          "at": "center",
+          "start": 0.8,
+          "dur": 1.8
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
       ],
-      "fx": [{ "kind": "coins", "at": "me", "start": 0.8, "dur": 1.8 }],
-      "sfx": [{ "name": "coin", "at": 2.6 }]
+      "fx": [
+        {
+          "kind": "coins",
+          "at": "me",
+          "start": 0.8,
+          "dur": 1.8
+        }
+      ],
+      "sfx": [
+        {
+          "name": "coin",
+          "at": 2.6
+        }
+      ]
     },
     {
-      "dur": 3.6, "scene": "barn_interior", "time": "day",
-      "camera": { "move": "orbit", "target": "best", "intensity": 0.4 },
+      "dur": 3.6,
+      "scene": "barn_interior",
+      "time": "day",
+      "camera": {
+        "move": "orbit",
+        "target": "best",
+        "intensity": 0.4
+      },
       "actors": [
-        { "id": "best", "type": "cow", "coat": "black", "size": 0.9, "stars": 3, "accessory": "bell", "action": "happy", "at": [0, 0], "heading": 90 },
-        { "id": "me", "type": "rancher", "outfit": "vermilion", "hat": "straw", "action": "brush", "at": [-1.5, 0.4], "heading": 90 }
+        {
+          "id": "best",
+          "type": "cow",
+          "coat": "black",
+          "size": 0.9,
+          "stars": 3,
+          "accessory": "bell",
+          "action": "happy",
+          "at": [
+            0,
+            0
+          ],
+          "heading": 90
+        },
+        {
+          "id": "me",
+          "type": "rancher",
+          "outfit": "vermilion",
+          "hat": "straw",
+          "action": "brush",
+          "at": [
+            -1.5,
+            0.4
+          ],
+          "heading": 90
+        }
       ],
-      "narration": "My best cow, though? I still brush her myself.",
-      "overlay": [{ "kind": "bigText", "text": "HAND CARE GRADES BEST", "at": "top", "start": 0.8 }],
-      "fx": [{ "kind": "hearts", "at": "best", "start": 1.0, "dur": 2.0 }],
-      "sfx": [{ "name": "moo", "at": 2.4 }]
+      "narration": "Her best cow, though? She still brushes that one herself.",
+      "overlay": [
+        {
+          "kind": "bigText",
+          "text": "HAND CARE GRADES BEST",
+          "at": "top",
+          "start": 0.8
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "bottom",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "fx": [
+        {
+          "kind": "hearts",
+          "at": "best",
+          "start": 1,
+          "dur": 2
+        }
+      ],
+      "sfx": [
+        {
+          "name": "moo",
+          "at": 2.4
+        }
+      ]
     },
     {
-      "dur": 3.0, "scene": "title_card", "time": "night",
+      "dur": 3,
+      "scene": "title_card",
+      "time": "night",
       "actors": [],
       "narration": "Play hard, or rest. Both count.",
-      "overlay": [{ "kind": "cta", "text": "Wagyu Empire", "sub": "Coming soon to Roblox", "at": "center", "start": 0.2 }],
-      "sfx": [{ "name": "pop", "at": 0.2 }]
+      "overlay": [
+        {
+          "kind": "cta",
+          "text": "Wagyu Empire",
+          "sub": "In development",
+          "at": "top",
+          "start": 0.2
+        },
+        {
+          "kind": "badge",
+          "text": "Animated concept, not gameplay",
+          "at": "center",
+          "start": 0,
+          "color": "indigo"
+        }
+      ],
+      "sfx": [
+        {
+          "name": "pop",
+          "at": 0.2
+        }
+      ]
     }
   ]
 }
