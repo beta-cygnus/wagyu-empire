@@ -1,0 +1,302 @@
+{
+  "summary": "Economy simulation with player bots, balance analysis against the design anchors, and four red-team lenses hunting exploits in the simulation core",
+  "agentCount": 6,
+  "logs": [
+    "Bot harness and four red-team lenses start together; the analyst follows the harness"
+  ],
+  "result": {
+    "harness": {
+      "role": "BH",
+      "summary": "I built the harness, five bots, the runner, a report script and a value probe, then ran 15 runs with no simulation errors. Newcomer and idler ran 30 h. The continuous policies ran shorter: optimizer 8 h, breeder and spender 6 h, because 30 h would take about 25 minutes of wall-clock each. Main results: quest and collection rewards are 66–86 % of all yen earned, so the anchors arrive 3–10× early. The butchery loses most of a high-star animal's value. 1★ calves pay best and 5★ calves lose money. Offline catch-up earned ¥0 in every gap. Time skips leave the paying player poorer. Results are in design/balance/RUNS.md, with 18 routed requests in design/requests/BH.md.",
+      "files": 13,
+      "results": "RESULT lines: optimizer 8 h ×3 → runs=1 errors=0 per seed (clean rerun of seed 2); spender 6 h ×3 → errors=0; breeder 6 h → runs=2 errors=0 and runs=1 errors=0; newcomer+idler 30 h ×3 → RESULT runs=6 errors=0. Total 15 runs, 0 simulation errors. Wall-clock per simulated hour (sync mode): about 20–55 s per online hour once the herd reaches about 30 animals; under 0.1 s per offline hour. Per run: optimizer 8 h 309–444 s, breeder 6 h 141–149 s, spender 6 h 238–286 s, newcomer 30 h 29–38 s, idler 30 h 9 s.",
+      "findings": [
+        "Rewards are the economy. Quest, daily, achievement and collection payouts make up 66–86 % of all yen earned in every policy (optimizer: ¥1.49B of ¥2.04B in 8 h). The largest single payout was collection.tier_5 at ¥391M (120 yenMinutes priced off a spiking EMA of ¥3.26M/min). As a result: Butchery arrives at 5 min (target 30), Genetics Lab at 9–21 min (target 60), rep tier 4 at 26–34 min (target 2 h), and first Legacy at 1h49m for the breeder and 3h16m for the optimizer (target 5–6 h). Herd size is 16 at 10 min against a target of 4–5.",
+        "The butchery and the cut market ignore star premium and breed price. Market.quoteCuts applies no STAR_PREMIUM and no Breeds.priceMult. Probe on well-raised animals, cuts value divided by auction value: 1★ 1.78, 2★ 0.39, 3★ 0.08, 4★ 0.02, 5★ 0.005. A 4★ B5 worth ¥757k at auction becomes ¥16.7k of cuts. The tutorial pushes players to the butchery, and no butchery quote is shown before sending.",
+        "The star ladder is upside down. Sale value divided by calf price, from the competent runs: 1★ 9.6–12.2, 2★ 4.0–4.6, 3★ 3.0–4.0, 4★ 1.9–2.3, 5★ 0.63–0.78. A 5★ calf at ¥4.8–5.0M never pays back. Herds full of 1★ give the best return all game, so optimizer herds stay about 85 % 1★, which contradicts the 'quality over quantity' pillar.",
+        "Offline progress is zero or negative. All 45 newcomer and idler catch-ups earned ¥0, because finished animals are not sold without a Sales Agent. Finished animals keep eating full-price feed (a finished 5★ on imperial costs ¥123.6k/min), which drained the idler's wallet to ¥0 every gap until it parked the herd on pasture. In one idler iteration, the starter rescue (free only when the herd is empty) left a single unfinished cow and ¥55 sitting for about 12 h. Result: idler ¥3.2M in 30 h versus newcomer ¥32M in 80 played minutes.",
+        "Paying slows players down. The spender owned all passes, kept boosts running and bought a 2 h skip every 30 played minutes (4,841 R$ in 6 h). Each skip earned ¥8–9.6M but burned ¥3.5–4.6M of feed, and the wallet fell ¥0.76–1.6M per skip. By 6 h played the spender had earned ¥0.54–1.0B against the optimizer's ¥1.0–2.0B, and reached first Legacy at 6h00m in only 1 seed of 3 (optimizer: 3h16m)."
+      ],
+      "openIssues": [
+        "Other teams edited src/ while the runs were in progress (Quests, QuestDefs, Processing, Inventory, Products, Monetization, Retail and Achievements, around 21:18–21:27). The first optimizer seed 2 attempt started on a half-edited tree and logged 70,138 errors: 'Quests.init: Quests.luau:374: attempt to index nil with list' at createState, then Quests.step and Quests.derive on every tick. A rerun was clean. The reported seeds therefore ran against slightly different code versions, and newcomer/idler ran before those edits.",
+        "The continuous policies were not run for 30 h. At about 20–55 s of wall-clock per online simulated hour, 30 h would take roughly 25 minutes per run. They ran 8 h (optimizer) and 6 h (breeder, spender), which covers every GAME_FRAME §9 anchor, so there are no 10 h or 30 h income figures for them.",
+        "I ran in the runtime's sync mode (no --co), which is about 2.2× faster. A side-by-side check gave identical output (optimizer 0.5 h: same earnings, same 2,199 commands). No tools/luau-node defect was found.",
+        "Bot limitations: upgrade payback uses a fixed table of income fractions, because the game exposes no income impact for upgrades. Calf value is learned from the bot's own sales. Newcomer and idler deliberately skip the butchery-versus-auction comparison, as an average player would.",
+        "Config overrides go through the ctx.config aggregator only. Modules that require Config directly (for example Wallet reading Balance, or Grading's default Grades) see overrides only where they read ctx.config."
+      ],
+      "startedAt": "2026-12-13T20:19:09.8111023-08:00",
+      "finishedAt": "2026-12-13T22:05:43.1921486-08:00"
+    },
+    "analysis": {
+      "role": "BA",
+      "summary": "The early game runs 2-3 times too fast: pens are too cheap and rewards pay 52-66% of yen in the first 2h. Legacy still lands on time at 5h43m. Package J was tested over 6h:\n- pens base cost 2000 with growth 2.2\n- daily yen x0.4\n- the 5 early collection-reputation jumps divided by 10\n- 5 calf offer slots\n\nIt puts herd and income near the anchors at 30/60/120 min and 4h, moves reputation tier 4 to 70-89 min, and Legacy to 5h36m. Time skips make payers poorer than not buying them, and offline play yields one herd cycle per absence (about 5% efficiency against 50%). BAL.md is written. The tool refused to write REPORT.md, so its content is in results.",
+      "files": 10,
+      "results": "44 harness simulations in total. 31 ran on the current tree; 13 were stale and discarded.\n\nCurrent-tree runs:\n- newcomer: 9\n- optimizer 2h: 7\n- optimizer 6h: 5\n- optimizer 1.1h: 3\n- spender 2h: 4\n- idler 30h: 2\n- reputation-source peek: 1\n\n=== REPORT.md content (the tool refused to write the file) ===\n\n1 ANCHORS\nValues are base seeds 1/2/3; G = package G; J = G + 5 offer slots.\n\n| Anchor | Target | Measured | Verdict |\n|---|---|---|---|\n| Start | 2 pens, ¥3k, calf ≈ ¥600 | ¥593 | OK |\n| First sale | 3 min, ¥2.5-4k, B2-B3 | 3m06s-3m22s, ¥2,467, C3 | OK (grade C3) |\n| Herd at 10 min | 4-5 | base 12/11/9; G 6/7/6 | high |\n| Income at 10 min | ¥2k/min | base ¥5.3-6.1k; G ¥4.0k | high |\n| Herd at 30 min | 6-8 | base 19-20; G and J 12 | high |\n| Income at 30 min | ¥12k/min | base ¥25-39k; G ¥12-24k; J ¥21k | high |\n| Butchery | 30 min | base 12-14 min; G 16-18 min | early |\n| First quality 4 | 30 min | base 11-13 min; G 15-30 min | early |\n| Herd at 60 min | 8-12 | base 24-26; G and J 16 | high |\n| Income at 60 min | ¥60k/min | base ¥109-124k; G ¥44-99k; J ¥96k | high in base |\n| Genetics Lab | 60 min | base 35-47 min; G 47-55 min | OK |\n| First staff | 60 min | base 27-34 min; G 34-36 min; bunkhouse x2: 39-47 min | early |\n| Herd at 2h | 12-18 | base 30-32; G 20-21; J 22 | high |\n| Income at 2h | ¥400k/min | base ¥468k-1.24M; G ¥192-505k; J ¥410k | high in base |\n| Reputation tier 4 | 2h | base 43-55 min; G 73-89 min; J 70 min | early |\n| Research | by 2h | 47-65 min | OK |\n| Income at 4h | ¥5M/min | base ¥2.4M; G ¥3.6M; J ¥5.3M | J OK |\n| Herd at 4h | 18-30 | 30-31 | OK |\n| Retail | 4h | 1h47m-2h06m | OK |\n| First Legacy | 5-6h at ≈ ¥1B | base 5h43m, ¥1.008B, 10 LP; G about 6h05m; J 5h36m | OK |\n| Exact A5 | 60-90 min | 3h52m-4h15m (quality 5 at 62-107 min) | fail |\n\nCycle per star: 2.3/3.2/5.0/6.9/8.7 min with upgrades; 3.2/4.8/6.8/9.7/11.0 min without, against 3/5/8/12/15. OK before modifiers.\n\n| Star | Sale value | Reference | Calf share | Target |\n|---|---|---|---|---|\n| 1★ | ¥4.4k | ¥3k | 13% | 25-35% |\n| 2★ | ¥27.8k | ¥15k | 28% | 25-35% |\n| 3★ | ¥151k | ¥100k | 23% | 25-35% |\n| 4★ | ¥1.09M | ¥700k | 21% | 25-35% |\n| 5★ | ¥5.74M | ¥6M | 18% | 25-35% |\n\n1★-4★ sell 1.5-1.9x above reference. Feed is 2.6-8% of sales against the 20-30% target.\n\nReward share of yen: 52-66% in the first 2h; 24% over a full run to Legacy.\n\n2 NEWCOMER, FIRST 15 MINUTES (base newcomer, 3 seeds)\n- 0:00-0:33: buys 2 calves, does care taps, gets about ¥2.7k from tutorial claims.\n- 0:33-3:21: a dead zone and the main quit risk. The shop is empty and Facilities stay locked until the first sale, so there is only cosmetic care while the calves finish.\n- 3:21-3:55: first sale (C3, ¥2,467). Facilities open and Pens L1-L2, Barn, Feed Mill and Ranch House are bought. Dailies and the bonus pay ¥23k in 30 s at the ¥600 income floor. This is an overload: about 8 unlocks and 10 claims at once.\n- 4-9 min: herd 6→10, sales every 1-2 min. Healthy.\n- 9-12 min: first B4/C4; income ¥12-14k/min, already 6x the anchor.\n- 12-15 min: herd 12, Butchery at 16 min. The player reaches the 30-minute anchors by minute 15.\n- Under package G: the herd holds at 6 from minute 5 to minute 15, income is ¥5-6k/min, and the reward burst falls to ¥10-21k.\n\n3 PACING PROBLEMS\n\nP1. Pens too cheap (Facilities pens baseCost 1500, growth 1.6)\n- Income must grow x2,500 over about 12 pen levels, so cost should grow about 1.9 per level.\n- At 1.6, early pens pay back in 0-1 min.\n- Proposal: baseCost 2000, growth 2.2.\n- Before → after: herd 12/19/24/30 → 6/12/16/20.\n- A steeper H (2500/2.3) gave no further gain and Legacy at about 6h15m.\n\nP2. Reputation tier 4 at 43-55 min\n- One collection milestone, grade4_5, pays +5000 reputation: peek showed 7.3k→12.8k at 55 min.\n- Proposal: grade4_5, own_10, tier_3, discover_all and stars4_3 divided by 10.\n- Before → after: 43-55 min → 73-89 min.\n- Keep the late jumps: F2 (all ÷10) pushed tier 5 to 6h and Legacy past 9h.\n\nP3. Dailies pay about 56 min of income per day and ignore LINE_YEN_SCALE\n- Proposal: DAILY_YEN_SCALE 0.4 and DAILY_BONUS 12→5.\n- Effect: daily yen in 2h ¥9.6M → ¥4.35M.\n\nP4. Calf supply (CalfOffers.BASE_SLOTS 3)\n- The herd stays 70-80% 1★.\n- Proposal: BASE_SLOTS 5.\n- Before → after: 4h income ¥3.6M → ¥5.3M; Legacy not reached by 6h → 5h36m.\n\nP5. Staff early (bunkhouse baseCost 150k)\n- Proposal: 300k.\n- First hire 27-36 min → 39-47 min.\n\nNot fixable by a constant:\n- Rewards still fund the early game; the fix is tutorial-only yen cuts.\n- Exact A5 is late: yield A needs 72%. A threshold of 71.5 gave 3h32m in one run.\n- Feed share is too low.\n\n4 DOMINANCE\n- Time skips are dominated by not buying them (see 5).\n- boost_l adds no measurable organic income.\n- 1★ has the best return per yen (x7.3-7.8) but the worst per pen. It is supply-driven, not dominant.\n- 2★ is the weakest per yen (x3.5-3.7) but still bought.\n- The butchery beats the auction at 1★ (about 1.8x) and is about even at 4-5★. Players get no butchery quote, so they cannot see this.\n- Feeds, staff roles and research branches were not testable with the fixed-rule bots.\n\n5 PAYING\n- Passes plus starter pack (1,444 R$): ¥108.9M at 2h, 2.35x optimizer seed 1 and 1.1-2.35x across seeds. The lead is largest early (herd 28 against 19-20 at 30 min). big_ranch is the biggest lever.\n- Adding skips (2,457 R$): ¥54.7M, i.e. poorer than not buying them.\n- Each skip sells the herd once at lower grades and leaves the pens empty. Example: ¥328k of feed burned for ¥145k of sales.\n- skip_2h is dominated by skip_30m.\n- No paid randomness was found and yen packs are sized in minutes of income. The skips break the spirit of the §10 rule that a purchase shows what you get.\n- Fix: restock during skips, or show the projected net before purchase.\n\n6 OFFLINE\n- BA idler: ¥1.21M in 30h, 92% of it offline. That equals the optimizer's first 30-35 min.\n- A 2h gap simulates 60-74 min but pays ¥5-203k: the herd sells in minutes, then the pens sit empty.\n- Effective offline efficiency is about 5% against 50%. Cap, efficiency, offline_plus and Ranch House levels add nothing.\n- This contradicts §2 (\"idling respected\"). It needs a code-level offline restock rule (G1).\n\nBAL.md holds 11 constant lines (G5 pens x2 and bunkhouse; G2 collection reputation x5; G6b daily scale and bonus; G1 BASE_SLOTS) and 3 structural requests (G1 offline restock, G8 time skips, G6b tutorial yen).",
+      "findings": [
+        "The early game runs 2-3 times faster than the GAME_FRAME §9 anchors, while Legacy still lands on time at 5h43m and ¥1.008B. Optimizer base, 3 seeds: herd 9-12 at 10 min and 19-20 at 30 min; income ¥25-39k/min at 30 min; Butchery at 12-14 min; staff at 27-34 min; reputation tier 4 at 43-55 min. Two causes: pens are far too cheap (baseCost 1500, growth 1.6, payback 0-1 min), and rewards pay 52-66% of all yen in the first 2h.",
+        "Package J was run as one 6h seed. It combines four changes: pens 2000/2.2, DAILY_YEN_SCALE 0.4 with DAILY_BONUS 5, the five early collection-reputation jumps divided by 10, and CalfOffers.BASE_SLOTS 5. Results: herd 12/16/22 at 30/60/120 min; income ¥96k/min at 1h, ¥410k at 2h and ¥5.3M at 4h; reputation tier 4 at 70 min; Legacy at 5h36m. The same package without the 5th slot (G, 3 seeds at 2h) holds the early anchors, but its 6h seed reaches only ¥948M by 6h. A flat x0.4 on all rewards (F2) delays Legacy past 9h, so it is rejected.",
+        "Time skips make the buyer poorer than not buying them. Spender with every pass, 2h: no skips ¥108.9M; with 4x skip_30m ¥65.1M; with 4x skip_2h plus boosts ¥54.7M. Each skip sells the herd once at lower grades and leaves the pens empty. skip_2h (119 R$) is dominated by skip_30m (39 R$). This conflicts with the §10 rule that a purchase shows exactly what you get. Passes alone give 1.1-2.35x the optimizer, which is acceptable.",
+        "Offline play yields one herd cycle per absence. BA idler, 30h with 2 min online every 2h: ¥1.21M, the same as the optimizer's first 30-35 played minutes. Each 2h gap pays ¥5-203k, about 5% effective efficiency against the nominal 50%. The offline cap, efficiency, offline_plus and Ranch House levels therefore buy nothing. This needs a code-level offline restock rule (routed to G1). The stock BH idler is also out of date: it parks the herd on pasture before leaving.",
+        "The late game is limited by calf supply, not by price. Herds stay 70-80% 1★ because 3 offer slots rarely show 3★+. A 5★ earns ¥538k per pen-minute against ¥1.7k for a 1★, yet 1★ returns 7.3-7.8x per yen. The first exact A5 comes at 3h52m-4h15m (anchor 60-90 min), although quality 5 arrives at 62-107 min. Feed is only 2.6-8% of sale value against the 20-30% target. The newcomer's only dead zone is 0:33-3:21, before the first sale, when Facilities are locked."
+      ],
+      "openIssues": [
+        "REPORT.md was not written: the Write tool refused it with 'Subagents should return findings as text, not write report files.' I did not try to get around that. Its content is in the results field. The orchestrator or its owner should save it to design/balance/REPORT.md.",
+        "Other teams changed the source tree (round D) between 22:13 and 22:20, while my runs were in progress. 13 earlier runs were discarded. Every reported number comes from runs started at 22:20 or later.",
+        "The 6h results (base, F2, G, H, J) are single-seed. At 2h the spread between seeds is about ±40% (base earned ¥46M, ¥66M and ¥96M). J's Legacy time of 5h36m needs seeds 2 and 3 before the change is adopted.",
+        "A possible defect in tools/luau-node: a script saved with a UTF-8 BOM fails with 'Unexpected character (code 239)' at line 1. PowerShell 5 `Set-Content -Encoding utf8` writes a BOM. Smallest repro: a .luau file containing only `print(1)`, saved with a BOM. Workaround: strip the BOM with `sed -i '1s/^\\xEF\\xBB\\xBF//'`.",
+        "BH's idler policy (tools/balance/policies/idler.luau) is out of date after round D: it parks the herd on pasture before leaving and earns only ¥137k in 30h. Use design/balance/scripts/ba_idler.luau instead.",
+        "Not tested: the breeder bot, the per-star feed ladder, staff and research dominance, run-2 Legacy speed, purchase prompts in the UI, and two design ideas: opening Facilities at the first finish and cutting tutorial-only yen."
+      ],
+      "startedAt": "2026-12-13T22:06:18.7844612-08:00",
+      "finishedAt": "2026-12-13T23:21:21.2994174-08:00"
+    },
+    "redteam": [
+      {
+        "role": "RT1",
+        "summary": "I wrote 99 invariant tests: hostile arguments against each of the 51 client commands, fake price and reward fields, plus targeted money tests. The kernel holds up: the fuzz found no crash, NaN, inf or negative stock, and quotes match what is paid. 7 tests fail on 7 confirmed exploits: income-estimate spikes that inflate rewards and the VIP gift (K, G8), reward yen counted as organic income (G8), free stat farming through breeding Start/Cancel (G2) and the free starter calf (G1), a free starter calf for rich players who park yen in refundable research (G1), and cut sales that round up when split into slices (G4). Each has one routed line in design/requests/RT1.md.",
+        "files": 2,
+        "results": "RESULT passed=92 failed=7 files=1 brokenFiles=0",
+        "findings": [
+          "[K] EXPLOIT, Wallet.earn / incomePerMin: each earn adds an instant impulse of 0.35 x the amount per minute to the income average. Right after one lump sale, every yenMinutes reward pays a multiple of that sale. Repro: one 5-star cow sold for 319,251 yen, then Daily.Claim plus three bronze achievement claims in the same second (18.07 reward-minutes) paid 1,999,337 yen, 6.3x the sale. Hoarding sales and claims multiplies every minutes-of-income reward (tutorial, achievements, collection, login, dailies, gifts). Fix: base rewards on a windowed or slow average that one lump sale cannot spike.",
+          "[G8] EXPLOIT, Monetization.step / yenPerMin: income.ref takes a whole step's earnings as a per-minute rate, income.best latches it for the whole run, and offline catch-up never decays ref. One sale of 367,138 yen (the player's only income ever), a 24 h logout, and two ClaimVipDaily calls paid 1,525,110 yen, 4.2x all lifetime income. This repeats every day, and paid yen packs bought after a lump sale are inflated the same way.",
+          "[G8] EXPLOIT, Monetization.organicEarned: counts quest, daily, achievement and collection reward payouts as organic income, which the kernel deliberately keeps out of its income average. One Daily.Claim raised Monetization.yenPerMin from 997,692 to 1,413,100 (+42 %), and income.best keeps it for the run, so VIP gifts and yen packs grow with every claim.",
+          "[G2] EXPLOIT, Breeding Start/Cancel: Start bumps breeding.started; Cancel refunds the straw use and frees the dam but never takes the stat back. 5 free Start/Cancel pairs paid the Matchmaker tier (+3,000 yen, +10 rep). This repeats to gold (500) and also completes the d_breed dailies, the breeding side line and tut.first_breeding.",
+          "[G1] EXPLOIT, Herd.BuyCalf: a broke player with an empty herd gets the starter calf for 0 yen and it still counts toward cows.bought. Release empties the herd and a new free starter appears. 10 Buy/Release pairs in one second paid Cattle Buyer (+3,000 yen); this repeats to gold (1000) and also completes the d_buy dailies, the ranch side line and the calf tutorial steps.",
+          "[G1] EXPLOIT, Herd.offerPrice: the starter is free whenever wallet < list price, but yen parked in a 100 % refundable research queue does not count. Wallet 120,050 -> Research.Start (120,000) -> free starter -> Research.Cancel -> back to 120,050 plus a calf listed at 410. Small per use, but any research-era player can make themselves 'broke' on demand, which also enables the starter farm above.",
+          "[G4] EXPLOIT, Processing.SellCuts: each sale rounds to the nearest whole yen, so a slice worth 0.5-0.99 yen pays 1. 10 kg of trim q1: the whole lot pays 26 yen; 44 slices of 0.229 kg pay 43 yen (+65 %). Small per command but unbounded and scriptable. Fix: pay floor() or carry the fraction in a till like Retail does, and set a minimum slice size.",
+          "Holding, now regression guards: all 51 client commands x 24 hostile values per argument and per field (nil, wrong types, NaN, +-inf, +-1e308, fractions, 100 kB strings, missing ids, metatable traps, cycles) never crash, mint or corrupt state, and the game still steps afterwards. Extra client fields (price, cost, reward, kg, quality, server...) are ignored. Displayed prices equal what is charged for facilities, staff, calves, rerolls, straws, cuts, aging racks and auction sales. Refunds never exceed costs (research, dismiss, release, breeding cancel, contract abandon). Nothing sells twice (pregnant cows, butchered cows, sires, contract-owed meat). Each claim pays once (quests, daily, playtime, achievements, collection, VIP, Legacy reset). Wallet, reputation and Legacy points stay finite and capped at their ceilings, and hostile saves with NaN, inf or negatives load healthy."
+        ],
+        "openIssues": [
+          "No runtime defects in tools/luau-node: every run finished cleanly (about 50 s for the spec).",
+          "The 7 failing tests stay red until the owners fix the routed defects. All 7 were checked against the source: Wallet.luau:121, Monetization.luau:409-421, Breeding.luau:775/784-808, Herd.luau:413-417/832, Processing.luau:332 and Market.luau:554.",
+          "Not filed, judged design: Contracts.Abandon pays 60 % of base contract yen for delivered meat, which can beat wholesale when payMult > 1.7, but completing the contract always pays more. Staff Hire/Dismiss loops cost real money per hire, yet they can complete Team Builder and the staff quests for less than the reward is worth; designers may want to review this.",
+          "Collection 'own' milestones and the matchmaker/cattle_buyer gold tiers also go through Rewards.grant, so the K income spike multiplies the payoff of the G1/G2 stat farms; fix the K line first."
+        ],
+        "startedAt": "2026-12-13T20:19:10.3489291-08:00",
+        "finishedAt": "2026-12-13T20:38:09.6841150-08:00"
+      },
+      {
+        "role": "RT2",
+        "summary": "I wrote 100 invariant tests: 93 pass and 7 fail, and each failure is a real defect sent to its owner. Every client command was tried with 25 hostile values per argument and with real IDs from the wrong place or state; none crashed or corrupted the state. Offline catch-up, time skips, boosts, prestige and same-seed replay all held. The real problems: (1) claiming rewards right after one big sale pays up to 8.7x the yen actually earned; (2) rejoining refreshes calf offers for free; (3) a clock that drifts back across midnight gives a second login claim and a second set of daily quests; (4) a fast clock locks the VIP gift and manual care. Output is identical under --shuffle=3 and --shuffle=11.",
+        "files": 2,
+        "results": "RESULT passed=93 failed=7 files=1 brokenFiles=0",
+        "findings": [
+          "K (Wallet.earn / incomePerMin, read by G6a Rewards.incomeRate): EXPLOIT. One sale adds 0.35 x sale yen/min to incomeEma at once, so every yenMinutes reward claimed straight after a single large sale pays 0.35 x M x sale. Repro: hold all sales, Market.SellAllFinished (sale = 2,684 yen, the only income ever), then Daily.Claim day 7 pays 23,264 yen, 8.7x what was earned. Works for every quest, achievement, daily, playtime and collection reward and grows with the stockpile. Fix: pay at min(EMA, a slow average of recent earnings), or spread the impulse out.",
+          "G1 (Herd.init): EXPLOIT. When no regular calf offer is left, init calls refreshOffers. So: buy every regular offer, rejoin, and a new board appears for free; offersIn restarts and the paid reroll counter herd.rerolls goes back to 0. Fix: in init only refresh a brand-new slice, or when offersIn <= 0.",
+          "G1 (same root cause): CORRUPTION. A save and reload changes the future of the run, because init's refreshOffers uses the persisted rng (/herd/offers diverge). With offers still on the board, reload is fully deterministic (test passes).",
+          "G6b (Daily.ensureSlice): EXPLOIT. On load, a lastClaimDay in the future is rewritten to today. Claim at 00:00:05 of day D, load on a server whose clock reads 23:59:55 (D-1), come back to day D: Daily.Claim pays again and the streak goes up by 2 in one real day. Fix: only clamp when lastClaimDay > today + 1.",
+          "G6b (Quests.refreshDaily): EXPLOIT. The daily quests are redrawn whenever the day differs in either direction. One step on a server whose clock is behind midnight and then one on a correct clock redraws day D with every slot unclaimed (3 of 3 claimed again after redoing the objectives). Fix: only redraw when today > q.daily.day.",
+          "G8 (Monetization claimVipDaily/init): CORRUPTION. vipDay is never clamped to today, so one claim on a server whose clock runs 30 days ahead locks the paid VIP daily gift for about 29 days. Daily.luau already guards against this case.",
+          "G1 (Herd.init / Cattle.repair): CORRUPTION. Care ready times in cow.care are absolute unix times and are never clamped on load. One Care command on a server whose clock is a day ahead locks that care action on that cow for a day. Fix: clamp to now + careCooldown.",
+          "Regression guards that hold (93 tests): no hostile argument value or wrong-state ID causes an Internal error, a state change on failure, unsafe JSON or a bad wallet in any of the 52 client commands; server commands are Forbidden to clients. Catch-up stays within its cap and efficiency, cannot be claimed twice, handles a backwards clock and a hostile lastSeen, and does not count toward playtime, gifts or the income reference. Time skips do not open daily, quest, VIP or playtime gates, do move cattle, care, research and breeding forward, respect the cap, and are slice-invariant. Boosts never exceed their max, are clamped on load and end once. Prestige cannot be repeated straight away for points, clears run state, keeps lifetime state and rejects hostile Legacy-point (LP) saves. Same seed gives the same state; one 10 s step equals ten 1 s steps; rejoin spam on a normal board changes nothing but the login count."
+        ],
+        "openIssues": [
+          "The spec takes about 90 s on luau-node, mostly the hostile-argument sweep over 52 commands. No crashes came from the tools/luau-node runtime itself.",
+          "The clock-skew findings need server clocks that disagree: seconds around UTC midnight for the double claims, longer for the locks. The EMA exploit and the calf-offer rejoin exploit need no skew at all.",
+          "The rich test ranch has no butchery job still running when the sweep starts: it finishes during setup. Butchery IDs are covered only through the ID pool and the processing commands."
+        ],
+        "startedAt": "2026-12-13T20:19:10.2252575-08:00",
+        "finishedAt": "2026-12-13T20:43:14.8674085-08:00"
+      },
+      {
+        "role": "RT3",
+        "summary": "I wrote 114 invariant tests in RT_Gates.spec.luau: 109 pass and 5 fail. Each failure is a real defect checked in the source and logged in design/requests/RT3.md, and I would defend all five to the owners. They are two free stat farms that pay rewards (the starter-calf loop and the breeding Start/Cancel loop), a paid Founder tag a Legacy perk also gives, a stale id counter that lets a new calf overwrite an existing one, and a straw-bank cap bypass. Every system gate, every server-only command, every pass gate and most capacity limits held. A hostile-argument test on every client command (20 kinds of bad value, per field) found no crash and no NaN in the state.",
+        "files": 2,
+        "results": "RESULT passed=109 failed=5 files=1 brokenFiles=0",
+        "findings": [
+          "G1 EXPLOIT (Herd.BuyCalf / offerPrice): with no cows and ¥0 the starter calf is free, releasing it costs nothing, and a new free starter appears at once. Looping BuyCalf then Release raises cows.bought with no spending. Ten loops claim the Cattle Buyer bronze achievement for ¥3,000 plus rep. Silver and gold (100 and 1000 calves), the daily d_buy quest and side quests ranch.1 and ranch.3 farm the same way.",
+          "G2 EXPLOIT (Breeding Start/Cancel): Start bumps breeding.started, but Cancel gives the straw use back and never takes the stat back. Five Start+Cancel loops use no straw and claim Matchmaker bronze for ¥3,000 plus rep; the daily d_breed quest and side quest breeding.1 farm the same way.",
+          "G6a EXPLOIT (PrestigePerks x_founder.flags): the Empire Founder perk grants perm.founder. That is the same flag as Products.FOUNDER_UNLOCK, the paid Founder tag from the 99-Robux starter_pack, which the leaderboard, social card and plot summary display. A player who never bought the pack gets the paid tag, and real buyers look the same as Legacy veterans.",
+          "K CORRUPTION (Sim.prepare, meta.nextId repair): prepare accepts a valid but stale nextId (and turns a missing one into 1) without checking ids already in the save. Repro: save with cows c5 and c6 and nextId = 5, prepare, Release c6, BuyCalf. The new calf gets id c5 and silently overwrites the existing cow. A second request asks G1 to make BuyCalf use Herd.addCow, which refuses an id already in use.",
+          "G2 LIMIT (Breeding.Cancel): Cancel re-creates a used-up straw lot without checking STRAW_LOT_CAP (12). Repro: Start each slot with a single-use lot, refill with BuyStraw, then Cancel every job: the bank reaches 17 lots with 5 slots, and 20 (the hard cap) with 8. After that, new reward straws are paid out at 50 % instead of stored. Low impact."
+        ],
+        "openIssues": [
+          "Design question, not a test: Prestige.preview uses run yen.earned, which includes purchased yen ('iap:' rewards). Paid yen packs therefore count toward the 1e8 Legacy earnings gate and raise Legacy Points, even though Monetization already separates organic income from purchased yen. G6a and G8 should decide whether that is intended.",
+          "Not tested (outside this lens): the free Herd.RerollName advances the persisted rng, and the names it picks are visible to the client. A determined client could in theory work out the rng state and time later rolls such as birth genes and the grade reveal. Worth a look by K and G1.",
+          "No crash in tools/luau-node was observed. Relative requires work only inside the project, so I could not run a probe from the scratchpad. I put the diagnostic in the spec temporarily and removed it before finishing.",
+          "Bad argument types are also filtered by the server's RateLimiter.checkArgs (no NaN or inf, no mixed or cyclic tables). My tests target the kernel entry point directly and pass without that filter."
+        ],
+        "startedAt": "2026-12-13T20:19:10.2693784-08:00",
+        "finishedAt": "2026-12-13T20:34:04.9136658-08:00"
+      },
+      {
+        "role": "RT4",
+        "summary": "Wrote a 130-test save red-team spec. It includes a seeded fuzzer that mutates real saves from five stages in 14 ways, and each mutant must load, play an hour, run every command and reload stably. It also covers schema rules, Validate.sanitize, hostile arguments to every client command, wiped claim records and impossible combinations. Loading never crashes. 19 tests fail, each tied to a defect confirmed in source: a corrupted version field wipes the whole ranch; prepare rewrites saves from a newer build; trusted stored amounts can mint 1e12 yen or more (research refund, contract payout, income average, inventory, butchery output); damaged reward records let rewards be claimed twice; garbage calf offers sell a better calf; unknown locks strand cows. 16 routed requests are in design/requests/RT4.md.",
+        "files": 2,
+        "results": "RESULT passed=111 failed=19 files=1 brokenFiles=0",
+        "findings": [
+          "K (Migrations.migrate + Sim.prepare) CORRUPTION/data loss: a save with a table meta but a corrupted v (\"1\", 1.5, -1, NaN, true) is replaced IN PLACE by a fresh state. A late save with 22 cows and 2.46 B yen comes back with 0 cows and 3,000 yen, and the next autosave overwrites the ranch.",
+          "K (Sim.prepare) CORRUPTION: a save from a newer build (v > CURRENT) is not refused. Sanitize, every init and logins+1 run on it (an unknown feedId becomes pasture) and GameService saves the result. DataService only checks its envelope schema.",
+          "G5 (Research.init) EXPLOIT: a queued item's 'paid' is kept at any finite value. Setting paid = 1e12, then Research.Cancel, refunds 1,000,042,000,000 yen for a 5 M tech.",
+          "G4 (Contracts.validContract/init) EXPLOIT: the stored contract.yen is trusted. Delivering 1 kg of chuck on a contract with yen = 1e12 pays 1.74e12 yen.",
+          "K (Sim.ensureKernel) EXPLOIT: wallet.incomeEma is not bounded. Set to 1e12 on a ranch with 29 k lifetime earnings, the next day's Daily.Claim pays 5e12 yen. The fuzzer hit the same with 2^53: the command battery gained 88.6 M yen against 2.1 M on the unmutated save.",
+          "G4 (Inventory.init) EXPLOIT: lot kg is not capped to capacity. A 1e9 kg lot is kept (capacity 10,600 kg) and SellCuts pays 19.7 B yen.",
+          "G4 (Processing.init) EXPLOIT: output kg and job yields are not bounded. 1e9 kg of output sells for 80 B yen through SellOutput, and a job with 1e9 kg yields turns into 23 B yen of stock.",
+          "G6b (Quests.init) EXPLOIT: a missing or invalid tutorial line record (deleted key, NaN, string or fractional idx) restarts at quest 1, and 245,546 yen of tutorial rewards pay out again.",
+          "G6b (Achievements.ensureSlice) EXPLOIT: an invalid claimed count is dropped, so 327,764 yen of achievement tiers pay out again.",
+          "G6b (Quests.init daily) EXPLOIT: an invalid slot.claimed or bonusClaimed becomes false and an invalid target becomes 1, so 186,972 yen of daily quests pay out again.",
+          "G6b (Daily.ensureSlice) EXPLOIT: an invalid lastClaimDay becomes -1 (it should become today), so the login reward is paid twice the same day (13,376 yen). The fuzzer also hit this by replacing the whole daily slice with a number.",
+          "G2 (Collection.init) EXPLOIT: a claimed value that is not exactly true (for example 1) is dropped, so the milestone pays again (21,300 yen).",
+          "G1 (Herd.init offers + BuyCalf) EXPLOIT: offer genes are not validated. A 1-star offer at 671 yen with genes of 1e308 buys a 5-star calf with marbling 100.",
+          "G1 (Cattle.repair) CORRUPTION: unknown lock strings survive load. The cow then can be neither sold (Busy) nor released (Locked) and blocks a pen for good.",
+          "G1 (Herd.init offers) CORRUPTION, minor: an offer with a negative price is kept. The regular calf costs nothing and the cow records price = -1,000,000.",
+          "G1 (Herd.init cows) CORRUPTION, minor: a cow record copied under a second key becomes a second, sellable animal (14 cows become 15)."
+        ],
+        "openIssues": [
+          "A full run takes about 6-7 minutes in one process, mostly the 126 one-hour fuzz exercises. MUTANTS_PER_TEST (2) at the top of the spec trades depth for time.",
+          "The stage saves come from a bot run of the current game code, and owners changed src files while I worked. Fuzz mutants shift as the code changes: two fuzz tests that failed on duplicated cows and on a corrupted daily slice passed on the final run, but the targeted tests for those two defects still fail. Each fuzz failure message prints the exact mutation, so it can be reproduced.",
+          "The late stage save holds no straw lots, so straws come only from hand-built tests. The breeding catalogue was empty when the bot tried to buy one.",
+          "No tools/luau-node runtime defects were found."
+        ],
+        "startedAt": "2026-12-13T20:19:10.1545297-08:00",
+        "finishedAt": "2026-12-13T20:51:41.7914277-08:00"
+      }
+    ]
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Probe"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Analyze"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "BH:bot-harness",
+      "phaseIndex": 1,
+      "phaseTitle": "Probe",
+      "agentId": "ae0f707222d7e15df",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221948343,
+      "queuedAt": 1797221948176,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "BH",
+      "promptPreview": "You are an engineer on \"Wagyu Empire\", a Roblox business simulator written in Luau. Its simulation core (src/shared/Core + src/shared/Config) is pure Luau with no Roblox API and is finished enough to run: 798 unit specs pass. Nobody has yet checked whether the game it describes is fun, fair and unbreakable. That is your team's job.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Loca…",
+      "promptFramed": true,
+      "lastProgressAt": 1797228375379,
+      "tokens": 360484,
+      "toolCalls": 90,
+      "durationMs": 6427035,
+      "resultPreview": "{\"role\":\"BH\",\"summary\":\"I built the harness, five bots, the runner, a report script and a value probe, then ran 15 runs with no simulation errors. Newcomer and idler ran 30 h. The continuous policies ran shorter: optimizer 8 h, breeder and spender 6 h, because 30 h would take about 25 minutes of wall-clock each. Main results: quest and collection rewards are 66–86 % of all yen earned, so the ancho…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "RT1:money",
+      "phaseIndex": 1,
+      "phaseTitle": "Probe",
+      "agentId": "a419b07c4a67d9dc9",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221948343,
+      "queuedAt": 1797221948176,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "RT1 red team, lens Money",
+      "promptPreview": "You are an engineer on \"Wagyu Empire\", a Roblox business simulator written in Luau. Its simulation core (src/shared/Core + src/shared/Config) is pure Luau with no Roblox API and is finished enough to run: 798 unit specs pass. Nobody has yet checked whether the game it describes is fun, fair and unbreakable. That is your team's job.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Loca…",
+      "promptFramed": true,
+      "lastProgressAt": 1797223111637,
+      "tokens": 311784,
+      "toolCalls": 81,
+      "durationMs": 1162814,
+      "resultPreview": "{\"role\":\"RT1 red team, lens Money\",\"summary\":\"I wrote 99 invariant tests: hostile arguments against each of the 51 client commands, fake price and reward fields, plus targeted money tests. The kernel holds up: the fuzz found no crash, NaN, inf or negative stock, and quotes match what is paid. 7 tests fail on 7 confirmed exploits: income-estimate spikes that inflate rewards and the VIP gift (K, G8)…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "RT2:time",
+      "phaseIndex": 1,
+      "phaseTitle": "Probe",
+      "agentId": "a7c8135201ede2d0d",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221948344,
+      "queuedAt": 1797221948176,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "RT2",
+      "promptPreview": "You are an engineer on \"Wagyu Empire\", a Roblox business simulator written in Luau. Its simulation core (src/shared/Core + src/shared/Config) is pure Luau with no Roblox API and is finished enough to run: 798 unit specs pass. Nobody has yet checked whether the game it describes is fun, fair and unbreakable. That is your team's job.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Loca…",
+      "promptFramed": true,
+      "lastProgressAt": 1797223413589,
+      "tokens": 263695,
+      "toolCalls": 80,
+      "durationMs": 1464765,
+      "resultPreview": "{\"role\":\"RT2\",\"summary\":\"I wrote 100 invariant tests: 93 pass and 7 fail, and each failure is a real defect sent to its owner. Every client command was tried with 25 hostile values per argument and with real IDs from the wrong place or state; none crashed or corrupted the state. Offline catch-up, time skips, boosts, prestige and same-seed replay all held. The real problems: (1) claiming rewards ri…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "RT3:gates",
+      "phaseIndex": 1,
+      "phaseTitle": "Probe",
+      "agentId": "a4cd96c687348e38e",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221948344,
+      "queuedAt": 1797221948176,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "RT3",
+      "promptPreview": "You are an engineer on \"Wagyu Empire\", a Roblox business simulator written in Luau. Its simulation core (src/shared/Core + src/shared/Config) is pure Luau with no Roblox API and is finished enough to run: 798 unit specs pass. Nobody has yet checked whether the game it describes is fun, fair and unbreakable. That is your team's job.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Loca…",
+      "promptFramed": true,
+      "lastProgressAt": 1797222861185,
+      "tokens": 313487,
+      "toolCalls": 77,
+      "durationMs": 912361,
+      "resultPreview": "{\"role\":\"RT3\",\"summary\":\"I wrote 114 invariant tests in RT_Gates.spec.luau: 109 pass and 5 fail. Each failure is a real defect checked in the source and logged in design/requests/RT3.md, and I would defend all five to the owners. They are two free stat farms that pay rewards (the starter-calf loop and the breeding Start/Cancel loop), a paid Founder tag a Legacy perk also gives, a stale id counter …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "RT4:saves",
+      "phaseIndex": 1,
+      "phaseTitle": "Probe",
+      "agentId": "aff68330db92d717b",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797221948344,
+      "queuedAt": 1797221948176,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "RT4",
+      "promptPreview": "You are an engineer on \"Wagyu Empire\", a Roblox business simulator written in Luau. Its simulation core (src/shared/Core + src/shared/Config) is pure Luau with no Roblox API and is finished enough to run: 798 unit specs pass. Nobody has yet checked whether the game it describes is fun, fair and unbreakable. That is your team's job.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Loca…",
+      "promptFramed": true,
+      "lastProgressAt": 1797223921430,
+      "tokens": 293391,
+      "toolCalls": 63,
+      "durationMs": 1972605,
+      "resultPreview": "{\"role\":\"RT4\",\"startedAt\":\"2026-12-13T20:19:10.1545297-08:00\",\"finishedAt\":\"2026-12-13T20:51:41.7914277-08:00\",\"summary\":\"Wrote a 130-test save red-team spec. It includes a seeded fuzzer that mutates real saves from five stages in 14 ways, and each mutant must load, play an hour, run every command and reload stably. It also covers schema rules, Validate.sanitize, hostile arguments to every client …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 6,
+      "label": "BA:balance-analysis",
+      "phaseIndex": 2,
+      "phaseTitle": "Analyze",
+      "agentId": "af0c5918967e98185",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1797228375386,
+      "queuedAt": 1797228375383,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "BA",
+      "promptPreview": "You are an engineer on \"Wagyu Empire\", a Roblox business simulator written in Luau. Its simulation core (src/shared/Core + src/shared/Config) is pure Luau with no Roblox API and is finished enough to run: 798 unit specs pass. Nobody has yet checked whether the game it describes is fun, fair and unbreakable. That is your team's job.\nProject root (your working directory): C:\\Users\\JHNgo\\AppData\\Loca…",
+      "promptFramed": true,
+      "lastProgressAt": 1797232936158,
+      "tokens": 97341,
+      "toolCalls": 104,
+      "durationMs": 4560771,
+      "resultPreview": "{\"role\":\"BA\",\"summary\":\"The early game runs 2-3 times too fast: pens are too cheap and rewards pay 52-66% of yen in the first 2h. Legacy still lands on time at 5h43m. Package J was tested over 6h:\\n- pens base cost 2000 with growth 2.2\\n- daily yen x0.4\\n- the 5 early collection-reputation jumps divided by 10\\n- 5 calf offer slots\\n\\nIt puts herd and income near the anchors at 30/60/120 min and 4h…"
+    }
+  ],
+  "totalTokens": 1640182,
+  "totalToolCalls": 495
+}
