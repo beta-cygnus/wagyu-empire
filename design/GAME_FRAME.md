@@ -260,3 +260,57 @@ it; the source that opens it grants it (e.g. building the Butchery grants `sys.p
   grade stamp slams down, A5 gets gold confetti and a server-wide shout.
 * Every blocked action tells the player exactly why and what unlocks it.
 * Events the client turns into feedback are listed in the owning system's spec with their payloads.
+
+## 12. Wiring pinned by the orchestrator (binding; replaces the cross-spec audit)
+
+**Ids**
+
+* Facilities (G5 owns the config; everyone uses these ids): `pens` `barn` `feed_mill` `butchery`
+  `cold_storage` `sales_office` `bunkhouse` `genetics_lab` `research_institute` `farm_shop` (renamed
+  Steakhouse at its higher levels, same id) `ranch_house`.
+  Gates: level 1 of `butchery` grants `sys.processing`; `sales_office` → `sys.contracts`; `bunkhouse` →
+  `sys.staff`; `genetics_lab` → `sys.breeding`; `research_institute` → `sys.research`; `farm_shop` →
+  `sys.retail`. `sys.facilities` is granted by Facilities on the first sale (run stat `cows.sold` ≥ 1).
+  `sys.prestige` is granted by Reputation at tier 4.
+* Boosts (G6a): `growth` `marbling` `sell` `reputation` `care` `research` `feed` `genes`.
+* Settings (G9b `SettingsDefs`): `musicVolume` `sfxVolume` `uiScale` `reducedMotion` `numberFormat`
+  `performanceMode` `notifications`.
+* Market channels: `auction`, `cuts`.
+
+**Who grants which flag.** Gating is data-driven by the *owner's own* config: an optional TECH_FRAME
+`Requirement` field named `unlock` on the entry. The owner grants the flag when the requirement is met —
+checked in `init`, after relevant events, and at most once per second in `step`.
+`breed.<id>` → G2 (`Breeds[].unlock`) · `feed.<id>` → G1 (`Feeds[].unlock`; the free pasture feed has none) ·
+`buyer.<id>` → G4 · `facility.<id>` (built to at least level 1) and every `sys.*` gate above → G5 ·
+`tech.<id>` → G5 Research. Requirements may reference only stats and flags named in these frames (for
+example `run = { ["rep.tier"] = 3 }`, `run = { ["facility.feed_mill"] = 2 }`), never another group's
+private ids.
+
+**Config shapes other groups read** (owners may add fields; every module has `list` and `byId`)
+
+* `Breeds` (G2): `{ id, name, tier (1..5), priceMult, coat: string, horns: string,
+  ranges: { [trait]: { min: number, max: number } }, unlock: Requirement?, desc }` — read by G1 (calf
+  offers), G3 (price), G13a / G13b (coat, horns).
+* `Cuts` (G4): `{ id, name, share (fraction of carcass; shares sum to 1), priceMult, icon, desc }` — read by
+  G3 `Market.quoteCuts`.
+* `Feeds` (G1): `{ id, name, costPerKgMin, growth, marbling, fatQuality, unlock: Requirement?, icon, desc }`.
+* `Facilities` (G5): `{ id, name, icon, desc, levels: { { cost, requirement: Requirement?, visualTier (0..4), … } } }`,
+  plus exported `Facilities.visualTier(state, facilityId): number` and `Facilities.maxLevel(config, facilityId): number`.
+* `Grades` (G3): price multipliers by quality / yield / BMS. G4 never reads prices directly: it calls
+  `Market.quoteCuts`.
+
+**Events with consumers in other groups** (exact payloads)
+
+* `Market.CowSold` and `Processing.CowProcessed`: `{ cow = { id, name, breedId, stars, sex, gen },
+  grade = GradeResult, total = number (yen paid; 0 for processing), lines = { { label = string, value = number } },
+  personalBest = boolean, channel = "auction" | "butchery", auto = boolean }`. Consumers: Collection (G2),
+  the GradeReveal screen, the server-wide A5 shout (G8).
+* `Herd.CowFinished { cowId, name }` · `Herd.CalfBorn { cowId, name, breedId, stars }` (emitted by
+  `Herd.createCalf`) · `Reputation.TierUp { tier, name }` · `Boosts.Started { boostId, seconds }` ·
+  `Boosts.Ended { boostId }` · `Unlocks.Granted { flag }` (kernel) · `Offline.Summary { … }` (kernel) ·
+  `Quests.Completed { questId }` · `Achievements.Unlocked { id, tier }` ·
+  `Rewards.Granted { reason, yen, rep }` (emitted by `Rewards.grant`).
+
+**Layering reminders.** Collection (L4) cannot require Market (L5): it learns about sales only through the
+two events above. `Boosts.Grant { boostId, seconds }` is a *serverCommand* of Boosts. Time skips are
+`sim:fastForward`. Monetization pass modifiers are exactly §10.
