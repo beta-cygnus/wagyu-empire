@@ -1,0 +1,70 @@
+WAGYU EMPIRE - MARKETING VIDEOS - STATE AT 2026-12-14 00:02
+
+These are DRAFTS handed over as they exist tonight. Nothing has been published anywhere.
+All video work is on hold at the owner's request until further notice.
+
+HOW TO READ THE FILE NAMES
+A_fixed_render__...   re-rendered with the fixed renderer after review (disclosure tag in the corner, text off the subject). Not yet looked at by a reviewer.
+B_first_render__...   first render. The storyboard passed review and was corrected afterwards, but THIS FILE predates those corrections:
+                      known defects are the "Animated concept, not gameplay" label sitting on the subject, text covering the subject,
+                      end cards that start on an empty frame, and some captions or numbers the reviewers have since corrected.
+X_CUT_...             cut by the reviewers: built on yen or playtime figures that are design targets, not what the game does. Do not publish.
+X_NEEDS_WORK_...      needs a rewrite before it is worth rendering again. Do not publish.
+
+BEFORE ANY OF THESE IS PUBLISHED
+1. Re-render the B files (about 4 minutes each) and review the result.
+2. Decide whether the Windows text-to-speech voices may be used commercially (7 storyboards use one), or switch to captions only.
+3. Write the game-facts file the marketing rules require before any yen figure or minute count may appear (the economy was re-tuned tonight).
+4. Format: every file is 1080x1920, 30 fps, H.264 video with AAC stereo audio.
+
+A - FIXED RENDER  (2)
+  A_fixed_render__play_002_guess_grade.mp4   [18.3 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: The sub-score cards 'Marbling 5', 'Colour 5', 'Firmness 5' and 'Fat 4' were small badges drawn on the cow's forehead (t 2-8 s). They are hard to read on a phone and cover the subject's face. The payof
+  A_fixed_render__play_003_subscores.mp4   [23.6 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: It used the David TTS voice. STRATEGY C18 and §9 say voice: none until the owner confirms the Windows TTS terms.
+
+B - FIRST RENDER (storyboard passed review; file is out of date)  (15)
+  B_first_render__play_004_calm_cows.mp4   [20.8 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Truth: a stress counter peaking at 85 contradicts the A2 shown. By Grades.COLOR (0.55 health + 0.45 calm - 0.3 stress) and the CattleTuning health equilibrium (100 - 0.45 × stress × vitality factor), 
+  B_first_render__play_005_feed_tip.mp4   [20.6 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Truth: 'the fat score is the running average of every meal' is wrong. CattleTuning.FAT_TAU_FRACTION = 0.2 makes fat an exponential running average that leans on recent meals. The tip itself (a cheap l
+  B_first_render__play_007_star_ladder.mp4   [22.5 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Truth: the sale values were stale. The counters read ¥3,000 / ¥15,000 / ¥100K / ¥700K / ¥6M. The value probe on tonight's config (tools/balance/probe_value.luau, well-raised, ideal care, no upgrades) 
+  B_first_render__play_010_tpl_feature.mp4   [16.4 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: At 0-2.4 s the signboard label and the hook bigText overprint each other, so the hook text is garbled.
+  B_first_render__play_011_tpl_market.mp4   [16.6 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Counter claimed 'x1.30 auction index' (described in _slots as illustrative). The real scheduled event is the Auction Festival at x1.25 (MarketTuning EVENTS.auction_festival). The live index ranges fro
+  B_first_render__story_001_inherit.mp4   [27.5 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Hook was weak: a signboard and a statement, no question, no number, no face; the hook text is unreadable on frame 0 because it scales in from 0
+  B_first_render__story_002_first_sale.mp4   [29.3 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: The hook overclaimed ('decides everything') and the opening shot is near-static
+  B_first_render__story_003_chasing_a5.mp4   [35.9 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: The hook and ending were built on an unverifiable 'eighty minutes'; also 'thirty minutes', 'eight minutes' and a ¥128,000 counter
+  B_first_render__story_005_bloodline.mp4   [25.7 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Captions-only cut: the shot-1 narration was the hook sentence itself, so the same words showed twice (bigText plus captions) for 3 s.
+  B_first_render__story_006_legacy.mp4   [28.1 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Shot 1 (0-5.5 s): crane_up loses the subject. From 3.5 s the frame is only a straw hat on the ground, while the line names 30 cows and a steakhouse that are not shown.
+  B_first_render__story_007_zero_yen.mp4   [24.6 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: FALSE: 'the calf market always has a free starter calf'. CalfOffers.STARTER_FREE_TEXT says 'free while your pens are empty', and only when the player cannot afford it; Mei still had two cows.
+  B_first_render__story_008_slept.mp4   [27.3 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: FALSE: 'Staff handle most of the feeding and brushing' with a 'Care automated 70 %' bar after one ranch hand. The Ranch Hand automates feeding only; the Groomer brushes, and '70 % as good as you' is a
+  B_first_render__story_009_contract.mp4   [25.6 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Truth: the first contract cannot ask for A4. First contracts come from tier-1 buyers, whose maxQuality is 2-3 (Buyers.luau: Hinode Diner, Kumo Izakaya, Mizuho Canteen). Quality 4 first appears at tier
+  B_first_render__story_010_mutation.mp4   [27.7 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Truth: the calf is silver while both parents are black. Offspring breed = the higher-tier parent (Breeding.luau), so a black parent pair gives a black calf. A silver coat means another breed.
+  B_first_render__story_011_hanas_line.mp4   [30.7 s, review verdict: ready-after-rerender]
+      first problem the reviewer listed: Truth: yen counter '¥1.3M' and 'Over a million yen'. Yen figures are banned until GAME_STATUS.md exists, and the figure has not been checked against the rebalanced STAR_PREMIUM (MarketTuning: 1/3/10/3
+
+X - DO NOT PUBLISH  (4)
+  X_CUT_do_not_publish__play_001_min1_vs_hr5.mp4   [18.0 s, review verdict: cut]
+      first problem the reviewer listed: Core premise is yen figures and time counts: ¥3,000→¥2,400 'after first calf', ¥3,200 first sale 'three minutes in', ¥5M 'income per minute', ¥6M 'one sale', 'Hour 5'. STRATEGY §3 and the §5 lint ban 
+  X_CUT_do_not_publish__play_006_income.mp4   [14.4 s, review verdict: cut]
+      first problem the reviewer listed: Truth: every figure (10 min ¥2,000/min, 30 min ¥12,000, 1 h ¥60,000, 2 h ¥400,000, 4 h ¥5,000,000) and every unlock time is a GAME_FRAME §9 design target, not the game tonight. design/balance/RUNS.md 
+  X_NEEDS_WORK_do_not_publish__play_012_one_upgrade.mp4   [18.2 s, review verdict: needs-work]
+      first problem the reviewer listed: The hook promises growth that the video never shows. Shots 1-3 are the same ranch_small scene from the same camera. The barn is already standing in shot 1 before '+ Barn' appears in shot 2. Shots 4-6 
+  X_NEEDS_WORK_do_not_publish__story_012_night_walk.mp4   [24.6 s, review verdict: needs-work]
+      first problem the reviewer listed: Truth/compliance: 'Minute one', 'Hour four' and '¥5M per minute' are minute counts and yen figures that are not allowed without GAME_STATUS.md. The 5M figure is a design target, not a measured number.
+
+NOT RENDERED  (1)
+  (no video) story_004_the_rival   [-, review verdict: ready-after-rerender]
+      first problem the reviewer listed: never rendered: the narration step timed out in the first batch

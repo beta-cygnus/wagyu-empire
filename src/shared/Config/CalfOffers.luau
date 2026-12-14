@@ -59,7 +59,7 @@ CalfOffers.FEMALE_CHANCE = 0.5
 -- CattleTuning calf prices): each restock pays for itself, so time away does not lose yen on calves.
 -- Genes are rolled like a regular offer (rep-tier quality), bisecting the quality up to RESTOCK_ROLLS times
 -- until the roll lands in the wanted star row.
-CalfOffers.RESTOCK_MAX_SHARE = 1.25
+CalfOffers.RESTOCK_MAX_SHARE = 1
 CalfOffers.RESTOCK_ROLLS = 6
 
 return CalfOffers

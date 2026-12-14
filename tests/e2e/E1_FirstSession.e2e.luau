@@ -242,6 +242,28 @@ local function runSession(t, g, p, cap, stopAfter)
 			acted = act(id, inst, tut)
 			g.world:advance(0.6, 0.1)
 		end
+		if not acted and tut.ack and not tut.ready and (clicks["ack"] or 0) < 1 and L.now(g) - cur.t0 >= 4 then
+			-- lesson step: the player has looked at the ringed element for 4 s; acknowledge it with the bubble's
+			-- "Got it" button when there is one, otherwise with Quests.Claim (what that button sends, G6b round G)
+			clicks["ack"] = 1
+			local gotIt
+			local tutRoot = g:screenRoot(p, "Tutorial")
+			for _, d in ipairs(tutRoot and g.world.lib.descendants(tutRoot) or {}) do
+				if d:IsA("GuiButton") and g:visible(d) and string.find(string.lower(L.texts(g, p, d)), "got it", 1, true) then
+					gotIt = d
+					break
+				end
+			end
+			if gotIt then
+				g:click(p, gotIt)
+			else
+				cur.noAckButton = true
+				L.log("lesson step " .. tut.questId .. ": no 'Got it' button in the bubble, acknowledged with Quests.Claim")
+				g:command(p, "Quests.Claim", { questId = tut.questId })
+			end
+			g.world:advance(0.6, 0.1)
+			acted = true
+		end
 		if not acted then
 			acted = playUseful(tut)
 		end

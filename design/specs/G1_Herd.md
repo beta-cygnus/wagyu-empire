@@ -60,7 +60,7 @@ rebuilt from an unlocked breed).
 
 | Event | Payload | When |
 |---|---|---|
-| `Herd.CalfBought` | `{ cowId, name, breedId, stars, price }` | BuyCalf |
+| `Herd.CalfBought` | `{ cowId, name, breedId, stars, price, restock: true? }` | BuyCalf; offline restock (`restock = true`, round G) |
 | `Herd.CalfBorn` | `{ cowId, name, breedId, stars }` | `Herd.createCalf` |
 | `Herd.CowFinished` | `{ cowId, name }` | an animal reaches "finished" during step |
 | `Herd.Cared` | `{ cowId, actionId, actionIds: {string}, auto: boolean }` | every manual care, CareAll (one per cow), and automated care (one per cow per pass; not emitted while `ctx.offline`). Answers G13b R10 |
@@ -109,6 +109,9 @@ Herd.calfBasePrice(breed, genes, stars, starter, config): number  -- un-rounded,
 Herd.PERSISTENT_LOCKS: {[string]: boolean}   -- locks kept through a load
 Herd.careCooldown(state, action, config): number   Herd.careUnlocked(state, action): boolean
 Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): Env   Herd.checkUnlocks(state, ctx)
+Herd.restock(state, breedId, stars, budget, ctx): Cow?   -- round G offline restock (§5); budget = expected sale, math.huge = none
+Herd.careEffect(state, cowId, actionId, config): CareEffect?   -- round G: { comfort, stress, health, calm, stressTarget,
+                                       -- etaSeconds (s sooner), marbling, seconds } of one care action on THIS animal (reads only)
 ```
 
 ## 5. Model (formulas in `Cattle.luau` header; constants in `CattleTuning`)
@@ -136,7 +139,17 @@ Herd.careAllUnlocked(state, config): boolean   Herd.environment(state, config): 
   On the clock: manual care cooldowns `cow.care[actionId]` (unix ready times the screens compare with
   `serverNow()`); when step sees a frozen clock it pulls every ready time forward by the skipped seconds, so
   cooldowns and auto-care also progress through a time skip. Offline catch-up advances ctx.now itself.
-* `auto.feed > 0`: every 5 s each unpinned cow gets `Herd.bestFeed(..., checkWallet = true)`: best
+* Offline restock (round G, ORCH B): Market (G3) flags an offline auto-sale with `payload.restock` when
+  `market.policy.offlineRestock` (G3, default true) is on; `Herd.onEvent "Market.CowSold"` then calls `Herd.restock`:
+  same breed and star row at list price if the wallet covers it, else the best affordable lower row, else nothing,
+  and only when price + projected feed bill (`Herd.projectOffer`) <= `CalfOffers.RESTOCK_MAX_SHARE` (1) x the sale,
+  scaled by row calf prices (a restock pays for itself). Genes rolled like offers (rep-tier quality, bisected up to
+  `CalfOffers.RESTOCK_ROLLS` = 6 draws to hit the row). While `ctx.offline` (catch-up and time skips) unpinned
+  animals also get the auto-feed pass without `auto.feed`, and auto-care runs at least at
+  `CareActions.OFFLINE_STRENGTH` (0.4). Measured (Herd.spec mid ranch): idle per hour away = 0.57 x attentive per hour.
+* Care preview (round G, ORCH D): `Herd.careEffect` raises a cared and an uncared private copy for
+  `CareActions.PREVIEW_SECONDS` (60) in `PREVIEW_STEP` (5) s steps and reports the differences.
+* `auto.feed > 0` (or `ctx.offline`, round G): every 5 s each unpinned cow gets `Herd.bestFeed(..., checkWallet = true)`: best
   `stageFit * (growth*wG[stage] + marbling*wM[stage])` among unlocked feeds with base cost ≤ the star row's
   `feedBudget` (1 / 5 / 10 / 70 / 320) and affordable for 3 minutes. New calves start on `bestFeed(..., false)`.
 
@@ -162,7 +175,7 @@ maintenance ready none` (`maintenance` new in round D).
 `herd.capacity` (flat, base `Balance.BASE_PEN_CAPACITY`) · `cattle.growthRate` `cattle.marblingRate`
 `cattle.stressGain` `cattle.stressDecay` (rate while falling) `cattle.healthRegen` (rate while rising) ·
 **new** `cattle.comfort` (flat comfort points, base 0) · `feed.costMult` · `care.power` `care.cooldownMult`
-(floored 0.2) · `calf.priceMult` `calf.qualityBonus` (flat, added to quality 0..1) `calf.offerSlots` (flat, base 3, max 8)
+(floored 0.2) · `calf.priceMult` `calf.qualityBonus` (flat, added to quality 0..1) `calf.offerSlots` (flat, base 5 since round G, max 8)
 · `auto.feed` (switch: any value > 0 is on) `auto.care` (strength clamped 0..1 = fraction of ideal manual care;
 0.5 = "basic" automation from perks, ~0.1 per Groomer).
 Multiplier floors (`CattleTuning.MOD_FLOORS`, via `Herd.mult`): growthRate / marblingRate 0.1, stressGain /
@@ -177,7 +190,7 @@ Checked: `feed.<id>`, `herd.careAll`, `breed.<id>` (calf market; breeds with no 
 Care action `checkup` requires run `facility.barn` ≥ 2 (checked directly, no flag).
 Calf quality centre by run stat `rep.tier`: 0.15 / 0.27 / 0.39 / 0.51 / 0.63 / 0.75 (± 0.15).
 
-Stats bumped: `cows.bought` (paid purchases only, price > 0), `cows.finished`, `best.stars` (max), `care.actions`,
+Stats bumped: `cows.bought` (paid purchases only, price > 0; offline restocks count, round G), `cows.finished`, `best.stars` (max), `care.actions`,
 `care.<actionId>` (manual + CareAll only), `feed.yen`. `cows.born` is bumped by Breeding (G2), not by createCalf.
 
 ## 9. Content shipped
