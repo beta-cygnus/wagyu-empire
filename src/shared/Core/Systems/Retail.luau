@@ -386,6 +386,11 @@ function Retail.derive(state: any, ctx: any)
 		priceMult = roundTo(Retail.priceMult(state), 3),
 		yenPerMin = math.floor(yenPerMin + 0.5),
 		items = items,
+		-- Round F (MAINT analyzer): lifetime shop / steakhouse totals for the Retail screen.
+		records = {
+			kgSold = roundTo(Stats.get(state, "sales.retail.kg"), 1),
+			yenEarned = math.floor(Stats.get(state, "sales.retail.yen") + 0.5),
+		},
 	}
 end
 

@@ -13,7 +13,7 @@ type State = Types.State
 type Ctx = Types.Ctx
 
 export type ActiveBoost = {
-	remaining: number, -- sim-seconds left, > 0
+	remaining: number, -- sim-seconds left, > 0 (0 only for a spent record left by init until the next step)
 	total: number, -- remaining right after the most recent grant (progress-bar denominator), >= remaining
 }
 export type BoostsState = {
@@ -68,7 +68,7 @@ function Boosts.list(state: State, config: any): { BoostView }
 	for _, id in Util.sortedKeys(s.active) do
 		local b = s.active[id]
 		local def = defs[id]
-		if def ~= nil and b ~= nil then
+		if def ~= nil and b ~= nil and b.remaining > 0 then
 			table.insert(out, {
 				id = id,
 				name = def.name,
@@ -112,6 +112,11 @@ function Boosts.add(state: State, boostId: string, seconds: number, ctx: Ctx): b
 		return false
 	end
 	local existing = s.active[boostId]
+	if existing ~= nil and existing.remaining <= 0 then
+		-- a spent record (rejected save timer, see init) is not a running boost: this grant starts it fresh
+		s.active[boostId] = nil
+		existing = nil
+	end
 	local before = if existing ~= nil then existing.remaining else 0
 	local after = math.min(before + grant, def.maxSeconds)
 	local added = after - before
@@ -174,10 +179,18 @@ function Boosts.init(state: State, ctx: Ctx)
 		local b = s.active[id]
 		local def = defs[id]
 		if def ~= nil and type(b) == "table" and Util.isFiniteNumber(b.remaining) and b.remaining > 0 then
-			local remaining = math.min(b.remaining, def.maxSeconds)
-			local total = if Util.isFiniteNumber(b.total) then b.total else remaining
-			total = Util.clamp(total, remaining, def.maxSeconds)
-			clean[id] = { remaining = remaining, total = total }
+			if b.remaining > def.maxSeconds + 1e-6 then
+				-- Round F (RT_Saves "... boost timers (1e12 s) do not become ... a full boost"): no grant can
+				-- leave more than maxSeconds on a timer, so a longer one is corrupt. It is NOT clamped to the
+				-- maximum (that laundered garbage into a full boost): it loads as a spent record (0 s) that
+				-- contributes nothing, is hidden from lists and is dropped silently by the next step.
+				clean[id] = { remaining = 0, total = 0 }
+			else
+				local remaining = b.remaining
+				local total = if Util.isFiniteNumber(b.total) then b.total else remaining
+				total = Util.clamp(total, remaining, def.maxSeconds)
+				clean[id] = { remaining = remaining, total = total }
+			end
 		end
 	end
 	s.active = clean
@@ -194,7 +207,10 @@ function Boosts.step(state: State, dt: number, ctx: Ctx)
 	for _, id in Util.sortedKeys(s.active) do
 		local b = s.active[id]
 		local left = b.remaining - dt
-		if left <= 1e-6 then
+		if b.remaining <= 0 then
+			-- spent record from a rejected save timer (init): never ran, so no "Boosts.Ended" and no mod change
+			s.active[id] = nil
+		elseif left <= 1e-6 then
 			s.active[id] = nil
 			Mods.invalidate(state)
 			ctx.emit("Boosts.Ended", { boostId = id })
@@ -212,7 +228,7 @@ function Boosts.contribute(state: State, add: Types.ModAdder, ctx: Ctx)
 	local defs = ctx.config.BoostDefs.byId
 	for _, id in Util.sortedKeys(s.active) do
 		local def = defs[id]
-		if def ~= nil then
+		if def ~= nil and s.active[id].remaining > 0 then
 			for _, m in def.mods do
 				add(m.key, m.kind, m.value)
 			end

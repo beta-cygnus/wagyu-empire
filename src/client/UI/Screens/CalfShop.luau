@@ -256,7 +256,7 @@ function Screen.build(app: any): any
 		local breed = Config.Breeds.byId[offer.breedId]
 		local card = row.card
 		card.setTitle(if breed then breed.name else offer.breedId)
-		card.setSubtitle(`{offer.name} · {if offer.sex == "F" then "♀ heifer" else "♂ bull"}`)
+		card.setSubtitle(`{offer.name} · {if offer.sex == "F" then "heifer" else "bull"}`)
 		card.setIcon(if breed and breed.icon then breed.icon else "🐮")
 		card.setAccent(Theme.gradeColor(math.clamp(offer.stars, 1, 5)))
 		row.stars.setStars(offer.stars)
@@ -280,7 +280,7 @@ function Screen.build(app: any): any
 		if type(proj) == "table" and tonumber(proj.finishSeconds) then
 			local secs = math.max(0, math.ceil(tonumber(proj.finishSeconds) or 0))
 			local bill = math.max(0, math.floor((tonumber(proj.feedBill) or 0) + 0.5))
-			local billText = if bill > 0 then `🥣 feed ≈ {Format.yen(bill)}` else "🥣 free pasture"
+			local billText = if bill > 0 then `🥣 feed about {Format.yen(bill)}` else "🥣 free pasture"
 			row.timeLabel.setText(if proj.finishes == false
 				then `⏳ Over {Format.duration(secs)} to finish · {billText}`
 				else `⏳ Finishes in {Format.duration(secs)} · {billText}`)
@@ -293,7 +293,7 @@ function Screen.build(app: any): any
 			end
 			local sale = offerSaleValue(state, offer.id)
 			if sale then
-				table.insert(parts, `🔨 sells ≈ {Format.yen(sale)}`)
+				table.insert(parts, `🔨 sells for about {Format.yen(sale)}`)
 			end
 			row.outcomeLabel.setText(if #parts > 0 then "Finished: " .. table.concat(parts, " · ") else "")
 		else

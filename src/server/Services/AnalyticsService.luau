@@ -15,8 +15,10 @@ type FunnelStep = { step: number, name: string, stat: string?, flag: string? }
 type Tracker = {
 	funnel: { [number]: boolean },
 	econ: { [string]: number },
+	session: { [string]: number },
 	nextEconAt: number,
 }
+type SessionStat = { stat: string, event: string }
 
 local ECONOMY_INTERVAL = 60
 local CHECK_INTERVAL = 1
@@ -53,6 +55,19 @@ local SYSTEM_LEVEL: { [string]: number } = {
 }
 
 local ECON_KEYS = { "yen.earned", "yen.spent", "sales.auction.yen", "sales.cuts.yen", "sales.retail.yen", "feed.yen" }
+
+-- Store and social counters (Monetization stats, round F): their growth over one session is reported once
+-- as a custom event when the session ends (only when it grew), so the dashboards see VIP gift use, pass and
+-- product sales, Robux spent, time skips and praise per session.
+local SESSION_STATS: { SessionStat } = {
+	{ stat = "vip.dailyClaims", event = "VipGiftsClaimed" },
+	{ stat = "passes.owned", event = "PassesGained" },
+	{ stat = "products.purchased", event = "ProductsPurchased" },
+	{ stat = "robux.spent", event = "RobuxSpent" },
+	{ stat = "skip.seconds", event = "TimeSkipSeconds" },
+	{ stat = "praise.given", event = "PraiseGiven" },
+	{ stat = "praise.received", event = "PraiseReceived" },
+}
 
 local AnalyticsService = {}
 
@@ -177,6 +192,24 @@ local function snapshotEcon(state: any): { [string]: number }
 	return econ
 end
 
+local function snapshotSession(state: any): { [string]: number }
+	local out: { [string]: number } = {}
+	for _, def in SESSION_STATS do
+		out[def.stat] = stat(state, def.stat)
+	end
+	return out
+end
+
+local function reportSession(player: Player, tracker: Tracker, state: any)
+	for _, def in SESSION_STATS do
+		local grew = stat(state, def.stat) - (tracker.session[def.stat] or 0)
+		if grew > 0 then
+			AnalyticsService.custom(player, def.event, math.floor(grew), nil)
+		end
+	end
+	tracker.session = snapshotSession(state)
+end
+
 local function funnelReached(state: any, def: FunnelStep): boolean
 	if def.stat then
 		return stat(state, def.stat) >= 1
@@ -239,7 +272,12 @@ function AnalyticsService.init()
 	initialized = true
 
 	GameService.onSessionLoaded(function(player: Player, state: any)
-		local tracker: Tracker = { funnel = {}, econ = snapshotEcon(state), nextEconAt = os.clock() + ECONOMY_INTERVAL }
+		local tracker: Tracker = {
+			funnel = {},
+			econ = snapshotEcon(state),
+			session = snapshotSession(state),
+			nextEconAt = os.clock() + ECONOMY_INTERVAL,
+		}
 		for _, def in FUNNEL do
 			if funnelReached(state, def) then
 				tracker.funnel[def.step] = true
@@ -264,6 +302,7 @@ function AnalyticsService.init()
 		local tracker = trackers[player]
 		if tracker then
 			reportEconomy(player, tracker, state)
+			reportSession(player, tracker, state)
 		end
 		trackers[player] = nil
 	end)

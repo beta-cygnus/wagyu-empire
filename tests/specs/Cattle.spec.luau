@@ -412,6 +412,37 @@ return function(T: TestKit.T)
 			T.expect(cow.stage).toBe(copy.stage)
 		end)
 
+		T.it("loads impossible genes as neutral, never as the best value (round F)", function()
+			local cfg = config()
+			local cow: any = {
+				id = "c7",
+				name = "Tampered",
+				breedId = breedId(cfg),
+				sex = "F",
+				stars = 1,
+				genes = { marbling = 1e308, growth = -4, frame = 0 / 0, temperament = math.huge, vitality = 37.5 },
+			}
+			Cattle.repair(cow, cfg)
+			T.expect(cow.genes.marbling).toBe(Cattle.NEUTRAL_GENE)
+			T.expect(cow.genes.growth).toBe(Cattle.NEUTRAL_GENE)
+			T.expect(cow.genes.frame).toBe(Cattle.NEUTRAL_GENE)
+			T.expect(cow.genes.temperament).toBe(Cattle.NEUTRAL_GENE)
+			T.expect(cow.genes.vitality).toBe(37.5) -- a plausible value is kept as saved
+			T.expect(cow.stars).toBe(1) -- repaired genes never raise the saved rating
+			-- an untouched cow keeps its genes and stars exactly
+			local good: any = {
+				id = "c8",
+				name = "Honest",
+				breedId = breedId(cfg),
+				sex = "M",
+				stars = 3,
+				genes = { marbling = 100, growth = 0, frame = 64, temperament = 12, vitality = 88 },
+			}
+			Cattle.repair(good, cfg)
+			T.expect(good.genes).toEqual({ marbling = 100, growth = 0, frame = 64, temperament = 12, vitality = 88 })
+			T.expect(good.stars).toBe(3)
+		end)
+
 		T.it("feed cost scales with body weight and the cost modifier", function()
 			local cfg = config()
 			local cow = newCow(cfg)

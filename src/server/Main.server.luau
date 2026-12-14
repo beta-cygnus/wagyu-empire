@@ -40,7 +40,16 @@ end)
 
 boot("DataService.init", function()
 	local DataService = require(Server.Services.DataService)
-	DataService.init()
+	-- Round F (G7): a save written by a newer build (Migrations.isTooNew: integral v in CURRENT+1 ..
+	-- CURRENT+MAX_FUTURE_GAP) is refused before the session lock is taken; an absurd v (corruption) still
+	-- loads and is repaired by the kernel. Without Migrations the option is left out (Sim.prepare refuses).
+	local okMig, Migrations = pcall(require, Shared.Core.Migrations)
+	if okMig and type(Migrations) == "table" and type(Migrations.isTooNew) == "function" then
+		DataService.init({ isDataTooNew = Migrations.isTooNew })
+	else
+		warn(`[Main] Migrations unavailable ({tostring(Migrations)}); DataService runs without the newer-build check`)
+		DataService.init()
+	end
 end)
 
 boot("MonetizationService.init", function()

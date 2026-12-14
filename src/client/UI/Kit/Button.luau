@@ -174,9 +174,16 @@ function ButtonModule.Button(props: any?): any
 	local spinner, refreshSpinner = makeSpinner(tone.fg)
 
 	Base.applyCommon(root, p)
-	if p.size and lip > 0 then
-		-- keep the requested outer size; the face takes the lip into account already
-		root.Size = p.size
+	if p.size then
+		-- keep the requested outer size (the face takes the lip into account already), but never below a
+		-- full touch target (round F, E2): face height >= 44 dp and width >= 44 dp. The UISizeConstraint
+		-- also holds when the size has a scale part or a screen resizes instance later.
+		local minH = KitMath.buttonMinHeight(lip)
+		local s: UDim2 = p.size
+		root.Size = UDim2.new(s.X.Scale, KitMath.minOffset(s.X.Scale, s.X.Offset, KitMath.TOUCH_MIN),
+			s.Y.Scale, KitMath.minOffset(s.Y.Scale, s.Y.Offset, minH))
+		local minSize = Base.sizeConstraint(root, Vector2.new(KitMath.TOUCH_MIN, minH), nil)
+		minSize.Name = "TouchMin"
 	end
 
 	local self: any = { instance = root, button = face }

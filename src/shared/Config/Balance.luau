@@ -12,6 +12,9 @@ local Balance = {
 	OFFLINE_EFFICIENCY_BASE = 0.5, -- base of Mods "offline.efficiency" (0..1)
 	OFFLINE_MIN_AWAY = 60, -- Offline.Summary is emitted only when away at least this long
 	OFFLINE_MAX_EFFICIENCY = 1, -- efficiency is clamped to [0, this]
+	-- a saved clock mark (meta.seenMax / meta.lastSeen) more than this far ahead of the server clock is treated as
+	-- corrupt and falls back to the server clock (round F); anything closer is honoured as real server clock skew
+	MAX_CLOCK_AHEAD = 400 * 86400,
 
 	-- stepping
 	ONLINE_MAX_STEP = 1, -- longest online sub-step (seconds)

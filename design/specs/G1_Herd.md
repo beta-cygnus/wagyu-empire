@@ -50,8 +50,11 @@ Any non-nil lock blocks `Herd.Release`. `keep` is only stored; Market / Processi
 
 Ids must match `^[%w_%-:%.]+$`, length 1..64. Starter rescue (round D): the starter offer costs ¥0 while
 pens + Breeding's nursery hold at most `CattleTuning.RESCUE_MAX_ANIMALS` (1) animals, none of them sellable
-(finished and unlocked), and wallet + yen parked in the research queue (`Herd.parkedYen`) is below its price
-(`Herd.rescueActive`, `Herd.offerPrice`). A free rescue calf does not bump `cows.bought`.
+(finished and unlocked), no meat is held (`Herd.stockHeld`, round F: cut lots or dry-aging racks in
+`state.inventory`, butchery jobs or waiting output in `state.processing`), and wallet + yen parked in the research
+queue (`Herd.parkedYen`) is below its price (`Herd.rescueActive`, `Herd.offerPrice`). A free rescue calf does not
+bump `cows.bought`. Round F: on load, offers of a breed the ranch has not unlocked are dropped (the starter is
+rebuilt from an unlocked breed).
 
 ## 3. Events emitted
 
@@ -79,12 +82,13 @@ Cattle.etaSeconds(cow, env, config): number       -- 0 finished, -1 not growing
 Cattle.limitingFactor(cow, env, config): string   -- see §6
 Cattle.simulate(cow, dt, env, config): boolean    -- true when it finished during this call
 Cattle.applyCare(cow, action, power)
-Cattle.repair(cow, config): Cow                   -- fill / clamp fields of old saves
+Cattle.repair(cow, config): Cow                   -- fill / clamp fields of old saves; a gene outside 0..100 or not finite
+                                                  -- loads as Cattle.NEUTRAL_GENE (50) and never raises the saved stars (round F)
 Cattle.feedFactors(feed, stage): (growth, marbling) ; Cattle.feedScore(feed, stage, config): number
 Cattle.feedCostPerMin(cow, feed, costMult): number
 Cattle.stressEquilibrium(cow, env, config) ; Cattle.healthEquilibrium(cow, config) ; Cattle.crowdFactor(count, cap, config)
 Cattle.defaultEnv(config): Env ; Cattle.clampStars(x) ; Cattle.starRow(stars, config) ; Cattle.stageForFraction(f, config)
-Cattle.TRAITS, Cattle.STAGES          -- Env.maintenance?: boolean (round D, see §5)
+Cattle.TRAITS, Cattle.STAGES, Cattle.NEUTRAL_GENE   -- Env.maintenance?: boolean (round D, see §5)
 
 -- Herd (GAME_FRAME §5 exactly, plus helpers)
 Herd.getCow(state, cowId): Cow?        Herd.count(state): number        Herd.capacity(state): number
@@ -95,6 +99,7 @@ Herd.createCalf(state, { breedId, genes, sex?, gen?, sireName?, damName?, name? 
 Herd.mult(state, key, config): number   -- multiplier mod (base 1) floored at CattleTuning.MOD_FLOORS[key]
 Herd.bestFeed(state, cow, config, checkWallet): Feed   Herd.feedUnlocked(state, feed, config): boolean
 Herd.offerPrice(state, offer, config?): number  Herd.rescueActive(state, offer, config?): boolean  Herd.parkedYen(state): number
+Herd.stockHeld(state): boolean   -- round F: any meat in storage / racks / butchery (turns the starter rescue off)
 Herd.maintenanceFeed(state, config): Feed   Herd.onMaintenance(cow): boolean   -- round D maintenance ration
 Herd.projectOffer(state, offer, config): OfferProjection?   -- round D; { finished, finishSeconds, feedBill, feedPerMin, cow }
                                        -- reads only; cow = private finished copy (G3 may quote it)

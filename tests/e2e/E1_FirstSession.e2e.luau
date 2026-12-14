@@ -94,6 +94,12 @@ local function runSession(t, g, p, cap, stopAfter)
 		if q and q.hint and not tut.ready and app.Screens.isOpen(q.hint.screen) and not cur.scrolled then
 			local target = g:findHint(p, q.hint.hintId)
 			if target and L.pointed(g, p) == nil then
+				-- give the guide its own time to bring the target into view (G12b scroll assist) before judging
+				L.waitFor(g, function()
+					return L.pointed(g, p) ~= nil
+				end, 3, 0.25)
+			end
+			if target and L.pointed(g, p) == nil then
 				local okRect = pcall(app.Hints.rect, target) and app.Hints.rect(target)
 				if not okRect then
 					cur.scrolled = true

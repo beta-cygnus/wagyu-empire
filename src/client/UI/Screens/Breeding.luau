@@ -226,7 +226,7 @@ function Screen.build(app: any): any
 	Kit.padding(pairRight, { right = 8, bottom = 8 })
 	pairRight.Parent = pairPage
 
-	maid:add(Kit.Label({ parent = pairLeft, layoutOrder = 1, text = "♀ Dam", style = "label", color = Theme.Color.inkMuted }))
+	maid:add(Kit.Label({ parent = pairLeft, layoutOrder = 1, text = "🐄 Dam", style = "label", color = Theme.Color.inkMuted }))
 	local damDrop = maid:add(Kit.Dropdown({
 		parent = pairLeft,
 		layoutOrder = 2,
@@ -240,7 +240,7 @@ function Screen.build(app: any): any
 		end,
 	}))
 	local damInfo = maid:add(Kit.Label({ parent = pairLeft, layoutOrder = 3, text = "", style = "caption", color = Theme.Color.inkSoft, autoSize = "y", wrap = true }))
-	maid:add(Kit.Label({ parent = pairLeft, layoutOrder = 4, text = "♂ Sire straw", style = "label", color = Theme.Color.inkMuted }))
+	maid:add(Kit.Label({ parent = pairLeft, layoutOrder = 4, text = "🐂 Sire straw", style = "label", color = Theme.Color.inkMuted }))
 	local strawDrop = maid:add(Kit.Dropdown({
 		parent = pairLeft,
 		layoutOrder = 5,
@@ -404,7 +404,7 @@ function Screen.build(app: any): any
 		parent = siresPage,
 		layoutOrder = 7,
 		scroll = false,
-		empty = { icon = "🐂", title = "No finished bulls", body = "Raise a bull (♂) to finished to register him as a sire." },
+		empty = { icon = "🐂", title = "No finished bulls", body = "Raise a bull to finished to register him as a sire." },
 	}))
 
 	--========================================================================================= NURSERY
@@ -729,7 +729,7 @@ function Screen.build(app: any): any
 	local function updateNurseryRow(row: any, calf: any)
 		local state = lastState
 		local breed = Config.Breeds.byId[calf.breedId]
-		row.card.setTitle(`{starText(calf.stars)} {if breed then breed.name else calf.breedId} {if calf.sex == "F" then "heifer ♀" else "bull ♂"}`)
+		row.card.setTitle(`{starText(calf.stars)} {if breed then breed.name else calf.breedId} {if calf.sex == "F" then "heifer" else "bull"}`)
 		row.card.setSubtitle(`Dam {calf.damName or "?"} × Sire {calf.sireName or "?"} · gen {tonumber(calf.gen) or 1}`)
 		row.card.setIcon(if breed and breed.icon then breed.icon else "🐣")
 		row.card.setAccent(Theme.gradeColor(math.clamp(tonumber(calf.stars) or 1, 1, 5)))
@@ -785,7 +785,7 @@ function Screen.build(app: any): any
 		if damId then
 			damDrop.setSelected(damId, true)
 		end
-		damDrop.setDisabled(#dams == 0, "No heifer is free: you need a ♀ grower or older that is not already expecting.")
+		damDrop.setDisabled(#dams == 0, "No heifer is free: you need a heifer that is a grower or older that is not already expecting.")
 
 		-- straw lots with uses left
 		local lots = {}
@@ -839,7 +839,7 @@ function Screen.build(app: any): any
 		local used = tonumber(db.slotsUsed) or BreedingSys.activeCount(state)
 		local reason: string? = nil
 		if dam == nil then
-			reason = "Choose a dam: a heifer (♀) that is at least a grower and not busy."
+			reason = "Choose a dam: a heifer that is at least a grower and not busy."
 		elseif lot == nil then
 			reason = "Choose a sire straw. Buy one on the Sires page."
 		elseif used >= slots then
@@ -847,7 +847,7 @@ function Screen.build(app: any): any
 		end
 		startBtn.setDisabled(reason ~= nil, reason)
 		pairHelp.setText(if #dams == 0
-			then "No heifer is free. Buy a ♀ calf at the calf market or wait for one to grow."
+			then "No heifer is free. Buy a heifer calf at the calf market or wait for one to grow."
 			elseif #lots == 0 then "No straws yet — buy one from the sire catalogue."
 			else "")
 		browseBtn.instance.Visible = #lots == 0
@@ -880,7 +880,7 @@ function Screen.build(app: any): any
 		if (tonumber(p.starsMaxMutated) or 0) > (tonumber(p.starsMax) or 0) then
 			starsLine ..= `  (up to {starText(p.starsMaxMutated)} with a mutation)`
 		end
-		pvStars.setText(`{starsLine}  ·  genetic score {string.format("%.1f", p.scoreMin)}–{string.format("%.1f", p.scoreMax)}`)
+		pvStars.setText(`{starsLine}  ·  genetic score {string.format("%.1f", p.scoreMin)}-{string.format("%.1f", p.scoreMax)}`)
 
 		local mid = {}
 		for trait, r in p.ranges do
@@ -892,7 +892,7 @@ function Screen.build(app: any): any
 		for _, t in traitList(Theme) do
 			local r = p.ranges[t.id]
 			if r then
-				table.insert(lines, `{t.icon} <b>{t.name}</b>  dam {damGenes[t.id]} · sire {math.floor(tonumber(lot.genes[t.id]) or 0)}  »  <b>{r.min}–{r.max}</b>`)
+				table.insert(lines, `{t.icon} <b>{t.name}</b>  dam {damGenes[t.id]} · sire {math.floor(tonumber(lot.genes[t.id]) or 0)}  »  <b>{r.min}-{r.max}</b>`)
 			end
 		end
 		pvTable.setText(table.concat(lines, "\n"))
@@ -901,7 +901,7 @@ function Screen.build(app: any): any
 		local female = math.floor((tonumber(T.FEMALE_CHANCE) or 0.5) * 100 + 0.5)
 		pvOdds.setText(table.concat({
 			`✨ Mutation chance {pct}%: one random trait below 100 gains +{p.mutationMin} to +{p.mutationMax}.`,
-			`♀ {female}% heifer · ♂ {100 - female}% bull`,
+			`🐄 {female}% heifer · 🐂 {100 - female}% bull`,
 			`⏳ Gestation {Format.duration(math.ceil(eta))}{if math.abs(speed - 1) > 1e-6 then string.format(" (speed ×%.2f)", speed) else ""}`,
 			`🧬 Gene bonus +{string.format("%.2f", opts.bonus)} narrows the spread and lifts the average.`,
 			`Slots in use: {used}/{slots}`,

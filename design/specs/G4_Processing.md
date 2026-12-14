@@ -220,14 +220,19 @@ derived.processing = { unlocked, slots, speed, yieldMult, queueMax, queued, work
                        jobs = {[jobId]={secondsLeft, fraction, working}}, outputKg, blocked, autoActive,
                        wholesale = {[lotKey]=yen for the whole lot}, wholesaleTotal, aged = {[rackId]=yen},
                        quotes = {[cowId]={value, kg, carcassKg, label, labelMin, labelMax, quality, pedigree,
-                                          seconds, canSend, reason?}} }
+                                          seconds, canSend, reason?}},
+                       records = {processed, agedSold} }   -- round F: lifetime stats cows.processed, aging.sold
                        -- quotes (round D): finisher/finished cows, id order, <= QUOTES_CAP 40, empty until
                        -- sys.processing; value = Grading.estimate grade, current yield, wholesale x pedigree
                        -- (Send's reveal value differs only by the reveal roll). Compare derived.market.quotes.
 derived.contracts  = { unlocked, slots, activeCount, boardSize, refillIn, rewardMult, autoActive, bestQuality,
                        offers = {[id]={payout, rep, canFill, streakMult}},
                        active = {[id]={payout, rep, progress, deliverableKg, secondsLeft}},
-                       buyers = {[buyerId]={unlocked, streak, completed, missing = {string}}} }
+                       buyers = {[buyerId]={unlocked, streak, completed, missing = {string}}},
+                       records = {completed, failed, bestStreak, kgDelivered, yenEarned} }
+                       -- records (round F): whole-ranch lifetime stats contracts.completed / contracts.failed /
+                       -- contracts.bestStreak / sales.contracts.kg / sales.contracts.yen (not the per-buyer counters)
 derived.retail     = { unlocked, menuSlots, menuCount, stocked, variety, salesRate, priceMult, yenPerMin,
-                       items = {[cutId]={active, kgPerMin, pricePerKg, stockKg, quality, minutesLeft, soldKg}} }
+                       items = {[cutId]={active, kgPerMin, pricePerKg, stockKg, quality, minutesLeft, soldKg}},
+                       records = {kgSold, yenEarned} }   -- round F: lifetime sales.retail.kg / sales.retail.yen
 ```

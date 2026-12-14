@@ -997,4 +997,84 @@ return function(T: TestKit.T)
 			expect(ok).toBe(true)
 		end)
 	end)
+
+	-- Round F (RT2 server hopping): meta.seenMax is an offline clock that never runs backwards.
+	T.describe("Sim offline clock across servers with different clocks", function()
+		T.it("hopping between a server one hour fast and a correct one counts the real absence once", function()
+			local game = newGame()
+			local state = game.state
+			local simulated, correctGrants = 0, 0
+			for i = 1, 6 do
+				local fast = i % 2 == 1
+				local t = if fast then NOW + 3600 + i * 90 else NOW + i * 90
+				game.sim:prepare(state, t)
+				local s: any = game.sim:catchUp(state, t)
+				if s ~= nil then
+					simulated += s.simulatedSeconds
+					if not fast then
+						correctGrants += 1
+					end
+				end
+				for k = 1, 30 do
+					game.sim:step(state, 1, t + k)
+				end
+			end
+			-- first hop: 3,690 s away; hops 3 and 5: 180 s of real time minus the 30 s played on the correct server
+			expect(simulated).toBe((3690 + 120 + 120) * Balance.OFFLINE_EFFICIENCY_BASE)
+			expect(correctGrants).toBe(0)
+		end)
+
+		T.it("a fast server's lead is paid back from the next absence on a correct server", function()
+			local game = newGame()
+			local state = game.state
+			local first: any = game.sim:catchUp(state, NOW + 3600)
+			expect(first.awaySeconds).toBe(3600)
+			-- the correct server: no grant, lastSeen re-anchored, 30 s of play, saved
+			expect(game.sim:catchUp(state, NOW + 60)).toBeNil()
+			expect(state.meta.lastSeen).toBe(NOW + 60)
+			for k = 1, 30 do
+				game.sim:step(state, 1, NOW + 60 + k)
+			end
+			game.sim:touch(state, NOW + 90)
+			expect(state.meta.seenMax).toBe(NOW + 3630)
+			-- an absence that ends before the lead is used up grants nothing
+			expect(game.sim:catchUp(state, NOW + 3000)).toBeNil()
+			-- after it, only the time past the lead counts
+			local later: any = game.sim:catchUp(state, NOW + 4200)
+			expect(later.awaySeconds).toBe(570)
+			expect(state.meta.seenMax).toBe(NOW + 4200)
+		end)
+
+		T.it("a save written before round F (no seenMax) loads and catches up as before", function()
+			local game = newGame()
+			local saved: any = game:copy()
+			saved.meta.seenMax = nil
+			game.sim:prepare(saved, NOW + 1000)
+			expect(saved.meta.seenMax).toBe(NOW)
+			local s: any = game.sim:catchUp(saved, NOW + 1000)
+			expect(s.awaySeconds).toBe(1000)
+			expect(s.simulatedSeconds).toBe(500)
+			expect(saved.meta.seenMax).toBe(NOW + 1000)
+			expect((Validate.check(saved))).toBe(true)
+		end)
+
+		T.it("a corrupt seenMax falls back to the saved lastSeen, never to a frozen or a far-past clock", function()
+			for _, v in { 0 / 0, math.huge, -math.huge, 1e15, -1e308, "yesterday", true, {} } do
+				local game = newGame()
+				local saved: any = game:copy()
+				saved.meta.seenMax = v
+				game.sim:prepare(saved, NOW + 1000)
+				expect(saved.meta.seenMax).toBe(NOW)
+				local s: any = game.sim:catchUp(saved, NOW + 1000)
+				expect(s.simulatedSeconds).toBe(500)
+			end
+		end)
+
+		T.it("step keeps following the server clock when nothing is ahead", function()
+			local game = newGame()
+			game:advance(10)
+			expect(game.state.meta.seenMax).toBe(game.now)
+			expect(game.state.meta.lastSeen).toBe(game.now)
+		end)
+	end)
 end

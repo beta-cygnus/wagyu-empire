@@ -98,13 +98,13 @@ Optional world hooks (G13b `WorldApi`, resolved lazily with `pcall` from `Client
   lineage · actions with disabled reasons.
 * **CalfShop** — wallet, pens, refresh countdown (`herd.offersAt`), reroll with cost; grid of offers in
   `derived.herd.offerOrder`: breed, name, sex, stars, tier, starter tag, genetic score, gene chart over the breed band,
-  strength / flaw, round E outcome lines from `derived.herd.offers[offerId]` ("⏳ Finishes in <t> · 🥣 feed ≈ ¥" or
-  "⏳ Over <t> to finish", "Finished: 🐄 kg · <marbling icon> BMS · 🔨 sells ≈ ¥" with the sale part only when G3 publishes
+  strength / flaw, round E outcome lines from `derived.herd.offers[offerId]` ("⏳ Finishes in <t> · 🥣 feed about ¥" or
+  "⏳ Over <t> to finish", "Finished: 🐄 kg · <marbling icon> BMS · 🔨 sells for about ¥" with the sale part only when G3 publishes
   `derived.market.offerQuotes[offerId]` as `{ total }` or a number), Buy with the derived `price` (fallback
   `Herd.offerPrice`; "Take for free" for the starter rescue) and full/afford reasons.
 * **Breeding** — status strip (slots, speed, mutation %, gene bonus, straws, nursery). Pair: dam / straw dropdowns
   (best score first, auto-selected), exact preview (breed, generation, star range incl. mutated max, score range,
-  chart = range midpoints + bands + dam ghost, per-trait "dam · sire → min–max" (trait names / icons from
+  chart = range midpoints + bands + dam ghost, per-trait "dam · sire » min-max" (trait names / icons from
   `BreedingTuning.TRAIT_INFO`, order from `Theme.Traits`), mutation % and +min..+max, sex odds,
   gestation at current speed, slots). Sires: catalogue grid with countdown and reroll, straw bank (use / discard),
   finished bulls to register. Pregnancies: jobs with progress / time left / waiting, cancel; nursery with claim / release.
@@ -140,7 +140,7 @@ breeding.start breeding.mutation collection.new quest.claim`.
 
 ## 9. Known limits
 
-* Visible text (Round C, real engine): no variation selectors (U+FE0F) or joiners; emoji are Unicode 11 or older (🧈 replaced by 🥓, ✓ by ✅, → by »). Round D: text-presentation symbols replaced by emoji-presentation ones (⚠ -> ❗, ⏱ -> ⏳, ❄ -> 🍖 as in Theme.Traits, ⚖ -> 🐄, 🕰 -> 📅, ⚙ -> 🔧, 🗑 -> ❌) and empty stars ☆ by the Latin-1 middle dot (★★★··); enforced by `ScreensAGlyphs`. Round E: grade sub-score icons (CowDetail sub-score bars and marbling stat, Calf Market marbling) are read from `Config.Grades.subScoreById` (marbling 🌸); 🍖 remains only where `Theme.Traits` / `BreedingTuning.TRAIT_INFO` names the marbling gene. Still unverified on the real engine: ★ ♀ ♂ ≈ ≥ (WGL4 shapes, ★ is Theme.Glyph.star).
+* Visible text (Round C, real engine): no variation selectors (U+FE0F) or joiners; emoji are Unicode 11 or older (🧈 replaced by 🥓, ✓ by ✅, → by »). Round D: text-presentation symbols replaced by emoji-presentation ones (⚠ -> ❗, ⏱ -> ⏳, ❄ -> 🍖 as in Theme.Traits, ⚖ -> 🐄, 🕰 -> 📅, ⚙ -> 🔧, 🗑 -> ❌) and empty stars ☆ by the Latin-1 middle dot (★★★··); enforced by `ScreensAGlyphs`. Round E: grade sub-score icons (CowDetail sub-score bars and marbling stat, Calf Market marbling) are read from `Config.Grades.subScoreById` (marbling 🌸); 🍖 remains only where `Theme.Traits` / `BreedingTuning.TRAIT_INFO` names the marbling gene. Round F (owner glyph rule: Theme.Glyph + emoji up to Unicode 12 only): – ≈ ≥ ♀ ♂ removed from visible text (ASCII hyphen, "about", "at least", 🐄 / 🐂 or heifer / bull); `ScreensAGlyphs` now whitelists only Theme.Glyph (— • … − ▲ ▼ ★) and emoji-presentation symbols in U+2000..U+2BFF.
 
 * 3-D cow previews (`WorldApi.mountCowPreview`) are not used; cards use breed emoji + gene charts.
 * Herd quotes growers with `Market.quoteCow` on the client each update (≤ 5×/s, only growers; finishers use

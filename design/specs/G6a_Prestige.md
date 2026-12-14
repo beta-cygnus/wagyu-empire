@@ -23,7 +23,7 @@ deliberately real-world `ctx.now` timestamps (display only). There are no cooldo
 state.reputation : { points: number,            -- 0..1e9, 2 decimals
                      tier: number,              -- 1..6, always == Reputation.tierFor(points)
                      sources: {[string]: number} }  -- category -> points this run; <= 16 keys (overflow "other")
-state.boosts     : { active: {[boostId]: { remaining: number,  -- sim-seconds left (> 0, <= def.maxSeconds)
+state.boosts     : { active: {[boostId]: { remaining: number,  -- sim-seconds left (> 0, <= def.maxSeconds; 0 = spent record until the next step)
                                           total: number }} }    -- remaining right after the last grant (bar denominator)
 state.prestige   : { points: number,            -- UNSPENT Legacy Points (int)
                      earned: number,            -- LP ever earned (int); points == earned - spent
@@ -39,12 +39,16 @@ Reset behaviour (`onPrestige`): reputation → `points = Reputation.keptOnReset(
 (or `{}`), tier recomputed · boosts → all end (`Boosts.Ended { boostId, reason = "prestige" }`) · prestige → only
 `runStartedAt` restarts (LP, perks, history, records are lifetime).
 
-`init` (idempotent, repairs old/partial/hostile slices; loaded saves are untrusted): Reputation clamps points to
-0..POINTS_CAP, drops source keys that `sourceKey` could not have produced and clamps each source to POINTS_CAP,
+`init` (idempotent, repairs old/partial/hostile slices; loaded saves are untrusted; round F: an impossible value
+falls back to a neutral one, never to the cap): Reputation sets negative / non-finite points to 0, REBUILDS points
+above POINTS_CAP as min(sum of clean sources, lifetime stat `rep.points`) kept below the next threshold of the saved
+tier (0 when either witness is missing), keeps in-range points unchanged (schema-1 saves load as before), drops
+source keys that `sourceKey` could not have produced and sources above POINTS_CAP,
 recomputes tier from points (a stored tier is ignored), re-grants every
 tier's `unlocks` up to the current tier, `Stats.max("rep.tier", tier)` and `Stats.max("rep.points", floor(points))`
-(this restores run stats after a reset). Boosts drops unknown / non-positive / malformed entries and clamps to
-`maxSeconds`. Prestige drops unknown perks, clamps ranks, drops (and refunds) perks whose prerequisites are not held,
+(this restores run stats after a reset). Boosts drops unknown / non-positive / malformed entries; a timer above
+`maxSeconds` becomes a spent record `{ remaining = 0, total = 0 }` (no mods, not listed, removed silently by the next
+step, a grant restarts it fresh) instead of a full boost; `total` is clamped to remaining..maxSeconds. Prestige drops unknown perks, clamps ranks, drops (and refunds) perks whose prerequisites are not held,
 recomputes `spent`, refunds the whole tree if `spent > earned`, clamps `count` (0..1e6), history and best records
 (LP to POINTS_CAP, other numbers 0..1e18) and caps history length, re-grants every owned perk's `flags`, grants `perm.legacy` when `earned > 0 or
 count > 0`, and grants `sys.prestige` whenever `perm.legacy` is set (perk tree reachable from minute one after the
@@ -117,7 +121,7 @@ export type Reward = { yen: number?, yenMinutes: number?, rep: number?, boost: {
                        unlock: string?, legacy: number?, straw: { breedId: string, quality: number }? }
 Rewards.grant(state, reward: Reward, reason: string, ctx): { yen: number, rep: number }   -- MUTATES; invalid parts skipped
 Rewards.describe(reward: Reward, config: any?): string   -- "¥5,000 · 10 min of income · +50 reputation · 🌱 Spring Pasture (15m 00s) · +2 Legacy · <Breed> sire straw · New unlock"
-Rewards.incomeRate(state, config?): number        -- max(Balance.REWARD_MIN_INCOME_PER_MIN, min(Wallet.incomePerMin, slow)); slow = state.monetization.income.ref (round D, BH), or Wallet.incomeAvgPerMin when the ref is absent/invalid (round E, K): never the fast average alone
+Rewards.incomeRate(state, config?): number        -- max(Balance.REWARD_MIN_INCOME_PER_MIN, min(Wallet.incomePerMin, slow)); slow = state.monetization.income.ref (round D, BH), lowered to sum(income.win) / full window minutes (30) when the window is readable (round F, RT_Money lump sale: a lump sizes <= 1/30 of itself per reward-minute), or Wallet.incomeAvgPerMin when the ref is absent/invalid (round E, K): never the fast average alone
 Rewards.yenValue(state, reward, config?): number  -- yen + yenMinutes*rate, exactly what grant pays now
 Rewards.scaled(reward, mult: number): Reward      -- yen/yenMinutes/rep x mult (bad mult -> 1); other parts copied
 
@@ -242,7 +246,7 @@ because nothing read it), any `reward.unlock` passed to `Rewards.grant`. Checked
 
 `rep.points` (inc by points added; `Stats.max` to current points in init) · `rep.tier` (`Stats.max`) · `boosts.used`
 (+1 per successful `Boosts.add`, including Grant and reward boosts) · `prestige.count` · `legacy.earned` (reset LP and
-Legacy rewards) · `prestige.perks` (**new**, +1 per rank bought) · `yen.earned` (via `Wallet.earn` in Rewards).
+Legacy rewards) · `prestige.perks` (**new**, +1 per rank bought; not read by any G6a code: offered to G6b for an achievement, round F) · `yen.earned` (via `Wallet.earn` in Rewards).
 
 ## 10. Screens / HUD notes (G9b, G12a)
 

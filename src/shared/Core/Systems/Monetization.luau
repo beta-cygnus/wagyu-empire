@@ -50,6 +50,9 @@ export type MonetizationState = {
 	skipToday: number, -- skip seconds bought on skipDay (Products.SKIP_DAILY_CAP)
 	income: IncomeRef,
 	vipDay: number,
+	-- Round F (RTM server hopping): earlier VIP claim days (server day indices), ascending, at most
+	-- VIP_DAY_LEDGER of the largest. vipDay is the latest claim; a day in here locks the gift like vipDay does.
+	vipDays: { number },
 	vipBase: number, -- organic lifetime earnings at the last VIP gift claim (caps the next gift)
 	policy: { paidRandomRestricted: boolean },
 	praise: PraiseState,
@@ -120,6 +123,42 @@ end
 -- can only come from a server whose clock ran fast; it must not lock the gift for days (RT2).
 local function vipDayOpen(vipDay: number, today: number): boolean
 	return today > vipDay or vipDay > today + 1
+end
+
+-- Round F (RTM, hopping between a fast and a correct clock): a far-future claim day must not lock the
+-- correct server, but the correct server's claim must not erase it either, or the fast server pays again
+-- on the next hop. Every earlier claim day therefore stays in m.vipDays and locks its own day (and the day
+-- before it, the midnight-hop tolerance) exactly as vipDay does: at most one gift per server clock per day.
+local VIP_DAY_LEDGER = 8
+
+local function vipOpen(vipDay: number, days: any, today: number): boolean
+	if not vipDayOpen(vipDay, today) then
+		return false
+	end
+	if type(days) == "table" then
+		for _, d in days do
+			if type(d) == "number" and not vipDayOpen(d, today) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- Sorted, de-duplicated, the VIP_DAY_LEDGER largest days (past days matter least: only a slower clock
+-- could still reach them).
+local function normalizeVipDays(days: { number }): { number }
+	table.sort(days)
+	local out: { number } = {}
+	for _, d in days do
+		if out[#out] ~= d then
+			table.insert(out, d)
+		end
+	end
+	while #out > VIP_DAY_LEDGER do
+		table.remove(out, 1)
+	end
+	return out
 end
 
 -- The praise ledger day is the same day as `today` (round C, clock robustness): a day one ahead can only
@@ -272,7 +311,7 @@ function Monetization.canClaimVipDaily(state: State, now: number): boolean
 	if not m or type(m.passes) ~= "table" or m.passes[ProductsDefault.VIP_PASS] == nil then
 		return false
 	end
-	return vipDayOpen(nonNeg(m.vipDay, 0), dayIndex(now))
+	return vipOpen(nonNeg(m.vipDay, 0), m.vipDays, dayIndex(now))
 end
 
 function Monetization.pendingSkip(state: State): number
@@ -540,6 +579,20 @@ function Monetization.init(state: State, ctx: Ctx)
 	else
 		m.vipDay = today
 	end
+	-- vipDays (round F): missing (every save written before round F) = no earlier claims; present but not a
+	-- list = claimed today (fails closed); an unreadable entry = today. Never a reason to open the gift.
+	local days: { number } = {}
+	local rawDays = m.vipDays
+	if rawDays ~= nil then
+		if type(rawDays) ~= "table" then
+			table.insert(days, today)
+		else
+			for _, d in rawDays do
+				table.insert(days, if isFinite(d) and d >= 0 then math.floor(d) else today)
+			end
+		end
+	end
+	m.vipDays = normalizeVipDays(days)
 	-- The gift is capped by organic sales since vipBase: unreadable -> now (fail closed), above the
 	-- lifetime total -> the lifetime total.
 	m.vipBase = math.min(nonNeg(m.vipBase, organic), organic)
@@ -686,12 +739,22 @@ local function claimVipDaily(state: State, _args: any, ctx: Ctx): (boolean, any)
 		return false, "Locked"
 	end
 	local today = dayIndex(ctx.now)
-	if not vipDayOpen(m.vipDay, today) then
+	if not vipOpen(m.vipDay, m.vipDays, today) then
 		return false, "Cooldown"
 	end
 	local yen = Monetization.vipGiftYen(state, ctx.config)
 	local added = Wallet.earn(state, yen, "gift:vip_daily", ctx)
 	m.yenGranted += added
+	-- The previous claim day moves into the ledger (it may belong to another server's clock).
+	if m.vipDay > 0 then
+		local days: { number } = { m.vipDay }
+		if type(m.vipDays) == "table" then
+			for _, d in m.vipDays do
+				table.insert(days, d)
+			end
+		end
+		m.vipDays = normalizeVipDays(days)
+	end
 	m.vipDay = today
 	m.vipBase = Monetization.organicEarned(state)
 	Stats.inc(state, "vip.dailyClaims", 1)

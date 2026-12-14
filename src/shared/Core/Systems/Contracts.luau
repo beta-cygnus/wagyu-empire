@@ -1009,6 +1009,15 @@ function Contracts.derive(state: any, ctx: any)
 		offers = offers,
 		active = active,
 		buyers = buyers,
+		-- Round F (MAINT analyzer): lifetime records for the Contracts screen's ledger. These are the GAME_FRAME
+		-- section 8 stats (whole-ranch totals), distinct from the per-buyer relation counters in `buyers`.
+		records = {
+			completed = Stats.get(state, "contracts.completed"),
+			failed = Stats.get(state, "contracts.failed"),
+			bestStreak = Stats.get(state, "contracts.bestStreak"),
+			kgDelivered = roundTo(Stats.get(state, "sales.contracts.kg"), 1),
+			yenEarned = math.floor(Stats.get(state, "sales.contracts.yen") + 0.5),
+		},
 	}
 end
 

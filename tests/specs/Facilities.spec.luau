@@ -159,7 +159,8 @@ return function(T: TestKit.T)
 			T.expect(Stats.get(game.state, "facilities.built")).toBe(1)
 			T.expect(Stats.get(game.state, "facilities.levels")).toBe(1)
 			T.expect(Stats.get(game.state, "facility.pens")).toBe(1)
-			T.expect(Unlocks.has(game.state, "facility.pens")).toBe(true)
+			-- round F: the facility.<id> STAT is the gate; no facility.<id> flag is granted any more
+			T.expect(Unlocks.has(game.state, "facility.pens")).toBe(false)
 			local e = findEvent(game:events(), "Facilities.Upgraded")
 			T.expect(e).never.toBeNil()
 			T.expect(e.payload.facilityId).toBe("pens")
@@ -184,7 +185,7 @@ return function(T: TestKit.T)
 			local ok = game:cmd("Facilities.Upgrade", { facilityId = "butchery" })
 			T.expect(ok).toBe(true)
 			T.expect(Unlocks.has(game.state, "sys.processing")).toBe(true)
-			T.expect(Unlocks.has(game.state, "facility.butchery")).toBe(true)
+			T.expect(Stats.getRun(game.state, "facility.butchery")).toBe(1)
 		end)
 
 		T.it("rejects unmet requirements with the missing list", function()
@@ -282,11 +283,12 @@ return function(T: TestKit.T)
 			T.expect(levels.bogus).toBeNil()
 			T.expect(levels.barn).toBeNil()
 			T.expect(levels.cold_storage).toBeNil()
-			T.expect(levels.feed_mill).toBe(FacilitiesConfig.byId.feed_mill.maxLevel)
+			-- round F: a level above the top level is impossible; this run never reached any feed mill level
+			T.expect(levels.feed_mill).toBeNil()
 			local snapshot = table.clone(levels)
 			Facilities.init(game.state, ctx)
 			T.expect(game.state.facilities.levels).toEqual(snapshot)
-			T.expect(Unlocks.has(game.state, "facility.pens")).toBe(true)
+			T.expect(Stats.getRun(game.state, "facility.pens")).toBe(3)
 		end)
 
 		T.it("init creates the slice on a state that has none", function()
@@ -313,7 +315,6 @@ return function(T: TestKit.T)
 			game:advance(1)
 			T.expect(Facilities.level(game.state, "butchery")).toBe(1)
 			T.expect(Unlocks.has(game.state, "sys.processing")).toBe(true)
-			T.expect(Unlocks.has(game.state, "facility.butchery")).toBe(true)
 			T.expect(Stats.getRun(game.state, "facility.butchery")).toBe(1)
 			T.expect(Stats.getRun(game.state, "facilities.built")).toBe(builtBefore)
 			T.expect(Wallet.balance(game.state)).toBe(0)
@@ -421,6 +422,59 @@ return function(T: TestKit.T)
 			game.state.wallet.incomeEma = 0
 			Facilities.derive(game.state, testCtx(game))
 			T.expect(game.state.derived.facilities.byId.pens.nextPaybackMin).toBeNil()
+		end)
+	end)
+
+	T.describe("Facilities round F", function()
+		T.it("an impossible saved level (1e308, inf) loads as the level the run reached, never the top level", function()
+			local game = openGame()
+			setLevel(game, "pens", 2)
+			setLevel(game, "barn", 1)
+			local save = game:copy()
+			save.facilities.levels.pens = 1e308 -- the run reached pens 2
+			save.facilities.levels.barn = 999 -- the run reached barn 1
+			save.facilities.levels.ranch_house = math.huge -- never built (the save sanitiser may drop inf first)
+			save.facilities.levels.feed_mill = 1e308 -- never built this run
+			save.facilities.levels.cold_storage = 1e308
+			save.runStats["facility.cold_storage"] = 1e308 -- the reached-level stat is corrupt as well
+			save.facilities.levels.butchery = -3
+			game.state = game.sim:prepare(save, game.now)
+			game:events()
+			T.expect(Facilities.level(game.state, "pens")).toBe(2)
+			T.expect(Facilities.level(game.state, "barn")).toBe(1)
+			T.expect(Facilities.level(game.state, "feed_mill")).toBe(0)
+			T.expect(Facilities.level(game.state, "cold_storage")).toBe(0)
+			T.expect(Facilities.level(game.state, "butchery")).toBe(0)
+			T.expect(Facilities.level(game.state, "ranch_house")).toBe(0)
+			for _, f in FacilitiesConfig.list do
+				T.expect(Facilities.level(game.state, f.id) <= f.maxLevel).toBe(true)
+			end
+			-- the top level's modifiers are not handed out: pens 2 gives what pens 2 gives
+			local expectCap = openGame()
+			setLevel(expectCap, "pens", 2)
+			T.expect(game:mod("herd.capacity", 2)).toBeCloseTo(expectCap:mod("herd.capacity", 2))
+		end)
+
+		T.it("loads a save written before round F (facility.<id> flags present) without changing it", function()
+			local game = openGame()
+			setLevel(game, "pens", 3)
+			setLevel(game, "barn", 2)
+			local save = game:copy()
+			save.unlocks["facility.pens"] = true -- granted by every build before round F
+			save.unlocks["facility.barn"] = true
+			game.state = game.sim:prepare(save, game.now)
+			game:events()
+			T.expect(Facilities.level(game.state, "pens")).toBe(3)
+			T.expect(Facilities.level(game.state, "barn")).toBe(2)
+			T.expect(Stats.getRun(game.state, "facility.pens")).toBe(3)
+			-- old flags are left alone (persisted data is never removed), new builds add none
+			T.expect(Unlocks.has(game.state, "facility.pens")).toBe(true)
+			Stats.inc(game.state, "cows.finished", 10) -- pens 4 and the butchery need finished cattle
+			T.expect((game:cmd("Facilities.Upgrade", { facilityId = "pens" }))).toBe(true)
+			T.expect(Facilities.level(game.state, "pens")).toBe(4)
+			T.expect((game:cmd("Facilities.Upgrade", { facilityId = "butchery" }))).toBe(true)
+			T.expect(Unlocks.has(game.state, "facility.butchery")).toBe(false)
+			T.expect(Stats.getRun(game.state, "facility.butchery")).toBe(1)
 		end)
 	end)
 end

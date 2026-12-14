@@ -74,6 +74,8 @@ return function(T: TestKit.T)
 			-- a big sale just lifted the fast average far above the organic income of the last 30 minutes
 			game.state.wallet.incomeEma = 3_300_000
 			game.state.monetization.income.ref = 400_000
+			-- a full 30-min window of steady organic income behind that reference (2,000,000 yen per 5-min bucket)
+			game.state.monetization.income.win = { 2_000_000, 2_000_000, 2_000_000, 2_000_000, 2_000_000, 2_000_000 }
 			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(400_000)
 			local got = Rewards.grant(game.state, { yenMinutes = 2 }, "quest:test", ctx)
 			T.expect(got.yen).toBe(800_000)
@@ -119,6 +121,43 @@ return function(T: TestKit.T)
 			game.state.monetization.income = { ref = 300_000 }
 			game.state.wallet.incomeAvg = 100_000
 			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(300_000)
+		end)
+
+		T.it("a lump sale prices a reward-minute at no more than 1/30 of itself (RT_Money, round F)", function()
+			local game = Helpers.newGame({ seed = 1 })
+			local cfg = game.sim.config
+			local floor = cfg.Balance.REWARD_MIN_INCOME_PER_MIN
+			local windowMinutes = cfg.Products.INCOME_WINDOW_BUCKETS * cfg.Products.INCOME_BUCKET_SECONDS / 60
+			local lump = 5_220_000
+			-- one sale 8 minutes ago is the only organic income: G8's reference divides it by 20 minutes
+			local win = table.create(cfg.Products.INCOME_WINDOW_BUCKETS, 0)
+			win[1] = lump
+			game.state.monetization.income.win = win
+			game.state.monetization.income.ref = lump / 20
+			game.state.wallet.incomeEma = lump / 4
+			game.state.wallet.incomeAvg = lump / 4
+			local rate = Rewards.incomeRate(game.state, cfg)
+			T.expect(rate).toBe(lump / windowMinutes)
+			-- login + three achievement tiers + VIP gift = 24 reward-minutes: less than the sale itself
+			T.expect(Rewards.yenValue(game.state, { yenMinutes = 24 }, cfg)).toBeLessThan(lump)
+			-- steady income r per minute over a full window still reads exactly r
+			local r = 12_000
+			game.state.monetization.income.win = table.create(cfg.Products.INCOME_WINDOW_BUCKETS, r * cfg.Products.INCOME_BUCKET_SECONDS / 60)
+			game.state.monetization.income.ref = r
+			game.state.wallet.incomeEma = r * 3
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(r)
+			-- an unreadable window (wrong length, NaN or negative bucket) never lifts the rate: ref alone prices it
+			game.state.monetization.income.win = { 1e15 }
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(r)
+			local bad = table.create(cfg.Products.INCOME_WINDOW_BUCKETS, 0)
+			bad[2] = 0 / 0
+			game.state.monetization.income.win = bad
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(r)
+			bad[2] = -1e15
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(r)
+			-- an empty window and no income: the floor
+			game.state.monetization.income.win = table.create(cfg.Products.INCOME_WINDOW_BUCKETS, 0)
+			T.expect(Rewards.incomeRate(game.state, cfg)).toBe(floor)
 		end)
 
 		T.it("accepts fractional yenMinutes and always returns { yen, rep } (G6b)", function()

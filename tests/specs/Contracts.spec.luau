@@ -481,5 +481,35 @@ return function(T: TestKit.T)
 				T.expect(plain.state.wallet.yen - y0).toBe(a.yen)
 			end)
 		end)
+
+		T.describe("lifetime records (round F)", function()
+			T.it("exposes the contract stats in derived.contracts.records", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				inject(game, "ctR1", { { cutId = "brisket", minQuality = 1, kg = 2, delivered = 0 } }, 10000)
+				Inventory.add(game.state, "brisket", 1, 4, nil)
+				local ok, result = game:cmd("Contracts.Deliver", { contractId = "ctR1" })
+				T.expect(ok).toBe(true)
+				T.expect(result.completed).toBe(true)
+				Contracts.derive(game.state, quietCtx(game))
+				local rec = game.state.derived.contracts.records
+				T.expect(rec.completed).toBe(1)
+				T.expect(rec.failed).toBe(0)
+				T.expect(rec.bestStreak).toBe(1)
+				T.expect(rec.kgDelivered).toBeCloseTo(2, 0.05)
+				T.expect(rec.yenEarned).toBe(math.floor(game.state.stats["sales.contracts.yen"] + 0.5))
+			end)
+
+			T.it("reads a save written before round F (no contract stats yet) as zero", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				game.state.stats["contracts.bestStreak"] = nil
+				game.state.stats["sales.contracts.kg"] = nil
+				game.state.stats["contracts.failed"] = nil
+				Contracts.derive(game.state, quietCtx(game))
+				local rec = game.state.derived.contracts.records
+				T.expect(rec.bestStreak).toBe(0)
+				T.expect(rec.kgDelivered).toBe(0)
+				T.expect(rec.failed).toBe(0)
+			end)
+		end)
 	end)
 end

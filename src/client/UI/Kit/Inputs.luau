@@ -28,7 +28,7 @@ function Inputs.Tabs(props: any?): any
 	local p = props or {}
 	local underline = p.variant == "underline"
 	local fill = p.fill ~= false
-	local height = Theme.Size.tab + (if underline then 4 else 6)
+	local height = KitMath.tabsMinHeight(Theme.Size.tab, underline)
 
 	local root = Instance.new("Frame")
 	root.Name = p.name or "Tabs"
@@ -84,7 +84,9 @@ function Inputs.Tabs(props: any?): any
 	local order: {string} = {}
 	local selected: string? = nil
 	local conns: {RBXScriptConnection} = {}
-	local self: any = { instance = root }
+	-- minHeight: the smallest root height that keeps every tab a full 44 dp touch target (round F, E2).
+	-- Screens that lay out a tab row should reserve this height.
+	local self: any = { instance = root, minHeight = height }
 
 	local function placeThumb(instant: boolean)
 		local e = if selected then entries[selected :: string] else nil
@@ -253,6 +255,11 @@ function Inputs.Tabs(props: any?): any
 	selected = p.selected
 	build(p.items or {})
 	Base.applyCommon(root, p)
+	-- never shorter than a full touch target, whatever props.size or a later resize asks (round F, E2)
+	local s = root.Size
+	root.Size = UDim2.new(s.X.Scale, s.X.Offset, s.Y.Scale, KitMath.minOffset(s.Y.Scale, s.Y.Offset, height))
+	local minSize = Base.sizeConstraint(root, Vector2.new(0, height), nil)
+	minSize.Name = "TouchMin"
 	Base.mount(root, p)
 	return self
 end

@@ -78,6 +78,7 @@ local LN2 = math.log(2)
 local STAGE_INDEX = { calf = 1, grower = 2, finisher = 3, finished = 4 }
 Cattle.STAGES = { "calf", "grower", "finisher", "finished" } :: { Stage }
 Cattle.TRAITS = { "marbling", "growth", "frame", "temperament", "vitality" }
+Cattle.NEUTRAL_GENE = 50 -- what a missing or impossible gene value loads as (Cattle.repair)
 
 local function clamp(x: number, lo: number, hi: number): number
 	if x ~= x then
@@ -349,8 +350,15 @@ function Cattle.repair(cow: any, config: any): Cow
 	if type(cow.genes) ~= "table" then
 		cow.genes = {}
 	end
+	-- A gene outside 0..100 (or not a number) is impossible, not "very good": it falls back to the neutral
+	-- Cattle.NEUTRAL_GENE, never to the top of the range (round F, RT_Saves "corrupted genes (1e308)").
+	local genesRepaired = false
 	for _, trait in Cattle.TRAITS do
-		cow.genes[trait] = clamp(num(cow.genes[trait], 50), 0, 100)
+		local v = cow.genes[trait]
+		if not finite(v) or v < 0 or v > 100 then
+			cow.genes[trait] = Cattle.NEUTRAL_GENE
+			genesRepaired = true
+		end
 	end
 	if type(cow.name) ~= "string" or cow.name == "" then
 		cow.name = config.Names.FALLBACK
@@ -363,6 +371,9 @@ function Cattle.repair(cow: any, config: any): Cow
 	end
 	if not finite(cow.stars) then
 		cow.stars = Genetics.stars(cow.genes, config.BreedingTuning)
+	elseif genesRepaired then
+		-- repaired genes never raise the saved rating
+		cow.stars = math.min(cow.stars, Genetics.stars(cow.genes, config.BreedingTuning))
 	end
 	cow.stars = Cattle.clampStars(cow.stars)
 	cow.gen = math.max(0, math.floor(num(cow.gen, 0)))

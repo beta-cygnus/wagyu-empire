@@ -1,6 +1,6 @@
 --!strict
 -- Daily screen (G12b): the seven-day login streak calendar and the session playtime gifts.
---   Calendar: streak / best / week bonus, seven day cells (claimed ✓, today's gift pulsing, upcoming), the Claim
+--   Calendar: streak / best / week bonus, seven day cells (claimed, today's gift pulsing, upcoming), the Claim
 --   button (HintId Daily.Claim) or a countdown to the next UTC day, and a clear note when the streak restarts.
 --   Playtime gifts: one row per gift with progress, a live countdown and Claim.
 -- Data: state.derived.daily (+ derived.quests.rewardMult), Config.DailyRewards. Commands: Daily.Claim {},
@@ -65,6 +65,22 @@ function RewardPreview.scale(reward: any, mult: number, capMinutes: number?): an
 	return out
 end
 -- END PURE RewardPreview
+
+-- BEGIN PURE DayTile
+-- Calendar tile geometry in dp (REVIEW 23:03: reward icons drew at about 8 px). Rows stack vertically inside a
+-- tile with Theme.Space.xs (4 dp) padding on each side; tests/specs/ScreensDRoundF.spec.luau checks that the
+-- icon is at least 20 dp and that the rows fit the tile.
+local DayTile = {
+	HEIGHT = 104, -- tile (and calendar row) height
+	PADDING = 4, -- Theme.Space.xs, each side
+	TITLE = 16, -- "Day 1"
+	ICON_BOX = 40, -- disc behind the icon
+	ICON_SIZE = 28, -- emoji text size
+	DISC_TRANSPARENCY = 0.35,
+	AMOUNT = 14, -- yen amount
+	MARK = 16, -- Today! / Claimed / Tomorrow
+}
+-- END PURE DayTile
 
 local Screen = {
 	id = "Daily",
@@ -204,7 +220,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local cellsRow = Kit.create("Frame", {
 			Name = "Days",
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 96),
+			Size = UDim2.new(1, 0, 0, DayTile.HEIGHT),
 			LayoutOrder = 3,
 			Parent = panel.content,
 		})
@@ -224,22 +240,38 @@ function Screen.build(app: App): AppTypes.ScreenController
 			Kit.padding(cell, Theme.Space.xs)
 			Kit.list(cell, "vertical", 0, "center", "center")
 			local title = Kit.text(day.name, "caption", { align = "center" })
-			title.Size = UDim2.new(1, 0, 0, 16)
+			title.Size = UDim2.new(1, 0, 0, DayTile.TITLE)
 			title.LayoutOrder = 1
 			title.Parent = cell
-			local icon = Kit.text(day.icon, "title", { align = "center" })
-			icon.Size = UDim2.new(1, 0, 0, 28)
-			icon.LayoutOrder = 2
-			icon.Parent = cell
+			-- REVIEW 23:03: the reward icon drew at about 8 px (TextScaled emoji inside a 28-dp box) and Day 1's
+			-- rice ball read as a dark dot on the cream tile. The icon now has a fixed text size on a tinted disc,
+			-- so pale emoji keep their outline; the disc is what pulses on today's tile.
+			local disc = Kit.create("Frame", {
+				Name = "IconDisc",
+				Size = UDim2.fromOffset(DayTile.ICON_BOX, DayTile.ICON_BOX),
+				BackgroundColor3 = Theme.Color.paperEdge,
+				BackgroundTransparency = DayTile.DISC_TRANSPARENCY,
+				BorderSizePixel = 0,
+				LayoutOrder = 2,
+				Parent = cell,
+			})
+			Kit.corner(disc, DayTile.ICON_BOX / 2)
+			local icon = Kit.text(day.icon, "title", { align = "center", autoShrink = false })
+			icon.Name = "Icon"
+			icon.TextScaled = false
+			icon.TextTruncate = Enum.TextTruncate.None
+			icon.TextSize = DayTile.ICON_SIZE
+			icon.Size = UDim2.fromScale(1, 1)
+			icon.Parent = disc
 			local amount = Kit.text("", "micro", { align = "center" })
-			amount.Size = UDim2.new(1, 0, 0, 14)
+			amount.Size = UDim2.new(1, 0, 0, DayTile.AMOUNT)
 			amount.LayoutOrder = 3
 			amount.Parent = cell
 			local mark = Kit.text("", "caption", { align = "center" })
-			mark.Size = UDim2.new(1, 0, 0, 16)
+			mark.Size = UDim2.new(1, 0, 0, DayTile.MARK)
 			mark.LayoutOrder = 4
 			mark.Parent = cell
-			row.cells[i] = { frame = cell, stroke = stroke, amount = amount, mark = mark, icon = icon, stopPulse = nil }
+			row.cells[i] = { frame = cell, stroke = stroke, amount = amount, mark = mark, icon = disc, stopPulse = nil }
 		end
 
 		local actions = Kit.create("Frame", {

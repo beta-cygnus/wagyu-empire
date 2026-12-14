@@ -9,9 +9,11 @@
 --   * spotlights it with a pulsing ring and a bobbing arrow plus an instruction bubble, re-measured every frame
 --     (follows scrolling, resizing, rotation), smoothed unless reduced motion is on;
 --   * shows the step's `World.*` hint as a 3-D beacon through WorldApi.showBeacon while no window is open;
---   * never catches input (only the bubble's small ✕ button is clickable) and steps aside while the player
+--   * scrolls a hinted element below the fold of its list into view once per step (ScrollAssist), and docks the
+--     bubble with "Scroll down to find it" when the player has scrolled it out of sight;
+--   * never catches input (only the bubble's small X button is clickable) and steps aside while the player
 --     is busy elsewhere: an unrelated window, a ceremony, or a dialog is open, or the target is off-screen;
---   * can be hidden with ✕ and resumed from the Quests screen (LocalPlayer attribute WE_TutorialPaused).
+--   * can be hidden with X and resumed from the Quests screen (LocalPlayer attribute WE_TutorialPaused).
 
 local GuiService = game:GetService("GuiService")
 
@@ -278,6 +280,62 @@ function CalloutLayout.place(input: CalloutInput): CalloutResult
 end
 -- END PURE CalloutLayout
 
+-- BEGIN PURE ScrollAssist
+-- E1 (round F): a hinted element below the fold of a scrolling list (Facilities.butchery at y 847 inside a list
+-- that ends at y 642; CowDetail.Feed at y 1066) had no rect, so the ring and the bubble both hid and the player
+-- saw no pointer at all. Now, once per step and target, the guide scrolls the nearest ScrollingFrame that clips
+-- the target so the target's top sits MARGIN below the window's top (re-measured and corrected for at most
+-- MAX_ATTEMPTS frames, which also absorbs any difference between screen pixels and canvas units). It never
+-- fights the player: after that it only points while the target is visible and otherwise docks the bubble
+-- with "Scroll down / up to find it". Plain numbers only (screen pixels of one axis); loaded headlessly by
+-- tests/specs/ScreensDRoundF.spec.luau.
+local ScrollAssist = {
+	MARGIN = 8, -- target top this far below the window top after a scroll
+	MAX_ATTEMPTS = 4, -- scroll corrections per step and target
+	MIN_VISIBLE = 24, -- px of a clipped target that must show before the ring points at it
+}
+
+-- Visible span of [t0, t1] inside the window [v0, v1] (0 when disjoint).
+function ScrollAssist.overlap(t0: number, t1: number, v0: number, v1: number): number
+	return math.max(0, math.min(t1, v1) - math.max(t0, v0))
+end
+
+-- True when the target is fully visible, or fills the whole window (taller than the window and covering it).
+function ScrollAssist.inView(t0: number, t1: number, v0: number, v1: number): boolean
+	local th, vh = t1 - t0, v1 - v0
+	if th ~= th or vh ~= vh or vh <= 0 then
+		return false
+	end
+	local need = math.min(math.max(0, th), vh)
+	return ScrollAssist.overlap(t0, t1, v0, v1) >= need - 1
+end
+
+-- Enough of the target shows to point the ring at it (all of it, or at least MIN_VISIBLE px).
+function ScrollAssist.pointable(t0: number, t1: number, v0: number, v1: number): boolean
+	local th = t1 - t0
+	if th ~= th or th <= 0 then
+		return false
+	end
+	return ScrollAssist.overlap(t0, t1, v0, v1) >= math.min(th, ScrollAssist.MIN_VISIBLE) - 0.5
+end
+
+-- New canvas Y that brings the target's top MARGIN below the window's top. `scale` converts screen px to canvas
+-- units (UI scale); never negative. nil for broken input.
+function ScrollAssist.canvasFor(canvasY: number, t0: number, v0: number, scale: number): number?
+	local s = if type(scale) == "number" and scale == scale and scale > 0.01 and scale < 100 then scale else 1
+	local y = canvasY + (t0 - v0 - ScrollAssist.MARGIN) / s
+	if y ~= y or y == math.huge or y == -math.huge then
+		return nil
+	end
+	return math.max(0, math.floor(y + 0.5))
+end
+
+-- Which way the player has to scroll to reach the target.
+function ScrollAssist.direction(t0: number, v0: number): string
+	return if t0 < v0 then "up" else "down"
+end
+-- END PURE ScrollAssist
+
 local Screen = {
 	id = "Tutorial",
 	title = "Guide",
@@ -503,6 +561,27 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local cur = { cx = 0, cy = 0, w = 0, h = 0, valid = false }
 	local bubbleWasVisible = false
 
+	-- E1 (round F): scroll-into-view bookkeeping (once per step and target) and the "scroll to find it" note
+	local scrollTarget: GuiObject? = nil
+	local scrollQuest: string? = nil
+	local scrollAttempts = 0
+	local scrollDone = false
+	local scrollNote: string? = nil
+
+	local function bodyText(): string
+		if scrollNote then
+			return if plan.text ~= "" then plan.text .. "\n" .. scrollNote else scrollNote
+		end
+		return plan.text
+	end
+
+	local function setScrollNote(note: string?)
+		if note ~= scrollNote then
+			scrollNote = note
+			textLabel.setText(bodyText())
+		end
+	end
+
 	local function paused(): boolean
 		return app.player:GetAttribute(PAUSE_ATTR) == true
 	end
@@ -568,7 +647,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		stepLabel.setText(plan.step)
 		titleLabel.setText(plan.title)
-		textLabel.setText(plan.text)
+		textLabel.setText(bodyText())
 		dirty = true
 	end
 
@@ -862,6 +941,80 @@ function Screen.build(app: App): AppTypes.ScreenController
 		showBubble(true)
 	end
 
+	-- E1 (round F): a target inside scrolling lists. Once per step and target, scrolls the nearest list that does
+	-- not show it fully (inner lists first) so it comes into view; afterwards it only measures. Returns whether the
+	-- ring may point at it, the visible vertical window in screen px (to clip the ring to), and, when it is
+	-- scrolled out of sight, the "scroll to find it" note.
+	local function scrollCheck(t: GuiObject): (boolean, { y0: number, y1: number }?, string?)
+		local frames: { ScrollingFrame } = {}
+		local node = t.Parent
+		while node ~= nil and #frames < 3 do
+			if node:IsA("ScrollingFrame") then
+				local sf = node :: ScrollingFrame
+				if sf.Visible and sf.AbsoluteWindowSize.Y > 0 then
+					table.insert(frames, sf)
+				end
+			end
+			node = node.Parent
+		end
+		if #frames == 0 then
+			return true, nil, nil
+		end
+		if scrollTarget ~= t or scrollQuest ~= plan.questId then
+			scrollTarget = t
+			scrollQuest = plan.questId
+			scrollAttempts = 0
+			scrollDone = false
+		end
+		local t0 = t.AbsolutePosition.Y
+		local t1 = t0 + t.AbsoluteSize.Y
+		if not scrollDone then
+			for _, sf in frames do
+				local v0 = sf.AbsolutePosition.Y
+				local v1 = v0 + sf.AbsoluteWindowSize.Y
+				if not ScrollAssist.inView(t0, t1, v0, v1) then
+					if scrollAttempts < ScrollAssist.MAX_ATTEMPTS then
+						scrollAttempts += 1
+						local y = ScrollAssist.canvasFor(sf.CanvasPosition.Y, t0, v0, app.Device.scale())
+						if y then
+							sf.CanvasPosition = Vector2.new(sf.CanvasPosition.X, y)
+						end
+						return false, nil, nil -- re-measured next frame
+					end
+					break
+				end
+			end
+			scrollDone = true -- in view, or as close as the list allows
+		end
+		local w0, w1 = -math.huge, math.huge
+		for _, sf in frames do
+			local v0 = sf.AbsolutePosition.Y
+			local v1 = v0 + sf.AbsoluteWindowSize.Y
+			if not ScrollAssist.pointable(t0, t1, v0, v1) then
+				return false, nil, `Scroll {ScrollAssist.direction(t0, v0)} to find it.`
+			end
+			w0 = math.max(w0, v0)
+			w1 = math.min(w1, v1)
+		end
+		return true, { y0 = w0, y1 = w1 }, nil
+	end
+
+	-- The target's dp rect cut to the part its lists show (px window mapped linearly onto the dp rect).
+	local function clipToWindow(rect: Rect, t: GuiObject, win: { y0: number, y1: number }): Rect
+		local t0 = t.AbsolutePosition.Y
+		local th = t.AbsoluteSize.Y
+		if th <= 0 then
+			return rect
+		end
+		local a = math.max(t0, win.y0)
+		local b = math.min(t0 + th, win.y1)
+		if b <= a or (a <= t0 and b >= t0 + th) then
+			return rect
+		end
+		local k = rect.Height / th
+		return Rect.new(Vector2.new(rect.Min.X, rect.Min.Y + (a - t0) * k), Vector2.new(rect.Max.X, rect.Min.Y + (b - t0) * k))
+	end
+
 	local function tick(dt: number)
 		if destroyed then
 			return
@@ -871,15 +1024,28 @@ function Screen.build(app: App): AppTypes.ScreenController
 			resolve()
 		end
 		if mode == "ring" and target then
-			local rect = app.Hints.rect(target)
+			local visible, window, note = scrollCheck(target)
+			local rect = if visible then app.Hints.rect(target) else nil
 			if rect and rect.Width > 0 and rect.Height > 0 then
+				if window then
+					rect = clipToWindow(rect, target, window)
+				end
+				setScrollNote(nil)
 				showRing(true)
 				layoutRing(rect, dt)
 				return
 			end
 			-- target scrolled away / hidden: step aside until the next resolve finds it again
 			cur.valid = false
+			if note then
+				-- scrolled out of sight inside its list: no ring, but say where it is
+				setScrollNote(note)
+				showRing(false)
+				layoutDock()
+				return
+			end
 		end
+		setScrollNote(nil)
 		showRing(false)
 		if mode == "dock" then
 			layoutDock()

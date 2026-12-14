@@ -304,4 +304,98 @@ return function(T: TestKit.T)
 			T.expect(res2.reward.yenMinutes).toBe(1)
 		end)
 	end)
+
+	T.describe("Server clocks that disagree (round F, RT2)", function()
+		T.it("a login paid on a fast server and bounded back on a correct one stays paid on the fast server", function()
+			local game = newGame()
+			local fast = START + 2 * DAY
+			T.expect((game.sim:command(game.state, "Daily.Claim", {}, fast, nil))).toBe(true)
+			game.sim:prepare(game.state, START + 60)
+			T.expect(game.state.daily.login.lastClaimDay).toBe(20000)
+			T.expect(table.find(game.state.daily.login.aheadDays, 20002) ~= nil).toBe(true)
+			T.expect(Daily.canClaim(game.state, START + 60)).toBe(false)
+			game.sim:prepare(game.state, fast + 120)
+			T.expect(Daily.canClaim(game.state, fast + 120)).toBe(false)
+			T.expect(game.state.derived.daily.claimedToday).toBe(true)
+			local ok, code = game.sim:command(game.state, "Daily.Claim", {}, fast + 120, nil)
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("Cooldown")
+			T.expect(Stats.get(game.state, "daily.claims")).toBe(1)
+		end)
+
+		T.it("hopping six times between a +2 day and a correct clock pays at most once per clock", function()
+			local game = newGame()
+			local paid = 0
+			for i = 1, 6 do
+				local t = if i % 2 == 1 then START + 2 * DAY + i * 60 else START + i * 60
+				game.sim:prepare(game.state, t)
+				if (game.sim:command(game.state, "Daily.Claim", {}, t + 1, nil)) then
+					paid += 1
+				end
+			end
+			T.expect(paid <= 2).toBe(true)
+			T.expect(Stats.get(game.state, "daily.claims")).toBe(paid)
+		end)
+
+		T.it("the remembered day blocks only itself: the real calendar goes on and the streak survives it", function()
+			local game = newGame()
+			T.expect((game.sim:command(game.state, "Daily.Claim", {}, START + 2 * DAY, nil))).toBe(true)
+			game.sim:prepare(game.state, START + 60) -- correct clock: bounds 20002 back to 20000 and remembers it
+			game.sim:prepare(game.state, START + DAY)
+			T.expect((game.sim:command(game.state, "Daily.Claim", {}, START + DAY, nil))).toBe(true)
+			game.sim:prepare(game.state, START + 2 * DAY)
+			T.expect((game.sim:command(game.state, "Daily.Claim", {}, START + 2 * DAY, nil))).toBe(false)
+			game.sim:prepare(game.state, START + 3 * DAY)
+			local ok, res = game.sim:command(game.state, "Daily.Claim", {}, START + 3 * DAY, nil)
+			T.expect(ok).toBe(true)
+			T.expect(res.continued).toBe(true) -- one blocked day is a missed day, which the grace day forgives
+			-- entries older than 30 days are dropped on load
+			game.sim:prepare(game.state, START + 40 * DAY)
+			T.expect(#game.state.daily.login.aheadDays).toBe(0)
+		end)
+
+		T.it("loads a save written before round F (no aheadDays) and tolerates an unreadable list", function()
+			local game = newGame()
+			T.expect((game:cmd("Daily.Claim", {}))).toBe(true)
+			local old = Util.deepCopy(game.state)
+			old.daily.login.aheadDays = nil
+			game.sim:prepare(old, START + 60)
+			T.expect(type(old.daily.login.aheadDays)).toBe("table")
+			T.expect(#old.daily.login.aheadDays).toBe(0)
+			T.expect(Daily.canClaim(old, START + 60)).toBe(false)
+			T.expect(Daily.canClaim(old, START + DAY)).toBe(true)
+			for _, bad in { "x" :: any, 5, { 0 / 0, "20001", 2.5, math.huge }, { 20001, 20001, 20001 } } do
+				local st = Util.deepCopy(game.state)
+				st.daily.login.aheadDays = bad
+				game.sim:prepare(st, START + 60)
+				T.expect(type(st.daily.login.aheadDays)).toBe("table")
+				T.expect(#st.daily.login.aheadDays <= 1).toBe(true)
+				T.expect(Daily.canClaim(st, START + 60)).toBe(false)
+			end
+			-- at most 16 remembered days
+			local st = Util.deepCopy(game.state)
+			local many = {}
+			for k = 1, 40 do
+				table.insert(many, 20000 + k)
+			end
+			st.daily.login.aheadDays = many
+			game.sim:prepare(st, START + 60)
+			T.expect(#st.daily.login.aheadDays).toBe(16)
+			T.expect(st.daily.login.aheadDays[16]).toBe(20040)
+		end)
+	end)
+
+	T.describe("Playtime gifts are counted (round F, MAINT)", function()
+		T.it("the achievement Gift Unwrapper reads daily.gifts, the stat every playtime-gift claim bumps", function()
+			local Achievements = require("../../src/shared/Config/AchievementDefs") :: any
+			local def = Achievements.byId.gift_unwrapper
+			T.expect(def ~= nil).toBe(true)
+			T.expect(def.stats[1]).toBe("daily.gifts")
+			local game = newGame()
+			game:advance(DailyRewards.playtime.list[1].seconds + 1, 10)
+			local ok = game:cmd("Daily.ClaimPlaytime", { giftId = DailyRewards.playtime.list[1].id })
+			T.expect(ok).toBe(true)
+			T.expect(Stats.get(game.state, "daily.gifts")).toBe(1)
+		end)
+	end)
 end

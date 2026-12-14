@@ -688,6 +688,64 @@ return function(T: TestKit.T)
 				T.expect(game.state.wallet.yen).toBe(yen - res.price)
 			end)
 
+			-- Round F (RT_Gates "a saved sire catalogue entry of a breed the ranch has not unlocked is not sold").
+			T.it("a loaded catalogue entry of a locked breed is dropped and BuyStraw refuses locked breeds", function()
+				local game = Helpers.newGame({ yen = 1e9 })
+				game:unlock("sys.breeding")
+				game:advance(2)
+				T.expect(Unlocks.has(game.state, "breed.kasumi_red")).toBe(false)
+				local save = game:copy()
+				T.expect(#save.breeding.catalogue).toBeGreaterThan(1)
+				local keptId = save.breeding.catalogue[2].id
+				local tamperedId = save.breeding.catalogue[1].id
+				save.breeding.catalogue[1].breedId = "kasumi_red"
+				game.state = game.sim:prepare(save, game.now)
+				game:events()
+				for _, e in game.state.breeding.catalogue do
+					T.expect(e.breedId).never.toBe("kasumi_red")
+					T.expect(e.id).never.toBe(tamperedId)
+				end
+				local kept = false
+				for _, e in game.state.breeding.catalogue do
+					kept = kept or e.id == keptId
+				end
+				T.expect(kept).toBe(true)
+				-- runtime defence: an entry slipped in after load is still refused, and nothing is charged
+				local entry = deepCopy(game.state.breeding.catalogue[1])
+				entry.id = "locked_entry"
+				entry.breedId = "kasumi_red"
+				table.insert(game.state.breeding.catalogue, entry)
+				local yen = game.state.wallet.yen
+				local ok, code = game:cmd("Breeding.BuyStraw", { offerId = "locked_entry" })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("Locked")
+				T.expect(game.state.wallet.yen).toBe(yen)
+			end)
+
+			T.it("a save written before round F keeps its unlocked catalogue and a newly earned line", function()
+				local game = Helpers.newGame({ yen = 1e9 })
+				game:unlock("sys.breeding")
+				game:advance(2)
+				local save = game:copy()
+				local before = deepCopy(save.breeding.catalogue)
+				-- the requirement of kasumi_red is met in the save but its flag was not granted yet (it is due at
+				-- the next unlock check): a catalogue entry of that line must survive the load.
+				Stats.inc(save, "cows.sold", 5)
+				save.breeding.catalogue[1].breedId = "kasumi_red"
+				game.state = game.sim:prepare(save, game.now)
+				game:events()
+				T.expect(Unlocks.has(game.state, "breed.kasumi_red")).toBe(true)
+				local cat = game.state.breeding.catalogue
+				T.expect(#cat).toBe(#before)
+				T.expect(cat[1].breedId).toBe("kasumi_red")
+				for i = 2, #before do
+					T.expect(cat[i].id).toBe(before[i].id)
+					T.expect(cat[i].genes).toEqual(before[i].genes)
+				end
+				local ok = game:cmd("Breeding.BuyStraw", { offerId = cat[1].id })
+				T.expect(ok).toBe(true)
+			end)
+
 			T.it("a loaded pregnancy cannot be shortened, boosted, doubled or orphaned", function()
 				local game, ctx = newGame(43)
 				local BT = game.sim.config.BreedingTuning

@@ -268,20 +268,15 @@ function Reputation.init(state: State, ctx: Ctx)
 	end
 	local s = state.reputation :: ReputationState
 	local cfg = tiersOf(ctx.config)
-	if not Util.isFiniteNumber(s.points) or s.points < 0 then
-		s.points = 0
-	end
-	s.points = Util.round(math.min(s.points, cfg.POINTS_CAP), 2)
-	if not Util.isFiniteNumber(s.tier) then
-		s.tier = 1
-	end
 	if type(s.sources) ~= "table" then
 		s.sources = {}
 	end
 	-- sanitize sources: finite positive numbers with valid keys, capped count (sorted for determinism).
-	-- A loaded save is untrusted (verifier round C): each source is display-only but clamped to POINTS_CAP.
+	-- A loaded save is untrusted (verifier round C). Round F: a source above POINTS_CAP is impossible (no
+	-- bucket can outgrow the total) and is dropped, not clamped to the cap.
 	local clean: { [string]: number } = {}
 	local n = 0
+	local sourceSum = 0
 	for _, k in Util.sortedKeys(s.sources) do
 		local v = s.sources[k]
 		if
@@ -290,15 +285,45 @@ function Reputation.init(state: State, ctx: Ctx)
 			and #k <= 24
 			and Util.isFiniteNumber(v)
 			and v > 0
+			and v <= cfg.POINTS_CAP
 			and string.find(k, "[^%w_%-]") == nil
 		then
 			if n < cfg.SOURCE_KEYS_MAX then
-				clean[k] = Util.round(math.min(v, cfg.POINTS_CAP), 2)
+				clean[k] = Util.round(v, 2)
+				sourceSum += clean[k]
 				n += 1
 			end
 		end
 	end
 	s.sources = clean
+	-- Points (round F, RT_Saves "corrupted reputation (1e300) ... do not become the top tier"): a negative or
+	-- non-finite total is a fresh ranch (0). A total above POINTS_CAP cannot be explained by play, so it is
+	-- NOT clamped to the cap (that laundered garbage into Legendary): it is rebuilt from what the save can
+	-- vouch for, i.e. the lower of the summed sources (gains per reason; penalties are not subtracted, so this
+	-- never undercounts an honest total) and the lifetime stat "rep.points" (every point ever gained), and it
+	-- never lands above the tier the save itself recorded. Either witness unreadable -> 0 (starting value).
+	-- In-range totals are legal values and load unchanged (the owner's schema-1 save is untouched).
+	local savedTier = s.tier
+	if not Util.isFiniteNumber(s.points) or s.points < 0 then
+		s.points = 0
+	elseif s.points > cfg.POINTS_CAP then
+		local lifetime = Stats.get(state, "rep.points")
+		local rebuilt = if Util.isFiniteNumber(lifetime) and lifetime > 0 then math.min(sourceSum, lifetime) else 0
+		if
+			Util.isFiniteNumber(savedTier)
+			and savedTier == math.floor(savedTier)
+			and savedTier >= 1
+			and savedTier < #cfg.list
+		then
+			-- stay below the next tier's threshold: the rebuild may never promote the ranch
+			rebuilt = math.min(rebuilt, cfg.list[savedTier + 1].points - 0.01)
+		end
+		s.points = math.max(rebuilt, 0)
+	end
+	s.points = Util.round(math.min(s.points, cfg.POINTS_CAP), 2)
+	if not Util.isFiniteNumber(s.tier) then
+		s.tier = 1
+	end
 	s.tier = Reputation.tierFor(s.points, ctx.config)
 	syncTier(state, s, ctx, false)
 end

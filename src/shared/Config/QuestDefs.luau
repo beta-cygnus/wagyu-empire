@@ -168,8 +168,10 @@ local tutorial = line("tutorial", "First Steps", "🚩", "Learn the ranch one st
 		desc = "Buy a second calf so both of your pens are working.",
 		objective = reach({ "cows.bought" }, 2), reward = r(2, 5), hint = hint("CalfShop", "Buy") },
 	{ id = "tut.better_feed", title = "Better Feed", icon = "🌾",
-		desc = "Put a calf on a richer feed plan and spend ¥100 on feed; good feed builds marbling.",
-		objective = reach({ "feed.yen" }, 100, "yen"), reward = r(2, 5), hint = hint("CowDetail", "Feed", "World.Cow") },
+		desc = "Tap a calf and choose its feed plan yourself in the Feed section; richer feed builds marbling.",
+		-- round F (E1): calves start on the best affordable feed, so "spend ¥100" completed by itself; the step
+		-- now needs the player's own choice (stat feed.changes, bumped by Quests.onEvent on Herd.FeedChanged)
+		objective = reach({ "feed.changes" }, 1, "count", "life"), reward = r(2, 5), hint = hint("CowDetail", "Feed", "World.Cow") },
 	{ id = "tut.first_finish", title = "Ready for Market", icon = "⏳",
 		desc = "Raise one of your calves until it is fully finished.",
 		objective = reach({ "cows.finished" }, 1), reward = r(3, 10), hint = hint("Herd", "List", "World.Cow") },

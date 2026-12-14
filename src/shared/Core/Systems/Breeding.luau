@@ -562,7 +562,14 @@ function Breeding.init(state: any, ctx: any)
 		end
 	end
 
+	-- Breed unlocks whose requirement is already met are granted before the catalogue is checked, so a
+	-- legitimately earned line is never dropped from a saved catalogue just because its flag was due this tick.
+	grantBreedUnlocks(state, ctx)
+
 	-- Catalogue offers: rebuilt field by field; the price shown is the server's own list price for the genes.
+	-- Round F (RT_Gates "a saved sire catalogue entry of a breed the ranch has not unlocked is not sold"): an
+	-- entry of a breed the ranch has not unlocked cannot come from refreshCatalogue (it only rolls unlocked
+	-- breeds), so it is a tampered save and is dropped, the same rule as the roll.
 	local offers: { SireOffer } = {}
 	local seenOffers: { [string]: boolean } = {}
 	for _, offer in b.catalogue :: { any } do
@@ -571,7 +578,7 @@ function Breeding.init(state: any, ctx: any)
 		end
 		if type(offer) == "table" and type(offer.id) == "string" and #offer.id > 0 and #offer.id <= 64
 			and not seenOffers[offer.id] and breedOf(ctx, offer.breedId) ~= nil and Genetics.isGenes(offer.genes)
-			and isFinite(offer.uses) then
+			and isFinite(offer.uses) and Unlocks.has(state, "breed." .. offer.breedId) then
 			seenOffers[offer.id] = true
 			local genes = Genetics.sanitize(offer.genes)
 			local uses = math.clamp(math.floor(offer.uses), T.CATALOGUE_USES.min, T.CATALOGUE_USES.max)
@@ -677,8 +684,6 @@ function Breeding.init(state: any, ctx: any)
 			end
 		end
 	end
-
-	grantBreedUnlocks(state, ctx)
 end
 
 function Breeding.step(state: any, dt: number, ctx: any)
@@ -965,6 +970,11 @@ function commands.BuyStraw(state: any, args: any, ctx: any): (boolean, any)
 		return false, "Full"
 	end
 	local offer = b.catalogue[index :: number]
+	-- The catalogue only ever rolls unlocked breeds; an entry of a locked breed is refused (defence in depth
+	-- behind the load-time filter in Breeding.init).
+	if type(offer.breedId) ~= "string" or not Unlocks.has(state, "breed." .. offer.breedId) then
+		return false, "Locked"
+	end
 	-- Price is re-derived server-side, never trusted from the stored offer alone.
 	local price = Breeding.strawPrice(ctx.config, offer.breedId, offer.genes, offer.uses)
 	if not Wallet.canAfford(state, price) then

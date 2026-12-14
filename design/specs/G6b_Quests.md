@@ -32,11 +32,13 @@ state.quests = {                       -- system "Quests"
   daily = { day: int,                  -- dayIndex of the draw (-1 never); only a LATER day redraws (monotonic)
             stage: int,                -- 1..9 stage used for the draw
             slots = { ["1".."3"] = { id: string, target: int, base: number, done: boolean, claimed: boolean } },
-            bonusClaimed: boolean, rerolls: int },
+            bonusClaimed: boolean, rerolls: int,
+            aheadDays: { int } },      -- round F: future draw days bounded back on load; never redrawn (old saves: {})
 }
 state.achievements = { unlocked = { [id] = tiersReached }, claimed = { [id] = tiersClaimed }, claimedTiers: int }
 state.daily = {
-  login    = { streak: int, lastClaimDay: int (-1 never), best: int },
+  login    = { streak: int, lastClaimDay: int (-1 never), best: int,
+               aheadDays: { int } },   -- round F: future claim days bounded back on load; count as paid (old saves: {})
   playtime = { seconds: number (session online s, cap 86400), lastAt: number (0 never), claimed = { [giftId] = true } },
 }
 ```
@@ -50,14 +52,17 @@ Claim ledgers FAIL CLOSED (round C, RT2/RT4): on a ranch with history, an unread
 * daily slots: unreadable `claimed` / `bonusClaimed` -> true (also bonus when a slot is dropped); `target` never
   below the config target of `daily.stage`; unreadable `base` -> current life sum; unreadable `rerolls` -> max;
   unreadable `day` -> today when `daily.completed`/`daily.bonus` > 0 (slots kept), else -1; `day > today + 1` ->
-  today. `stage` unreadable -> current stage.
+  today, and that future day is added to `daily.aheadDays` (round F, RT2: refreshDaily never redraws a day listed
+  there, so hopping back to the fast server cannot replay its set). `stage` unreadable -> current stage.
 * achievements: unreadable claimed count (NaN/0, string, fraction, negative) -> unlocked count; unreadable
   `claimed` table -> copy of `unlocked`; claimed > unlocked raises `unlocked`; a lost `unlocked` entry/table is
   rebuilt silently from live values (no stat bump, no toast). Only a fresh slice with no `achievements.claimed`
   history starts empty.
 * login: unreadable `lastClaimDay` (non-int, < -1, a day before `meta.createdAt`'s day - 1, or -1 while
   `daily.claims > 0`) -> today (claimed today, streak kept); -1 only when the ranch never claimed. A future day
-  is clamped to today only when `> today + 1` (a slow server one day behind keeps it, so no second claim).
+  is clamped to today only when `> today + 1` (a slow server one day behind keeps it, so no second claim), and the
+  clamped day is added to `login.aheadDays`; `Daily.canClaim`, `preview` and derived treat a listed day as claimed
+  (round F, RT2: one login reward per clock). aheadDays (both slices): ints only, unique, >= today - 30, max 16.
 * playtime: unreadable `claimed` table -> every gift already reached this session counts as claimed.
 `onPrestige`: Quests deletes `lines[id]` (and `started[id]`) of every line with `scope == "run"` (they
 re-activate from quest 1 with a fresh base); tutorial, `legacy` line, daily, achievements and the daily slice
@@ -131,7 +136,9 @@ state.derived.daily = { today, canClaim, claimedToday, streak, best, streakAlive
 * Flags checked (never granted): `sys.*` gates of side lines / dailies and `STAGE_FLAGS`.
 * Stats bumped: `quests.completed` (every line quest), `quests.tutorial`, `quests.side`, `daily.completed`
   (each daily quest), `daily.bonus`, `daily.streak` (`Stats.max`), `daily.claims`, `daily.gifts`,
-  `achievements.unlocked` (per tier), `achievements.claimed`.
+  `achievements.unlocked` (per tier), `achievements.claimed`, `feed.changes` (round F: Quests.onEvent on
+  `Herd.FeedChanged`, i.e. every successful Herd.SetFeed, the player's own feed choice; read by `tut.better_feed`).
+  `daily.gifts` is read by the achievement `gift_unwrapper` (round F).
 * Stats read: everything in GAME_FRAME §8 used below, incl. `cows.graded.<A..C><1..5>`, `facility.<id>`,
   `playtime`, `logins`.
 
@@ -139,7 +146,7 @@ state.derived.daily = { today, canClaim, claimedToday, streak, best, streakAlive
 
 **Tutorial** (`QuestDefs.tutorial`, line id `tutorial`, 30 steps, objectives = run values unless noted):
 `tut.first_calf` cows.bought≥1 · `tut.first_care` care.actions≥3 · `tut.second_calf` cows.bought≥2 ·
-`tut.better_feed` feed.yen≥100 · `tut.first_finish` cows.finished≥1 · `tut.first_sale` cows.sold≥1 ·
+`tut.better_feed` feed.changes≥1 (life; round F: calves start on the best affordable feed, so feed.yen completed itself) · `tut.first_finish` cows.finished≥1 · `tut.first_sale` cows.sold≥1 ·
 `tut.first_upgrade` facilities.levels≥1 · `tut.more_pens` facility.pens≥2 (Pens start unbuilt: build + one expansion; Pens L2 needs 2 finished this run, so the desc says "raise a second animal to finishing") · `tut.quest_board` quests.side≥1 ·
 `tut.daily_gift` daily.streak≥1 (life) · `tut.five_sold` cows.sold≥5 · `tut.quality_three` Q3+ graded≥1 ·
 `tut.butchery` facility.butchery≥1 · `tut.first_process` cows.processed≥1 · `tut.sell_cuts` sales.cuts.kg≥20 ·
@@ -161,12 +168,12 @@ sys.processing — `d_process d_cuts_kg d_cuts_yen`; sys.contracts — `d_contra
 `d_breed d_born`; sys.research — `d_research`; sys.retail — `d_retail`. Reward = `minutes`/`rep` ×
 (1 + 0.12 × (stage − 1)). Bonus for all three: 12 yenMinutes, 25 rep, `growth` boost 900 s (late-stage dailies hit the 15-minute cap). 1 reroll/day.
 
-**Achievements** (48; 41 Bronze/Silver/Gold + 7 single "feats"; 130 tiers). Tier rewards (round D): 2 yenMinutes + 10 rep /
+**Achievements** (49; 42 Bronze/Silver/Gold + 7 single "feats"; 133 tiers; round F added `gift_unwrapper` daily.gifts 10/50/200). Tier rewards (round D): 2 yenMinutes + 10 rep /
 5 + 40 / 12 + 150 + 1800 s boost; feats 5 + 30. Ids: `cattle_buyer finishing_school going_once star_gazer
 gentle_hands fine_dining solid_stock premium_line a5_club marbling_master top_yield headline_sale auction_house
 rising_fortune big_spender architect renovator butcher wholesaler cut_above kitchen_partner team_builder matchmaker
 nursery happy_accident collector scholar shopkeeper word_of_mouth household_name dynasty heritage quest_runner
-side_hustle daily_devotion clean_sweep faithful regular old_hand boosted achiever` + feats `feat_butchery
+side_hustle daily_devotion clean_sweep faithful regular gift_unwrapper old_hand boosted achiever` + feats `feat_butchery
 feat_sales_office feat_genetics_lab feat_research feat_farm_shop feat_ranch_house feat_graduate`.
 
 **Daily login** (`DailyRewards.list`, ids `day1..day7`): yenMinutes 3/5/6/8/10/12/14 with rep, boosts on days 3

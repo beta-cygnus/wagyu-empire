@@ -652,4 +652,92 @@ return function(T: TestKit.T)
 			T.expect(res.reward.yenMinutes).toBeCloseTo(0.5, 1e-9)
 		end)
 	end)
+
+	T.describe("Server clocks that disagree (round F, RT2)", function()
+		T.it("a daily set played on a fast server is not redrawn when the player hops back to it", function()
+			local game = newGame()
+			local fast = START + 2 * DAY
+			game.sim:step(game.state, 1, fast)
+			T.expect(game.state.quests.daily.day).toBe(20002)
+			local slot = game.state.quests.daily.slots["1"]
+			Stats.inc(game.state, QuestDefs.daily.byId[slot.id].stats[1], slot.target)
+			game.sim:step(game.state, 1, fast + 1)
+			T.expect((game.sim:command(game.state, "Quests.Claim", { questId = "daily.1" }, fast + 2, nil))).toBe(true)
+			-- a correct server bounds the draw day back to today and remembers the fast day
+			game.sim:prepare(game.state, START + 60)
+			T.expect(game.state.quests.daily.day).toBe(20000)
+			T.expect(table.find(game.state.quests.daily.aheadDays, 20002) ~= nil).toBe(true)
+			T.expect((game.sim:command(game.state, "Quests.Claim", { questId = "daily.1" }, START + 61, nil))).toBe(false)
+			-- back on the fast server: no new draw, nothing claimable
+			local before = Util.deepCopy(game.state.quests.daily.slots)
+			game.sim:prepare(game.state, fast + 120)
+			game.sim:step(game.state, 1, fast + 121)
+			T.expect(game.state.quests.daily.day).toBe(20000)
+			for key, s in game.state.quests.daily.slots do
+				T.expect(s.id).toBe(before[key].id)
+				local def = QuestDefs.daily.byId[s.id]
+				Stats.inc(game.state, def.stats[1], s.target * 10)
+			end
+			game.sim:step(game.state, 1, fast + 122)
+			for _, key in { "1", "2", "3" } do
+				T.expect((game.sim:command(game.state, "Quests.Claim", { questId = "daily." .. key }, fast + 123, nil))).toBe(false)
+			end
+			-- the real calendar goes on: the next real day draws, the remembered day itself does not
+			game.sim:step(game.state, 1, START + DAY)
+			T.expect(game.state.quests.daily.day).toBe(20001)
+			game.sim:step(game.state, 1, START + 2 * DAY)
+			T.expect(game.state.quests.daily.day).toBe(20001)
+			game.sim:step(game.state, 1, START + 3 * DAY)
+			T.expect(game.state.quests.daily.day).toBe(20003)
+		end)
+
+		T.it("loads a save written before round F (no aheadDays) and tolerates an unreadable list", function()
+			local game = newGame()
+			game:advance(1)
+			local old = Util.deepCopy(game.state)
+			old.quests.daily.aheadDays = nil
+			game.sim:prepare(old, START + 60)
+			T.expect(type(old.quests.daily.aheadDays)).toBe("table")
+			T.expect(#old.quests.daily.aheadDays).toBe(0)
+			T.expect(old.quests.daily.day).toBe(20000)
+			for _, bad in { "x" :: any, 7, { 0 / 0, "20002", 2.5 } } do
+				local st = Util.deepCopy(game.state)
+				st.quests.daily.aheadDays = bad
+				game.sim:prepare(st, START + 60)
+				T.expect(type(st.quests.daily.aheadDays)).toBe("table")
+				T.expect(#st.quests.daily.aheadDays).toBe(0)
+			end
+		end)
+	end)
+
+	T.describe("Better Feed needs the player's own choice (round F, E1)", function()
+		T.it("feed spending alone does not complete the step; a successful Herd.SetFeed does", function()
+			local game = Helpers.newGame({ seed = 7, now = START, yen = 1e6 })
+			local def = QuestDefs.quests["tut.better_feed"]
+			T.expect(def.objective.stats[1]).toBe("feed.changes")
+			local prog = game.state.quests.lines.tutorial
+			prog.idx = def.index
+			prog.done = false
+			prog.base = 0
+			Stats.inc(game.state, "feed.yen", 5000)
+			game:advance(1)
+			local _, _, done = Quests.progress(game.state, game.sim.config, "tut.better_feed")
+			T.expect(done).toBe(false)
+			T.expect((game:cmd("Quests.Claim", { questId = "tut.better_feed" }))).toBe(false)
+			local ids = {}
+			for id in game.state.herd.offers do
+				table.insert(ids, id)
+			end
+			table.sort(ids)
+			local okBuy, bought = game:cmd("Herd.BuyCalf", { offerId = ids[1] })
+			T.expect(okBuy).toBe(true)
+			game:cmd("Herd.SetFeed", { cowId = "c999999", feedId = "auto" }) -- refused: not a choice
+			game:advance(1)
+			T.expect(Stats.get(game.state, "feed.changes")).toBe(0)
+			T.expect((game:cmd("Herd.SetFeed", { cowId = bought.cowId, feedId = "auto" }))).toBe(true)
+			game:advance(1)
+			T.expect(Stats.get(game.state, "feed.changes")).toBe(1)
+			T.expect((game:cmd("Quests.Claim", { questId = "tut.better_feed" }))).toBe(true)
+		end)
+	end)
 end

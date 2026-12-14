@@ -47,10 +47,49 @@ local function positive(x: any): number?
 	return nil
 end
 
+local DEFAULT_WINDOW_BUCKETS = 6
+local DEFAULT_BUCKET_SECONDS = 300
+
+-- Organic yen per minute of G8's income window (state.monetization.income.win, one bucket per
+-- Products.INCOME_BUCKET_SECONDS of online play) divided by the window's full length in minutes.
+-- nil when the window cannot be read. Bucket count/length fall back to G8's own defaults (6 x 300 s).
+local function fullWindowRate(inc: any, config: any?): number?
+	local P = if config ~= nil then config.Products else nil
+	local buckets = DEFAULT_WINDOW_BUCKETS
+	local bucketSeconds = DEFAULT_BUCKET_SECONDS
+	if type(P) == "table" then
+		local n = P.INCOME_WINDOW_BUCKETS
+		if Util.isFiniteNumber(n) and n == math.floor(n) and n >= 2 and n <= 60 then
+			buckets = n
+		end
+		local sec = P.INCOME_BUCKET_SECONDS
+		if Util.isFiniteNumber(sec) and sec >= 10 then
+			bucketSeconds = sec
+		end
+	end
+	local win = inc.win
+	if type(win) ~= "table" or #win ~= buckets then
+		return nil
+	end
+	local sum = 0
+	for i = 1, buckets do
+		local v = win[i]
+		if not Util.isFiniteNumber(v) or v < 0 then
+			return nil
+		end
+		sum += v
+	end
+	local rate = sum / (buckets * bucketSeconds / 60)
+	if not Util.isFiniteNumber(rate) then
+		return nil
+	end
+	return rate
+end
+
 -- The slow income reference G8's Monetization keeps in state.monetization.income.ref: organic sales averaged
 -- over the last 30 minutes of online play (any system may read any slice, TECH_FRAME section 2). nil when the
 -- slice is absent or unreadable (a bare state), so Wallet.incomeAvgPerMin then stands in for it (round E).
-local function slowIncomeRef(state: State): number?
+local function slowIncomeRef(state: State, config: any?): number?
 	local m = (state :: any).monetization
 	if type(m) ~= "table" or type(m.income) ~= "table" then
 		return nil
@@ -58,6 +97,17 @@ local function slowIncomeRef(state: State): number?
 	local ref = m.income.ref
 	if not Util.isFiniteNumber(ref) or ref < 0 then
 		return nil
+	end
+	-- Round F (RT_Money "reward minutes claimed a few minutes after one lump sale never pay more than that
+	-- sale"): G8's ref divides the window sum by max(Products.INCOME_MIN_MINUTES = 20, covered minutes), so a
+	-- lump sale prices every reward-minute at 1/20 of itself and ~20 reward-minutes claimed a few minutes later
+	-- (login + achievements + VIP gift) paid the whole sale back again. Rewards divides the same window by its
+	-- FULL length instead (INCOME_WINDOW_BUCKETS x INCOME_BUCKET_SECONDS = 30 min): a lump sizes at most 1/30
+	-- of itself per reward-minute, while steady income r still reads r once the window is full. Only ever
+	-- lowers the rate; an unreadable window (absent, wrong length, non-finite or negative bucket) leaves ref.
+	local full = fullWindowRate(m.income, config)
+	if full ~= nil and full < ref then
+		return full
 	end
 	return ref
 end
@@ -81,7 +131,7 @@ function Rewards.incomeRate(state: State, config: any?): number
 	if not Util.isFiniteNumber(rate) or rate < 0 then
 		rate = 0
 	end
-	local slow = slowIncomeRef(state)
+	local slow = slowIncomeRef(state, config)
 	if slow == nil then
 		local avg = Wallet.incomeAvgPerMin(state)
 		slow = if Util.isFiniteNumber(avg) and avg >= 0 then avg else 0

@@ -662,5 +662,26 @@ return function(T: TestKit.T)
 				end
 			end)
 		end)
+
+		T.describe("lifetime records (round F)", function()
+			T.it("exposes cows.processed and aging.sold in derived.processing.records", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				game.state.stats["cows.processed"] = 7
+				game.state.stats["aging.sold"] = 3
+				Processing.derive(game.state, testCtx(game))
+				local rec = game.state.derived.processing.records
+				T.expect(rec.processed).toBe(7)
+				T.expect(rec.agedSold).toBe(3)
+			end)
+
+			T.it("reads a save without these stats as zero", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				game.state.stats["cows.processed"] = nil
+				game.state.stats["aging.sold"] = nil
+				Processing.derive(game.state, testCtx(game))
+				T.expect(game.state.derived.processing.records.processed).toBe(0)
+				T.expect(game.state.derived.processing.records.agedSold).toBe(0)
+			end)
+		end)
 	end)
 end

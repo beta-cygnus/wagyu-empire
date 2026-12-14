@@ -105,7 +105,7 @@ local function requirementText(config: any, req: any): string
 		elseif key == "cows.born" then
 			text = `{n} calves born on the ranch`
 		else
-			text = `{key} ≥ {n}`
+			text = `{key}: at least {n}`
 		end
 		table.insert(parts, text .. (if lifetime then " (lifetime)" else ""))
 	end
@@ -909,7 +909,7 @@ function Screen.build(app: any): any
 
 		-- header
 		nameLabel.setText(cow.name)
-		local sexText = if cow.sex == "F" then "♀ Heifer" else "♂ Bull"
+		local sexText = if cow.sex == "F" then "🐄 Heifer" else "🐂 Bull"
 		breedLabel.setText(`{if breed then breed.name else cow.breedId} · {sexText} · Generation {tonumber(cow.gen) or 0}`)
 		stars.setStars(cow.stars)
 		stagePill.setText(STAGE_TEXT[cow.stage] or tostring(cow.stage))
@@ -975,17 +975,17 @@ function Screen.build(app: any): any
 		local estOk, est = pcall(Grading.estimate, cow, state, ctx)
 		if estOk and type(est) == "table" then
 			local q = tonumber(est.grade and est.grade.quality) or 1
-			stamp.setGrade(est.label, q, `BMS {est.bmsMin}–{est.bmsMax}`)
+			stamp.setGrade(est.label, q, `BMS {est.bmsMin}-{est.bmsMax}`)
 			if est.labelMin and est.labelMax and est.labelMin ~= est.labelMax then
-				gradeRange.Text = `Likely {est.labelMin} – {est.labelMax}`
+				gradeRange.Text = `Likely {est.labelMin} to {est.labelMax}`
 			else
 				gradeRange.Text = `Likely {est.label}`
 			end
 			if SELLABLE[cow.stage] and value > 0 then
 				local perKg = if ok and type(quote) == "table" then tonumber(quote.pricePerKg) or 0 else 0
 				gradeValue.Text = if perKg > 0
-					then `Auction value now ≈ {Format.yen(value)} ({Format.yen(perKg)}/kg)`
-					else `Auction value now ≈ {Format.yen(value)}`
+					then `Auction value now about {Format.yen(value)} ({Format.yen(perKg)}/kg)`
+					else `Auction value now about {Format.yen(value)}`
 			else
 				gradeValue.Text = "Too young to sell — value appears once it is a grower"
 			end

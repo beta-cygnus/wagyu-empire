@@ -344,4 +344,57 @@ return function(T: TestKit.T)
 			T.expect(string.find(src, "tip:GetPropertyChangedSignal(\"AbsoluteSize\")", 1, true) ~= nil).toBe(true)
 		end)
 	end)
+
+	T.describe("KitMath touch-target floor for explicit sizes (round F, E2)", function()
+		local okFs, fs = pcall(function(): any
+			return (require :: any)("@lune/fs")
+		end)
+
+		T.it("a Tabs root asked for 46 dp is raised so every tab is at least 44 dp", function()
+			local seg = KitMath.tabsMinHeight(44, false)
+			local under = KitMath.tabsMinHeight(44, true)
+			T.expect(seg).toBe(50)
+			T.expect(under).toBe(48)
+			-- FilterLayout.ROW = 46 passed by Market / Quests / Achievements ...: row = root - 6 must be >= 44
+			local root = KitMath.minOffset(0, 46, seg)
+			T.expect(root).toBe(50)
+			T.expect(root - 6).toBeGreaterThanOrEqual(KitMath.TOUCH_MIN)
+			-- a tab token below the touch minimum still yields 44 dp tabs
+			T.expect(KitMath.tabsMinHeight(30, false) - 6).toBe(KitMath.TOUCH_MIN)
+			T.expect(KitMath.tabsMinHeight(0 / 0, false)).toBe(50)
+		end)
+
+		T.it("a Button asked for 44 dp outer height keeps a 44 dp face", function()
+			for _, lip in KitMath.BUTTON_LIP do
+				local h = KitMath.minOffset(0, 44, KitMath.buttonMinHeight(lip))
+				T.expect(KitMath.buttonFaceHeight(h, lip)).toBeGreaterThanOrEqual(KitMath.TOUCH_MIN)
+			end
+			-- ghost buttons have no lip: 44 stays 44
+			T.expect(KitMath.minOffset(0, 44, KitMath.buttonMinHeight(0))).toBe(44)
+			-- larger requests are kept as asked
+			T.expect(KitMath.minOffset(0, 64, KitMath.buttonMinHeight(3))).toBe(64)
+			-- a scale axis is left to the UISizeConstraint; a non-finite offset becomes the minimum
+			T.expect(KitMath.minOffset(1, -6, 47)).toBe(-6)
+			T.expect(KitMath.minOffset(0, 0 / 0, 47)).toBe(47)
+			T.expect(KitMath.minOffset(0, math.huge, 47)).toBe(47)
+		end)
+
+		T.it("Button and Tabs apply the floor after the caller's size and keep it with a constraint", function()
+			if not okFs or not fs.isFile("src/client/UI/Kit/Button.luau") then
+				return
+			end
+			local button = fs.readFile("src/client/UI/Kit/Button.luau")
+			T.expect(string.find(button, "if p.size and lip > 0 then", 1, true)).toBeNil()
+			T.expect(string.find(button, "KitMath.buttonMinHeight(lip)", 1, true) ~= nil).toBe(true)
+			T.expect(string.find(button, "minSize.Name = \"TouchMin\"", 1, true) ~= nil).toBe(true)
+			local inputs = fs.readFile("src/client/UI/Kit/Inputs.luau")
+			local buildAt = string.find(inputs, "build(p.items or {})", 1, true)
+			T.expect(buildAt ~= nil).toBe(true)
+			local applyAt = string.find(inputs, "Base.applyCommon(root, p)", buildAt :: number, true)
+			T.expect(applyAt ~= nil).toBe(true)
+			local floorAt = string.find(inputs, "KitMath.minOffset(s.Y.Scale, s.Y.Offset, height)", 1, true)
+			T.expect(floorAt ~= nil and floorAt > (applyAt :: number)).toBe(true)
+			T.expect(string.find(inputs, "KitMath.tabsMinHeight(Theme.Size.tab, underline)", 1, true) ~= nil).toBe(true)
+		end)
+	end)
 end

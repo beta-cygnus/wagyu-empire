@@ -855,6 +855,106 @@ return function(T: TestKit.T)
 		end)
 	end)
 
+	-- Round F (RTM): hopping between servers whose clocks differ pays the VIP gift at most once per clock day.
+	T.describe("Monetization VIP gift across server clocks (round F)", function()
+		local DAY = 86400
+		local NOW = 1700000000
+		local TODAY = math.floor(NOW / DAY)
+
+		-- 01:00 on the day after the game's start, so a few minutes of hops never cross a midnight
+		local function base(g: any): number
+			return (math.floor(g.now / DAY) + 1) * DAY + 3600
+		end
+
+		local function claimAt(g: any, t: number): boolean
+			-- a fresh session on that server: the load path runs first, then the claim
+			Monetization.init(g.state, bareCtx(t, 0))
+			return (g.sim:command(g.state, "Monetization.ClaimVipDaily", {}, t, nil)) == true
+		end
+
+		T.it("alternating a 30-day-fast server and a correct one pays once on each clock", function()
+			local g = Helpers.newGame({ seed = 81, yen = 1e6, unlockAll = true })
+			T.expect((g:cmd("Monetization.GrantPass", { passId = "vip" }, true))).toBe(true)
+			local claims = 0
+			for i = 1, 8 do
+				local t = if i % 2 == 1 then base(g) + 30 * DAY + i * 60 else base(g) + i * 60
+				if claimAt(g, t) then
+					claims += 1
+				end
+			end
+			T.expect(claims).toBe(2)
+			-- the correct clock's next real day pays again, once; so does the fast clock's next day
+			T.expect(claimAt(g, base(g) + DAY)).toBe(true)
+			T.expect(claimAt(g, base(g) + DAY + 60)).toBe(false)
+			T.expect(claimAt(g, base(g) + 31 * DAY)).toBe(true)
+			T.expect(claimAt(g, base(g) + 30 * DAY + 600)).toBe(false)
+		end)
+
+		T.it("a fast clock still never locks the correct server's gift", function()
+			local g = Helpers.newGame({ seed = 82, yen = 1e6, unlockAll = true })
+			T.expect((g:cmd("Monetization.GrantPass", { passId = "vip" }, true))).toBe(true)
+			T.expect(claimAt(g, base(g) + 30 * DAY)).toBe(true)
+			T.expect(claimAt(g, base(g) + DAY)).toBe(true)
+			T.expect(claimAt(g, base(g) + DAY + 60)).toBe(false)
+			T.expect(claimAt(g, base(g) + 2 * DAY)).toBe(true)
+		end)
+
+		T.it("a hop across midnight onto a slower clock cannot pay a second gift", function()
+			local g = Helpers.newGame({ seed = 83, yen = 1e6, unlockAll = true })
+			T.expect((g:cmd("Monetization.GrantPass", { passId = "vip" }, true))).toBe(true)
+			local midnight = (math.floor(g.now / DAY) + 2) * DAY
+			T.expect(claimAt(g, midnight + 60)).toBe(true) -- a server a few minutes fast, already tomorrow
+			T.expect(claimAt(g, midnight - 60)).toBe(false) -- a correct server, still today
+			-- and after a later claim moved that day into the ledger, it still locks the slower clock
+			T.expect(claimAt(g, midnight + 30 * DAY)).toBe(true)
+			T.expect(claimAt(g, midnight - 30)).toBe(false)
+		end)
+
+		T.it("loads a save written before round F (no vipDays) with its claim day intact", function()
+			local state = bareState()
+			state.monetization = { passes = { vip = { at = 1, src = "purchase" } }, vipDay = TODAY, vipBase = 0 }
+			Monetization.init(state, bareCtx(NOW, 0))
+			T.expect(state.monetization.vipDay).toBe(TODAY)
+			T.expect(state.monetization.vipDays).toEqual({})
+			T.expect(Monetization.canClaimVipDaily(state, NOW)).toBe(false)
+			T.expect(Monetization.canClaimVipDaily(state, NOW + DAY)).toBe(true)
+			local again = copy(state.monetization)
+			Monetization.init(state, bareCtx(NOW, 0))
+			T.expect(state.monetization).toEqual(again)
+		end)
+
+		T.it("fails a corrupted claim-day ledger closed for today and never opens the gift", function()
+			for _, bad in { "x", true, 5 } do
+				local state = bareState()
+				state.monetization = { passes = { vip = { at = 1, src = "purchase" } }, vipDay = 0, vipDays = bad }
+				Monetization.init(state, bareCtx(NOW, 0))
+				T.expect(state.monetization.vipDays).toEqual({ TODAY })
+				T.expect(Monetization.canClaimVipDaily(state, NOW)).toBe(false)
+				T.expect(Monetization.canClaimVipDaily(state, NOW + DAY)).toBe(true)
+			end
+			local state = bareState()
+			state.monetization = {
+				passes = { vip = { at = 1, src = "purchase" } },
+				vipDay = 0,
+				vipDays = { 0 / 0, -1, math.huge, "y", 5.7, TODAY + 30, TODAY + 30 },
+			}
+			Monetization.init(state, bareCtx(NOW, 0))
+			T.expect(state.monetization.vipDays).toEqual({ 5, TODAY, TODAY + 30 })
+			T.expect(Monetization.canClaimVipDaily(state, NOW)).toBe(false)
+			T.expect(Monetization.canClaimVipDaily(state, (TODAY + 30) * DAY)).toBe(false)
+			-- bounded: only the 8 largest claim days are kept
+			local many = {}
+			for i = 1, 20 do
+				table.insert(many, TODAY - 40 + i)
+			end
+			local big = bareState()
+			big.monetization = { passes = { vip = { at = 1, src = "purchase" } }, vipDays = many }
+			Monetization.init(big, bareCtx(NOW, 0))
+			T.expect(#big.monetization.vipDays).toBe(8)
+			T.expect(big.monetization.vipDays[8]).toBe(TODAY - 20)
+		end)
+	end)
+
 	T.describe("Monetization helpers", function()
 		T.it("makes injective, path-safe receipt keys", function()
 			T.expect(Monetization.receiptKey("abc-123_X")).toBe("abc-123_X")

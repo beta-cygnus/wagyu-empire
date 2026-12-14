@@ -428,10 +428,15 @@ function Screen.build(app: App): AppTypes.ScreenController
 		row.req.LayoutOrder = 6
 		row.req.Parent = card.content
 
+		-- round F (E2, phone 390x844): the Actions row holds only the two buttons and wraps (Max drops under
+		-- Upgrade when the card is narrower than both); the payback caption is its own full-width line below,
+		-- so it can never be squeezed to 0 px beside the buttons.
 		local actions = Kit.frame({ name = "Actions" })
-		actions.Size = UDim2.new(1, 0, 0, 50)
+		actions.Size = UDim2.new(1, 0, 0, 0)
+		actions.AutomaticSize = Enum.AutomaticSize.Y
 		actions.LayoutOrder = 7
-		Kit.list(actions, "horizontal", Theme.Space.sm, "start", "center")
+		local actionsLayout = Kit.list(actions, "horizontal", Theme.Space.sm, "start", "center")
+		actionsLayout.Wraps = true
 		actions.Parent = card.content
 		row.actions = actions
 
@@ -458,13 +463,12 @@ function Screen.build(app: App): AppTypes.ScreenController
 				buyMax(f)
 			end,
 		})
-		local payback = Kit.text("", "caption", { color = C.inkMuted, wrap = true })
-		payback.Size = UDim2.new(0, 0, 1, 0)
-		payback.LayoutOrder = 3
-		local flex = Instance.new("UIFlexItem")
-		flex.FlexMode = Enum.UIFlexMode.Fill
-		flex.Parent = payback
-		payback.Parent = actions
+		local payback = Kit.text("", "caption", { color = C.inkMuted, autoSize = "y" })
+		payback.Name = "Payback"
+		payback.Size = UDim2.new(1, 0, 0, 0)
+		payback.LayoutOrder = 8
+		payback.Visible = false
+		payback.Parent = card.content
 		row.payback = payback
 
 		row.last = {}
@@ -599,8 +603,10 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local income = Wallet.incomePerMin(state)
 		if nxt == nil then
 			row.actions.Visible = false
+			row.payback.Visible = false
 		else
 			row.actions.Visible = true
+			row.payback.Visible = true
 			setText(row, "buyText", row.buy.setText, if lv == 0 then "Build" else "Upgrade")
 			setText(row, "buySub", row.buy.setSubText, app.Format.yen(nxt.cost))
 			local reason: string? = nil
@@ -623,7 +629,10 @@ function Screen.build(app: App): AppTypes.ScreenController
 			elseif afford then
 				local secs = nxt.cost / income * 60
 				local verdict = if secs <= 480 then "a quick win" elseif secs <= 1800 then "a solid step" else "a long-term investment"
-				hint = `Costs about {app.Format.duration(secs)} of your income — {verdict}.`
+				-- round F: a cost under a minute of income read "Costs about 0s" on a late-game ranch
+				hint = if secs < 60
+					then `Costs less than a minute of your income — {verdict}.`
+					else `Costs about {app.Format.duration(secs)} of your income — {verdict}.`
 			else
 				local secs = (nxt.cost - yen) / income * 60
 				hint = `Affordable in about {app.Format.duration(secs)} at {app.Format.yen(income)}/min.`

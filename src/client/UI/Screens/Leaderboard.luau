@@ -19,6 +19,8 @@ local C = Theme.Color
 local CACHE_SECONDS = 30
 local MANUAL_COOLDOWN = 10
 local DEFAULT_KEY = "" -- fetch key of a request without a board id (server default board)
+local VALUE_MAX_PHONE = 96 -- dp: value column cap on phones (fits "¥172.4K"; longer values truncate)
+local VALUE_MAX_WIDE = 180 -- dp: value column cap on tablets and desktops
 
 -- used only to label a board the reply did not describe
 local UNKNOWN_BOARD = { id = "", title = "Leaderboard", icon = "🏆", format = "number" }
@@ -52,6 +54,36 @@ function Screen.build(app: App): AppTypes.ScreenController
 	root.Name = "LeaderboardScreen"
 	root.BackgroundTransparency = 1
 	root.Size = UDim2.fromScale(1, 1)
+	-- round F (E2, phone 390x844): the screen is a vertical stack (tabs, status, list filling the rest, the
+	-- pinned "You" card sized to its content) so the "You" card can grow when its rank line wraps, and the
+	-- value columns size to their text (capped per breakpoint) so the names and ranks keep their room.
+	Kit.list(root, "vertical", Theme.Space.xs)
+
+	-- widest a value column may grow before it truncates; phones leave the rest of the row to the names
+	local function valueCap(breakpoint: string): number
+		return if breakpoint == "phone" then VALUE_MAX_PHONE else VALUE_MAX_WIDE
+	end
+	local valueCaps: { UISizeConstraint } = {}
+	local currentCap = valueCap(Kit.Responsive.breakpoint())
+	local function sizeValue(label: TextLabel, height: number)
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		label.Size = UDim2.fromOffset(0, height)
+		local cap = Instance.new("UISizeConstraint")
+		cap.MaxSize = Vector2.new(currentCap, math.huge)
+		cap.Parent = label
+		table.insert(valueCaps, cap)
+	end
+	local function applyCaps(breakpoint: string)
+		currentCap = valueCap(breakpoint)
+		local kept = {}
+		for _, cap in valueCaps do
+			if cap.Parent ~= nil then -- rows destroyed by the list drop out here
+				cap.MaxSize = Vector2.new(currentCap, math.huge)
+				table.insert(kept, cap)
+			end
+		end
+		valueCaps = kept
+	end
 
 	local function findBoard(id: string?): any?
 		if id == nil then
@@ -92,9 +124,11 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end,
 	})
 	maid:add(tabs)
+	tabs.instance.LayoutOrder = 1
 
 	-- status row: updated-at text + refresh button
-	local statusRow = Kit.frame({ name = "Status", size = UDim2.new(1, 0, 0, 44), position = UDim2.fromOffset(0, 50) })
+	local statusRow = Kit.frame({ name = "Status", size = UDim2.new(1, 0, 0, 44) })
+	statusRow.LayoutOrder = 2
 	Kit.list(statusRow, "horizontal", Theme.Space.sm, "start", "center")
 	statusRow.Parent = root
 	local statusText = Kit.text("", "caption", { color = C.inkSoft })
@@ -111,18 +145,28 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end })
 
 	-- list + pinned own row
-	local list = Kit.ScrollList({ parent = root, size = UDim2.new(1, 0, 1, -(98 + 64 + 8)), position = UDim2.fromOffset(0, 98),
+	local list = Kit.ScrollList({ parent = root, size = UDim2.new(1, 0, 0, 0),
 		gap = Theme.Space.xs, hint = "Leaderboard.List",
 		empty = { icon = "🏆", title = "Loading the rankings…", body = "Top ranches appear here." } })
 	maid:add(list)
+	list.instance.LayoutOrder = 3
+	local listFlex = Instance.new("UIFlexItem")
+	listFlex.FlexMode = Enum.UIFlexMode.Fill
+	listFlex.Parent = list.instance
 
-	local you = Kit.Card({ icon = "🙋", title = "You", subtitle = "", tone = "gold", hint = "Leaderboard.You", name = "You",
-		size = UDim2.new(1, 0, 0, 64), position = UDim2.new(0, 0, 1, -64) })
+	-- pinned own row: grows with its content (the rank line may wrap on a phone)
+	local you = Kit.Card({ icon = "🙋", title = "You", subtitle = "", tone = "gold", hint = "Leaderboard.You", name = "You" })
+	you.instance.LayoutOrder = 4
 	you.instance.Parent = root
-	local youValue = Kit.text("", "number", { align = "right" })
-	youValue.Size = UDim2.fromOffset(150, 28)
+	local youValue = Kit.text("", "number", { align = "right", autoSize = "x" })
+	youValue.Name = "Value"
+	sizeValue(youValue, 28)
 	youValue.Parent = you.trailing
 	maid:add(you)
+	maid:add(Kit.Responsive.observe(function(info: any)
+		local bp = if type(info) == "table" and type(info.breakpoint) == "string" then info.breakpoint else "desktop"
+		applyCaps(bp)
+	end))
 
 	------------------------------------------------------------------------------------ fetching
 	local function timeAgo(seconds: number): string
@@ -231,8 +275,9 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local card = Kit.Card({ icon = "", title = "", subtitle = "", padding = Theme.Space.sm, elevation = 0 })
 		row.card = card
 		row.instance = card.instance
-		row.value = Kit.text("", "bodyStrong", { align = "right" })
-		row.value.Size = UDim2.fromOffset(140, 24)
+		row.value = Kit.text("", "bodyStrong", { align = "right", autoSize = "x" })
+		row.value.Name = "Value"
+		sizeValue(row.value, 24)
 		row.value.Parent = card.trailing
 		row.destroy = function()
 			card.destroy()

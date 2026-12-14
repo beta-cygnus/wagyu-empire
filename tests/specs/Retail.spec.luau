@@ -242,5 +242,28 @@ return function(T: TestKit.T)
 				T.expect(Retail.pricePerKg(game.state, "chuck", 3, ctx)).toBeCloseTo(plain * qualityRatio * 4, 0.01)
 			end)
 		end)
+
+		T.describe("lifetime records (round F)", function()
+			T.it("exposes retail kg and yen in derived.retail.records", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				Inventory.add(game.state, "ribeye", 4, 10, nil)
+				game:cmd("Retail.SetItem", { cutId = "ribeye", on = true })
+				game:advance(60, 1)
+				Retail.derive(game.state, quietCtx(game))
+				local rec = game.state.derived.retail.records
+				T.expect(rec.kgSold).toBeGreaterThan(0)
+				T.expect(rec.kgSold).toBeCloseTo(game.state.stats["sales.retail.kg"], 0.06)
+				T.expect(rec.yenEarned).toBe(math.floor((game.state.stats["sales.retail.yen"] or 0) + 0.5))
+			end)
+
+			T.it("reads a save without retail stats as zero", function()
+				local game = Helpers.newGame({ unlockAll = true })
+				game.state.stats["sales.retail.kg"] = nil
+				game.state.stats["sales.retail.yen"] = nil
+				Retail.derive(game.state, quietCtx(game))
+				T.expect(game.state.derived.retail.records.kgSold).toBe(0)
+				T.expect(game.state.derived.retail.records.yenEarned).toBe(0)
+			end)
+		end)
 	end)
 end

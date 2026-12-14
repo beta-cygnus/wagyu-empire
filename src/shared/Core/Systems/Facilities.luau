@@ -168,13 +168,15 @@ local function checkGate(state: State, ctx: Ctx)
 	end
 end
 
--- Re-grant facility.<id>, every level's unlock flags and the facility.<id> max-stat (old saves, after load).
+-- Re-grant every level's unlock flags and the facility.<id> max-stat (old saves, after load).
+-- Round F: the flag "facility.<id>" is no longer granted. Nothing ever checked it (every gate, quest and
+-- achievement reads the facility.<id> STAT), and perm-start buildings never had it. Flags already in saves
+-- are left untouched (harmless, run-scoped: cleared by the next Legacy reset).
 local function grantReached(state: State, ctx: Ctx)
 	local cfg = cfgOf(ctx)
 	for _, f in cfg.list do
 		local lv = Facilities.level(state, f.id)
 		if lv >= 1 then
-			Unlocks.grant(state, "facility." .. f.id, ctx)
 			Stats.max(state, "facility." .. f.id, lv)
 			for i = 1, math.min(lv, #f.levels) do
 				for _, flag in f.levels[i].unlocks do
@@ -237,10 +239,20 @@ function Facilities.init(state: State, ctx: Ctx)
 	for _, id in sortedKeys(slice.levels) do
 		local v = slice.levels[id]
 		local f = cfg.byId[id]
-		if f == nil or type(v) ~= "number" or v ~= v then
+		if f == nil then
 			slice.levels[id] = nil
 		else
-			local lv = math.clamp(math.floor(v), 0, f.maxLevel)
+			local lv = 0
+			if type(v) == "number" and v >= 0 and v <= f.maxLevel then
+				lv = math.floor(v) -- a plain (or fractional, floored) level the building can have
+			elseif type(v) == "number" and v > f.maxLevel then
+				-- Impossible level (above the top level, inf, 1e308): never the top level for free (MAINT RTM D,
+				-- RT_Saves). Fall back to the level this run is known to have reached (the facility.<id> run
+				-- max-stat, bumped on every upgrade) when that is itself a possible level, else to unbuilt.
+				local reached = Stats.getRun(state, "facility." .. id)
+				lv = if reached >= 1 and reached <= f.maxLevel then math.floor(reached) else 0
+			end
+			-- NaN, negative, non-number: unbuilt (lv stays 0)
 			slice.levels[id] = if lv >= 1 then lv else nil
 		end
 	end
@@ -450,7 +462,6 @@ local function upgrade(state: State, args: any, ctx: Ctx): (boolean, any, any)
 	sliceOf(state).levels[id] = newLevel
 	if cur == 0 then
 		Stats.inc(state, "facilities.built", 1)
-		Unlocks.grant(state, "facility." .. id, ctx)
 	end
 	Stats.inc(state, "facilities.levels", 1)
 	Stats.max(state, "facility." .. id, newLevel)

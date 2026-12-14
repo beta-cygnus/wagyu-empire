@@ -43,6 +43,33 @@ local MAX_STAT_ROWS = 8
 
 local shownThisSession = false
 
+-- BEGIN PURE PanelFit
+-- Card height in dp from the body's content height (REVIEW 22:54: the card was much taller than its content).
+-- Card = PADDING above and below + body (the content, scrolling past the cap) + FOOTER (Continue / Ranch House).
+-- Plain numbers only; loaded headlessly by tests/specs/ScreensDRoundF.spec.luau.
+local PanelFit = {
+	MAX_WIDTH = 500,
+	MAX_HEIGHT = 600,
+	MIN_HEIGHT = 200, -- never a sliver while the content is still being laid out
+	PADDING = 16, -- Theme.Space.lg, the panel's padding on each side
+	FOOTER = 60, -- footer row (52) + gap above it
+	MARGIN = 24, -- kept free around the card inside the overlay
+}
+
+-- contentDp: height of the body's list content; availableDp: room below the top bar (<= 0 or NaN = unknown).
+function PanelFit.height(contentDp: number, availableDp: number): number
+	local content = if type(contentDp) == "number" and contentDp == contentDp and contentDp >= 0 and contentDp ~= math.huge
+		then contentDp
+		else PanelFit.MAX_HEIGHT
+	local cap = PanelFit.MAX_HEIGHT
+	if type(availableDp) == "number" and availableDp == availableDp and availableDp > 0 then
+		cap = math.min(cap, availableDp)
+	end
+	local want = content + PanelFit.FOOTER + 2 * PanelFit.PADDING
+	return math.floor(math.clamp(want, math.min(PanelFit.MIN_HEIGHT, cap), cap) + 0.5)
+end
+-- END PURE PanelFit
+
 local Screen = {
 	id = "OfflineSummary",
 	title = "Welcome back",
@@ -142,7 +169,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		Parent = root,
 	})
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(500, 600)
+	limit.MaxSize = Vector2.new(PanelFit.MAX_WIDTH, PanelFit.MAX_HEIGHT)
 	limit.Parent = holder
 
 	-- STUDIO (round C): the overlay layer may use DeviceSafeInsets, which does not reserve Roblox's own top bar
@@ -182,10 +209,19 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		return math.floor(dp + 0.5)
 	end
+	-- REVIEW 22:54: the card always filled the 600-dp maximum, so a short summary sat at the top of a mostly
+	-- empty panel. The card is now as tall as its content (PanelFit.height), up to the space below the top bar;
+	-- longer summaries scroll inside the body. Re-fitted when the content, the window or the top bar changes.
+	local bodyLayout: UIListLayout? = nil
 	local function fitBelowTopbar()
 		local top = topbarDp()
+		local s = Kit.Responsive.scale()
+		local scale = if type(s) == "number" and s > 0 then s else 1
+		local rootH = root.AbsoluteSize.Y / scale
+		local contentDp = if bodyLayout then bodyLayout.AbsoluteContentSize.Y / scale else PanelFit.MAX_HEIGHT
+		local height = PanelFit.height(contentDp, rootH - PanelFit.MARGIN - top)
 		holder.Position = UDim2.new(0.5, 0, 0.5, math.floor(top / 2))
-		holder.Size = UDim2.new(1, -24, 1, -24 - top)
+		holder.Size = UDim2.new(1, -PanelFit.MARGIN, 0, height)
 	end
 	pcall(function()
 		maid:add(GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(fitBelowTopbar))
@@ -194,14 +230,14 @@ function Screen.build(app: App): AppTypes.ScreenController
 	maid:add(root:GetPropertyChangedSignal("AbsolutePosition"):Connect(fitBelowTopbar))
 	fitBelowTopbar()
 
-	local panel = Kit.Panel({ tone = "paper", elevation = 3, padding = Theme.Space.lg, size = UDim2.fromScale(1, 1), hint = "OfflineSummary.Panel", parent = holder })
+	local panel = Kit.Panel({ tone = "paper", elevation = 3, padding = PanelFit.PADDING, size = UDim2.fromScale(1, 1), hint = "OfflineSummary.Panel", parent = holder })
 	maid:add(panel)
 
 	local body = Kit.create("ScrollingFrame", {
 		Name = "Body",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 1, -60),
+		Size = UDim2.new(1, 0, 1, -PanelFit.FOOTER),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -209,8 +245,9 @@ function Screen.build(app: App): AppTypes.ScreenController
 		ScrollBarImageColor3 = Theme.Color.inkFaint,
 		Parent = panel.content,
 	})
-	Kit.list(body, "vertical", Theme.Space.sm, "center", "start")
+	bodyLayout = Kit.list(body, "vertical", Theme.Space.sm, "center", "start")
 	Kit.padding(body, { right = Theme.Space.sm })
+	maid:add((bodyLayout :: UIListLayout):GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitBelowTopbar))
 
 	local title = Kit.Label({ text = "🌙 Welcome back!", style = "display", align = "center", autoSize = "y", layoutOrder = 1, parent = body })
 	local awayLabel = Kit.Label({ text = "", style = "body", align = "center", color = Theme.Color.inkSoft, autoSize = "y", layoutOrder = 2, parent = body })

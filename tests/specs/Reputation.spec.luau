@@ -291,15 +291,59 @@ return function(T: TestKit.T)
 			r.tier = -4
 			r.sources = { sale = 1e300, ["bad key!"] = 5, [""] = 1, other = 0 / 0, contract = 12.5 }
 			Reputation.init(game.state, ctx)
-			T.expect(r.points).toBe(cfg.POINTS_CAP)
-			T.expect(r.tier).toBe(Reputation.tierFor(cfg.POINTS_CAP, game.sim.config))
-			T.expect(r.sources).toEqual({ sale = cfg.POINTS_CAP, contract = 12.5 })
+			-- round F: impossible values are dropped or rebuilt, never clamped to the best legal value
+			T.expect(r.points <= 12.5).toBe(true)
+			T.expect(r.tier).toBe(1)
+			T.expect(r.sources).toEqual({ contract = 12.5 })
 			r.points = 0 / 0
 			r.tier = 6
 			Reputation.init(game.state, ctx)
 			T.expect(r.points).toBe(0)
 			-- a corrupted tier never outranks the points behind it
 			T.expect(r.tier).toBe(1)
+		end)
+
+		T.it("corrupted points (1e300) are rebuilt from the save, never promoted to Legendary (RT_Saves, round F)", function()
+			local game = Helpers.newGame({ seed = 1 })
+			local ctx, emitted = makeCtx(game)
+			local list = game.sim.config.ReputationTiers.list
+			-- an honest ranch at tier 3 with a small penalty behind it
+			Reputation.add(game.state, list[3].points + 200, "sale", ctx)
+			Reputation.add(game.state, -50, "contract_failed", ctx)
+			local honest = Reputation.points(game.state)
+			local tier0 = Reputation.tier(game.state)
+			T.expect(tier0).toBe(3)
+			local r = game.state.reputation
+			r.points = 1e300
+			Reputation.init(game.state, ctx)
+			T.expect(r.tier).toBe(tier0)
+			T.expect(r.points >= honest).toBe(true) -- sources do not subtract penalties: never undercounts
+			T.expect(r.points < list[4].points).toBe(true)
+			T.expect(#named(emitted, "Reputation.TierUp")).toBe(tier0 - 1) -- only the honest climb
+			-- sources inflated to just below the cap cannot promote past the tier the save recorded
+			r.points = 2e9
+			r.sources = { sale = 9e8 }
+			Stats.max(game.state, "rep.points", 9e8)
+			Reputation.init(game.state, ctx)
+			T.expect(r.tier).toBe(tier0)
+			-- no lifetime witness: the starting value
+			game.state.stats["rep.points"] = nil
+			r.points = 5e9
+			Reputation.init(game.state, ctx)
+			T.expect(r.points).toBe(0)
+			T.expect(r.tier).toBe(1)
+		end)
+
+		T.it("a save written before round F (in-range points) loads unchanged", function()
+			local game = Helpers.newGame({ seed = 1 })
+			local ctx = makeCtx(game)
+			-- schema-1 slice as the owner's save stores it; the lifetime stat is not consulted for legal totals
+			game.state.reputation = { points = 2750.25, tier = 3, sources = { sale = 2000, contract = 800.25 } }
+			game.state.stats["rep.points"] = nil
+			Reputation.init(game.state, ctx)
+			T.expect(game.state.reputation.points).toBe(2750.25)
+			T.expect(game.state.reputation.tier).toBe(Reputation.tierFor(2750.25, game.sim.config))
+			T.expect(game.state.reputation.sources).toEqual({ sale = 2000, contract = 800.25 })
 		end)
 
 		T.it("is deterministic", function()

@@ -2,9 +2,16 @@
 -- Systems/Research (G5 Investment) — the timed tech tree.
 -- Slice: state.research = {
 --   done = { [techId] = true },
---   queue = { { id: string, progress: number, paid: number } },   -- dense array, front first, <= QUEUE_MAX
+--   queue = { { id: string, progress: number, paid: number, parked: boolean? } },   -- dense array, front first, <= QUEUE_MAX
 -- }
 -- Gate: sys.research (granted by the Research Institute). Price is paid when a tech is queued.
+-- Spend accounting (round F, MAINT RTM D "Big Spender"): a queued price can be cancelled back, so it is
+-- PARKED, not spent: Start takes the yen but leaves stat yen.spent alone (item.parked = true); the price joins
+-- yen.spent when the tech finishes, when a cancel keeps part of it (only the kept part), or when a Legacy
+-- reset forfeits it (lifetime). Items queued before round F carry no `parked` field: their price already
+-- counted at Start, so they keep the old rule (Cancel's Wallet.refund takes the refund back off yen.spent).
+-- Load repair: a finished tech whose prerequisites are not all finished is dropped (to a fixed point) and its
+-- tech.<id> flag revoked: an impossible save entry never opens research for free.
 -- The first `research.slots` queue entries whose prerequisites are all done progress together at
 -- `research.speed` research-seconds per second. Finishing grants `tech.<id>`, bumps research.completed
 -- and switches the tech's modifiers on. Cancel refund: 100% of the price if no progress yet, 50% once
@@ -22,7 +29,7 @@ type State = Types.State
 type Ctx = Types.Ctx
 type ModAdder = Types.ModAdder
 
-export type QueueItem = { id: string, progress: number, paid: number }
+export type QueueItem = { id: string, progress: number, paid: number, parked: boolean? }
 export type ResearchState = { done: { [string]: boolean }, queue: { QueueItem } }
 
 local GATE_FLAG = "sys.research"
@@ -197,7 +204,20 @@ local function grantTechFlags(state: State, tech: any, ctx: Ctx)
 	end
 end
 
-local function complete(state: State, tech: any, ctx: Ctx)
+-- Yen of a queue item that is parked (not yet in stat yen.spent): its clamped price, 0 for pre-round-F items.
+local function parkedOf(item: QueueItem): number
+	if item.parked == true and isFinite(item.paid) and item.paid > 0 then
+		return math.floor(item.paid)
+	end
+	return 0
+end
+
+local function complete(state: State, tech: any, item: QueueItem, ctx: Ctx)
+	-- the price is now spent for good: it counts towards spend objectives from here on
+	local parked = parkedOf(item)
+	if parked > 0 then
+		Stats.inc(state, "yen.spent", parked)
+	end
 	sliceOf(state).done[tech.id] = true
 	grantTechFlags(state, tech, ctx)
 	Stats.inc(state, "research.completed", 1)
@@ -229,6 +249,29 @@ function Research.init(state: State, ctx: Ctx)
 			slice.done[id] = nil
 		end
 	end
+	-- A finished tech needs every prerequisite finished (Start enforces it): a save that says otherwise is
+	-- forged or corrupt, so the entry falls back to "not researched". Repeat until nothing changes, so a
+	-- dropped tech also drops everything built on it (MAINT RTM D, RT_Gates).
+	local pruned = true
+	while pruned do
+		pruned = false
+		for _, id in sortedKeys(slice.done) do
+			for _, p in cfg.byId[id].prereqs do
+				if slice.done[p] ~= true then
+					slice.done[id] = nil
+					pruned = true
+					break
+				end
+			end
+		end
+	end
+	-- tech.<id> is granted only by finishing the tech: a stale flag for a tech that is not done is revoked
+	-- (the tech's extra unlock flags are left alone: other sources may grant them too).
+	for _, tech in cfg.list do
+		if slice.done[tech.id] ~= true then
+			Unlocks.revoke(state, "tech." .. tech.id)
+		end
+	end
 	local clean: { QueueItem } = {}
 	if type(slice.queue) == "table" then
 		local seen: { [string]: boolean } = {}
@@ -244,7 +287,8 @@ function Research.init(state: State, ctx: Ctx)
 					-- `paid` can never exceed the tech's price (the only amount Start ever charges): a loaded
 					-- value above it is corrupt or forged and must not become a refund (RT4).
 					local paid = if isFinite(item.paid) then math.clamp(math.floor(item.paid), 0, tech.cost) else 0
-					table.insert(clean, { id = item.id, progress = progress, paid = paid })
+					-- `parked` survives only as a literal true (absent = pre-round-F item, price already in yen.spent)
+					table.insert(clean, { id = item.id, progress = progress, paid = paid, parked = if item.parked == true then true else nil })
 				end
 			end
 		end
@@ -321,7 +365,7 @@ function Research.step(state: State, dt: number, ctx: Ctx)
 			local tech = cfg.byId[item.id]
 			if item.progress >= tech.duration - DONE_EPS then
 				table.remove(slice.queue, i)
-				complete(state, tech, ctx)
+				complete(state, tech, item, ctx)
 				finished = true
 			end
 		end
@@ -333,6 +377,19 @@ end
 
 function Research.onPrestige(state: State, _ctx: Ctx)
 	local s = state :: any
+	-- a Legacy reset forfeits the queue without refund: its parked prices are spent now (the kernel clears
+	-- the run counters right after this hook, so in effect only the lifetime yen.spent keeps them)
+	if type(s.research) == "table" and type(s.research.queue) == "table" then
+		local forfeited = 0
+		for _, item in s.research.queue do
+			if type(item) == "table" then
+				forfeited += parkedOf(item)
+			end
+		end
+		if forfeited > 0 then
+			Stats.inc(state, "yen.spent", forfeited)
+		end
+	end
 	s.research = { done = {}, queue = {} }
 	Mods.invalidate(state)
 end
@@ -539,7 +596,10 @@ local function start(state: State, args: any, ctx: Ctx): (boolean, any, any)
 	if not Wallet.spend(state, cost, "research." .. tech.id, ctx) then
 		return false, "InsufficientFunds", cost
 	end
-	table.insert(slice.queue, { id = tech.id, progress = 0, paid = cost })
+	-- parked, not spent: Wallet.spend counted the price in yen.spent; take it back out until the tech
+	-- finishes (complete) or a cancel keeps part of it (cancel). Queue-and-cancel cannot farm spend objectives.
+	Stats.inc(state, "yen.spent", -math.round(cost))
+	table.insert(slice.queue, { id = tech.id, progress = 0, paid = cost, parked = true })
 	local position = #slice.queue
 	ctx.emit("Research.Queued", { techId = tech.id, name = tech.name, position = position, cost = cost })
 	return true, { techId = tech.id, position = position, cost = cost }
@@ -578,16 +638,23 @@ local function cancel(state: State, args: any, ctx: Ctx): (boolean, any, any)
 	end
 	local keep: { QueueItem } = {}
 	local refund = 0
+	local parked = 0
 	local cancelled: { string } = {}
 	for _, item in slice.queue do
 		if removed[item.id] then
 			refund += refundFor(cfg, item)
+			parked += math.min(parkedOf(item), if cfg.byId[item.id] then cfg.byId[item.id].cost else 0)
 			table.insert(cancelled, item.id)
 		else
 			table.insert(keep, item)
 		end
 	end
 	slice.queue = keep
+	-- Parked prices enter yen.spent first; Wallet.refund then takes the refunded part back off, so only the
+	-- yen the cancel keeps (half of a started tech) stays counted. Pre-round-F items were counted at Start.
+	if parked > 0 then
+		Stats.inc(state, "yen.spent", parked)
+	end
 	creditRefund(state, refund, ctx)
 	ctx.emit("Research.Cancelled", { techId = tech.id, name = tech.name, cancelled = cancelled, refund = refund })
 	return true, { techId = tech.id, cancelled = cancelled, refund = refund }

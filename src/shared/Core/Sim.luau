@@ -83,6 +83,13 @@ local function finite(x: any): boolean
 	return type(x) == "number" and x == x and x ~= HUGE and x ~= -HUGE
 end
 
+-- meta.seenMax only ever moves forward (catchUp end, touch). Round F, RT2 server hopping.
+local function raiseSeen(meta: any, t: number)
+	if not finite(meta.seenMax) or meta.seenMax < t then
+		meta.seenMax = t
+	end
+end
+
 -- ---------------------------------------------------------------- construction
 
 local function mergeBalance(cfg: any): { [string]: any }
@@ -417,6 +424,18 @@ local function ensureKernel(self: any, state: any, now: number)
 	if not finite(meta.lastSeen) then
 		meta.lastSeen = now
 	end
+	-- meta.seenMax (round F): the offline clock that never runs backwards (see catchUp). Saves from before round F
+	-- lack it and start from lastSeen. A mark more than MAX_CLOCK_AHEAD past the server clock is impossible (corrupt)
+	-- and is ignored; with no usable mark the server clock is used, which grants no offline time.
+	local limit = now + self._b.MAX_CLOCK_AHEAD
+	local high = -HUGE
+	if finite(meta.seenMax) and meta.seenMax <= limit then
+		high = meta.seenMax
+	end
+	if meta.lastSeen <= limit and meta.lastSeen > high then
+		high = meta.lastSeen
+	end
+	meta.seenMax = if high > -HUGE then high else now
 	if not finite(meta.playTime) or meta.playTime < 0 then
 		meta.playTime = 0
 	end
@@ -480,7 +499,7 @@ function Sim.createState(self: any, now: number, seed: number?): State
 	local b = self._b
 	local state: any = {
 		v = Migrations.CURRENT,
-		meta = { createdAt = t, lastSeen = t, playTime = 0, seed = s, nextId = 1, rng = { s = Rng.seedState(s) } },
+		meta = { createdAt = t, lastSeen = t, seenMax = t, playTime = 0, seed = s, nextId = 1, rng = { s = Rng.seedState(s) } },
 		wallet = { yen = b.START_YEN, incomeEma = 0, incomePending = 0, incomeAvg = 0 },
 		stats = {},
 		runStats = {},
@@ -547,7 +566,17 @@ function Sim.step(self: any, state: any, dt: number, now: number)
 	local rt = runtime(self, state)
 	local ctx = makeCtx(self, state, rt, t - d, 0, false, false)
 	runSubSteps(self, state, rt, ctx, d, b.ONLINE_MAX_STEP, false, t - d, 1, t)
-	state.meta.lastSeen = t
+	local meta = state.meta
+	meta.lastSeen = t
+	-- The offline clock advances with online play. When it is ahead of this server (the previous session ran on a
+	-- server whose clock is fast), it keeps its lead and moves on by the seconds played here, so returning to the
+	-- fast server later counts only the real absence since; otherwise it follows this server's clock.
+	local sm = meta.seenMax
+	if finite(sm) and sm > t - d + 1e-3 and sm <= t + b.MAX_CLOCK_AHEAD then
+		meta.seenMax = sm + d
+	else
+		meta.seenMax = t
+	end
 	finish(self, state, rt, ctx)
 end
 
@@ -569,16 +598,28 @@ function Sim.catchUp(self: any, state: any, now: number, opts: CatchUpOptions?):
 		return nil
 	end
 	local meta = state.meta
+	local b = self._b
 	local last = meta.lastSeen
 	if not finite(last) or last > now then
 		meta.lastSeen = now
 		return nil
 	end
+	-- Away time counts from the offline clock meta.seenMax when it is later than lastSeen (round F, RT2): a session
+	-- on a server whose clock runs fast leaves seenMax ahead, and a session on a correct server re-anchors only
+	-- lastSeen, so hopping back to the fast server counts the real absence once instead of a fresh "hour away" on
+	-- every hop. A mark beyond MAX_CLOCK_AHEAD is corrupt and ignored.
+	local sm = meta.seenMax
+	if finite(sm) and sm > last and sm <= now + b.MAX_CLOCK_AHEAD then
+		if sm > now then
+			meta.lastSeen = now
+			return nil
+		end
+		last = sm
+	end
 	local away = now - last
 	if away <= 0 then
 		return nil
 	end
-	local b = self._b
 	local rt = runtime(self, state)
 	local ctx = makeCtx(self, state, rt, last, 0, true, true)
 	if Mods.isDirty(state) then
@@ -596,6 +637,7 @@ function Sim.catchUp(self: any, state: any, now: number, opts: CatchUpOptions?):
 	end
 	ctx.now = now
 	meta.lastSeen = now
+	raiseSeen(meta, now)
 	local summary: OfflineSummary? = nil
 	if away >= b.OFFLINE_MIN_AWAY then
 		local deltas: { [string]: number } = {}
@@ -704,10 +746,11 @@ function Sim.drainEvents(self: any, state: any): { GameEvent }
 	return out
 end
 
--- meta.lastSeen = now (call right before every save).
+-- meta.lastSeen = now (call right before every save); meta.seenMax never moves backwards.
 function Sim.touch(self: any, state: any, now: number)
 	if finite(now) and type(state.meta) == "table" then
 		state.meta.lastSeen = now
+		raiseSeen(state.meta, now)
 	end
 end
 

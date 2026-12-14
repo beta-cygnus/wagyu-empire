@@ -84,7 +84,7 @@ offering unlocked breeds weighted 5/3/2/1 by tier gap below the best unlocked ti
 | `Breeding.Cancel` | `{jobId}` | `{jobId, refundYen?}` | BadArgs, NotFound, Full — refunds 1 use (re-creates the lot if gone; if gone and the bank holds 12 lots: catalogue/reward use paid out at 50 % of its 1-use price + `Breeding.StrawRefunded`, own-sire use refused `Full`), unlocks dam, takes back `breeding.started` (−1, floored at 0); not gated |
 | `Breeding.ClaimCalf` | `{nurseryId}` | `{cowId}` | BadArgs, NotFound, Full |
 | `Breeding.ReleaseCalf` | `{nurseryId}` | `{nurseryId}` | BadArgs, NotFound |
-| `Breeding.BuyStraw` | `{offerId}` | `{lotId, price}` | Locked, BadArgs, NotFound, Full (12 lots), InsufficientFunds |
+| `Breeding.BuyStraw` | `{offerId}` | `{lotId, price}` | Locked (no `sys.breeding`, or the offer's breed is not unlocked), BadArgs, NotFound, Full (12 lots), InsufficientFunds |
 | `Breeding.RerollCatalogue` | `{}` | `{cost}` | Locked, InsufficientFunds |
 | `Breeding.RegisterSire` | `{cowId}` | `{lotId, uses}` | Locked, BadArgs, NotFound, Invalid (not M), NotReady (not finished), Busy, Full |
 | `Breeding.DiscardStraw` | `{lotId}` | `{lotId}` | BadArgs, NotFound |
@@ -127,7 +127,8 @@ Collection's `scanIn` throttle also counts down by dt. `acquiredAt` / `startedAt
 per second in `step` (independent of `sys.breeding`, so G1 calf offers see them early).
 
 **Stats**: `breeding.started` (+1 at Start, −1 at Cancel: counts pregnancies not cancelled), `cows.born` (at birth, nursery or herd — Herd.createCalf must not also bump it),
-`breeding.mutations`, `best.stars` (max), `breeding.strawsBought`, `breeding.siresRegistered`.
+`breeding.mutations`, `best.stars` (max), `breeding.strawsBought`, `breeding.siresRegistered`. (The last two are display
+counters for the Breeding screen; no quest or achievement reads them yet, see requests to G10.)
 
 **Derived** `state.derived.breeding = { unlocked, slots, slotsUsed, speed, mutationChance, geneBonus, rerollCost,
 refreshIn, nurseryCap, nurseryCount, lotCap, lotCount, jobs = {[jobId] = {progress, remaining, waiting}} }`.
@@ -138,6 +139,8 @@ parents; unknown breeds dropped; a record whose inner `id` names another record 
 dropped; catalogue offers rebuilt (≤ `CATALOGUE_SIZE`, unique ids, uses clamped to `CATALOGUE_USES`, `price` =
 `strawPrice`); jobs: one per dam, dam must exist and be free or `"pregnant"` (re-locked), `seconds` recomputed from
 config, `mutationChance` via `clampChance`, `bonus` clamped 0..`JOB_BONUS_MAX`; gen clamped 0..9999; names ≤ 40 chars.
+Round F: breed unlocks whose requirement is met are granted first in `init`, then catalogue offers of a breed
+without its `breed.<id>` flag are dropped (the roll never offers locked breeds); `BuyStraw` re-checks the flag.
 **onPrestige**: clears jobs, nursery, catalogue, timers; the straw bank survives (family legacy).
 
 ## 4. Collection system (`state.collection`, always on, lifetime)

@@ -1,7 +1,7 @@
 --!strict
 -- Settings screen (G12b): renders every entry of Config.SettingsDefs, grouped by `categories`, by kind:
---   slider → Kit.Slider (committed on release; percent display when def.display == "percent"),
---   toggle → Kit.Toggle, choice → segmented Kit.Tabs with the chosen option's description underneath.
+--   slider: Kit.Slider (committed on release; percent display when def.display == "percent"),
+--   toggle: Kit.Toggle, choice: segmented Kit.Tabs with the chosen option's description underneath.
 -- Every change goes through app.Settings.set (applied live by G9b, persisted with Settings.Set after the
 -- debounce); this screen applies nothing itself. Controls follow external changes through
 -- app.Settings.observe. "Reset all" asks first, then app.Settings.reset().

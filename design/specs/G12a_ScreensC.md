@@ -85,7 +85,9 @@ Bunkhouse", "The queue is full (5/5)", …).
   ("Costs about 3m 10s of your income — a quick win" ≤ 8 min / solid ≤ 30 min / long-term; or "Affordable in about … at
   ¥…/min"), estimated return of the next level from `derived.facilities.byId[id].nextGainPerMin / nextPaybackMin`
   ("Adds about ¥g/min to your income · pays for itself in about …"; nothing when the gain is < 1 or the payback
-  is nil), Upgrade (sub = price) and Max ×n (sub = total). Summary strip: built x/11, total levels, income/min,
+  is nil), Upgrade (sub = price) and Max ×n (sub = total) in an `Actions` row that wraps (round F: Max drops under
+  Upgrade on a narrow card), then the payback hint as its own full-width line `Payback` (under a minute of income
+  reads "Costs less than a minute of your income"). Summary strip: built x/11, total levels, income/min,
   "n ready" pill. Sounds `build.done` (0→1) / `level.up`; success toast; `Fx.pop` on the card.
 * **Staff** — `state.derived.staff` (+ `Config.StaffRoles` for training multipliers). Payroll panel: wage bill,
   income (`Wallet.incomePerMin`), crew size, efficiency, wages-as-share-of-income bar (green ≤ 20 %, gold ≤ 50 %,
@@ -125,7 +127,9 @@ Bunkhouse", "The queue is full (5/5)", …).
 * **Leaderboard** — tabs are exactly `result.boards` of the latest reply (no hardcoded list; no tabs and a
   "Loading the rankings…" state until the first reply, whose `board` becomes the selected tab), rows
   `🥇/🥈/🥉/#n · name (you) · value` (`format` yen / number), "In this server" subtitle for `here`, own row
-  highlighted; pinned "You" card (rank or 50+, value); status "Global top 50 · refreshed 2m ago" or "Showing this
+  highlighted; pinned "You" card (rank or 50+, value; sized to its content). Round F: the screen is a vertical
+  stack (tabs, status, list with flex Fill, You card); value labels size to their text, capped at 96 dp on phones
+  and 180 dp otherwise (truncated past that), so names and rank lines keep their width; status "Global top 50 · refreshed 2m ago" or "Showing this
   server only…" when `updatedAt == 0`. Throttle: per-board cache 30 s; fetch on open / tab change when stale and
   every 30 s while open; manual Refresh disabled for 10 s after any fetch (countdown in the button).
 
@@ -162,3 +166,6 @@ Refresh.
 * The payback hint compares the price with current income; since round E the upgrade's own estimated yen return
   comes from G5's derived `nextGainPerMin` / `nextPaybackMin` (unpriced modifiers show no return line).
 * `tests/specs/ScreensCGlyphs` also checks (round E) the wiring of those estimates and of the daily skip limit.
+* `tests/specs/ScreensCPhone.spec.luau` (round F, headless engine) checks on a 390x844 phone and on 1920x1080:
+  Facilities buttons inside their card and a readable payback line; Leaderboard titles >= 60 px, the You card
+  holding its header, the list ending above the You card.

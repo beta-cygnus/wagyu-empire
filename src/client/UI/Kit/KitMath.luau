@@ -542,6 +542,29 @@ function KitMath.buttonFaceHeight(height: number, lip: number): number
 	return math.max(0, KitMath.num(height, 0) - math.max(0, KitMath.num(lip, 0)))
 end
 
+-- Smallest outer height a Button may have so its face stays a full touch target (round F, E2): a screen
+-- passing an explicit props.size shorter than this is raised to it.
+function KitMath.buttonMinHeight(lip: number): number
+	return KitMath.TOUCH_MIN + math.max(0, KitMath.num(lip, 0))
+end
+
+-- Smallest root height of a Tabs control: the segmented row is inset 3 dp on each side (tab + 6), the
+-- underline row keeps 4 dp for the indicator (tab + 4). With tab >= TOUCH_MIN every tab button is >= 44 dp.
+function KitMath.tabsMinHeight(tab: number, underline: boolean?): number
+	return math.max(KitMath.TOUCH_MIN, KitMath.num(tab, KitMath.TOUCH_MIN)) + (if underline then 4 else 6)
+end
+
+-- One axis of a UDim2 raised to a minimum: an offset-only axis (scale 0) gets max(offset, min); an axis with
+-- a scale part is left alone here (the Kit adds a UISizeConstraint for those). Non-finite offsets become min.
+function KitMath.minOffset(scale: number, offset: number, min: number): number
+	local m = KitMath.num(min, 0)
+	local o = KitMath.num(offset, m)
+	if KitMath.num(scale, 0) ~= 0 then
+		return o
+	end
+	return math.max(o, m)
+end
+
 export type TooltipPlacement = { x: number, y: number, w: number, h: number, above: boolean, arrowX: number, arrowY: number }
 
 -- Places a tooltip bubble of bubbleW x bubbleH next to a target rectangle (tx, ty, tw, th) inside a layer of

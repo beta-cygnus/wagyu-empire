@@ -147,6 +147,7 @@ tiered("daily_devotion", "Daily Devotion", "📅", "dedication", "Complete {n} d
 tiered("clean_sweep", "Clean Sweep", "🚿", "dedication", "Claim the all-dailies bonus {n} times.", { "daily.bonus" }, { 5, 30, 150 }, nil, "growth")
 tiered("faithful", "Faithful", "🔥", "dedication", "Reach a login streak of {n} days.", { "daily.streak" }, { 7, 30, 100 }, nil, "growth")
 tiered("regular", "Regular", "🚪", "dedication", "Visit the ranch on {n} days.", { "logins" }, { 7, 30, 100 }, nil, "growth")
+tiered("gift_unwrapper", "Gift Unwrapper", "🎁", "dedication", "Claim {n} playtime gifts.", { "daily.gifts" }, { 10, 50, 200 }, nil, "growth")
 tiered("old_hand", "Old Hand", "⌛", "dedication", "Play for {n}.", { "playtime" }, { 3600, 36000, 180000 }, "time", "growth")
 tiered("boosted", "Full Throttle", "⚡", "dedication", "Use {n} boosts.", { "boosts.used" }, { 5, 25, 100 }, nil, "growth")
 tiered("achiever", "Achiever", "🏆", "dedication", "Unlock {n} achievement tiers.", { "achievements.unlocked" }, { 15, 50, 100 }, nil, "sell")

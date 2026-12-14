@@ -299,7 +299,7 @@ function Screen.build(app: any): any
 			{ id = "stars", text = "Best genes", icon = "⭐" },
 			{ id = "stress", text = "Most stressed", icon = "😣" },
 			{ id = "newest", text = "Newest first", icon = "🆕" },
-			{ id = "name", text = "Name A–Z", icon = "🔤" },
+			{ id = "name", text = "Name A-Z", icon = "🔤" },
 		},
 		selected = "progress",
 		onChanged = function(id: string)
@@ -573,7 +573,7 @@ function Screen.build(app: any): any
 		local card = row.card
 		card.setTitle(cow.name .. (if cow.keep then "  📌" else ""))
 		local breedName = if view.breed then view.breed.name else cow.breedId
-		local sex = if cow.sex == "F" then "♀" else "♂"
+		local sex = if cow.sex == "F" then "heifer" else "bull"
 		card.setSubtitle(`{breedName} · {starText(cow.stars)} · {sex}`)
 		card.setIcon(if view.breed and view.breed.icon then view.breed.icon else "🐄")
 		card.setAccent(if view.quality then Theme.gradeColor(view.quality) else nil)

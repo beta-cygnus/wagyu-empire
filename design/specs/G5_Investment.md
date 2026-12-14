@@ -27,14 +27,18 @@ string), `NotFound`, `Locked` (detail `{"unlock:sys.facilities"}`), `Limit` (max
 **Gate** `sys.facilities`: granted in `init`/`step` when run stat `cows.sold >= 1` (or any facility is built),
 and on event `Market.CowSold`.
 
-**On upgrade**: `Wallet.spend(cost, "facility.<id>")`; first build: `Stats.inc facilities.built`, grant
-`facility.<id>`; always `Stats.inc facilities.levels` (+1 per level bought), `Stats.max facility.<id>`
-(level), grant the level's `unlocks`, `Mods.invalidate`. `init` re-grants `facility.<id>`, every reached
-level's flags and the `facility.<id>` stat (old saves). `onPrestige`: `levels = {}`.
+**On upgrade**: `Wallet.spend(cost, "facility.<id>")`; first build: `Stats.inc facilities.built`; always
+`Stats.inc facilities.levels` (+1 per level bought), `Stats.max facility.<id>` (level), grant the level's
+`unlocks`, `Mods.invalidate`. `init` re-grants every reached level's flags and the `facility.<id>` stat (old
+saves). `onPrestige`: `levels = {}`. Round F: the never-checked FLAG `facility.<id>` is no longer granted (every
+gate reads the `facility.<id>` STAT); flags already in saves are left alone.
+**Load repair** (round F, RT_Saves): a level in `0..maxLevel` is floored; a level above `maxLevel` (1e308, inf)
+falls back to the run stat `facility.<id>` (the level this run reached) when that is in `1..maxLevel`, else 0;
+NaN, negative and non-numbers load as unbuilt. An impossible level never becomes the top level.
 
 **Legacy perks** (G6a): for every facility with flag `perm.start.<facilityId>` that is unbuilt, `init` (every run,
 also after prestige) and `step` (perk bought mid-run) set level 1 for free, `Stats.max facility.<id>` = 1 and grant
-`facility.<id>` + the level-1 flags (so the gate system opens). `facilities.built` / `facilities.levels` are not
+the level-1 flags (so the gate system opens). `facilities.built` / `facilities.levels` are not
 bumped (they count purchases). From `step` it also emits `Facilities.Upgraded` with `cost = 0, built = true`.
 Pens start unbuilt (level 0): the two starting pens are `Balance.BASE_PEN_CAPACITY`; Pens L1 is the first purchase.
 
@@ -174,8 +178,15 @@ event `Research.Completed { techId, name, branch, tier }`. **Cancel refund**: 10
 else 50%; queued techs depending (transitively) on a cancelled one are cancelled too, each by the same rule.
 `paid` is clamped to `0..tech.cost` in `init` (a loaded 1e12 cannot become a refund) and `refundFor` caps it at
 `tech.cost` again; finished, unknown and duplicate queue entries are dropped on load (round C, RT4).
+Load repair (round F, RT_Gates): a `done` entry whose prerequisites are not all done is dropped (repeated to a
+fixed point), and `tech.<id>` is revoked for every tech that is not done.
 Refunds credit the wallet without counting as income via kernel `Wallet.refund(state, amount, "research.refund", ctx)`. Events `Research.Queued { techId, name,
 position, cost }`, `Research.Cancelled { techId, name, cancelled, refund }`. `onPrestige`: slice reset.
+**Spend accounting** (round F, RT_Money "Big Spender"): a queued price is PARKED, not spent. `Start` charges the
+wallet but takes the price back off stat `yen.spent` and stores `parked = true` on the queue item; the price
+joins `yen.spent` when the tech completes, when a cancel keeps part of it (only the kept half of a started tech),
+or (lifetime only) when a Legacy reset forfeits the queue. Queue items from saves before round F have no
+`parked` field and keep the old rule (counted at Start; Cancel's `Wallet.refund` takes the refund back off).
 
 **Config** (`Config.ResearchTree`): `list`, `byId`, `branches {id,name,icon,desc,order}`, `branchById`,
 `TIER_COST {120k,300k,750k,2M,5M,12M,30M,75M}`, `TIER_DURATION {90,150,240,360,540,780,1080,1500}` s,
@@ -212,13 +223,14 @@ Dry-Aging Rooms ⏳, Restaurant Network 🍴, Fair Wages 👷, Shop Displays �
 * **Mods contributed**: every key in the tables above. Keys beyond GAME_FRAME §6 (declared by their G1/G4
   consumers): `cattle.comfort` (flat), `aging.racks` (flat), `aging.rackKg` (pct), `retail.menuSlots` (flat).
 * **Mods consumed**: `staff.wageMult`, `staff.efficiency` (Staff), `research.speed`, `research.slots` (Research).
-* **Flags granted**: `sys.facilities`, `facility.<id>`, `sys.processing|contracts|staff|breeding|research|retail`,
-  `tech.<id>`. **Checked**: `sys.facilities`, `sys.staff`, `sys.research`, `perm.start.<facilityId>`.
+* **Flags granted**: `sys.facilities`, `sys.processing|contracts|staff|breeding|research|retail`,
+  `tech.<id>` (revoked on load for techs not done). **Checked**: `sys.facilities`, `sys.staff`, `sys.research`, `perm.start.<facilityId>`.
 * **Timers vs time skips**: G5 has no wall-clock timers. Wages accrue by `dt` in `Staff.step`, research progress
   advances by `dt` in `Research.step`, and Facilities has no timer; all three progress during `sim:fastForward`.
   `derived.staff.resumeAt` is a yen balance threshold, not a time.
 * **Stats bumped**: `facilities.built`, `facilities.levels`, `facility.<id>` (max), `staff.hired`,
-  `staff.trained`, `research.completed`. **Read**: run `cows.sold`, `cows.finished`, `rep.tier`, `facility.<id>`.
+  `staff.trained` (no reader yet: kept for a future achievement), `research.completed`; `yen.spent` is adjusted
+  by Research (parked prices, see Spend accounting). **Read**: run `cows.sold`, `cows.finished`, `rep.tier`, `facility.<id>`.
 * **Events consumed**: `Market.CowSold` (Facilities gate).
 * Balance intent: an upgrade's price sits around 3–8 minutes of income at the stage it is usually bought
   (GAME_FRAME §9); first wages ≈ ¥500–1,200/min against ≈ ¥60k/min income at the 60-minute mark.

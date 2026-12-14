@@ -320,6 +320,80 @@ return function(T: TestKit.T)
 				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
 			end)
 
+			T.it("charges the starter to a rancher whose wealth sits in meat (round F)", function()
+				local game = Helpers.newGame({ yen = 0 })
+				local offer = game.state.herd.offers[starterId(game)]
+				T.expect(Herd.stockHeld(game.state)).toBe(false)
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
+				local s: any = game.state
+				local hadInventory, hadProcessing = s.inventory, s.processing
+				s.inventory = { lots = { ["ribeye:5"] = 20 }, racks = {}, pedigree = {} }
+				T.expect(Herd.stockHeld(game.state)).toBe(true)
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
+				local ok, code = game:cmd("Herd.BuyCalf", { offerId = offer.id })
+				T.expect(ok).toBe(false)
+				T.expect(code).toBe("InsufficientFunds")
+				s.inventory = { lots = { ["ribeye:5"] = 0.0005 }, racks = {}, pedigree = {} } -- below KG_EPSILON
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
+				s.inventory = { lots = {}, racks = { r1 = { id = "r1", cutId = "ribeye", quality = 5, startKg = 5, kg = 5, progress = 0.2 } }, pedigree = {} }
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
+				s.inventory = hadInventory
+				s.processing = { jobs = { j1 = { id = "j1" } }, order = { "j1" }, output = {} }
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
+				s.processing = { jobs = {}, order = {}, output = { ["chuck:2"] = 3 } }
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(offer.price)
+				s.processing = hadProcessing
+				T.expect(Herd.offerPrice(game.state, offer)).toBe(0)
+			end)
+
+			T.it("drops saved offers of locked breeds on load and still loads an older save (round F)", function()
+				local game = Helpers.newGame({ yen = 1e6 })
+				local available: { [string]: boolean } = {}
+				for _, b in Herd.availableBreeds(game.state, game.sim.config) do
+					available[b.id] = true
+				end
+				local locked = nil
+				for _, b in game.sim.config.Breeds.list do
+					if not available[b.id] then
+						locked = b
+						break
+					end
+				end
+				T.expect(locked).never.toBeNil()
+				local cowId = buyStarter(game)
+				-- a save written before round F (unchanged schema), with one regular offer and the starter
+				-- edited to a breed the ranch has not unlocked
+				local save = game:copy()
+				local regular = nil
+				local starter = nil
+				for _, id in Util.sortedKeys(save.herd.offers) do
+					if save.herd.offers[id].starter then
+						starter = id
+					elseif regular == nil then
+						regular = id
+					end
+				end
+				T.expect(regular).never.toBeNil()
+				T.expect(starter).never.toBeNil()
+				save.herd.offers[regular].breedId = locked.id
+				save.herd.offers[starter].breedId = locked.id
+				game.state = game.sim:prepare(save, game.now)
+				game:events()
+				T.expect(game.state.herd.offers[regular]).toBeNil()
+				T.expect(game.state.herd.offers[starter]).toBeNil()
+				local starters = 0
+				for _, o in game.state.herd.offers do
+					T.expect(available[o.breedId]).toBe(true)
+					if o.starter then
+						starters += 1
+					end
+				end
+				T.expect(starters).toBe(1) -- the rescue offer is rebuilt from an unlocked breed
+				T.expect(game.state.herd.cows[cowId]).never.toBeNil()
+				local ok = game:cmd("Herd.BuyCalf", { offerId = regular })
+				T.expect(ok).toBe(false)
+			end)
+
 			T.it("never overwrites an existing cow when the new id collides", function()
 				local game = Helpers.newGame({ yen = 1e7 })
 				local cowId = buyStarter(game)

@@ -14,6 +14,11 @@
 --   * Daily quests are drawn with ctx.rng in `init` or the first `step` of a new UTC day
 --     (Util.dayIndex), from the pool entries whose requirement is met, weighted, without repeats; targets and
 --     rewards scale with the player stage (1 + number of held STAGE_FLAGS).
+--   * Server clocks that disagree (round F, RT2): a draw day more than one day ahead is bounded back to today on
+--     load and remembered in daily.aheadDays; a later day listed there is never redrawn (its set was already
+--     played on the fast server), so hopping between clocks pays each clock's set once. Old saves: empty list.
+--   * Stat "feed.changes" (round F, E1) is bumped here from the event "Herd.FeedChanged" (a successful
+--     Herd.SetFeed, the player's own feed choice); the tutorial step "Better Feed" reads it.
 
 local Types = require("../Types")
 local Util = require("../Util")
@@ -51,6 +56,7 @@ export type DailyState = {
 	slots: { [string]: DailySlot }, -- keys "1".."3"
 	bonusClaimed: boolean,
 	rerolls: number, -- used today
+	aheadDays: { number }?, -- future draw days bounded back on load (fast-clock servers); never redrawn
 }
 export type QuestsState = {
 	lines: { [string]: LineProgress },
@@ -280,11 +286,35 @@ local function drawDaily(state: State, ctx: Ctx, defs: any, q: any, day: number,
 	end
 end
 
+-- aheadDays bookkeeping (see header): at most AHEAD_MAX entries (largest kept), none older than AHEAD_KEEP_DAYS.
+local AHEAD_MAX = 16
+local AHEAD_KEEP_DAYS = 30
+
+local function cleanAhead(list: any, d: number): { number }
+	local seen: { [number]: boolean } = {}
+	local out: { number } = {}
+	if type(list) == "table" then
+		for _, v in list do
+			if isInt(v) and v >= d - AHEAD_KEEP_DAYS and not seen[v] then
+				seen[v] = true
+				table.insert(out, v)
+			end
+		end
+	end
+	table.sort(out)
+	while #out > AHEAD_MAX do
+		table.remove(out, 1)
+	end
+	return out
+end
+
 local function refreshDaily(state: State, ctx: Ctx, defs: any, q: any, emit: boolean)
 	-- Monotonic (RT2): only a LATER UTC day redraws. A clock that reads an earlier day (server hop, wobble
 	-- across midnight) keeps the current draw untouched, so claimed slots never reopen on the same day.
+	-- A day already played on a fast-clock server (daily.aheadDays) is not redrawn either.
 	local d = today(ctx.now)
-	if d > q.daily.day then
+	local ahead = q.daily.aheadDays
+	if d > q.daily.day and not (type(ahead) == "table" and table.find(ahead, d) ~= nil) then
 		drawDaily(state, ctx, defs, q, d, emit)
 	end
 end
@@ -444,8 +474,16 @@ local function ensureDaily(state: State, ctx: Ctx, defs: any, q: any)
 	if not isInt(daily.day) or daily.day < -1 then
 		-- unreadable draw day: a ranch that has played dailies keeps today's slots as they are (fail closed)
 		daily.day = if dailyHistory then d else -1
-	elseif daily.day > d + 1 then
-		daily.day = d -- a clearly broken future day: bound the lock to today (slots and claims kept)
+	end
+	daily.aheadDays = cleanAhead(daily.aheadDays, d)
+	if daily.day > d + 1 then
+		-- a clearly broken future day: bound the lock to today (slots and claims kept) and remember the future
+		-- day, so returning to the fast server does not redraw a set it already paid (round F, RT2)
+		if table.find(daily.aheadDays, daily.day) == nil then
+			table.insert(daily.aheadDays, daily.day)
+			daily.aheadDays = cleanAhead(daily.aheadDays, d)
+		end
+		daily.day = d
 	end
 	if not isInt(daily.stage) then
 		daily.stage = Quests.stage(state, ctx.config)
@@ -943,6 +981,14 @@ function Quests.step(state: State, _dt: number, ctx: Ctx)
 	evaluate(state, ctx, defs, q)
 	if not ctx.offline then
 		writeDerived(state, ctx.config, ctx.now)
+	end
+end
+
+-- The player's own feed choice (round F, E1): Herd.SetFeed emits "Herd.FeedChanged" { feedId, count } only on
+-- success; automatic feeding never emits it. Counted once per command.
+function Quests.onEvent(state: State, name: string, payload: any, _ctx: Ctx)
+	if name == "Herd.FeedChanged" and type(payload) == "table" and isFinite(payload.count) and payload.count > 0 then
+		Stats.inc(state, "feed.changes", 1)
 	end
 end
 

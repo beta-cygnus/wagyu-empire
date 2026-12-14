@@ -1110,6 +1110,11 @@ function Processing.derive(state: any, ctx: any)
 		wholesale = wholesale,
 		wholesaleTotal = wholesaleTotal,
 		aged = aged,
+		-- Round F (MAINT analyzer): lifetime records for the butchery / ageing screens.
+		records = {
+			processed = Stats.get(state, "cows.processed"),
+			agedSold = Stats.get(state, "aging.sold"),
+		},
 	}
 end
 

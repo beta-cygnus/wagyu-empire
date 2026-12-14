@@ -198,13 +198,64 @@ return function(T: TestKit.T)
 			T.expect(active.bogus).toBeNil()
 			T.expect(active.feed).toBeNil()
 			T.expect(active.care).toBeNil()
-			T.expect(active.marbling.remaining).toBe(game.sim.config.BoostDefs.byId.marbling.maxSeconds)
+			-- round F: a timer longer than maxSeconds is corrupt and is NOT clamped to a full boost
+			T.expect(active.marbling.remaining).toBe(0)
+			T.expect(Boosts.isActive(game.state, "marbling")).toBe(false)
 			local copy = table.clone(active.growth)
 			Boosts.init(game.state, ctx)
 			T.expect(game.state.boosts.active.growth).toEqual(copy)
 			game.state.boosts = nil
 			Boosts.init(game.state, ctx)
 			T.expect(game.state.boosts.active).toEqual({})
+		end)
+
+		T.it("a corrupted over-long timer (1e12 s) loads as no boost at all, never a full one (RT_Saves, round F)", function()
+			local game = Helpers.newGame({ seed = 1 })
+			local ctx, emitted = makeCtx(game)
+			local max = game.sim.config.BoostDefs.byId.growth.maxSeconds
+			game.state.boosts = {
+				active = {
+					growth = { remaining = 1e12, total = 1e12 },
+					sell = { remaining = max, total = max }, -- exactly the maximum is a legal timer and stays
+				},
+			}
+			Boosts.init(game.state, ctx)
+			T.expect(Boosts.remaining(game.state, "growth")).toBe(0)
+			T.expect(Boosts.isActive(game.state, "growth")).toBe(false)
+			T.expect(Boosts.remaining(game.state, "sell")).toBe(max)
+			-- the spent record adds no modifier and no HUD chip: only the sell boost's own mods are contributed
+			local added = 0
+			Boosts.contribute(game.state, function()
+				added += 1
+			end, ctx)
+			T.expect(added).toBe(#game.sim.config.BoostDefs.byId.sell.mods)
+			local views = Boosts.list(game.state, game.sim.config)
+			T.expect(#views).toBe(1)
+			T.expect(views[1].id).toBe("sell")
+			-- the next step drops it silently (it never ran, so no "Boosts.Ended")
+			Boosts.step(game.state, 1, ctx)
+			T.expect(game.state.boosts.active.growth).toBeNil()
+			T.expect(#named(emitted, "Boosts.Ended")).toBe(0)
+			-- a later grant starts the boost fresh
+			game.state.boosts.active.growth = { remaining = 0, total = 0 }
+			T.expect(Boosts.add(game.state, "growth", 600, ctx)).toBe(true)
+			T.expect(Boosts.remaining(game.state, "growth")).toBe(600)
+			T.expect(game.state.boosts.active.growth.total).toBe(600)
+		end)
+
+		T.it("a save written before round F (legal timers) loads unchanged", function()
+			local game = Helpers.newGame({ seed = 1 })
+			local ctx = makeCtx(game)
+			local saved = {
+				active = {
+					growth = { remaining = 1800.5, total = 3600 },
+					marbling = { remaining = 120, total = 120 },
+				},
+			}
+			game.state.boosts = table.clone(saved)
+			game.state.boosts.active = { growth = table.clone(saved.active.growth), marbling = table.clone(saved.active.marbling) }
+			Boosts.init(game.state, ctx)
+			T.expect(game.state.boosts).toEqual(saved)
 		end)
 
 		T.it("onPrestige ends every boost", function()

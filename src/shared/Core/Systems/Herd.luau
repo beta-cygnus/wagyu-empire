@@ -379,6 +379,10 @@ local function repairOffer(state: State, id: string, offer: any, config: any): b
 	if breed == nil or (offer.sex ~= "F" and offer.sex ~= "M") then
 		return false
 	end
+	-- locked content is never sold: same rule as the offer roll (Herd.availableBreeds), round F RT_Gates
+	if breed.unlock ~= nil and not Unlocks.has(state, "breed." .. breed.id) then
+		return false
+	end
 	offer.id = id
 	offer.genes = copyGenes(offer.genes)
 	offer.stars = Cattle.clampStars(Genetics.stars(offer.genes, config.BreedingTuning))
@@ -520,13 +524,55 @@ local function nurseryCount(state: State): number
 	return n
 end
 
+--- True when the player holds meat that turns into yen without buying anything: cut lots in cold storage,
+--- dry-aging racks, butchery jobs in progress or butchery output waiting for space (read-only looks at G4's
+--- slices state.inventory / state.processing; TECH_FRAME: everyone may read any slice). Herd (L3) may not
+--- require Market (L5) to price that stock, so ANY stock counts. That cannot soft-lock anybody: selling the
+--- last of it empties storage, and if the yen still do not cover the starter the rescue applies again.
+function Herd.stockHeld(state: State): boolean
+	local s = state :: any
+	local function anyKg(map: any): boolean
+		if type(map) ~= "table" then
+			return false
+		end
+		for _, kg in map do
+			if finite(kg) and kg > 0.001 then -- ProcessingTuning.KG_EPSILON: smaller lots are deleted
+				return true
+			end
+		end
+		return false
+	end
+	local inventory = s.inventory
+	if type(inventory) == "table" then
+		if anyKg(inventory.lots) then
+			return true
+		end
+		if type(inventory.racks) == "table" and next(inventory.racks) ~= nil then
+			return true
+		end
+	end
+	local processing = s.processing
+	if type(processing) == "table" then
+		if type(processing.jobs) == "table" and next(processing.jobs) ~= nil then
+			return true
+		end
+		if anyKg(processing.output) then
+			return true
+		end
+	end
+	return false
+end
+
 --- True while the starter rescue applies: the player owns at most CattleTuning.RESCUE_MAX_ANIMALS animals
---- (pens + nursery), none of them sellable (finished and unlocked), and cannot afford the starter even
---- counting yen parked in refundable research. Nobody can soft-lock, even with one slow pasture-fed animal.
---- `config` is optional (defaults to the shipped CattleTuning).
+--- (pens + nursery), none of them sellable (finished and unlocked), holds no meat (Herd.stockHeld), and
+--- cannot afford the starter even counting yen parked in refundable research. Nobody can soft-lock, even
+--- with one slow pasture-fed animal. `config` is optional (defaults to the shipped CattleTuning).
 function Herd.rescueActive(state: State, offer: CalfOffer, config: any?): boolean
 	if offer.starter ~= true then
 		return false
+	end
+	if Herd.stockHeld(state) then
+		return false -- wealth sits in cold storage or on the butchery line (round F, RT_Money)
 	end
 	local tun = if config ~= nil and config.CattleTuning ~= nil then config.CattleTuning else CattleTuningModule
 	local maxAnimals = if finite(tun.RESCUE_MAX_ANIMALS) then math.max(0, tun.RESCUE_MAX_ANIMALS) else 0

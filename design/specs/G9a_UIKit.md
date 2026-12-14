@@ -166,7 +166,10 @@ count rises.
 | `tooltip` | — | string or `() -> string?` shown on hover / selection / long-press |
 
 Sizing: without `size` the button hugs its content (min 44 dp, `md` text buttons min 96 dp); icon-only buttons
-are square. Feel: hover lifts the face 1 dp and lightens; press sinks it into the lip; release springs back
+are square. With an explicit `size` the button keeps it, but never below a full touch target: the outer height
+is raised to at least 44 + lip dp (face ≥ 44 dp) and the width to at least 44 dp, and a `UISizeConstraint`
+named `TouchMin` keeps that floor when the size has a scale part or the screen resizes `instance` later
+(round F). Reserve at least `44 + lip` dp (46 / 47 / 48 for sm / md / lg; 44 for ghost). Feel: hover lifts the face 1 dp and lightens; press sinks it into the lip; release springs back
 (Back easing); ghost buttons scale to 0.95 instead. `setHighlight(true)` = gold ring + gentle pulse (tutorial
 "do this next", claimable rewards). `instance` carries `HintId`; `button` is the selectable TextButton face.
 
@@ -244,10 +247,12 @@ props: `icon ("🌾")`, `title`, `body`, `action ({ text, onActivated, variant?,
 
 ## 7. Inputs
 
-**`Kit.Tabs(props)`** → `{ instance, setSelected(id, silent?), getSelected, setBadge(id, value), setItems(items), setDisabled(id, on, reason?), destroy }`
+**`Kit.Tabs(props)`** → `{ instance, minHeight, setSelected(id, silent?), getSelected, setBadge(id, value), setItems(items), setDisabled(id, on, reason?), destroy }`
 props: `items ({ { id, text, icon?, badge?, hint?, disabled?, disabledReason? } })`, `selected` (default first),
 `onChanged ((id) -> ())`, `variant ("segmented" | "underline")`, `fill (true)`, `sound ("ui.tab")`. Selection
 indicator slides between tabs; height 50 (segmented) / 48 (underline) dp; every tab button is ≥ 44 dp tall.
+`minHeight` (number, dp) is that height: a `size` (or a later resize) shorter than it is raised to it and held
+by a `UISizeConstraint` named `TouchMin` (round F), so lay out a tab row at `tabs.minHeight`, not less.
 ```lua
 local tabs = Kit.Tabs({ items = { { id = "all", text = "All" }, { id = "ready", text = "Ready", badge = 2 } },
 	onChanged = function(id) filter = id; refresh() end, parent = top })
@@ -412,6 +417,7 @@ stars(n, max?) deltaTone(d) -> "up"|"down"|"flat" reconcile(oldKeySet, newKeys) 
 number(n) compact(n) yen(n) signed(n) percent(x, d?) duration(s) clock(s)
 glyphIssue(cp) -> reason? glyphIssues(s) -> {"U+XXXX reason"} glyphSafe(s) -> boolean safeGlyphs(s) -> string checkmark(size) -> {Segment, Segment}
 TOUCH_MIN (44) BUTTON_LIP ({sm=2, md=3, lg=4}) buttonFaceHeight(height, lip) -> number
+buttonMinHeight(lip) -> number tabsMinHeight(tab, underline?) -> number minOffset(scale, offset, min) -> number
 tooltipPlace(tx, ty, tw, th, layerW, layerH, bubbleW, bubbleH, prefer?, gap?) -> { x, y, w, h, above, arrowX, arrowY }`.
 Glyph rules (Round C, real engine: an emoji newer than the engine font drew a box): risky = variation selectors,
 zero-width joiner / invisible format characters, keycap, skin-tone modifiers, tag and private-use code points,

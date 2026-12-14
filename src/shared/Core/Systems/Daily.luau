@@ -7,6 +7,9 @@
 -- * Playtime gifts count ONLINE seconds only (steps with ctx.offline are ignored, so offline catch-up and time
 --   skips never fill them). A gap of SESSION_GAP_SECONDS between online steps starts a new session, which resets
 --   the session seconds and the claimed gifts. "Daily.ClaimPlaytime" { giftId } pays a reached gift once.
+-- * Server clocks that disagree (round F, RT2): a claim day more than one day in the future is bounded back to
+--   today on load, and that future day is remembered in login.aheadDays, so returning to the fast server does
+--   not reopen the day it already paid (one claim per clock). Saves without the field load with an empty list.
 -- * Lifetime: nothing resets on prestige.
 
 local Types = require("../Types")
@@ -27,6 +30,7 @@ export type DailyState = {
 		streak: number, -- claimed days in the current streak (0 = none)
 		lastClaimDay: number, -- Util.dayIndex of the last claim; -1 = never
 		best: number, -- longest streak ever
+		aheadDays: { number }?, -- future claim days bounded back on load (fast-clock servers); already paid
 	},
 	playtime: {
 		seconds: number, -- online seconds in the current session (0..PLAYTIME_CAP_SECONDS)
@@ -46,6 +50,9 @@ local Daily: any = {}
 Daily.name = "Daily"
 
 local REWARD_MULT_MAX = 10
+-- aheadDays bookkeeping: at most AHEAD_MAX entries (largest kept); entries older than AHEAD_KEEP_DAYS are dropped.
+local AHEAD_MAX = 16
+local AHEAD_KEEP_DAYS = 30
 
 local function isFinite(x: any): boolean
 	return type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge
@@ -86,16 +93,55 @@ local function lastClaimDayOf(state: State): number
 	return d.login.lastClaimDay
 end
 
+-- True when `day` was already paid on a server whose clock was ahead (login.aheadDays).
+local function paidAhead(state: State, day: number): boolean
+	local d = state.daily
+	if type(d) ~= "table" or type(d.login) ~= "table" or type(d.login.aheadDays) ~= "table" then
+		return false
+	end
+	return table.find(d.login.aheadDays, day) ~= nil
+end
+
+-- The last claim day as today's clock sees it: a day already paid on a fast server counts as claimed today.
+local function effectiveLast(state: State, today: number): number
+	local last = lastClaimDayOf(state)
+	if last < today and paidAhead(state, today) then
+		return today
+	end
+	return last
+end
+
+-- Repairs an aheadDays list in place: integers only, unique, not older than today - AHEAD_KEEP_DAYS, at most
+-- AHEAD_MAX entries (the largest are kept), ascending. Returns the list.
+local function cleanAhead(list: any, today: number): { number }
+	local seen: { [number]: boolean } = {}
+	local out: { number } = {}
+	if type(list) == "table" then
+		for _, v in list do
+			if isInt(v) and v >= today - AHEAD_KEEP_DAYS and not seen[v] then
+				seen[v] = true
+				table.insert(out, v)
+			end
+		end
+	end
+	table.sort(out)
+	while #out > AHEAD_MAX do
+		table.remove(out, 1)
+	end
+	return out
+end
+
 -- True when today's login reward has not been claimed yet.
 function Daily.canClaim(state: State, now: number): boolean
-	return lastClaimDayOf(state) < Util.dayIndex(now)
+	local today = Util.dayIndex(now)
+	return effectiveLast(state, today) < today
 end
 
 -- What the next login claim would pay (valid whether or not it can be claimed today).
 function Daily.preview(state: State, config: any, now: number): LoginPreview
 	local defs = config.DailyRewards
 	local today = Util.dayIndex(now)
-	local last = lastClaimDayOf(state)
+	local last = effectiveLast(state, today)
 	local streak = 0
 	local d = state.daily
 	if type(d) == "table" and type(d.login) == "table" and isInt(d.login.streak) then
@@ -138,6 +184,7 @@ local function ensureSlice(state: State, ctx: Ctx): any
 	end
 	login.streak = math.clamp(login.streak, 0, defs.STREAK_CAP)
 	local today = Util.dayIndex(ctx.now)
+	login.aheadDays = cleanAhead(login.aheadDays, today)
 	-- The claim day is a ledger and FAILS CLOSED (RT4): on a ranch that has claimed before (stat daily.claims),
 	-- an unreadable day (NaN/string/fraction, -1, or a day before the ranch was created, which is where a
 	-- sanitized NaN lands) is read as "claimed today". -1 stays only for a ranch that never claimed.
@@ -157,7 +204,12 @@ local function ensureSlice(state: State, ctx: Ctx): any
 	elseif last > today + 1 then
 		-- Clearly broken future day (fast clock): bound the lock to today. A day only ONE ahead is kept: it is
 		-- a server whose clock is a little behind midnight, and rewriting it would reopen today's claim (RT2).
+		-- The bounded day is remembered as paid, so hopping back to the fast server cannot claim it again.
 		login.lastClaimDay = today
+		if table.find(login.aheadDays, last) == nil then
+			table.insert(login.aheadDays, last)
+			login.aheadDays = cleanAhead(login.aheadDays, today)
+		end
 	end
 	if login.lastClaimDay < 0 then
 		login.streak = 0
@@ -209,7 +261,7 @@ local function writeDerived(state: State, config: any, now: number)
 	end
 	local defs = config.DailyRewards
 	local today = Util.dayIndex(now)
-	local last = d.login.lastClaimDay
+	local last = effectiveLast(state, today)
 	local gifts = {}
 	local giftsReady = 0
 	for _, gift: PlaytimeGift in defs.playtime.list do

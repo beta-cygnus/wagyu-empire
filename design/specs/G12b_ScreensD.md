@@ -85,13 +85,15 @@ line, a Gold / Feat achievement tier and the Day 7 gift.
   = next target in its unit), progress bar, next reward (× `rewardMult`, capped at `AchievementDefs.MAX_CLAIM_YEN_MINUTES`, + "(about ¥X now)"),
   gold-highlighted "Claim <tier>" while claimable.
   Ready cells sort first.
-* **Daily** — Calendar panel: streak / best / week bonus / achievement bonus, seven day cells (✅ Claimed,
+* **Daily** — Calendar panel: streak / best / week bonus / achievement bonus, seven 104-dp day cells (icon at a fixed
+  28 dp on a 40-dp tinted disc, pure `DayTile`, round F; ✅ Claimed,
   pulsing Today!, Tomorrow, upcoming; amount = `Rewards.yenValue` of the week- and bonus-scaled reward,
   capped at `DailyRewards.MAX_CLAIM_YEN_MINUTES` after each step as the server does, ⚡ for
   boosts), "Claim Day N" (sub-text = reward) or "Next gift in …" (to next UTC midnight), restart / grace note.
   Playtime gifts: one card per `DailyRewards.playtime` gift with session progress, a live countdown
   (`State.stamp() + remaining`) and "Open gift".
-* **OfflineSummary** — centred panel (≤ 500 × 600 dp, scrolls): time away, yen earned ticking up from 0
+* **OfflineSummary** — centred panel as tall as its content (pure `PanelFit.height`, round F; ≤ 500 × 600 dp and the room
+  below the top bar, longer content scrolls): time away, yen earned ticking up from 0
   (`Kit.NumberTicker`, `yen.big`, coin burst to the HUD), up to 8 stat lines from `stats` deltas (finished, sold,
   processed, born, contracts, research, auction yen, cuts kg, retail yen, reputation, staff care, running costs),
   cap note (worked `min(away, cap)` at `efficiency`), how to raise it: build / upgrade the 🏡 Ranch House
@@ -135,7 +137,10 @@ slide vertically past blockers, and when nothing is free the bubble hides (ring 
 first 0.6 s after a step change, a HUD target while any main screen or modal overlay is open, a Kit dialog is
 open (unless the target is inside the popup layer), the target is hidden or off-screen. World beacons
 (`WorldApi.showBeacon(world, { text = title ≤ 24 chars })`) only while nothing blocks. Re-resolves every 0.2 s and
-on `Screens.changed` / `Net.finished`. Root and every non-button element have `Active = false`; the bubble's "X"
+on `Screens.changed` / `Net.finished`. Scrolling lists (round F, pure `ScrollAssist`): once per step and target the
+nearest ScrollingFrame that does not show the target fully is scrolled so its top sits 8 px below the window top
+(≤ 4 corrections); the ring is clipped to the visible part and points only while ≥ 24 px show; a target the player
+scrolled out of sight docks the bubble with "Scroll down / up to find it.". Root and every non-button element have `Active = false`; the bubble's "X"
 (44 dp) is the only clickable element.
 
 **Pause / resume:** LocalPlayer attribute `WE_TutorialPaused` (boolean, client-only, session-only).
@@ -178,3 +183,6 @@ app.player:SetAttribute("WE_TutorialPaused", nil)           -- resume the guide 
   No HintId, screen id, command or derived field changed.
 * Round E: every reward preview shows what the claim pays (G6b's per-claim yenMinutes cap after `rewardMult` and
   the week bonus); no HintId, screen id, command or derived field changed.
+* Round F: tutorial targets below the fold are scrolled into view, the welcome-back card fits its content and the
+  Daily day-tile icons are 28 dp: `tests/specs/ScreensDRoundF.spec.luau` (also checks every `DailyRewards` icon
+  against a reviewed list of single-codepoint Unicode 6 emoji). No HintId, screen id, command or derived field changed.

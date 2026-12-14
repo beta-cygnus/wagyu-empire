@@ -53,6 +53,7 @@ export type MonetizationState = {
 	skipToday: number,
 	income: { ref: number, best: number, last: number, win: { number }, pos: number, fill: number, tracked: number, v: number },
 	vipDay: number,
+	vipDays: { number }, -- round F: earlier claim days, ascending, the 8 largest
 	vipBase: number,
 	policy: { paidRandomRestricted: boolean },
 	praise: { day: number, given: { [string]: boolean }, givenCount: number, receivedCount: number },
@@ -77,6 +78,7 @@ export type MonetizationState = {
 | `income.win` / `pos` / `fill` / `tracked` | 6 × 300 s ring of online sales yen; current bucket; seconds into it; online seconds seen (≤ 1800) | array of 6 numbers ≥ 0 | zeros / 1 / 0 / 0 | **cleared** |
 | `income.v` | layout version (2); anything else is migrated to an empty window | 2 | 2 | kept |
 | `vipDay` | `Util.dayIndex` of the last VIP gift claim; a value more than 1 day in the future (fast server clock) counts as claimable; missing = 0 (never claimed), present but unreadable = today (fails closed) | integer ≥ 0 | 0 | kept |
+| `vipDays` | round F (server hopping): earlier VIP claim days; each locks its own day and the day before it exactly like `vipDay`, so alternating a fast and a correct server clock pays at most once per clock day. Missing (saves before round F) = `{}`; present but not a list = `{ today }`; an unreadable entry = today (fails closed); sorted, de-duplicated, the 8 largest kept | integers ≥ 0, length ≤ 8 | `{}` | kept |
 | `vipBase` | organic earnings at the last VIP gift claim (caps the next gift, §5.2); clamped to ≤ organic total on load, unreadable = current organic value | ≥ 0 | current organic value | kept |
 | `policy.paidRandomRestricted` | last `PolicyService` answer for this player | boolean | `true` (restricted until proven otherwise) | kept |
 | `praise.day` | `Util.dayIndex` the three fields below belong to | integer ≥ 0 | 0 | kept |
@@ -250,8 +252,8 @@ Error codes G8 returns (all from `Core/Errors`): `RateLimited NotReady BadArgs U
 | | |
 |---|---|
 | Args | none (ignored) |
-| Validation | 1. owns pass `vip` else `Locked` · 2. `today > vipDay` (or `vipDay > today + 1`, a fast-clock stamp) else `Cooldown` |
-| Effects | `yen = Monetization.vipGiftYen(state)` (§5.2: 15 × yenPerMin, at most the sales since the last gift, at least 15 × floor); `Wallet.earn(state, yen, "gift:vip_daily", ctx)`; `yenGranted += added`; `vipDay = today`; `vipBase = organic`; stat `vip.dailyClaims` +1; emits `Monetization.VipDailyClaimed` |
+| Validation | 1. owns pass `vip` else `Locked` · 2. for `vipDay` and every day `d` in `vipDays`: `today > d` (or `d > today + 1`, a fast-clock stamp) else `Cooldown` |
+| Effects | `yen = Monetization.vipGiftYen(state)` (§5.2: 15 × yenPerMin, at most the sales since the last gift, at least 15 × floor); `Wallet.earn(state, yen, "gift:vip_daily", ctx)`; `yenGranted += added`; the previous `vipDay` (if > 0) moves into `vipDays`; `vipDay = today`; `vipBase = organic`; stat `vip.dailyClaims` +1; emits `Monetization.VipDailyClaimed` |
 | Result | `{ yen: number }` |
 | Errors | `Locked`, `Cooldown` |
 
@@ -553,7 +555,7 @@ A 2 h skip is 240 slices = 1,440 kernel sub-steps and completes in roughly 1–3
 
 Timers and time skips (`ctx.now` does not advance during `sim:fastForward`):
 * Progress-by-dt (advances during a skip): the skip itself (`pendingSkip` is consumed by explicit slices, never by the clock). The income reference (§5.2) deliberately ignores offline / fast-forward steps.
-* Real-world gates (stay on the clock on purpose, a skip never advances them): VIP daily gift (`vipDay` vs `dayIndex(now)`), praise once per day per target and the daily praise caps (`praise.day`), receipt timestamps (`last`, record only). Server-side anti-abuse cooldowns (Visit 3 s, A5 shout gap, rate limiter, autosave) use `os.clock()` and are outside the sim.
+* Real-world gates (stay on the clock on purpose, a skip never advances them): VIP daily gift (`vipDay` and `vipDays` vs `dayIndex(now)`), praise once per day per target and the daily praise caps (`praise.day`), receipt timestamps (`last`, record only). Server-side anti-abuse cooldowns (Visit 3 s, A5 shout gap, rate limiter, autosave) use `os.clock()` and are outside the sim.
 
 ### 5.11 Leaderboards and leaderstats
 
@@ -735,7 +737,7 @@ RateLimiter.DEFAULT_LIMITS = { maxDepth = 4, maxNodes = 256, maxString = 256, ma
 
 ### 6.5 Boot (`Main.server.luau`)
 
-`Remotes.setup()` → `WorldBuilder.build()` → `PlotService.init()` → `DataService.init()` → `MonetizationService.init()` → `LeaderboardService.init()` → `GameService.start()` (which initialises `SocialService` and `AnalyticsService`, connects the remotes and adopts players already present). Every step runs in pcall: a world failure is logged and the game still runs from the HUD; a `DataService.init` failure makes every join end in the friendly load-failed kick.
+`Remotes.setup()` → `WorldBuilder.build()` → `PlotService.init()` → `DataService.init({ isDataTooNew = Migrations.isTooNew })` (round F; plain `DataService.init()` if Migrations cannot be required) → `MonetizationService.init()` → `LeaderboardService.init()` → `GameService.start()` (which initialises `SocialService` and `AnalyticsService`, connects the remotes and adopts players already present). Every step runs in pcall: a world failure is logged and the game still runs from the HUD; a `DataService.init` failure makes every join end in the friendly load-failed kick.
 
 GAME_FRAME §5 assigns no functions to G8; the TECH_FRAME §6 signatures above are unchanged.
 
@@ -899,11 +901,17 @@ Needed beyond the frames (also in `design/requests/G8_Server.md`); every item ha
 
 * Time skips (BH): finished animals are auctioned during a skip by Market's own offline selling (`ctx.offline`, `policy.offlineSell`, G3 round D); Monetization contributes no skip modifier, so the player's opt-out holds. Products skip cards disclose it ("Finished animals are auctioned as they finish", "Feed and wages are paid as usual", "Up to 4 hours of leaps per day"). New `Products.SKIP_DAILY_CAP = 14400`: `Server.PromptProduct` returns `Limit` for a skip beyond today's allowance; `Server.GetStore` marks it `soldOut` + `dailyCapped`; `state.derived.monetization.skipLeftToday`. A projected net-yen preview before purchase is not provided (open issue).
 * GameService: a `sim:prepare` throw of `Sim.ERR_SCHEMA_TOO_NEW` kicks with the SchemaTooNew text (save untouched, released without a write).
-* Main: `DataService.init()` is still called without `maxDataVersion` until DataService refuses only versions `Migrations.isTooNew` refuses (requested from G7); Sim.prepare's refusal plus a no-write release already protect newer saves.
+* Main: `DataService.init()` was still called without `maxDataVersion` in round D (superseded in round F).
 * LeaderboardService: town-board name truncation uses "..." (U+2026 is not verified on the engine font).
 
 ## Round E changes
 
 * No code change in G8 files. Time skips (ORCH decision 2026-12-13): a skip must equal the same real time away, including offline selling of finished animals under `policy.offlineSell` and the offline price rule. G8's part is unchanged: the pump runs `sim:fastForward` (ctx `offline = true`, `ctx.now` frozen) and Monetization adds no skip modifier. Market (G3, round E) now paces offline selling through skips too; `Monetization.spec` "a purchased time skip auctions finished animals instead of feeding them" passes (it failed at the start of the round). Abuse limits stay `Products.SKIP_DAILY_CAP` and Market's offline price rule.
 * `state.monetization.income.ref` (yen/min of organic online sales income) is read by G6a's Rewards.incomeRate; its name and meaning are frozen.
-* Main still calls `DataService.init()` without `maxDataVersion` (DataService's gap rule not landed yet; re-requested from G7).
+* Main still called `DataService.init()` without `maxDataVersion` in round E (superseded in round F).
+
+## Round F changes
+
+* Monetization (RTM server hopping): new persisted `vipDays` (earlier VIP claim days, the 8 largest). A claim checks `vipDay` and every ledger day with the same rule, so alternating a 30-day-fast server and a correct one pays at most once per clock day, and a fast clock still never locks the correct server's gift. Saves without `vipDays` load as `{}`; a corrupted ledger fails closed for today. Spec "Monetization VIP gift across server clocks (round F)".
+* Main (round F): `DataService.init({ isDataTooNew = Migrations.isTooNew })`, so a newer-build save is refused before the lock; a corrupted absurd `v` still loads and is repaired.
+* AnalyticsService (round F): at session end the growth of `vip.dailyClaims`, `passes.owned`, `products.purchased`, `robux.spent`, `skip.seconds`, `praise.given`, `praise.received` is sent as custom events `VipGiftsClaimed`, `PassesGained`, `ProductsPurchased`, `RobuxSpent`, `TimeSkipSeconds`, `PraiseGiven`, `PraiseReceived` (value = growth; only when it grew).

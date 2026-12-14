@@ -125,7 +125,10 @@ return function(T: TestKit.T)
 			T.expect(ok).toBe(true)
 			T.expect(res.position).toBe(1)
 			T.expect(res.cost).toBe(ResearchTree.byId[T1].cost)
-			T.expect(Stats.get(game.state, "yen.spent") - spent).toBe(res.cost)
+			-- round F: the price is parked (refundable), not yet spent
+			T.expect(Stats.get(game.state, "yen.spent") - spent).toBe(0)
+			T.expect(game.state.research.queue[1].paid).toBe(res.cost)
+			T.expect(game.state.research.queue[1].parked).toBe(true)
 			T.expect(Research.isQueued(game.state, T1)).toBe(true)
 			T.expect(findEvent(game:events(), "Research.Queued")).never.toBeNil()
 		end)
@@ -401,6 +404,130 @@ return function(T: TestKit.T)
 			-- Cold Chain adds storage only: not priced in yen/min, so no payback
 			T.expect(d.techs.cra_cold_chain.gainPerMin).toBe(0)
 			T.expect(d.techs.cra_cold_chain.paybackMin).toBeNil()
+		end)
+	end)
+
+	T.describe("Research round F", function()
+		T.it("a queued price counts as spent only when the tech finishes", function()
+			local game = labGame()
+			local spent = Stats.get(game.state, "yen.spent")
+			local runSpent = Stats.getRun(game.state, "yen.spent")
+			local balance = Wallet.balance(game.state)
+			T.expect((game:cmd("Research.Start", { techId = T1 }))).toBe(true)
+			T.expect(balance - Wallet.balance(game.state)).toBe(ResearchTree.byId[T1].cost)
+			T.expect(Stats.get(game.state, "yen.spent")).toBe(spent)
+			game:advance(ResearchTree.byId[T1].duration + 2)
+			T.expect(Research.isDone(game.state, T1)).toBe(true)
+			T.expect(Stats.get(game.state, "yen.spent") - spent).toBe(ResearchTree.byId[T1].cost)
+			T.expect(Stats.getRun(game.state, "yen.spent") - runSpent).toBe(ResearchTree.byId[T1].cost)
+		end)
+
+		T.it("a cancel counts only the yen it keeps (half of a started tech, nothing of an unstarted one)", function()
+			local game = labGame()
+			local spent = Stats.get(game.state, "yen.spent")
+			game:cmd("Research.Start", { techId = T1 })
+			game:cmd("Research.Start", { techId = T2 })
+			game:advance(10) -- T1 has progress, T2 (waiting for T1) has none
+			local ok, res = game:cmd("Research.Cancel", { techId = T1 })
+			T.expect(ok).toBe(true)
+			local c1, c2 = ResearchTree.byId[T1].cost, ResearchTree.byId[T2].cost
+			T.expect(res.refund).toBe(math.floor(c1 * 0.5 + 0.5) + c2)
+			T.expect(Stats.get(game.state, "yen.spent") - spent).toBe(c1 + c2 - res.refund)
+			-- an unstarted cancel changes nothing
+			local mid = Stats.get(game.state, "yen.spent")
+			game:cmd("Research.Start", { techId = "nut_feed_ratios" })
+			game:cmd("Research.Start", { techId = "cra_knife_skills" })
+			T.expect((game:cmd("Research.Cancel", { techId = "cra_knife_skills" }))).toBe(true)
+			T.expect(Stats.get(game.state, "yen.spent")).toBe(mid)
+		end)
+
+		T.it("queue-and-cancel cannot reach a spend achievement (Big Spender) without spending", function()
+			local game = labGame()
+			local target = nil
+			for _, def in game.sim.config.AchievementDefs.list do
+				if def.id == "big_spender" then
+					target = def.tiers[1].target
+				end
+			end
+			T.expect(target).never.toBeNil()
+			-- one yen short of the first tier, then park far more than one yen in the queue
+			Stats.inc(game.state, "yen.spent", target - 1 - Stats.get(game.state, "yen.spent"))
+			for _, id in { T1, "nut_feed_ratios", "cra_knife_skills", "com_auction_savvy" } do
+				T.expect((game:cmd("Research.Start", { techId = id }))).toBe(true)
+			end
+			game:advance(1, 1)
+			T.expect(Stats.get(game.state, "yen.spent")).toBe(target - 1)
+			local ok, code = game:cmd("Achievements.Claim", { id = "big_spender" })
+			T.expect(ok).toBe(false)
+			T.expect(code).toBe("NotReady")
+			for _, id in { "com_auction_savvy", "cra_knife_skills", "nut_feed_ratios" } do
+				game:cmd("Research.Cancel", { techId = id })
+			end
+			-- finishing the remaining tech really spends its price: now the tier is earned
+			game:advance(ResearchTree.byId[T1].duration + 2)
+			T.expect(Research.isDone(game.state, T1)).toBe(true)
+			T.expect(Stats.get(game.state, "yen.spent")).toBe(target - 1 + ResearchTree.byId[T1].cost)
+			T.expect((game:cmd("Achievements.Claim", { id = "big_spender" }))).toBe(true)
+		end)
+
+		T.it("a Legacy reset forfeits the queue: its parked prices join lifetime yen.spent", function()
+			local game = labGame()
+			local spent = Stats.get(game.state, "yen.spent")
+			game:cmd("Research.Start", { techId = T1 })
+			game.sim:prestigeReset(game.state, game.now)
+			T.expect(Stats.get(game.state, "yen.spent") - spent).toBe(ResearchTree.byId[T1].cost)
+			T.expect(#game.state.research.queue).toBe(0)
+		end)
+
+		T.it("loads a save queued before round F (no 'parked' field) with the old accounting, never twice", function()
+			local c1 = ResearchTree.byId[T1].cost
+			local cN = ResearchTree.byId.nut_feed_ratios.cost
+			local game = labGame()
+			-- the old Start charged the price AND counted it in yen.spent at once
+			Stats.inc(game.state, "yen.spent", c1 + cN)
+			game.state.research.queue = { { id = T1, progress = 0, paid = c1 }, { id = "nut_feed_ratios", progress = 0, paid = cN } }
+			local save = game:copy()
+			game.state = game.sim:prepare(save, game.now)
+			game:events()
+			T.expect(game.state.research.queue[1].parked).toBeNil()
+			local spent = Stats.get(game.state, "yen.spent")
+			local balance = Wallet.balance(game.state)
+			-- cancel an old item: full refund, taken back off yen.spent (as before round F)
+			local ok, res = game:cmd("Research.Cancel", { techId = "nut_feed_ratios" })
+			T.expect(ok).toBe(true)
+			T.expect(res.refund).toBe(cN)
+			T.expect(Wallet.balance(game.state) - balance).toBe(cN)
+			T.expect(spent - Stats.get(game.state, "yen.spent")).toBe(cN)
+			-- finish an old item: already counted, so yen.spent does not move again
+			local before = Stats.get(game.state, "yen.spent")
+			game:advance(ResearchTree.byId[T1].duration + 2)
+			T.expect(Research.isDone(game.state, T1)).toBe(true)
+			T.expect(Stats.get(game.state, "yen.spent")).toBe(before)
+		end)
+
+		T.it("a save listing a finished tech without its prerequisites loads it as not researched", function()
+			local game = labGame(nil, 2)
+			local save = game:copy()
+			save.research.done[T2] = true -- T1 (its prerequisite) was never finished
+			save.research.done[T3] = true -- builds on T2
+			save.unlocks["tech." .. T2] = true -- a stale flag must not survive either
+			game.state = game.sim:prepare(save, game.now)
+			game:events()
+			T.expect(Research.isDone(game.state, T2)).toBe(false)
+			T.expect(Research.isDone(game.state, T3)).toBe(false)
+			T.expect(Unlocks.has(game.state, "tech." .. T2)).toBe(false)
+			T.expect(Unlocks.has(game.state, "tech." .. T3)).toBe(false)
+			game:advance(1)
+			T.expect(game.state.derived.research.techs[T2].status).toBe("locked")
+			-- a consistent chain loads unchanged
+			local ok = labGame(nil, 2)
+			local good = ok:copy()
+			good.research.done[T1] = true
+			good.research.done[T2] = true
+			ok.state = ok.sim:prepare(good, ok.now)
+			T.expect(Research.isDone(ok.state, T1)).toBe(true)
+			T.expect(Research.isDone(ok.state, T2)).toBe(true)
+			T.expect(Unlocks.has(ok.state, "tech." .. T2)).toBe(true)
 		end)
 	end)
 end
