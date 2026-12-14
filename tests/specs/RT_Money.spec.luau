@@ -422,6 +422,10 @@ local function clientCommands(sim: any): { string }
 end
 
 -- Runs `name` with `args` on a fresh fork of `base`; returns a problem string or nil.
+-- RTM round D speed-up: the step after the command is 90 % of a probe. A refused command leaves the state
+-- bit-for-bit equal to `base` (derived included, checked with deepEqual), and stepping that same state gives the
+-- same outcome every time, so it is stepped once per base and the verdict reused. Any other state is stepped.
+local stepVerdict: { [any]: any } = setmetatable({}, { __mode = "k" }) :: any
 local function probe(base: any, name: string, args: any, remote: boolean, label: string): string?
 	local g = fork(base)
 	local before = yen(g)
@@ -437,6 +441,22 @@ local function probe(base: any, name: string, args: any, remote: boolean, label:
 	local problems = moneyProblems(g.state)
 	if #problems > 0 then
 		return label .. ": " .. problems[1]
+	end
+	if not ok and g.now == base.now and Util.deepEqual(g.state, base.state) then
+		local v = stepVerdict[base]
+		if v == nil then
+			local okStep, err = pcall(function()
+				g:advance(2)
+			end)
+			if not okStep then
+				v = { "step after command threw " .. tostring(err) }
+			else
+				local after = moneyProblems(g.state)
+				v = if #after > 0 then { "after step " .. after[1] } else {}
+			end
+			stepVerdict[base] = v
+		end
+		return if v[1] ~= nil then label .. ": " .. v[1] else nil
 	end
 	-- the game must still step afterwards
 	local okStep, err = pcall(function()

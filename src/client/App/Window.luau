@@ -117,9 +117,11 @@ function Window.new(app: any, id: string, chrome: boolean, onClose: () -> ()): W
 		})
 		local close = UiBits.new("TextButton", {
 			Name = "Close",
-			Text = "✕",
+			-- U+00D7 (Latin-1). U+2715 has no glyph in the font on the real engine and drew an empty box
+			-- (review session screenshot, 2026-12-13 22:54).
+			Text = "×",
 			Font = UiBits.font(theme, "bold", Enum.Font.GothamBold),
-			TextSize = 18,
+			TextSize = 24,
 			TextColor3 = UiBits.color(theme, "ink"),
 			AutoButtonColor = true,
 			BackgroundColor3 = UiBits.color(theme, "paper"),

@@ -62,16 +62,17 @@ suite, the saves suite and a DataStore probe have run.
 
 | Check | Result | Command |
 |---|---|---|
-| Product specs (50 files, red-team files excluded) | 1081 passed, 1 failed | `node tools/luau-node/run.mjs --co tests/run.luau <spec names>` |
+| Product specs (52 files, red-team files excluded) | 1123 passed, 0 failed (22:58, final code) | `node tools/luau-node/run.mjs --co tests/run.luau <spec names>` |
 | Headless boot check | errors=0, warnings=0 | `node tools/luau-node/run.mjs --co tools/rbxmock/tests/smoke-boot.luau` |
 | Name analyzer | 0 problems | `node tools/analyze/check-names.mjs` |
 | Contract analyzer | 0 problems | `node tools/analyze/check-contracts.mjs` |
-| Real Studio boot | ran on round C code (22:10) | `node tools/studio/run.mjs --suite boot` |
+| Real Studio boot | 7 passed, 0 failed, ended clean in 41 s (22:52, round E code) | `node tools/studio/run.mjs --suite boot` |
 | Red-team suites (round C code) | 437 of 443 | the four `tests/specs/RT_*.spec.luau` files |
 
-The one failing product spec at 22:30 was the time-skip test (`Monetization.spec.luau:414`); round E changed the
-market code so it should pass, and a team reports that this change makes `Herd.spec.luau:856` fail instead. See
-`design/KNOWN_ISSUES.md`. The place itself is built without Rojo by `node tools/build-rbxlx.mjs`.
+Round E made a purchased time skip sell finished animals like real time away (`Monetization.spec.luau:414` passes);
+the Herd test that assumed the old behaviour was aligned with that decision. Two defects seen in the first review
+screenshot (22:54) were fixed before delivery: the close button of every window drew an empty box, and an empty
+ranch got a "Welcome back" dialog with nothing to report. See `design/KNOWN_ISSUES.md` for what is still open. The place itself is built without Rojo by `node tools/build-rbxlx.mjs`.
 
 ## Layout
 

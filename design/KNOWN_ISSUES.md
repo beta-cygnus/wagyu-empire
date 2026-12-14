@@ -5,6 +5,16 @@ Sources: `STATUS.md`, `design/reports/reconcile-D.result.txt` and `reconcile-E.r
 
 ## You may notice these in the first 15 minutes
 
+- Seen in the review session itself (22:54, real engine, your real save): the Daily Gifts screen opens by itself
+  on join, before the tutorial's first step, and other dialogs can stack on top of it. Not changed before delivery:
+  it is a design choice to confirm (open it only after the first sale, or only show the badge on the Daily button).
+- Same screenshot: the "Welcome back" dialog is much taller than its content (a large empty area above Continue)
+  (`src/client/UI/Screens/OfflineSummary.luau`, G12b). Fixed before delivery: it no longer appears at all when
+  there is nothing to report, and the close button of every window no longer draws an empty box
+  (`src/client/App/Window.luau`).
+- Nobody has clicked through the screens on the real engine yet: Herd, Market, Calves, Quests, Bloodlines,
+  Awards, Ranks, Social, Settings and the Store have only been exercised headlessly. Expect layout defects.
+
 - Tutorial callout placement: on the real engine (round C build) the step-1 callout sat on the nav rail and
   covered a button. G12b rewrote the placement (`src/client/UI/Screens/Tutorial.luau`, CalloutLayout); reported
   fixed, not yet re-checked on the real engine. When every position would cover something, the bubble hides and
@@ -61,9 +71,8 @@ the real engine:
 
 ## Tests and tools
 
-- Product specs at 22:30: 1081 passed, 1 failed (`Monetization.spec.luau:414`, time skip). Round E's market fix
-  should pass it, and G3 reports it makes `Herd.spec.luau:856` fail ("automated care keeps working through a time
-  skip": the calf is now auctioned during the skip). Round E was not re-verified in the sources I read.
+- Product specs at 22:58 on the final code: 1123 passed, 0 failed (52 files). They run on a home-built Luau
+  runtime; the same specs have not run on the real Luau VM yet (the Studio `Unit` suite is written, never run).
 - Red-team suites: 437 of 443 on round C code; teams say 4-5 of the 6 failures are mistakes in the tests. The RT
   maintainer lane has not reported.
 - End-to-end: `E2_EveryScreen` did not finish within 35 minutes; it must switch to FilterPicker on phones (G10).

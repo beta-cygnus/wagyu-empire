@@ -62,11 +62,30 @@ local function num(x: any): number
 	return 0
 end
 
+-- Nothing to report (no yen earned, no counted event): the ceremony would only say "¥0" to a ranch where
+-- nothing happened (seen in the review session: a brand-new, empty ranch got "Welcome back!"). Skip it.
+function Screen.isEmptySummary(p: any): boolean
+	if type(p) ~= "table" then
+		return true
+	end
+	if num(p.yenEarned) ~= 0 then
+		return false
+	end
+	if type(p.stats) == "table" then
+		for _, v in p.stats do
+			if num(v) ~= 0 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 function Screen.init(app: App)
 	local seen = false
 	app.Net.onEvent("Offline.Summary", function(payload: any)
 		seen = true
-		if type(payload) ~= "table" then
+		if type(payload) ~= "table" or Screen.isEmptySummary(payload) then
 			return
 		end
 		-- G9b enqueues the ceremony itself (G9b §9). Safety net: if it still has not been shown once boot and
@@ -90,7 +109,7 @@ function Screen.init(app: App)
 			end
 			local ok, result = app.Net.command("Server.GetOfflineSummary", {}, { silent = true })
 			if ok and type(result) == "table" and type(result.summary) == "table" and not seen and not shownThisSession then
-				if num(result.summary.awaySeconds) >= 60 then
+				if num(result.summary.awaySeconds) >= 60 and not Screen.isEmptySummary(result.summary) then
 					app.Screens.open("OfflineSummary", result.summary)
 				end
 			end

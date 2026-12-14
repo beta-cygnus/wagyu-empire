@@ -621,6 +621,9 @@ function H.pressAll(g, p, id, opts)
 		local guard = 0
 		while count < maxPresses and guard < maxPresses do
 			guard += 1
+			if opts.oneShot and not app.Screens.isOpen(id) then
+				break
+			end
 			if not app.Screens.isOpen(id) and not H.openFast(g, p, id, opts.params) then
 				table.insert(problems, id .. ": could not reopen after pressing buttons")
 				return problems
@@ -858,7 +861,8 @@ local function sweep(g, t, device, saveKind, only)
 			table.insert(problems, string.format("%s: layout feedback loop while open (%d of 5 idle frames hit the 50-pass guard)", id, lf1 - lf0))
 		end
 		if id ~= "Tutorial" then
-			for _, pr in ipairs(H.pressAll(g, p, id, { params = params })) do
+			-- GradeReveal shows one sale result: once its button dismisses it there is nothing to reopen
+			for _, pr in ipairs(H.pressAll(g, p, id, { params = params, oneShot = id == "GradeReveal" })) do
 				table.insert(problems, pr)
 			end
 		end

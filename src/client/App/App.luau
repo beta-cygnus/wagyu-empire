@@ -127,6 +127,19 @@ function App.build(layers: Layers.LayerSet): (Types.App, Internals)
 		if type(payload) ~= "table" then
 			return
 		end
+		-- Nothing to report (no yen, no counted event): no ceremony and no toast for an idle or empty ranch.
+		local nothing = (type(payload.yenEarned) ~= "number" or payload.yenEarned == 0)
+		if nothing and type(payload.stats) == "table" then
+			for _, v in payload.stats do
+				if type(v) == "number" and v ~= 0 then
+					nothing = false
+					break
+				end
+			end
+		end
+		if nothing then
+			return
+		end
 		if app.Screens.has("OfflineSummary") then
 			app.Screens.enqueue("OfflineSummary", payload)
 			return
