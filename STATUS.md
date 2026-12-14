@@ -37,6 +37,17 @@ Plan: build place → open in Studio → Play → read log for errors → route 
 in-Studio self-test harness (same harness on mock and in Studio) → multi-client local server test → leave a test
 instance running for the owner.
 
+## DELIVERED 23:03 (read this first)
+
+The owner's review session is OPEN: `node tools/studio/review.mjs --play` at 23:00:50, Studio pid in `build/review/review.pid`, place `build/review/20261213-230050/WagyuEmpire.rbxlx`, REAL saves, play session running, window restored WITHOUT focus behind the other windows (owner clicks it in the taskbar). Do NOT stop it, do not start any other Studio, no computer use without asking (see the rule below).
+Final code = commit 3e2e84b + this status: product specs 1123/0 (52 files, 22:58), smoke boot errors=0, analyzers 0, real Studio boot suite 7/0 clean 41 s (22:52, before the two last client fixes), e2e E1_SecondSession 1/0.
+Two fixes made by me after the first review screenshot (22:54, `design/studio/shots/review-2254-before-fixes.jpg`): `src/client/App/Window.luau` close glyph U+2715 -> U+00D7 (was an empty box), and no welcome-back ceremony/toast when the offline summary has nothing to report (`OfflineSummary.luau`, `App.luau`). Both confirmed on the real engine at 23:03 (`design/studio/shots/review-2303-delivered.jpg`).
+Owner's answers 22:49 (AskUserQuestion): review window = "Yes, open it"; background screenshots of my own Studio window = "Yes, background only"; Studio tests before delivery = "One final test only" (used at 22:52).
+STOPPED by me at 22:50 (resume later with resumeFromRunId, ask the owner first because they open Studio windows): Studio lane `wd9okbizl` / `wf_b77f64ef-e1b` (suites Unit, client, tour, Flow, multi are written but have NEVER run; only boot, saves, probe ran) and saves lane `ws4kgpjpx` / `wf_2865d7ca-ce9` (last saves run 22:38: 73 passed, 1 failed, 11 expected engine-probe errors; the failed check is not analysed).
+FINISHED: round E (`design/reports/reconcile-E.result.txt`); video review `wygq31lrc` (`design/reports/video-review.result.txt`: verdicts per video, storyboards fixed, renderer fixed by PF; play_001 cut; NOT re-rendered, nothing published); docs agent (README.md, design/KNOWN_ISSUES.md).
+STILL RUNNING headless (no windows): maintenance `wrd72gdb5`, boot/e2e `wuqts2073`, balance `wgujbxkz8`.
+NEXT (after the owner's feedback): act on the owner's review notes first; then round F from design/KNOWN_ISSUES.md (Daily Gifts auto-open on join, welcome-back panel height, unverified screens), the changed-only video re-render (command in the PF result), RT suites on final code, resume the Studio lanes with the owner's OK, balance tuning, release checklist, full Amdahl report.
+
 ## DEADLINE (owner, 22:40, verbatim): "ok, we need to deliver by 50 minutes, so maximize value where you can and if there are less important steps let's save them for later"
 
 NEW RULE (owner, 22:42, verbatim): "btw there is currently a gemini instance working on a separate project,

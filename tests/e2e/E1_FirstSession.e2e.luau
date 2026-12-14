@@ -136,7 +136,8 @@ local function runSession(t, g, p, cap, stopAfter)
 		s = g:serverState(p, true)
 		local dh = s.derived and s.derived.herd
 		local cheapest = L.cheapestOffer(s)
-		if idx > stepIndex("tut.second_calf") and dh and (dh.free or 0) > 0 and cheapest and s.wallet.yen >= cheapest + 300 then
+		local savingForStep = q ~= nil and q.hint ~= nil and q.hint.screen == "Facilities" and not tut.ready -- keep the yen the guide is about to ask for
+		if not savingForStep and idx > stepIndex("tut.second_calf") and dh and (dh.free or 0) > 0 and cheapest and s.wallet.yen >= cheapest + 300 then
 			if L.buyCalf(g, p) then
 				did = true
 			end
@@ -215,6 +216,10 @@ local function runSession(t, g, p, cap, stopAfter)
 		end
 		local id, inst = L.pointed(g, p)
 		local acted = false
+		if cur.progress ~= tut.progress then
+			cur.progress = tut.progress
+			clicks = {} -- progress moved: the guide may point at the same element again (e.g. a second level)
+		end
 		if id and (clicks[id] or 0) < 3 then
 			clicks[id] = (clicks[id] or 0) + 1
 			if cur.pointed[#cur.pointed] ~= id then

@@ -646,6 +646,7 @@ function H.pressAll(g, p, id, opts)
 			trace("  clicked")
 			local cancelBtn = nil
 			local holdHint = false
+			local tipShown = false
 			local tipsBefore = {}
 			for s in pairs(H.tooltipsSeen) do
 				tipsBefore[s] = true
@@ -654,7 +655,9 @@ function H.pressAll(g, p, id, opts)
 				cancelBtn = findConfirmCancel(g, p)
 				-- checked before the guard hides a tooltip: a hold-to-confirm hint is a Kit tooltip
 				holdHint = holdHint or holdHintShown(g, p, textsBefore)
-				return cancelBtn ~= nil or holdHint or openPrompts(g, p) > promptsBefore
+				-- a disabled Kit button answers a tap with its reason in a tooltip (and does nothing)
+				tipShown = tipShown or g:findByName(p, "KitTooltip") ~= nil
+				return cancelBtn ~= nil or holdHint or tipShown or openPrompts(g, p) > promptsBefore
 			end)
 			for s in pairs(H.tooltipsSeen) do
 				local l = string.lower(s)
@@ -669,7 +672,7 @@ function H.pressAll(g, p, id, opts)
 				g:answerPrompt(p, false)
 				H.settle(g, 0.2)
 			end
-			if kind == "destroy" and not confirmed and not prompted then
+			if kind == "destroy" and not confirmed and not prompted and not tipShown then
 				table.insert(problems, string.format("%s: destructive button %q (%s) acted without a confirmation", id, item.label, tostring(item.hint)))
 			end
 			if cancelBtn then
