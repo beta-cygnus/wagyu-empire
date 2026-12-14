@@ -22,7 +22,7 @@ All are `layer = "main"` with G9b chrome (defaults). Each `lockedText` names wha
 
 | Screen | params | Effect |
 |---|---|---|
-| Facilities | `{ facilityId: string }` | scrolls to that card and highlights it for 1.6 s |
+| Facilities | `{ facilityId: string }` | scrolls to that card and highlights it for 1.6 s. No facilityId (round H): the same for the facility the active tutorial step points at (`Facilities.<id>` hint), if any |
 | Staff | `{ roleId: string }` | scrolls to that role card |
 | Research | `{ techId: string }` | selects the tech (detail panel) and scrolls the tree to it |
 | Prestige | `{ tab: "legacy" \| "perks" \| "history" }` or `{ perkId: string }` | selects the tab / selects the perk on the Heirlooms tab. No params: forces the Legacy tab while `prestige.count == 0` |
@@ -40,7 +40,7 @@ app.Screens.open("Prestige", { tab = "perks" })
 | HintId | Element |
 |---|---|
 | `Facilities.<facilityId>` | every facility card (all 11 ids of GAME_FRAME §12) |
-| `Facilities.Upgrade` | buy button of the first card that can be upgraded now; else the first whose requirements are met |
+| `Facilities.Upgrade` | round H: while the active tutorial step's hint is `Facilities.<id>` (tut.first_upgrade, tut.more_pens -> pens), that facility's buy button (only Pens is called out; also the gamepad default focus); otherwise the buy button of the first card that can be upgraded now, else the first whose requirements are met. Spec: ScreensCPhone "tutorial: a Pens step calls out only the Pens card" |
 | `Facilities.List` | the card list |
 | `Staff.Hire` | Hire button of the first role with `canHire`; else of the first role (`ranch_hand`) |
 | `Staff.<roleId>`, `Staff.Payroll`, `Staff.List` | role card, payroll panel, role list |

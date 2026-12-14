@@ -1,0 +1,20 @@
+﻿START t=0m wallet=3.0k wage/min=0 feed/min=0 staff=[] idle=false herd=0/2 [] invKg=0 auto.sell=0.00 auto.process=0.00 auto.care=0.00 cap=7200 eff=0.50
+END   t=2m wallet=3.0k wage/min=0 feed/min=495 staff=[] idle=false herd=2/2 [finisher=2] invKg=0 auto.sell=0.00 auto.process=0.00 auto.care=0.00 cap=7200 eff=0.50
+  GAP yen.earned=105.5k yen.spent=60.1k feed.yen=25.5k cows.sold=36 cows.processed=0 cows.bought=36 cows.finished=36 sales.auction.yen=105.5k sales.cuts.yen=0
+START t=122m wallet=48.4k wage/min=0 feed/min=461 staff=[] idle=false herd=2/2 [grower=2] invKg=0 auto.sell=0.00 auto.process=0.00 auto.care=0.00 cap=7200 eff=0.50
+END   t=124m wallet=11.1k wage/min=0 feed/min=4.3k staff=[] idle=false herd=6/6 [finisher=4,grower=2] invKg=0 auto.sell=0.00 auto.process=0.00 auto.care=0.00 cap=10800 eff=0.52
+  GAP yen.earned=1.20M yen.spent=679.0k feed.yen=260.8k cows.sold=88 cows.processed=0 cows.bought=88 cows.finished=88 sales.auction.yen=1.20M sales.cuts.yen=0
+START t=244m wallet=533.7k wage/min=0 feed/min=2.8k staff=[] idle=false herd=6/6 [finisher=1,grower=5] invKg=0 auto.sell=0.00 auto.process=0.00 auto.care=0.00 cap=10800 eff=0.52
+END   t=246m wallet=78.4k wage/min=0 feed/min=7.9k staff=[] idle=false herd=12/12 [calf=2,finisher=6,grower=4] invKg=0 auto.sell=0.00 auto.process=0.00 auto.care=0.00 cap=19800 eff=0.62
+  GAP yen.earned=2.78M yen.spent=1.24M feed.yen=418.5k cows.sold=260 cows.processed=0 cows.bought=260 cows.finished=260 sales.auction.yen=2.78M sales.cuts.yen=0
+START t=366m wallet=1.62M wage/min=0 feed/min=4.1k staff=[] idle=false herd=12/12 [calf=1,finisher=5,grower=6] invKg=806 auto.sell=0.00 auto.process=0.00 auto.care=0.00 cap=19800 eff=0.62
+END   t=368m wallet=548.9k wage/min=5.5k feed/min=9.9k staff=[butcherx1L1,groomerx1L1,ranch_handx1L1,sales_agentx1L1] idle=false herd=13/14 [finisher=7,grower=6] invKg=482 auto.sell=1.00 auto.process=1.00 auto.care=0.10 cap=21600 eff=0.64
+  GAP yen.earned=0 yen.spent=516.3k feed.yen=93.9k cows.sold=0 cows.processed=4 cows.bought=0 cows.finished=13 sales.auction.yen=0 sales.cuts.yen=0
+START t=488m wallet=32.7k wage/min=5.5k feed/min=925 staff=[butcherx1L1,groomerx1L1,ranch_handx1L1,sales_agentx1L1] idle=false herd=9/14 [finished=9] invKg=1600 auto.sell=1.00 auto.process=1.00 auto.care=0.10 cap=21600 eff=0.64
+END   t=490m wallet=336.8k wage/min=5.5k feed/min=0 staff=[butcherx1L1,groomerx1L1,ranch_handx1L1,sales_agentx1L1] idle=false herd=0/14 [] invKg=0 auto.sell=1.00 auto.process=1.00 auto.care=0.10 cap=21600 eff=0.64
+  GAP yen.earned=0 yen.spent=336.4k feed.yen=0 cows.sold=0 cows.processed=0 cows.bought=0 cows.finished=0 sales.auction.yen=0 sales.cuts.yen=0
+START t=610m wallet=352 wage/min=5.5k feed/min=0 staff=[butcherx1L1,groomerx1L1,ranch_handx1L1,sales_agentx1L1] idle=true herd=0/14 [] invKg=0 auto.sell=1.00 auto.process=1.00 auto.care=0.00 cap=21600 eff=0.64
+END   t=612m wallet=207 wage/min=5.5k feed/min=0 staff=[butcherx1L1,groomerx1L1,ranch_handx1L1,sales_agentx1L1] idle=true herd=1/14 [finisher=1] invKg=0 auto.sell=1.00 auto.process=1.00 auto.care=0.00 cap=21600 eff=0.64
+  GAP yen.earned=0 yen.spent=0 feed.yen=0 cows.sold=0 cows.processed=1 cows.bought=0 cows.finished=1 sales.auction.yen=0 sales.cuts.yen=0
+START t=732m wallet=207 wage/min=5.5k feed/min=0 staff=[butcherx1L1,groomerx1L1,ranch_handx1L1,sales_agentx1L1] idle=true herd=0/14 [] invKg=247 auto.sell=1.00 auto.process=1.00 auto.care=0.00 cap=21600 eff=0.64
+END   t=734m wallet=207 wage/min=5.5k feed/min=0 staff=[butcherx1L1,groomerx1L1,ranch_handx1L1,sales_agentx1L1] idle=true herd=0/14 [] invKg=247 auto.sell=1.00 auto.process=1.00 auto.care=0.00 cap=21600 eff=0.64

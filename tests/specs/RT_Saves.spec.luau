@@ -372,6 +372,23 @@ return function(T: TestKit.T)
 			T.expect(s.quests.lines.tutorial.idx).toBeGreaterThan(3)
 			T.expect(next(s.achievements.claimed) ~= nil).toBe(true)
 			T.expect(s.daily.login.lastClaimDay).toBeGreaterThanOrEqual(0)
+			-- RTM round H: every ledger a test below corrupts must hold at least one claim, or that test attacks
+			-- nothing (the playtime ledger was empty until claimAll iterated DailyRewards.playtime.list)
+			local gifts = 0
+			for _, v in s.daily.playtime.claimed do
+				if v == true then
+					gifts += 1
+				end
+			end
+			T.expect(gifts).toBeGreaterThan(0)
+			local dailies = 0
+			for _, slot in s.quests.daily.slots do
+				if slot.claimed == true then
+					dailies += 1
+				end
+			end
+			T.expect(dailies).toBeGreaterThan(0)
+			T.expect(next(s.collection.claimed) ~= nil).toBe(true)
 		end)
 
 		T.it("tutorial progress deleted (half-written save)", function()

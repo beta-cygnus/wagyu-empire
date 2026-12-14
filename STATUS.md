@@ -49,6 +49,14 @@ red-team attacks, real-Studio checks and acceptance criteria are), show it to th
 The review window was brought to the front at 23:33 with the owner's yes. Meanwhile finish what is in flight
 (round G verification, red-team re-run, pacing re-measure); ask before reopening Studio on a newer build.
 
+## State at 00:40: ROUND H VERIFIED (product side all green)
+
+Round H: 7 teams, 35 files, 1,231 lines, 31 agent-minutes in 8.3 wall minutes (3.7x); result `design/reports/reconcile-H.result.txt`.
+VERIFIED by me 00:29-00:39 (machine at 96 % CPU from the measurement, so the run took 594 s): product specs `RESULT passed=1262 failed=0 files=56`; boot check `errors=0 warnings=0`; analyzers `problems=0` twice (268 files); syntax 820 files / 143,945 lines; place build 164 scripts / 2,509,184 bytes. Skip ratios printed by Monetization.spec: early 6.38x (2 animals: 30 min +6,420 yen, 2 h +40,961), mid 3.07x (8 animals: +144,897 / +445,470; 5 of 8 pens after), late with trained crew 4.01x (16 animals: +146,467,924 / +586,833,170; 16 of 16 pens).
+NOT re-run yet: the nine RT files (the red-team maintainer is editing them inside the measurement workflow: run them when `wf0ks6qf0` returns), the e2e files (lane live).
+Landed in H (verified only by the specs above, nothing seen on the real engine): refill counters restock.bought / restock.spent / restock.declined(.unprofitable/.wallet/.noPen/.noBreed) and the welcome-back rows; skip texts without "at full efficiency"; 'Got it' for lesson steps; locked-dailies text; care-effect numbers on CowDetail and Herd; Pens-only callout at first sale; first-session walk spec on 4 seeds.
+Findings to settle with the measurement: mid-ranch skip ratio 3.07x is barely above the rule; the crewed tier 5 ranch earns about 20x the uncrewed one (care + feed + buildings together; care alone is being isolated by M1).
+REAL ENGINE GAP: nothing from rounds F, G or H has run in Roblox Studio. The review session still shows the 23:00 build. Asked the owner at 00:40 whether to test the new build in Studio and reopen the review session on it (needs their yes: windows).
 ## State at 00:20 (READ FIRST after the owner-direction block): round G VERIFIED, round H and the pacing re-measurement RUNNING
 
 ROUND G VERIFIED by me 00:09-00:15 on disk: product specs `RESULT passed=1240 failed=2 files=55` (286 s); boot check `errors=0 warnings=0`; both analyzers `problems=0` (268 files); syntax 820 files / 142,450 lines; red team 454 of 455 (RT_Money+RT_Time+RT_Gates `passed=321 failed=1` in 212 s; six RT_Saves files `passed=133 failed=0` in 275 s). The reward-sizing exploit (1.05x) is closed. The 3 failures: Market.spec offline-sale test (stale by design of the refill), Monetization.spec late-ranch skip 2.94x vs 3x (skip_30m +7,181,681 yen with 13 refills of 24 sales, 5 of 16 pens occupied after; skip_2h +21,107,279 with 56 of 68, 4 of 16 pens), RT_Time.spec:1154 setup (pens level 2+ now need finished cattle).

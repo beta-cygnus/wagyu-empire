@@ -882,6 +882,24 @@ return function(T: TestKit.T)
 		T.it("a time skip progresses research, butchery, breeding and dry-aging timers", function()
 			local g = richGame(31)
 			local s = g.state
+			-- RTM round H: richGame's own butchery job finishes during its setup and its second Send picks a cow
+			-- that is not finished yet (NotReady), so no butchery job was in flight here. Put one in flight.
+			for _ = 1, 40 do
+				if Util.count(s.processing.jobs) > 0 then
+					break
+				end
+				local ready = anyCow(g, function(c)
+					return c.stage == "finished" and c.lock == nil
+				end)
+				if ready ~= nil then
+					local okSend, whySend = g:cmd("Processing.Send", { cowId = ready.id })
+					if not okSend then
+						T.fail("setup: Processing.Send refused: " .. tostring(whySend))
+					end
+				else
+					g:advance(30, 2)
+				end
+			end
 			local queued = #s.research.queue
 			local jobs = Util.count(s.processing.jobs)
 			local breeding = Util.count(s.breeding.jobs)
@@ -902,16 +920,21 @@ return function(T: TestKit.T)
 					break
 				end
 			end
-			if queued > 0 then
-				T.expect(#s.research.queue).toBeLessThan(queued)
+			-- RTM round H: every timer of the title must have been running, or its part of the test was skipped
+			-- silently (each check used to be guarded by `if <timer> > 0`, and dry-aging was never checked)
+			if queued == 0 or jobs == 0 or breeding == 0 or Util.count(racks) == 0 then
+				T.fail(string.format("setup: timers in flight research=%d butchery=%d breeding=%d racks=%d (all must run)", queued, jobs, breeding, Util.count(racks)))
 			end
-			if jobs > 0 then
-				T.expect(Util.count(s.processing.jobs)).toBeLessThan(jobs)
+			T.expect(#s.research.queue).toBeLessThan(queued)
+			T.expect(Util.count(s.processing.jobs)).toBeLessThan(jobs)
+			T.expect(Util.count(s.breeding.jobs)).toBeLessThan(breeding)
+			for id, r in racks do
+				local now = s.inventory.racks[id]
+				-- a rack still aging has progressed; a finished one may have been sold by automation
+				if now ~= nil and r.progress < 1 then
+					T.expect(now.progress).toBeGreaterThan(r.progress)
+				end
 			end
-			if breeding > 0 then
-				T.expect(Util.count(s.breeding.jobs)).toBeLessThan(breeding)
-			end
-			T.expect(queued + jobs + breeding).toBeGreaterThan(0)
 		end)
 
 		T.it("thirty 60-second skips equal one 1800-second skip", function()
@@ -1147,12 +1170,25 @@ return function(T: TestKit.T)
 			local g = Helpers.newGame({ seed = 47, yen = 1e9, unlockAll = true })
 			-- RTM round D: the base pens (2) cannot hold the 3 regular offers, so the board could never be bought
 			-- empty and the test stopped at its own setup. Build pens until the whole board fits.
-			for _ = 1, 6 do
-				if Herd.capacity(g.state) - Herd.count(g.state) >= regularOfferCount(g.state) then
+			-- RTM round H: since round G Pens L2+ need cattle finished this run and the board holds 5 offers.
+			-- Server-side setup only: credit the run's finished cattle (what the Pens requirement reads), then build
+			-- the pens through the client command. The board itself is untouched.
+			g.sim:mutate(g.state, g.now, function(state, _ctx)
+				Stats.inc(state, "cows.finished", 50)
+				Mods.invalidate(state)
+			end)
+			local boardSize = regularOfferCount(g.state)
+			T.expect(boardSize).toBeGreaterThan(0)
+			for _ = 1, 8 do
+				if Herd.capacity(g.state) - Herd.count(g.state) >= boardSize then
 					break
 				end
-				T.expect((g:cmd("Facilities.Upgrade", { facilityId = "pens" }))).toBe(true)
+				local okUp, whyUp = g:cmd("Facilities.Upgrade", { facilityId = "pens" })
+				if not okUp then
+					T.fail("setup: Pens upgrade refused: " .. tostring(whyUp))
+				end
 			end
+			T.expect(Herd.capacity(g.state) - Herd.count(g.state)).toBeGreaterThanOrEqual(boardSize)
 			g:advance(2, 1)
 			local bought = buyAllRegular(g)
 			T.expect(bought).toBeGreaterThan(0)
@@ -1582,6 +1618,217 @@ return function(T: TestKit.T)
 			if simulated > bound then
 				T.fail(string.format("6 short sessions (6 real minutes away) alternating a +1 h and a correct clock simulated %d s of offline progress (bound %.0f): catchUp re-anchors a future lastSeen to the slow clock, so every return to the fast server is a fresh hour away", simulated, bound))
 			end
+		end)
+	end)
+
+	-- RTM round H: the offline refill of round G (ORCH decision B: Herd.restock, called from Herd.onEvent on a
+	-- Market.CowSold with payload.restock, under the player's policy.offlineRestock).
+	T.describe("RT2 round H: the offline refill (Herd.restock)", function()
+		local Cattle = require("../../src/shared/Core/Lib/Cattle")
+		local Grading = require("../../src/shared/Core/Lib/Grading")
+		local Genetics = require("../../src/shared/Core/Lib/Genetics")
+		local Unlocks = require("../../src/shared/Core/Unlocks")
+
+		-- A finished animal the player legitimately holds (bred or raised earlier), added through Herd.addCow
+		-- (pen capacity permitting). Server-side setup only.
+		local function addFinished(g: any, id: string, breed: any, stars: number, gene: number)
+			local added = false
+			g.sim:mutate(g.state, g.now, function(state, ctx)
+				local config = ctx.config
+				local genes = { marbling = gene, growth = gene, frame = gene, temperament = gene, vitality = gene }
+				local cow: any = Cattle.newCow({ id = id, name = "RT " .. id, breedId = breed.id, sex = "F", genes = genes }, config)
+				cow.stars = stars
+				cow.stage = "finished"
+				cow.marbling = 80
+				cow.health = 95
+				cow.calm = 90
+				cow.stress = 3
+				cow.fat = 90
+				cow.age = Grading.idealAge(stars, state) * 1.3
+				cow.weight = Cattle.targetWeight(cow, config)
+				added = Herd.addCow(state, cow, ctx)
+			end)
+			g:events()
+			assert(added, "setup: Herd.addCow refused " .. id)
+		end
+
+		-- A ranch at reputation tier 1 holding `n` finished animals of `breed` (default: the first breed) in
+		-- star row `stars`, with pens built for them (the run's finished cattle credited for the Pens requirement).
+		local function refillRanch(seed: number, n: number, stars: number, opts: any?): (any, any)
+			local o = opts or {}
+			local g = Helpers.newGame({ seed = seed, yen = 5_000_000, unlockAll = o.unlockAll ~= false })
+			if o.unlockAll == false then
+				g:unlock("sys.facilities")
+			end
+			g.sim:mutate(g.state, g.now, function(state, _ctx)
+				Stats.inc(state, "cows.finished", 50)
+				Mods.invalidate(state)
+			end)
+			for _ = 1, 12 do
+				if Herd.capacity(g.state) - Herd.count(g.state) >= n then
+					break
+				end
+				local ok, why = g:cmd("Facilities.Upgrade", { facilityId = "pens" })
+				assert(ok, "setup: Pens upgrade refused: " .. tostring(why))
+			end
+			local breed = o.breed or g.sim.config.Breeds.list[1]
+			for i = 1, n do
+				addFinished(g, "rt" .. i, breed, stars, o.gene or 92)
+			end
+			return g, breed
+		end
+
+		local function fork(g: any): any
+			return setmetatable({ sim = g.sim, state = Util.deepCopy(g.state), now = g.now }, getmetatable(g))
+		end
+
+		-- Away `seconds`; returns the offline sales and the offline refills (Herd.CalfBought with restock = true).
+		local function away(g: any, seconds: number): ({ any }, { any }, number)
+			g:events()
+			local yen0 = g.state.wallet.yen
+			g:offline(seconds)
+			local evs = g:events()
+			local refills = {}
+			for _, p in Helpers.eventsNamed(evs, "Herd.CalfBought") do
+				if p.restock == true then
+					table.insert(refills, p)
+				end
+			end
+			return Helpers.eventsNamed(evs, "Market.CowSold"), refills, yen0
+		end
+
+		T.it("an offline refill never buys a calf better than the calf market may offer this ranch", function()
+			local g = refillRanch(61, 4, 5)
+			local cfg = g.sim.config
+			local sold, refills = away(g, 4 * 3600)
+			T.expect(#sold).toBeGreaterThan(0)
+			if #refills == 0 then
+				T.fail("setup: " .. #sold .. " animals sold while away but no pen was refilled")
+			end
+			-- the best calf the market can roll here: CalfOffers row of the ranch's tier (the highest it reached),
+			-- quality + QUALITY_SPREAD + calf.qualityBonus, through Genetics.random's band [q x shift, 1 - shift + q x shift]
+			local tier = math.floor(math.clamp(Stats.getRun(g.state, "rep.tier"), 1, #cfg.CalfOffers.list))
+			local row = cfg.CalfOffers.list[tier]
+			local bonus = Mods.get(g.state, "calf.qualityBonus", 0)
+			local qMax = math.clamp(row.quality + cfg.CalfOffers.QUALITY_SPREAD + bonus, 0, 1)
+			local shift = math.clamp(cfg.BreedingTuning.QUALITY_SHIFT or 0.6, 0, 1)
+			local fMax = (1 - shift) + qMax * shift
+			local over: { string } = {}
+			local checked = 0
+			for _, p in refills do
+				local cow = g.state.herd.cows[p.cowId]
+				if cow ~= nil then
+					checked += 1
+					local breed = cfg.Breeds.byId[cow.breedId]
+					for _, trait in sortedKeys(cow.genes) do
+						local r = Genetics.breedRange(breed, trait, cfg.BreedingTuning)
+						local cap = r.min + fMax * (r.max - r.min)
+						if cow.genes[trait] > cap + 0.51 and #over < 4 then
+							table.insert(over, string.format("%s %s %.1f > %.1f", p.cowId, trait, cow.genes[trait], cap))
+						end
+					end
+				end
+			end
+			T.expect(checked).toBeGreaterThan(0)
+			if #over > 0 then
+				local stars = {}
+				for i = 1, math.min(6, #refills) do
+					table.insert(stars, tostring(refills[i].stars) .. "*/" .. tostring(refills[i].price))
+				end
+				T.fail(string.format("rep tier %d (market quality <= %.2f, gene share <= %.2f): of %d refills, some calves lie outside the calf market's band (first refills %s): %s", tier, qMax, fMax, #refills, table.concat(stars, " "), table.concat(over, "; ")))
+			end
+		end)
+
+		T.it("offline refills stay inside the pens and the wallet, cost at least the minimum list price and count once each", function()
+			local g = refillRanch(62, 4, 3, { gene = 70 })
+			local cfg = g.sim.config
+			local bought0 = Stats.get(g.state, "cows.bought")
+			local sold, refills, yen0 = away(g, 4 * 3600)
+			if #refills == 0 then
+				T.fail("setup: " .. #sold .. " animals sold while away but no pen was refilled")
+			end
+			T.expect(#refills).toBeLessThanOrEqual(#sold)
+			T.expect(Herd.count(g.state)).toBeLessThanOrEqual(Herd.capacity(g.state))
+			T.expect(Stats.get(g.state, "cows.bought") - bought0).toBe(#refills)
+			for _, p in refills do
+				T.expect(p.price).toBeGreaterThanOrEqual(cfg.CalfOffers.MIN_PRICE)
+			end
+			-- each refill pays for itself out of the sale that freed its pen: time away never ends below the wallet
+			-- the player left with
+			T.expect(g.state.wallet.yen).toBeGreaterThanOrEqual(yen0)
+		end)
+
+		T.it("with the refill switch off nothing is bought while away; a hostile switch value loads as a plain on/off", function()
+			local g = refillRanch(63, 3, 3, { gene = 70 })
+			local base = fork(g)
+			T.expect((g:cmd("Market.SetPolicy", { offlineRestock = false }))).toBe(true)
+			local bought0 = Stats.get(g.state, "cows.bought")
+			local sold, refills = away(g, 4 * 3600)
+			T.expect(#sold).toBeGreaterThan(0)
+			T.expect(#refills).toBe(0)
+			T.expect(Stats.get(g.state, "cows.bought")).toBe(bought0)
+			for _, v in { 0 / 0, "off", {}, 1e308, -1 } do
+				local h = fork(base)
+				h.state.market.policy.offlineRestock = v
+				h.sim:prepare(h.state, h.now)
+				h:events()
+				T.expect(type(h.state.market.policy.offlineRestock)).toBe("boolean")
+				away(h, 2 * 3600)
+				T.expect(Herd.count(h.state)).toBeLessThanOrEqual(Herd.capacity(h.state))
+				local w = h.state.wallet.yen
+				T.expect(w == w and w >= 0 and w % 1 == 0).toBe(true)
+			end
+		end)
+
+		T.it("a sold animal of a locked or unknown breed, or with hostile stars, never refills with a breed the market would not offer", function()
+			local probe = Helpers.newGame({ seed = 64 })
+			local locked = nil
+			for i = #probe.sim.config.Breeds.list, 1, -1 do
+				local b = probe.sim.config.Breeds.list[i]
+				if b.unlock ~= nil and not Unlocks.has(probe.state, "breed." .. b.id) then
+					locked = b
+					break
+				end
+			end
+			assert(locked ~= nil, "setup: every breed is unlocked on a fresh ranch")
+			local g = refillRanch(64, 4, 5, { unlockAll = false, breed = locked })
+			-- through a save: one animal of an unknown breed, one with non-finite / absurd stars
+			local save = Util.deepCopy(g.state)
+			save.herd.cows.rt3.breedId = "rt_ghost_breed"
+			save.herd.cows.rt4.stars = 1e308
+			save.herd.cows.rt2.stars = 0 / 0
+			g.state = save
+			g.sim:prepare(g.state, g.now)
+			g:events()
+			local sold, refills = away(g, 4 * 3600)
+			T.expect(#sold).toBeGreaterThan(0)
+			local allowed = {}
+			for _, b in Herd.availableBreeds(g.state, g.sim.config) do
+				allowed[b.id] = true
+			end
+			for _, p in refills do
+				if not allowed[p.breedId] then
+					T.fail(string.format("refilled a pen with %s (calf %s, %s yen), a breed this ranch's calf market cannot offer", tostring(p.breedId), tostring(p.cowId), tostring(p.price)))
+				end
+			end
+			T.expect(Herd.count(g.state)).toBeLessThanOrEqual(Herd.capacity(g.state))
+		end)
+
+		T.it("a month away sells and refills no more than an absence at the offline cap (the sale-refill chain is bounded)", function()
+			local base = refillRanch(65, 4, 3, { gene = 70 })
+			local capSeconds = Mods.get(base.state, "offline.capSeconds", 7200)
+			local atCap, month = fork(base), fork(base)
+			local soldA, refillsA = away(atCap, capSeconds)
+			local soldB, refillsB = away(month, 30 * DAY)
+			if #refillsA == 0 then
+				T.fail("setup: no refill during an absence at the cap (" .. #soldA .. " sold)")
+			end
+			-- the simulated time is the same (cap x efficiency), so the chain sale -> refill -> finish -> sale cannot
+			-- run longer; which sales refill may differ (sale totals follow the wall-clock market events)
+			T.expect(#soldB).toBeLessThanOrEqual(#soldA)
+			T.expect(#refillsA).toBeLessThanOrEqual(#soldA)
+			T.expect(#refillsB).toBeLessThanOrEqual(#soldB)
+			T.expect(Stats.get(month.state, "cows.bought") - Stats.get(base.state, "cows.bought")).toBe(#refillsB)
 		end)
 	end)
 end

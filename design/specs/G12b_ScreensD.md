@@ -97,7 +97,10 @@ line, a Gold / Feat achievement tier and the Day 7 gift.
   (`Kit.NumberTicker`, `yen.big`, coin burst to the HUD; when `yen.spent` > 0 and the net is not negative the
   caption adds "¥X kept after calves and running costs"), up to 8 stat lines from `stats` deltas (pure `StatRows`,
   round G: finished, sold, calves bought to restock (`cows.bought`), processed, born, contracts, research, auction
-  yen, cuts kg, retail yen, reputation, staff care, spending on calves / feed / wages / running costs),
+  yen, cuts kg, retail yen, reputation, staff care, spending on calves / feed / wages / running costs; round H:
+  with G1's `restock.bought` / `restock.spent` the calves row reads "N empty pens refilled with calves (for ¥X)"),
+  then one plain sentence per declined refill reason (pure `StatRows.declined`, round H: `restock.declined.unprofitable`
+  / `.wallet` / `.noPen` / `.noBreed`, plus any rest of `restock.declined`) saying what the player can do; hidden at 0,
   cap note (worked `min(away, cap)` at `efficiency`), how to raise it: build / upgrade the 🏡 Ranch House
   ("+30m per level", from `Facilities.byId.ranch_house.levels[1].mods`) or, when maxed, Legacy perks; one muted
   line naming the `offline_plus` pass (only when not owned; never a button). Buttons: "Ranch House" (only when
@@ -118,6 +121,7 @@ Source of truth: `state.derived.quests.tutorial` (LineEntry) + `QuestDefs.quests
 
 | Situation | GUI candidates (first visible wins, via `app.Hints.find`) | World beacon |
 |---|---|---|
+| lesson step (`ack`, not ready, not held; round H, pure `AckRule.show`) | as its hint below; the bubble adds a "Got it" button (`Tutorial.GotIt`) that sends `Quests.Claim { questId }` | as below |
 | step objective met (`ready`) | Quests closed: `Hud.Quests`; open: `Quests.TutorialClaim`, `Quests.TutorialTab` | — |
 | `hint.screen == "Hud"` | `hint.hintId` | `world` |
 | `hint.screen` open | `hint.hintId`, then its fallback: `Processing.Sell`→`Processing.TabStorage`, `Processing.Queue`→`Processing.Ready`, `Contracts.Deliver`→`Contracts.TabActive`, `Market.Sell`→`Market.List` | — |
@@ -143,7 +147,7 @@ on `Screens.changed` / `Net.finished`. Scrolling lists (round F, pure `ScrollAss
 nearest ScrollingFrame that does not show the target fully is scrolled so its top sits 8 px below the window top
 (≤ 4 corrections); the ring is clipped to the visible part and points only while ≥ 24 px show; a target the player
 scrolled out of sight docks the bubble with "Scroll down / up to find it.". Root and every non-button element have `Active = false`; the bubble's "X"
-(44 dp) is the only clickable element.
+(44 dp) and, on a lesson step, its "Got it" button are the only clickable elements.
 
 **Pause / resume:** LocalPlayer attribute `WE_TutorialPaused` (boolean, client-only, session-only).
 `true` = hidden (set by the bubble "X" and Quests "Hide guide"); nil = active (Quests "Show guide" / "Show me").
@@ -163,6 +167,8 @@ scrolled out of sight docks the bubble with "Scroll down / up to find it.". Root
 | `OfflineSummary.Panel`, `.Cap`, `.RanchHouse`, `.Continue` | panel, cap note, buttons | |
 | `Settings.<settingId>`, `Settings.Reset` | each setting row, reset button | |
 | `Tutorial.Bubble`, `Tutorial.Hide` | guide bubble, its "X" | |
+| `Tutorial.GotIt` | "Got it" in the bubble on a lesson step (round H) | additive |
+| `Quests.DailyLocked` | notice above the locked daily quests (round H) | additive |
 | `Social.Home`, `Social.List` | go-home button, player list | |
 
 ## 8. Example
@@ -193,3 +199,9 @@ app.player:SetAttribute("WE_TutorialPaused", nil)           -- resume the guide 
   Social top row 48 with a 46-dp "Go home"); the welcome-back summary shows offline restocks (decision B); before
   the second sale an empty Daily quest board says it opens after the second sale (decision E):
   `tests/specs/ScreensDRoundG.spec.luau`. No HintId, screen id, command or derived field changed.
+* Round H: lesson steps get "Got it" in the tutorial bubble and on the Story card (`Quests.Claim`); the Daily tab
+  shows the drawn daily quests locked under a notice built from `derived.quests.daily.unlock` (pure `DailyGate`:
+  "after your 2nd sale (1 more sale to go)" and a countdown); `held` claims (quest lines, daily slots, `bonusHeld`,
+  achievements, playtime gifts) show "Next up" / "opens up shortly" and never a Claim button; the welcome-back panel
+  shows bought and declined refills (ORCH). `tests/specs/ScreensDRoundH.spec.luau`. New HintIds `Tutorial.GotIt`,
+  `Quests.DailyLocked` (additive); no screen id, command or derived field changed.

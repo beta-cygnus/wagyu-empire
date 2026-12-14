@@ -8,6 +8,9 @@
 -- Wallet. Commands: Facilities.Upgrade { facilityId }.
 -- HintIds: "Facilities.<facilityId>" on every card, "Facilities.Upgrade" on the first upgradable buy
 -- button (else the first buy button whose requirements are met), "Facilities.List" on the list.
+-- Round H (G6b decision E): while the active tutorial step points at a facility card (tut.first_upgrade and
+-- tut.more_pens -> "Facilities.pens"), that facility is the only one called out: "Facilities.Upgrade" and the
+-- gamepad default focus sit on its buy button, and opening the screen scrolls to and highlights its card.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -130,6 +133,29 @@ end
 local function facilityName(app: App, id: string): string
 	local f = app.Config.Facilities.byId[id]
 	return if f then f.name else id
+end
+
+-- The facility the active tutorial step points at (its hint is { screen = "Facilities", hintId =
+-- "Facilities.<facilityId>" }), from state.derived.quests.tutorial.questId + Config.QuestDefs; nil otherwise.
+local function tutorialFacility(app: App, state: any): string?
+	local derived = state.derived
+	local quests = if type(derived) == "table" then derived.quests else nil
+	local step = if type(quests) == "table" then quests.tutorial else nil
+	if type(step) ~= "table" or type(step.questId) ~= "string" then
+		return nil
+	end
+	local defs: any = app.Config.QuestDefs
+	local all = if type(defs) == "table" then defs.quests else nil
+	local def = if type(all) == "table" then all[step.questId] else nil
+	local h = if type(def) == "table" then def.hint else nil
+	if type(h) ~= "table" or h.screen ~= "Facilities" or type(h.hintId) ~= "string" then
+		return nil
+	end
+	local id = string.match(h.hintId, "^Facilities%.(.+)$")
+	if id and app.Config.Facilities.byId[id] then
+		return id
+	end
+	return nil
 end
 
 local function tierName(app: App, n: number): string
@@ -303,6 +329,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local alive = true
 	local current: any = nil
 	local pendingFocus: string? = nil
+	local pendingTutorialFocus = false -- set by onOpen without a facilityId: focus the tutorial's facility once
 	local rows: { [string]: any } = {}
 
 	local root = Instance.new("Frame")
@@ -679,7 +706,14 @@ function Screen.build(app: App): AppTypes.ScreenController
 				end
 			end
 		end
-		hintTarget = hintTarget or fallback
+		local tutorialId = tutorialFacility(app, state)
+		hintTarget = tutorialId or hintTarget or fallback
+		if pendingTutorialFocus then
+			pendingTutorialFocus = false
+			if tutorialId and pendingFocus == nil then
+				pendingFocus = tutorialId
+			end
+		end
 		summary.Text = `Built {built}/{#cfg.list} · {levels} levels · Income {app.Format.yen(Wallet.incomePerMin(state))}/min`
 		upgradablePill.setText(if ready > 0 then `{ready} ready` else "Saving up")
 		upgradablePill.setTone(if ready > 0 then "success" else "neutral")
@@ -709,10 +743,13 @@ function Screen.build(app: App): AppTypes.ScreenController
 		onOpen = function(params: any)
 			if type(params) == "table" and type(params.facilityId) == "string" and cfg.byId[params.facilityId] then
 				pendingFocus = params.facilityId
+			else
+				pendingTutorialFocus = true
 			end
 		end,
 		onClose = function()
 			pendingFocus = nil
+			pendingTutorialFocus = false
 		end,
 		defaultFocus = function(): GuiObject?
 			local target = hintTarget

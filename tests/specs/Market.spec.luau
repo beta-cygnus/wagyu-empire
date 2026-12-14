@@ -674,12 +674,31 @@ return function(T: TestKit.T)
 			T.expect(Herd.getCow(game.state, "of1")).toBeNil()
 			T.expect(Herd.getCow(game.state, "of2")).never.toBeNil()
 			T.expect(game.state.wallet.yen).toBeGreaterThan(yenBefore)
-			T.expect(game.state.market.history[1].cowId).toBe("of1")
-			T.expect(game.state.market.history[1].auto).toBe(true)
-			local sold = findEvent(game:events(), "Market.CowSold")
+			-- Round H (ORCH): the offline restock may refill of1's pen and that calf may
+			-- also finish and sell inside the same gap, so look of1's sale up by id
+			-- instead of assuming it is the newest history entry or the first event.
+			local entry: any = nil
+			for _, h in game.state.market.history do
+				if h.cowId == "of1" then
+					entry = h
+					break
+				end
+			end
+			T.expect(entry).never.toBeNil()
+			T.expect(entry.auto).toBe(true)
+			for _, h in game.state.market.history do
+				T.expect(h.cowId).never.toBe("of2") -- kept cows never sell
+			end
+			local sold: any = nil
+			for _, ev in game:events() do
+				if ev.name == "Market.CowSold" and ev.payload and ev.payload.cowId == "of1" then
+					sold = ev
+					break
+				end
+			end
 			T.expect(sold).never.toBeNil()
-			T.expect((sold :: any).payload.auto).toBe(true)
-			T.expect((sold :: any).payload.offline).toBe(true)
+			T.expect(sold.payload.auto).toBe(true)
+			T.expect(sold.payload.offline).toBe(true)
 		end)
 
 		T.it("offline selling honours policy.offlineSell, policy.enabled and the quality bar", function()

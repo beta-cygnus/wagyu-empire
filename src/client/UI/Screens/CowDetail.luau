@@ -4,7 +4,8 @@
 --   * growth: progress to finished with ETA, weight vs target, marbling vs genetic cap, age, feed cost
 --   * welfare: stress, health, comfort, fat, calm
 --   * "what is limiting this cow" (G1 limit codes, CattleTuning.LIMITS) and the best next action
---   * care buttons with live cooldowns, feed picker with cost / effect comparison
+--   * care buttons with live cooldowns and the effect of each on THIS animal (HerdSys.careEffect, round H),
+--     feed picker with cost / effect comparison
 --   * grade estimate (Grading.estimate + Grading.explain) with sub-scores, reasons and auction value
 --   * genes chart against the breed's range, lineage
 --   * sell / send to butchery / breed / register as sire / reroll name / release
@@ -57,6 +58,62 @@ end
 
 local function fmt1(x: number): string
 	return string.format("%.2f", x)
+end
+
+-- Care effect on THIS animal (round H, ORCH decision D): HerdSys.careEffect(state, cowId, actionId, config)
+-- raises a cared-for and an uncared-for copy for CareActions.PREVIEW_SECONDS and returns the difference.
+-- Same wording as the Herd rows: "+18 comfort, -4 stress, finishes 6s sooner".
+local EFFECT_STATS = {
+	{ key = "comfort", word = "comfort", good = 1 },
+	{ key = "stress", word = "stress", good = -1 },
+	{ key = "health", word = "health", good = 1 },
+	{ key = "calm", word = "calm", good = 1 },
+}
+
+local function effectNumber(x: number): string
+	local r = math.floor(math.abs(x) * 10 + 0.5) / 10
+	local s = if r == math.floor(r) then string.format("%d", r) else string.format("%.1f", r)
+	return (if x < 0 then "-" else "+") .. s
+end
+
+local function finiteOr0(x: any): number
+	local n = tonumber(x)
+	return if n ~= nil and n == n and n ~= math.huge and n ~= -math.huge then n else 0
+end
+
+-- full = every helpful number (plus the marbling gained when the finish time does not move); otherwise only
+-- the biggest stat. nil when the effect is missing or zero.
+local function careEffectText(effect: any, full: boolean, duration: (number) -> string): string?
+	if type(effect) ~= "table" then
+		return nil
+	end
+	local stats = {}
+	for _, s in EFFECT_STATS do
+		local v = finiteOr0(effect[s.key])
+		if math.abs(v) >= 0.05 and v * s.good > 0 then
+			table.insert(stats, { text = `{effectNumber(v)} {s.word}`, size = math.abs(v) })
+		end
+	end
+	table.sort(stats, function(a: any, b: any): boolean
+		return a.size > b.size
+	end)
+	local parts: { string } = {}
+	for i, s in stats do
+		if full or i == 1 then
+			table.insert(parts, s.text)
+		end
+	end
+	local eta = math.floor(finiteOr0(effect.etaSeconds))
+	local marbling = finiteOr0(effect.marbling)
+	if full and eta >= 1 then
+		table.insert(parts, `finishes {duration(eta)} sooner`)
+	elseif full and marbling >= 0.01 then
+		table.insert(parts, `+{string.format("%.2f", marbling)} marbling`)
+	end
+	if #parts == 0 then
+		return nil
+	end
+	return table.concat(parts, ", ")
 end
 
 local worldApiCache: any = nil
@@ -379,6 +436,34 @@ function Screen.build(app: any): any
 				doCare(action.id)
 			end,
 		}))
+	end
+	-- the number each care moves on THIS animal (tut.care_effect points at CowDetail.Care, the first button)
+	local careEffectLabel = label(sCare, 2, "caption", Theme.Color.green)
+	careEffectLabel.instance.Name = "CareEffects"
+
+	-- careEffect simulates two copies for a minute of game time: cache per (cow, action) for two seconds,
+	-- refreshCare runs four times a second.
+	local EFFECT_TTL = 2
+	local effectCache: { [string]: { at: number, effect: any } } = {}
+	local function careEffectFor(state: any, id: string, actionId: string): any
+		local key = `{id}|{actionId}`
+		local clock = os.clock()
+		local hit = effectCache[key]
+		if hit and clock - hit.at < EFFECT_TTL then
+			return hit.effect
+		end
+		local ok, effect = pcall(HerdSys.careEffect, state, id, actionId, Config)
+		local value = if ok and type(effect) == "table" then effect else nil
+		if hit == nil then
+			-- another animal opened: drop the entries of the previous one
+			for k in effectCache do
+				if string.sub(k, 1, #id + 1) ~= id .. "|" then
+					effectCache[k] = nil
+				end
+			end
+		end
+		effectCache[key] = { at = clock, effect = value }
+		return value
 	end
 
 	--------------------------------------------------------------------------------------- 6 feed
@@ -728,8 +813,10 @@ function Screen.build(app: any): any
 	maid:add(root:GetPropertyChangedSignal("AbsoluteSize"):Connect(relayout))
 
 	------------------------------------------------------------------------------------ care view
+	local shownEffects = ""
 	local function refreshCare(state: any, cow: any)
 		local now = app.State.serverNow()
+		local lines: { string } = {}
 		for _, action in careOrder do
 			local btn = careButtons[action.id]
 			if btn == nil then
@@ -742,16 +829,30 @@ function Screen.build(app: any): any
 				btn.setSubText("—")
 				btn.setDisabled(true, "This animal is at the butchery.")
 			else
+				-- the button's second line: the biggest number this care moves on THIS animal when ready
+				local effect = careEffectFor(state, cow.id, action.id)
+				local fullText = careEffectText(effect, true, Format.duration)
+				if fullText then
+					table.insert(lines, `{action.icon} {action.name}: {fullText}`)
+				end
 				local readyAt = if type(cow.care) == "table" then tonumber(cow.care[action.id]) or 0 else 0
 				local wait = readyAt - now
 				if wait > 0 then
 					btn.setSubText(`{math.ceil(wait)}s`)
 					btn.setDisabled(true, `{action.name} is ready again in {Format.duration(math.ceil(wait))}.`)
 				else
-					btn.setSubText("Ready")
+					btn.setSubText(careEffectText(effect, false, Format.duration) or "Ready")
 					btn.setDisabled(false)
 				end
 			end
+		end
+		local text = if #lines > 0
+			then `What each care does for {cow.name} right now:\n{table.concat(lines, "\n")}`
+			else ""
+		if text ~= shownEffects then
+			shownEffects = text
+			careEffectLabel.setText(text)
+			careEffectLabel.setVisible(text ~= "")
 		end
 	end
 

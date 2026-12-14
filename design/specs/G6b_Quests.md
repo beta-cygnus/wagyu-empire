@@ -181,7 +181,8 @@ feed.changes≥1 (life; round F) · `tut.care_effect` care.actions gain 5 [CowDe
 [L, Market.TabPrices] · `tut.grade_check` [L, CowDetail.Grade] · `tut.first_finish` cows.finished≥1 ·
 `tut.first_sale` cows.sold≥1 · `tut.first_upgrade` facility.pens≥1 (round G: only the Pens called out,
 hint Facilities.pens) · `tut.second_sale` cows.sold≥2 · `tut.more_pens` facility.pens≥2 (Pens L2 needs 2
-finished this run, guaranteed by the step before) · `tut.quest_board` quests.side≥1 ·
+finished this run, guaranteed by the step before; round H spec walks the first session on 4 seeds and fails if a
+facility step is refused for >30 s by anything its text does not mention) · `tut.quest_board` quests.side≥1 ·
 `tut.daily_gift` daily.streak≥1 (life) · `tut.five_sold` cows.sold≥5 · `tut.quality_three` Q3+ graded≥1 ·
 `tut.butchery` facility.butchery≥1 · `tut.first_process` cows.processed≥1 · `tut.sell_cuts` sales.cuts.kg≥20 ·
 `tut.sales_office` · `tut.first_contract` · `tut.rep_local` rep.tier≥2 · `tut.bunkhouse` · `tut.first_hire` ·

@@ -30,7 +30,25 @@ type Plan = {
 	text: string,
 	step: string,
 	hint: any?,
+	ack: boolean, -- round H: a lesson step (derived ack) that is current and not ready: the bubble shows "Got it"
 }
+
+-- Round H (G6b decision D): errors of the "Got it" claim for a lesson step (Quests.Claim is the acknowledgement)
+local ACK_ERRORS = {
+	NotReady = "Take a look first, then tap Got it.",
+	Locked = "That step is not open yet.",
+	Invalid = "That step was already done.",
+	NotFound = "The guide has moved on to the next step.",
+}
+
+-- BEGIN PURE AckRule
+-- Whether the bubble offers "Got it" for the current tutorial entry (derived.quests.tutorial): only a lesson step
+-- (ack = true) that is neither ready (the normal Claim flow takes over) nor held by the first-ten-minutes staging.
+local AckRule = {}
+function AckRule.show(entry: any): boolean
+	return type(entry) == "table" and entry.ack == true and entry.ready ~= true and entry.held ~= true
+end
+-- END PURE AckRule
 
 local PAUSE_ATTR = "WE_TutorialPaused"
 local RESOLVE_INTERVAL = 0.2 -- seconds between Hints.find scans
@@ -530,13 +548,43 @@ function Screen.build(app: App): AppTypes.ScreenController
 			app.Toasts.show("Guide hidden. Resume it any time from Quests (Story tab).", "info")
 		end,
 	})
-	for _, c in { stepLabel, titleLabel, textLabel, hideButton } do
+	-- Round H (G6b decision D): lesson steps are acknowledged here, so they never sit for the 20-s fallback.
+	-- The only other clickable part of the bubble besides X; the overlay still never catches input elsewhere.
+	local ackBusy = false
+	local plan: Plan
+	local ackButton = Kit.Button({
+		text = "Got it",
+		icon = "✅",
+		variant = "gold",
+		sizeName = "sm",
+		hint = "Tutorial.GotIt",
+		layoutOrder = 3,
+		parent = bubble,
+		onActivated = function()
+			local questId = plan.questId
+			if ackBusy or destroyed or not plan.ack or type(questId) ~= "string" then
+				return
+			end
+			ackBusy = true
+			local title = plan.title
+			local ok, result = app.Net.command("Quests.Claim", { questId = questId }, { errors = ACK_ERRORS })
+			ackBusy = false
+			if ok and not destroyed then
+				app.Sound.play("quest.claim")
+				local yen = if type(result) == "table" and type(result.yen) == "number" then result.yen else 0
+				local suffix = if yen >= 1 then " — +" .. app.Format.yen(yen) else ""
+				app.Toasts.show(`Step complete: {title}{suffix}`, "reward")
+			end
+		end,
+	})
+	ackButton.instance.Visible = false
+	for _, c in { stepLabel, titleLabel, textLabel, hideButton, ackButton } do
 		maid:add(c)
 	end
 	makeInputTransparent(bubble.instance)
 
 	---------------------------------------------------------------------------------------------- model
-	local plan: Plan = { active = false, questId = nil, ready = false, title = "", text = "", step = "", hint = nil }
+	plan = { active = false, questId = nil, ready = false, title = "", text = "", step = "", hint = nil, ack = false }
 	local stepChangedAt = os.clock()
 	local attentionUntil = os.clock() + DOCK_SECONDS
 	local revealedFor: string? = nil
@@ -618,9 +666,13 @@ function Screen.build(app: App): AppTypes.ScreenController
 		if paused() or type(entry) ~= "table" or type(entry.questId) ~= "string" then
 			plan.active = false
 			plan.questId = nil
+			plan.ack = false
+			ackButton.instance.Visible = false
 			dirty = true
 			return
 		end
+		plan.ack = AckRule.show(entry)
+		ackButton.instance.Visible = plan.ack
 		local quest = defs.quests[entry.questId]
 		if entry.questId ~= plan.questId then
 			plan.questId = entry.questId

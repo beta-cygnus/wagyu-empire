@@ -595,8 +595,11 @@ function Screen.build(app: App): AppTypes.ScreenController
 			local target = num(e.target)
 			local value = num(e.value)
 			local nextTier = math.min(tier + 1, nTiers)
-			local subtitle = if complete
-				then (if nTiers > 1 then "All tiers reached" else "Feat achieved")
+			-- round H (G6b): a tier staged by the first-ten-minutes rule (held) is shown as next, never as ready
+			local held = e.held == true and not ready
+			local subtitle = if held
+				then `{tierName(defs, def, math.min(claimed + 1, nTiers))} earned — reward opens up shortly`
+				elseif complete then (if nTiers > 1 then "All tiers reached" else "Feat achieved")
 				else `Next: {tierName(defs, def, nextTier)}`
 			local claimTier = math.min(claimed + 1, nTiers)
 			local rewardDef = def.tiers[if ready then claimTier else nextTier]

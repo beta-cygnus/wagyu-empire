@@ -802,23 +802,54 @@ end
 --- calfPrice. So a restock never buys a calf that would not pay for itself; math.huge = no value check.
 --- Needs a free pen and a breed the calf market may offer (Herd.availableBreeds rule). Bumps cows.bought
 --- (a paid purchase) and best.stars, emits Herd.CalfBought with restock = true. Returns the animal or nil.
+---
+--- Legibility (round H, ORCH): every decision bumps a run stat so the Offline.Summary stats deltas can explain
+--- the pens afterwards (Herd.RESTOCK_STATS): a bought refill counts in "restock.bought" and its price in
+--- "restock.spent" (besides cows.bought and Wallet.spend's yen.spent); a declined refill counts in
+--- "restock.declined" and in exactly one reason key "restock.declined.<reason>": unprofitable (an affordable
+--- calf would not pay for itself), wallet (no row the wallet covers), noPen (no free pen) or noBreed (the
+--- breed is not unlocked, or no calf of a fitting row came up). Pure counters: no restock rule reads them.
+Herd.RESTOCK_STATS = table.freeze({
+	bought = "restock.bought",
+	spent = "restock.spent",
+	declined = "restock.declined",
+	unprofitable = "restock.declined.unprofitable",
+	wallet = "restock.declined.wallet",
+	noPen = "restock.declined.noPen",
+	noBreed = "restock.declined.noBreed",
+})
+
+local function declineRestock(state: State, reason: string): nil
+	Stats.inc(state, Herd.RESTOCK_STATS.declined, 1)
+	Stats.inc(state, Herd.RESTOCK_STATS[reason], 1)
+	return nil
+end
+
 function Herd.restock(state: State, breedId: string, stars: number, budget: number, ctx: Ctx): Cow?
 	local config = ctx.config
 	local herd = state.herd
-	if type(herd) ~= "table" or type(breedId) ~= "string" or not Herd.hasSpace(state, 1) then
+	if type(herd) ~= "table" or type(breedId) ~= "string" then
 		return nil
+	end
+	if not Herd.hasSpace(state, 1) then
+		return declineRestock(state, "noPen")
 	end
 	local breeds = config.Breeds
 	local breed = breeds and breeds.byId and breeds.byId[breedId]
 	if breed == nil or (breed.unlock ~= nil and not Unlocks.has(state, "breed." .. breed.id)) then
-		return nil
+		return declineRestock(state, "noBreed")
 	end
 	local wallet = Wallet.balance(state)
-	if wallet < config.CalfOffers.MIN_PRICE or (finite(budget) and budget <= 0) then
-		return nil
+	if wallet < config.CalfOffers.MIN_PRICE then
+		return declineRestock(state, "wallet")
+	end
+	if finite(budget) and budget <= 0 then
+		return declineRestock(state, "unprofitable")
 	end
 	local row = Cattle.clampStars(stars)
 	local soldRowPrice = math.max(1, Cattle.starRow(row, config).calfPrice)
+	-- why the rows below were refused: an affordable calf that would not pay for itself outranks "wallet"
+	local sawUnprofitable, sawUnaffordable = false, false
 	while row >= 1 do
 		local genes, got = rollGenesForRow(state, ctx, breed, row)
 		if genes ~= nil then
@@ -852,14 +883,16 @@ function Herd.restock(state: State, breedId: string, stars: number, budget: numb
 				cow.price = price
 				-- add first (refuses a taken id or a full pen), then pay; a failed payment takes the calf back
 				if not Herd.addCow(state, cow, ctx) then
-					return nil
+					return declineRestock(state, "noPen")
 				end
 				if not Wallet.spend(state, price, "calf", ctx) then
 					slice(state).cows[cow.id] = nil
-					return nil
+					return declineRestock(state, "wallet")
 				end
 				cow.feedId = Herd.bestFeed(state, cow, config, true).id
 				Stats.inc(state, "cows.bought", 1)
+				Stats.inc(state, Herd.RESTOCK_STATS.bought, 1)
+				Stats.inc(state, Herd.RESTOCK_STATS.spent, price)
 				Stats.max(state, "best.stars", cow.stars)
 				ctx.emit("Herd.CalfBought", {
 					cowId = cow.id,
@@ -871,12 +904,22 @@ function Herd.restock(state: State, breedId: string, stars: number, budget: numb
 				})
 				return cow
 			end
+			if price <= wallet then
+				sawUnprofitable = true
+			else
+				sawUnaffordable = true
+			end
 			row = math.min(row, got) - 1
 		else
 			row -= 1
 		end
 	end
-	return nil
+	if sawUnprofitable then
+		return declineRestock(state, "unprofitable")
+	elseif sawUnaffordable then
+		return declineRestock(state, "wallet")
+	end
+	return declineRestock(state, "noBreed")
 end
 
 -- care ----------------------------------------------------------------------------------------------

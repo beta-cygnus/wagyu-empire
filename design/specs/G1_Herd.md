@@ -147,6 +147,13 @@ Herd.careEffect(state, cowId, actionId, config): CareEffect?   -- round G: { com
   `CalfOffers.RESTOCK_ROLLS` = 6 draws to hit the row). While `ctx.offline` (catch-up and time skips) unpinned
   animals also get the auto-feed pass without `auto.feed`, and auto-care runs at least at
   `CareActions.OFFLINE_STRENGTH` (0.4). Measured (Herd.spec mid ranch): idle per hour away = 0.57 x attentive per hour.
+* Refill legibility (round H, ORCH): every `Herd.restock` decision bumps run stats (names in `Herd.RESTOCK_STATS`,
+  read by OfflineSummary (G12b) as `Offline.Summary` stats deltas): bought -> `restock.bought` +1 and `restock.spent`
+  += price (besides `cows.bought` / `yen.spent`); declined -> `restock.declined` +1 and exactly one of
+  `restock.declined.unprofitable` (an affordable calf would not pay for itself, or the sale paid nothing),
+  `.wallet` (no row the wallet covers), `.noPen` (no free pen), `.noBreed` (breed not unlocked / no fitting calf rolled).
+  Pure counters; the restock rule and its numbers are unchanged. Spec: after a 2 h gap bought + declined = cows.sold
+  and empty pens = declined on early, mid and late ranches.
 * Care preview (round G, ORCH D): `Herd.careEffect` raises a cared and an uncared private copy for
   `CareActions.PREVIEW_SECONDS` (60) in `PREVIEW_STEP` (5) s steps and reports the differences.
 * `auto.feed > 0` (or `ctx.offline`, round G): every 5 s each unpinned cow gets `Herd.bestFeed(..., checkWallet = true)`: best
@@ -191,7 +198,8 @@ Care action `checkup` requires run `facility.barn` ≥ 2 (checked directly, no f
 Calf quality centre by run stat `rep.tier`: 0.15 / 0.27 / 0.39 / 0.51 / 0.63 / 0.75 (± 0.15).
 
 Stats bumped: `cows.bought` (paid purchases only, price > 0; offline restocks count, round G), `cows.finished`, `best.stars` (max), `care.actions`,
-`care.<actionId>` (manual + CareAll only), `feed.yen`. `cows.born` is bumped by Breeding (G2), not by createCalf.
+`care.<actionId>` (manual + CareAll only), `feed.yen`, `restock.bought`, `restock.spent`, `restock.declined`,
+`restock.declined.<unprofitable|wallet|noPen|noBreed>` (round H). `cows.born` is bumped by Breeding (G2), not by createCalf.
 
 ## 9. Content shipped
 

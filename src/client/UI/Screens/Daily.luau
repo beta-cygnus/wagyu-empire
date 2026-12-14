@@ -455,10 +455,10 @@ function Screen.build(app: App): AppTypes.ScreenController
 		row.reward.setText(item.rewardText)
 		row.bar.setValue(item.fraction)
 		row.bar.setText(item.progressText)
-		row.bar.setColor(if item.ready or item.claimed then Theme.Color.green else Theme.Color.gold)
+		row.bar.setColor(if item.ready or item.claimed or item.held then Theme.Color.green else Theme.Color.gold)
 		row.claim.instance.Visible = item.ready
 		row.claim.setHighlight(item.ready)
-		local waiting = not item.ready and not item.claimed
+		local waiting = not item.ready and not item.claimed and not item.held
 		row.countdown.instance.Visible = waiting
 		row.countdown.setEndsAt(if waiting then item.readyAt else nil)
 		if item.claimed then
@@ -569,6 +569,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 			local g = gifts[gift.id]
 			local claimed = type(g) == "table" and g.claimed == true
 			local ready = type(g) == "table" and g.ready == true
+			-- round H (G6b): a gift staged by the first-ten-minutes rule (held) is shown as next, never as ready
+			local held = type(g) == "table" and g.held == true and not ready and not claimed
 			local remaining = if type(g) == "table" then num(g.remaining) else gift.seconds
 			local reward = scaled(gift.reward, mult)
 			local yen = yenOf(state, reward)
@@ -582,7 +584,11 @@ function Screen.build(app: App): AppTypes.ScreenController
 				id = gift.id,
 				icon = gift.icon,
 				title = `Play {gift.name}`,
-				subtitle = if claimed then "Opened this session" elseif ready then "Ready to open!" else "Keep the ranch busy to earn it",
+				subtitle = if claimed then "Opened this session"
+					elseif ready then "Ready to open!"
+					elseif held then "Earned — it opens up shortly"
+					else "Keep the ranch busy to earn it",
+				held = held,
 				rewardText = "🎁 " .. rewardLine,
 				fraction = if gift.seconds > 0 then math.clamp(session / gift.seconds, 0, 1) else 1,
 				progressText = `{app.Format.duration(math.min(session, gift.seconds))} / {app.Format.duration(gift.seconds)}`,

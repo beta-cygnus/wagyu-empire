@@ -2,7 +2,7 @@
 
 Files: `src/client/UI/Screens/{Herd,CowDetail,CalfShop,Breeding,Collection}.luau`. Client-only screen modules
 (TECH_FRAME §6.3, G9b §6). G10 owns no state slice, command, modifier, stat, unlock flag or game event.
-No pure modules. Specs (round D): `tests/specs/HerdScreenPhone.spec.luau` (boots the game headlessly via tools/rbxmock E2EKit: phone filter row >= 44 px, filter picker filters, desktop gets the tab row back) and `tests/specs/ScreensAGlyphs.spec.luau` (engine-safe glyphs in all five files). Round E: `tests/specs/ScreensASeams.spec.luau` (G1 careAllReady / maintenance / offer projection and G3 sub-score icons; live Calf Market card check via E2EKit). Round G: the Herd filter row, Collection and Breeding tab rows are laid out at `tabs.minHeight` (G9a touch targets) and the content below reserves it; `ScreensASeams` checks this and the Breeding lifetime counters.
+No pure modules. Specs (round D): `tests/specs/HerdScreenPhone.spec.luau` (boots the game headlessly via tools/rbxmock E2EKit: phone filter row >= 44 px, filter picker filters, desktop gets the tab row back) and `tests/specs/ScreensAGlyphs.spec.luau` (engine-safe glyphs in all five files). Round E: `tests/specs/ScreensASeams.spec.luau` (G1 careAllReady / maintenance / offer projection and G3 sub-score icons; live Calf Market card check via E2EKit). Round G: the Herd filter row, Collection and Breeding tab rows are laid out at `tabs.minHeight` (G9a touch targets) and the content below reserves it; `ScreensASeams` checks this and the Breeding lifetime counters. Round H: `ScreensASeams` checks the care-effect wiring (source) and opens CowDetail on the starter calf headlessly to find a signed care-effect line.
 
 ## 1. Screen modules
 
@@ -62,7 +62,7 @@ snapshots at Start — `Genetics.preview(Genetics.sanitize(dam.genes), lot.genes
 ## 5. Shared code used (client-side pure calls, `ctx = app.State.ctx()`)
 
 `Cattle.{finishProgress, targetWeight, marblingCap, feedFactors, feedCostPerMin}` · `Herd.{careUnlocked, feedUnlocked,
-bestFeed, offerPrice}` · `Grading.{estimate, explain}` · `Market.quoteCow` (growers in Herd; all stages in CowDetail) ·
+bestFeed, offerPrice, careEffect}` · `Grading.{estimate, explain}` · `Market.quoteCow` (growers in Herd; all stages in CowDetail) ·
 `Genetics.{score, preview, sanitize}` · `Breeding.{currentOpts, offspringBreedId, gestationSeconds, speed, slots,
 activeCount, rerollCost}` · `Rewards.describe(reward, config)` · `Unlocks.has`, `Wallet.{balance, canAfford}`, `Mods.get`.
 Derived fields read: `derived.herd.*` (G1 §6), `derived.market.quotes[cowId]` (G3 §9), `derived.breeding.*`,
@@ -84,11 +84,11 @@ Optional world hooks (G13b `WorldApi`, resolved lazily with `pcall` from `Client
   (same `Herd.Filter` hint, counts in its option texts) shares the row 50/50 with the sort field; the two stay in sync]
   stress, newest, name). Keyed card list: name (📌 when kept), breed · stars · sex, grade-colour accent, progress bar
   with % and ETA (or lock reason / "not growing"), stage pill, feed pill ("· auto" unless pinned; "On pasture" when
-  `fallback`; round E: "<hay icon> Hay · resting" when `cows[id].maintenance`), 😣 stress 💗 health, limit icon + title, grade estimate pill + value, quick care (cooldown in the label),
+  `fallback`; round E: "<hay icon> Hay · resting" when `cows[id].maintenance`), 😣 stress 💗 health, limit icon + title, grade estimate pill + value, quick care (cooldown in the label; round H: the biggest number `Herd.careEffect` gives for THIS animal as the button's second line, the full line `CareEffect` "+18 comfort, finishes 6s sooner" beside it when the row is >= 500 dp),
   Sell / Sell early (confirm), 📍 locate. Tap a card → CowDetail. Empty pens → full EmptyState with a calf-market CTA.
 * **CowDetail** — two scrolling columns (≥ 560 dp) or one: header (stars, stage, lock, Keep toggle) · growth (progress,
   weight / target, marbling / cap, age, feed ¥/min) · welfare bars · limiting factor + one "best next action" button
-  (sell / care / feed switch / breed / unaffordable feed fix) · care buttons with live cooldowns and lock reasons ·
+  (sell / care / feed switch / breed / unaffordable feed fix) · care buttons with live cooldowns and lock reasons (round H: ready buttons show their biggest `Herd.careEffect` number; label `CareEffects` below lists "What each care does for <name> right now:" one line per unlocked action, cached 2 s) ·
   feed comparison of every feed (effective growth / marbling ×, coloured vs current, fat, ¥/min for this animal,
   low-funds warning, unlock requirement text) + "Let the ranch choose" (round E: while `cows[id].maintenance` the feed line
   says it rests on `CattleTuning.MAINTENANCE_FEED`, and every unlocked feed, its own plan included as "Hold", pins it via

@@ -70,7 +70,8 @@ Products.PENDING_SKIP_CAP = 2592000 -- seconds (30 days)
 Products.SKIP_SLICE = 30 -- seconds simulated per fastForward call by the server pump
 -- A skip is the same as that much time away (ORCH decision C, round G): finished animals are auctioned by
 -- Market's offline selling (ctx.offline, policy.offlineSell) and their pens restocked with the same breed and
--- star row (policy.offlineRestock, Herd), at full efficiency (Sim.fastForward).
+-- star row (policy.offlineRestock, Herd) only when the calf pays for itself; care is the offline basic care
+-- unless the ranch has care automation (Sim.fastForward). Round H (ORCH): the store texts say exactly that.
 -- Time-skip seconds purchasable per server day (prompts beyond it are refused with "Limit"; a receipt that
 -- arrives anyway is always granted). 14400 = two Two-Hour Leaps a day.
 Products.SKIP_DAILY_CAP = 14400
@@ -258,12 +259,13 @@ local list: { ProductDef } = {
 		order = 6,
 		category = "skip",
 		name = "Half-Hour Leap",
-		desc = "Your ranch lives through 30 minutes in a moment, at full efficiency, just like 30 minutes away: finished animals are sold at auction and their pens restocked with the same kind of calf, under your offline sell and restock settings.",
+		desc = "Your ranch lives through 30 minutes in a moment, exactly as if you had been away for 30 minutes: animals that are ready are sold at auction, and an empty pen gets a new calf of the same kind only if it will earn back its price. Your away-time sell and restock settings are followed.",
 		icon = "⏩",
 		lines = {
 			"30 minutes of ranch time, instantly",
-			"Finished animals are auctioned and their pens restocked",
-			"Follows your offline sell and restock settings",
+			"Animals that are ready are sold at auction",
+			"An empty pen gets a new calf only if it will earn back its price",
+			"Basic care only, unless Groomers or care helpers work for you",
 			"Feed and wages are paid as usual",
 			"Up to 4 hours of leaps per day",
 		},
@@ -277,12 +279,13 @@ local list: { ProductDef } = {
 		order = 7,
 		category = "skip",
 		name = "Two-Hour Leap",
-		desc = "Your ranch lives through 2 hours in a moment, at full efficiency, just like 2 hours away: finished animals are sold at auction and their pens restocked with the same kind of calf, under your offline sell and restock settings.",
+		desc = "Your ranch lives through 2 hours in a moment, exactly as if you had been away for 2 hours: animals that are ready are sold at auction, and an empty pen gets a new calf of the same kind only if it will earn back its price. Your away-time sell and restock settings are followed.",
 		icon = "⌛", -- U+231B has emoji presentation by default; U+23ED (next-track) drew a missing-glyph box risk
 		lines = {
 			"2 hours of ranch time, instantly",
-			"Finished animals are auctioned and their pens restocked",
-			"Follows your offline sell and restock settings",
+			"Animals that are ready are sold at auction",
+			"An empty pen gets a new calf only if it will earn back its price",
+			"Basic care only, unless Groomers or care helpers work for you",
 			"Feed and wages are paid as usual",
 			"Up to 4 hours of leaps per day",
 		},

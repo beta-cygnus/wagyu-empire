@@ -9,6 +9,7 @@ local Herd = require("../../src/shared/Core/Systems/Herd")
 local Cattle = require("../../src/shared/Core/Lib/Cattle")
 local Grading = require("../../src/shared/Core/Lib/Grading")
 local Mods = require("../../src/shared/Core/Mods")
+local Staff = require("../../src/shared/Core/Systems/Staff")
 
 local function copy(value: any): any
 	if type(value) ~= "table" then
@@ -1129,8 +1130,11 @@ return function(T: TestKit.T)
 		end
 
 		-- A ranch of `count` animals of breed tier `tier`, bought in four waves a little apart (as a player
-		-- restocks), holding `yen`.
-		local function ranch(seed: number, tier: number, count: number, yen: number): any
+		-- restocks), holding `yen`. `late` (round H, ORCH): the ranch a player who owns tier 5 breeds really
+		-- has: Barn, Feed Mill and Bunkhouse at level 10, and a full crew of Groomers (auto.care) and Ranch
+		-- Hands (auto.feed) hired and trained to the top level through the real Staff commands, all in
+		-- place before the first calf arrives.
+		local function ranch(seed: number, tier: number, count: number, yen: number, late: boolean?): any
 			local g = Helpers.newGame({ seed = seed, now = T0, unlockAll = true, yen = yen })
 			local breeds = {}
 			for _, b in g.sim.config.Breeds.list do
@@ -1148,6 +1152,36 @@ return function(T: TestKit.T)
 				end)
 			end
 			T.expect(Herd.capacity(g.state)).toBeGreaterThanOrEqual(count)
+			if late then
+				g.sim:mutate(g.state, g.now, function(state, _ctx)
+					state.facilities.levels.barn = 10
+					state.facilities.levels.feed_mill = 10
+					state.facilities.levels.bunkhouse = 10
+					Mods.invalidate(state)
+				end)
+				local roles = g.sim.config.StaffRoles
+				for _, roleId in { "groomer", "ranch_hand" } do
+					local cap = Staff.cap(g.state, roleId, g.sim.config)
+					T.expect(cap).toBe(roles.byId[roleId].maxCount)
+					for _ = 1, cap do
+						local ok, res = g:cmd("Staff.Hire", { roleId = roleId })
+						if not ok then
+							T.fail(`Staff.Hire {roleId}: {tostring(res)}`)
+						end
+					end
+					while Staff.level(g.state, roleId) < roles.MAX_LEVEL do
+						local ok, res = g:cmd("Staff.Train", { roleId = roleId })
+						if not ok then
+							T.fail(`Staff.Train {roleId}: {tostring(res)}`)
+						end
+					end
+				end
+				g:advance(2, 1)
+				-- a full trained Groomer crew: about 70% of ideal manual care (StaffRoles groomer desc)
+				T.expect(Mods.get(g.state, "auto.care", 0)).toBeGreaterThan(0.6)
+				T.expect(Mods.get(g.state, "auto.feed", 0)).toBeGreaterThan(0)
+				g.state.wallet.yen = yen
+			end
 			local added = 0
 			for wave = 1, 4 do
 				local n = (count * wave) // 4 - added
@@ -1198,16 +1232,18 @@ return function(T: TestKit.T)
 		local STAGES = {
 			{ name = "early", seed = 101, tier = 1, count = 2, yen = 1800 },
 			{ name = "mid", seed = 102, tier = 3, count = 8, yen = 400000 },
-			{ name = "late", seed = 103, tier = 5, count = 16, yen = 60000000 },
+			{ name = "late", seed = 103, tier = 5, count = 16, yen = 60000000, late = true },
 		}
 		for _, stage in STAGES do
 			T.it(`leaves the buyer richer and scales with its length on a {stage.name} ranch`, function()
-				local g = ranch(stage.seed, stage.tier, stage.count, stage.yen)
+				local g = ranch(stage.seed, stage.tier, stage.count, stage.yen, stage.late)
 				local sold0 = Stats.get(g.state, "cows.sold")
 				local net30, _, info30 = skip(g, "skip_30m")
 				local net2h, after, info2h = skip(g, "skip_2h")
+				local report = string.format("%s ranch (%d animals): skip_30m %+d yen [%s], skip_2h %+d yen [%s] (%.2fx)", stage.name, stage.count, net30, info30, net2h, info2h, if net30 > 0 then net2h / net30 else 0)
+				print("[skip measure] " .. report) -- reported for the pacing review (round H)
 				if net30 < 0 or net2h < 0 or net2h < 3 * net30 then
-					T.fail(string.format("%s ranch (%d animals): skip_30m %+d yen [%s], skip_2h %+d yen [%s] (%.2fx)", stage.name, stage.count, net30, info30, net2h, info2h, if net30 > 0 then net2h / net30 else 0))
+					T.fail(report)
 				end
 				T.expect(Stats.get(after.state, "cows.sold")).toBeGreaterThan(sold0)
 				-- the pens were restocked as animals sold: not empty after two hours

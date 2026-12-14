@@ -216,5 +216,64 @@ return function(T: TestKit.T)
 
 			g:expectNoErrors()
 		end)
+
+		-- Round H (G6b decision E): while the tutorial step points at the Pens card (tut.first_upgrade,
+		-- tut.more_pens), the Pens buy button carries "Facilities.Upgrade" even when another building is the
+		-- first affordable one; any other step keeps the first-affordable rule.
+		T.it("tutorial: a Pens step calls out only the Pens card", function()
+			local g = E2E.world({ viewport = { 1280, 800 } })
+			local p = g:join()
+			local GS = g:_module("src/server/Services/GameService.luau")
+			local Wallet = g:_module("src/shared/Core/Wallet.luau")
+			local Unlocks = g:_module("src/shared/Core/Unlocks.luau")
+			local QuestDefs = g:_module("src/shared/Config/QuestDefs.luau")
+			local function stepIndex(id: string): number
+				for i, q in QuestDefs.tutorial.quests do
+					if q.id == id then
+						return i
+					end
+				end
+				error("no tutorial step " .. id)
+			end
+			-- Pens at level 1, level 2 still gated (no finished cattle this run), yen for the Barn and more
+			local function setStep(id: string)
+				g:inServer(function()
+					GS.getSim():mutate(GS.getState(p), GS.now(), function(state: any, ctx: any)
+						Unlocks.grant(state, "sys.facilities", ctx)
+						state.facilities.levels.pens = 1
+						if Wallet.balance(state) < 10000 then
+							Wallet.earn(state, 10000, "spec", ctx)
+						end
+						local rec = state.quests.lines.tutorial
+						rec.idx = stepIndex(id)
+						rec.done = false
+					end)
+				end)
+				g:advance(1)
+			end
+			local function hintOwner(): string?
+				local btn = g:findHint(p, "Facilities.Upgrade")
+				local node = btn
+				while node ~= nil do
+					if type(node.Name) == "string" and string.sub(node.Name, 1, 9) == "Facility_" then
+						return node.Name
+					end
+					node = node.Parent
+				end
+				return nil
+			end
+
+			setStep("tut.quest_board")
+			T.expect(g:openScreenDirect(p, "Facilities")).toBe(true)
+			g:advance(1)
+			T.expect(hintOwner()).toBe("Facility_barn")
+
+			setStep("tut.more_pens")
+			g:advance(1)
+			T.expect(hintOwner()).toBe("Facility_pens")
+			T.expect(#g:findAllHints(p, "Facilities.Upgrade")).toBe(1)
+
+			g:expectNoErrors()
+		end)
 	end)
 end

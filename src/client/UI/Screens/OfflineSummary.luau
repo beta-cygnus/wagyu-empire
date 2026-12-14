@@ -54,16 +54,116 @@ local function statNum(v: any): number
 	return if type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge then v else 0
 end
 
+-- Round H (ORCH decision, G1 field names in design/requests/G1.md): every offline / time-skip refill decision
+-- is a run stat, read here as Offline.Summary stat deltas. A bought refill counts in "restock.bought" and its
+-- price in "restock.spent" (besides cows.bought / yen.spent); a declined refill counts in "restock.declined" and
+-- in exactly one reason key. Missing keys = 0 (an older server), so these rows simply stay hidden.
+StatRows.RESTOCK_BOUGHT = "restock.bought"
+StatRows.RESTOCK_SPENT = "restock.spent"
+StatRows.RESTOCK_DECLINED = "restock.declined"
+-- One plain sentence per reason: what happened and what the player can do about it. {n} = the count, {pens} =
+-- "1 pen" / "N pens", {refills} = "1 refill was" / "N refills were".
+StatRows.DECLINED = {
+	{
+		key = "restock.declined.unprofitable",
+		icon = "🐮",
+		text = "{pens} stayed empty: at your current grades those calves would not have paid for themselves. Better care and feed raise the grade, and trained Groomers keep the herd cared for while you are away.",
+	},
+	{
+		key = "restock.declined.wallet",
+		icon = "💸",
+		text = "{pens} stayed empty: your wallet was too low for a calf. Keep some yen in hand and the ranch refills them for you.",
+	},
+	{
+		key = "restock.declined.noPen",
+		icon = "🐄",
+		text = "{refills} skipped because no pen was free. Build or upgrade Pens on the Facilities screen for more room.",
+	},
+	{
+		key = "restock.declined.noBreed",
+		icon = "🔒",
+		text = "{pens} stayed empty: that breed is not on offer to you right now. Unlock it again to keep restocking it.",
+	},
+} :: { { key: string, icon: string, text: string } }
+
+-- Keys onOpen copies out of the payload's stats besides ROWS.
+function StatRows.extraKeys(): { string }
+	local keys = { StatRows.RESTOCK_BOUGHT, StatRows.RESTOCK_SPENT, StatRows.RESTOCK_DECLINED }
+	for _, d in StatRows.DECLINED do
+		table.insert(keys, d.key)
+	end
+	return keys
+end
+
+local function countOf(s: any, key: string): number
+	return math.max(0, math.floor(statNum(s[key]) + 1e-6))
+end
+
+local function fill(template: string, n: number): string
+	local pens = if n == 1 then "1 pen" else `{n} pens`
+	local refills = if n == 1 then "1 refill was" else `{n} refills were`
+	local out = string.gsub(template, "{pens}", function()
+		return pens
+	end)
+	out = string.gsub(out, "{refills}", function()
+		return refills
+	end)
+	out = string.gsub(out, "{n}", function()
+		return tostring(n)
+	end)
+	return out
+end
+
 -- Rows to show for a stats delta table: positive values only (kg from half a kilogram), at most MAX, in order.
-function StatRows.visible(stats: any): { { key: string, icon: string, label: string, unit: string?, value: number } }
+-- Round H: when the server reports bought refills ("restock.bought"), the calves row counts those refills and
+-- carries what they cost (`yen`), instead of the plain cows.bought count.
+function StatRows.visible(stats: any): { { key: string, icon: string, label: string, unit: string?, value: number, yen: number? } }
 	local out = {}
 	local s = if type(stats) == "table" then stats else {}
+	local refills = countOf(s, StatRows.RESTOCK_BOUGHT)
 	for _, row in StatRows.ROWS do
 		local v = statNum(s[row.key])
 		local threshold = if row.unit == "kg" then 0.5 else 1
-		if v >= threshold and #out < StatRows.MAX then
-			table.insert(out, { key = row.key, icon = row.icon, label = row.label, unit = row.unit, value = v })
+		local entry: any = { key = row.key, icon = row.icon, label = row.label, unit = row.unit, value = v }
+		if row.key == "cows.bought" and refills >= 1 then
+			local spent = math.floor(statNum(s[StatRows.RESTOCK_SPENT]) + 0.5)
+			entry = {
+				key = StatRows.RESTOCK_BOUGHT,
+				icon = row.icon,
+				label = if refills == 1 then "empty pen refilled with a calf" else "empty pens refilled with calves",
+				value = refills,
+				yen = if spent >= 1 then spent else nil,
+			}
+			v = refills
 		end
+		if v >= threshold and #out < StatRows.MAX then
+			table.insert(out, entry)
+		end
+	end
+	return out
+end
+
+-- Declined refills: one sentence per reason with a count above zero, in DECLINED order; refills the server
+-- counted in the total but in no reason we know get one plain line, so the numbers always add up.
+function StatRows.declined(stats: any): { { key: string, icon: string, count: number, text: string } }
+	local out = {}
+	local s = if type(stats) == "table" then stats else {}
+	local named = 0
+	for _, d in StatRows.DECLINED do
+		local n = countOf(s, d.key)
+		if n >= 1 then
+			named += n
+			table.insert(out, { key = d.key, icon = d.icon, count = n, text = fill(d.text, n) })
+		end
+	end
+	local rest = countOf(s, StatRows.RESTOCK_DECLINED) - named
+	if rest >= 1 then
+		table.insert(out, {
+			key = StatRows.RESTOCK_DECLINED,
+			icon = "🐄",
+			count = rest,
+			text = fill("{pens} stayed empty while you were away.", rest),
+		})
 	end
 	return out
 end
@@ -365,13 +465,17 @@ function Screen.build(app: App): AppTypes.ScreenController
 
 	local statRows: { Instance } = {}
 
-	local function statLine(row: { key: string, icon: string, label: string, unit: string? }, value: number): string
+	local function statLine(row: { key: string, icon: string, label: string, unit: string?, yen: number? }, value: number): string
 		if row.unit == "yen" then
 			return `{app.Format.yen(value)} {row.label}`
 		elseif row.unit == "kg" then
 			return `{app.Format.kg(value)} {row.label}`
 		end
-		return `{app.Format.number(math.floor(value + 0.5))} {row.label}`
+		local line = `{app.Format.number(math.floor(value + 0.5))} {row.label}`
+		if row.yen then
+			line ..= ` (for {app.Format.yen(row.yen)})`
+		end
+		return line
 	end
 
 	local function renderStats()
@@ -387,7 +491,17 @@ function Screen.build(app: App): AppTypes.ScreenController
 			line.Parent = statsBox
 			table.insert(statRows, line)
 		end
-		if #rows == 0 then
+		-- Round H (ORCH): why pens stayed empty, one sentence per reason, after the counts (hidden when zero)
+		local declined = StatRows.declined(summary.stats)
+		for i, d in declined do
+			local line = Kit.text(`{d.icon}  {d.text}`, "body", { autoSize = "y", color = Theme.Color.inkSoft })
+			line.Size = UDim2.new(1, 0, 0, 0)
+			line.TextWrapped = true
+			line.LayoutOrder = #rows + i
+			line.Parent = statsBox
+			table.insert(statRows, line)
+		end
+		if #rows == 0 and #declined == 0 then
 			local line = Kit.text("🌾  Your cattle grazed peacefully and kept growing.", "body", { autoSize = "y", color = Theme.Color.inkSoft })
 			line.Size = UDim2.new(1, 0, 0, 0)
 			line.Parent = statsBox
@@ -480,6 +594,12 @@ function Screen.build(app: App): AppTypes.ScreenController
 				local v = p.stats[row.key]
 				if type(v) == "number" then
 					stats[row.key] = num(v)
+				end
+			end
+			for _, key in StatRows.extraKeys() do
+				local v = p.stats[key]
+				if type(v) == "number" then
+					stats[key] = num(v)
 				end
 			end
 		end

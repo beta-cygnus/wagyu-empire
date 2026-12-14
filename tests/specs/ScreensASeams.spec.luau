@@ -86,6 +86,21 @@ return function(T: TestKit.T)
 				T.expect(has(block, "Locked = ")).toBe(true)
 			end)
 
+			T.it("Herd and CowDetail show each care action's effect on THIS animal from HerdSys.careEffect (round H)", function()
+				for _, file in { "Herd", "CowDetail" } do
+					local src = fs.readFile(`src/client/UI/Screens/{file}.luau`)
+					T.expect(has(src, "pcall(HerdSys.careEffect, state, id, actionId, Config)")).toBe(true)
+					T.expect(has(src, "finishes {duration(eta)} sooner")).toBe(true)
+					T.expect(has(src, "careEffectText(effect, false, Format.duration)")).toBe(true)
+				end
+				local detail = fs.readFile("src/client/UI/Screens/CowDetail.luau")
+				-- tut.care_effect points at CowDetail.Care: the first care button keeps that hint
+				T.expect(has(detail, "hint = if i == 1 then \"CowDetail.Care\" else")).toBe(true)
+				T.expect(has(detail, "What each care does for {cow.name} right now:")).toBe(true)
+				local herd = fs.readFile("src/client/UI/Screens/Herd.luau")
+				T.expect(has(herd, "effectLabel.Name = \"CareEffect\"")).toBe(true)
+			end)
+
 			T.it("tab rows reserve Kit.Tabs minHeight instead of a fixed 46 dp (round G touch targets)", function()
 				for _, file in { "Herd", "Collection", "Breeding" } do
 					local src = fs.readFile(`src/client/UI/Screens/{file}.luau`)
@@ -128,6 +143,34 @@ return function(T: TestKit.T)
 				return g:findByText(p, "Finished: 🐄") ~= nil
 			end, 3, "a card shows the projected finished weight")
 			T.expect(g:findByText(p, "Working out how it would grow")).toBeNil()
+			g:expectNoErrors()
+		end)
+
+		T.it("starter calf: the cow screen shows the number each care moves on it (tut.care_effect, round H)", function()
+			local g = E2E.world({ viewport = { 1920, 1080 } })
+			local p = g:join()
+			local state = g:serverState(p)
+			local ids = {}
+			for id in state.herd.offers do
+				table.insert(ids, id)
+			end
+			table.sort(ids)
+			for _, id in ids do
+				if g:command(p, "Herd.BuyCalf", { offerId = id }) then
+					break
+				end
+			end
+			local cowId = next(g:serverState(p).herd.cows)
+			T.expect(type(cowId)).toBe("string")
+			T.expect(g:openScreenDirect(p, "CowDetail", { cowId = cowId })).toBe(true)
+			g:advance(1)
+			g:expectWait(function()
+				return g:findByText(p, "What each care does for") ~= nil
+			end, 3, "the care section lists each action's effect on this calf")
+			local effects = g:findByText(p, "What each care does for")
+			local text = if effects then tostring(effects.Text) else ""
+			-- at least one line "<icon> <name>: +N comfort / -N stress / ..." with a signed number
+			T.expect(string.find(text, ": [%+%-]%d", 1) ~= nil).toBe(true)
 			g:expectNoErrors()
 		end)
 	end)

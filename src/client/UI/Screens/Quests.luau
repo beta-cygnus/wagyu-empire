@@ -85,6 +85,75 @@ function RewardPreview.scale(reward: any, mult: number, capMinutes: number?): an
 end
 -- END PURE RewardPreview
 
+-- BEGIN PURE DailyGate
+-- Round H (G6b decision E): while derived.quests.daily.locked, the Daily tab says what still keeps the daily
+-- quests closed, from derived.quests.daily.unlock = { sold, soldNeeded, secondsLeft }. `key` changes with the
+-- case so the notice row is rebuilt with the matching countdown; `wait` = seconds for that countdown (0 = none).
+-- Plain tables only; loaded headlessly by tests/specs/ScreensDRoundH.spec.luau.
+local DailyGate = {}
+
+function DailyGate.ordinal(n: number): string
+	local k = math.max(0, math.floor(n))
+	local tens = k % 100
+	if tens >= 11 and tens <= 13 then
+		return `{k}th`
+	end
+	local last = k % 10
+	if last == 1 then
+		return `{k}st`
+	elseif last == 2 then
+		return `{k}nd`
+	elseif last == 3 then
+		return `{k}rd`
+	end
+	return `{k}th`
+end
+
+local function gateNum(x: any): number
+	return if type(x) == "number" and x == x and x ~= math.huge and x ~= -math.huge then x else 0
+end
+
+function DailyGate.describe(unlock: any): { key: string, title: string, body: string, wait: number, prefix: string, doneText: string }
+	local title = "Daily quests open soon"
+	if type(unlock) ~= "table" then
+		return { key = "locked", title = title, body = "Your three daily quests open in a moment.", wait = 0, prefix = "", doneText = "" }
+	end
+	local need = math.max(0, math.floor(gateNum(unlock.soldNeeded)))
+	local salesLeft = math.max(0, need - math.max(0, math.floor(gateNum(unlock.sold))))
+	local secs = math.max(0, math.ceil(gateNum(unlock.secondsLeft)))
+	local more = if salesLeft == 1 then "1 more sale to go" else `{salesLeft} more sales to go`
+	if salesLeft > 0 and secs > 0 then
+		return {
+			key = "locked.both",
+			title = title,
+			body = `Three daily quests open after your {DailyGate.ordinal(need)} sale ({more}), once your ranch has settled in.`,
+			wait = secs,
+			prefix = "Settling in: ",
+			doneText = "Settled in. Now just the sale.",
+		}
+	elseif salesLeft > 0 then
+		return {
+			key = "locked.sale",
+			title = title,
+			body = `Three daily quests open after your {DailyGate.ordinal(need)} sale ({more}). Sell a finished animal at the Market.`,
+			wait = 0,
+			prefix = "",
+			doneText = "",
+		}
+	elseif secs > 0 then
+		return {
+			key = "locked.time",
+			title = title,
+			body = "Your ranch is settling in. Three daily quests open when the timer runs out.",
+			wait = secs,
+			prefix = "Opens in ",
+			doneText = "Opening now…",
+		}
+	end
+	return { key = "locked", title = title, body = "Your three daily quests open in a moment.", wait = 0, prefix = "", doneText = "" }
+end
+-- END PURE DailyGate
+
 local Screen = {
 	id = "Quests",
 	title = "Quests",
@@ -503,11 +572,21 @@ function Screen.build(app: App): AppTypes.ScreenController
 			row.bar.setColor(if item.ready then Theme.Color.green else Theme.Color.gold)
 			row.reward.instance.Visible = true
 			row.reward.setText(item.rewardText)
-			row.claim.instance.Visible = item.ready
-			row.claim.setHighlight(item.ready)
+			-- Round H (G6b decision D): a lesson step (ack) is acknowledged with "Got it" (the same Quests.Claim);
+			-- a held step (first-ten-minutes staging) is shown as next, never as ready.
+			local canAck = item.ack and not item.ready and not item.held
+			row.claim.setText(if item.ready then "Claim" else "Got it")
+			row.claim.instance.Visible = item.ready or canAck
+			row.claim.setHighlight(item.ready or canAck)
 			row.showMe.instance.Visible = not item.ready and item.hasHint
 			row.guide.instance.Visible = true
-			setStatus(row, if item.ready then "Ready!" else nil, "success")
+			if item.ready then
+				setStatus(row, "Ready!", "success")
+			elseif item.held then
+				setStatus(row, "Next up", "neutral")
+			else
+				setStatus(row, nil)
+			end
 		elseif item.kind == "chain" then
 			row.bar.setValue(item.value)
 			row.bar.setText(item.text)
@@ -540,6 +619,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 			current.progress = num(entry.progress)
 			current.target = num(entry.target)
 			current.ready = entry.ready == true
+			current.held = entry.held == true and not current.ready
+			current.ack = entry.ack == true
 			current.progressText = progressText(app, unit, current.progress, current.target)
 			current.rewardText = rewardText(state, if quest then quest.reward else nil)
 			current.hasHint = quest ~= nil and quest.hint ~= nil
@@ -629,12 +710,19 @@ function Screen.build(app: App): AppTypes.ScreenController
 			row.bar.instance.Visible = true
 			row.bar.setValue(if item.target > 0 then math.clamp(item.progress / item.target, 0, 1) else 1)
 			row.bar.setText(item.progressText)
-			row.bar.setColor(if item.ready then Theme.Color.green else Theme.Color.gold)
+			row.bar.setColor(if item.ready or item.held then Theme.Color.green else Theme.Color.gold)
 			row.reward.instance.Visible = true
 			row.reward.setText(item.rewardText)
 			row.claim.instance.Visible = item.ready
 			row.claim.setHighlight(item.ready)
-			setStatus(row, if item.ready then "Ready!" else nil, "success")
+			if item.ready then
+				setStatus(row, "Ready!", "success")
+			elseif item.held then
+				-- round H: staged by the first-ten-minutes rule; shown as next, never as ready
+				setStatus(row, "Next up", "neutral")
+			else
+				setStatus(row, nil)
+			end
 		end
 	end
 
@@ -681,6 +769,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 				item.progress = num(entry.progress)
 				item.target = num(entry.target)
 				item.ready = entry.ready == true
+				item.held = entry.held == true and not item.ready
 				item.progressText = progressText(app, unit, item.progress, item.target)
 				item.rewardText = rewardText(state, if quest then quest.reward else nil)
 				table.insert(if item.ready then ready else active, item)
@@ -755,6 +844,45 @@ function Screen.build(app: App): AppTypes.ScreenController
 				compact = true,
 			})
 			return empty
+		elseif item.kind == "locked" then
+			-- Round H (decision E): what still keeps the daily quests closed, with a live countdown when time is
+			-- one of the missing pieces. The row key changes with the case, so the countdown props fit it.
+			local gate = item.gate
+			local panel = Kit.Panel({
+				tone = "paperLight",
+				elevation = 0,
+				padding = Theme.Space.md,
+				autoSize = "y",
+				size = UDim2.new(1, 0, 0, 0),
+				layout = "vertical",
+				gap = Theme.Space.xs,
+				hint = "Quests.DailyLocked",
+			})
+			local title = Kit.Label({ text = "🔒 " .. gate.title, style = "bodyStrong", autoSize = "y", layoutOrder = 1, parent = panel })
+			local body = Kit.Label({ text = gate.body, style = "body", color = Theme.Color.inkSoft, autoSize = "y", layoutOrder = 2, parent = panel })
+			local countdown = Kit.Countdown({
+				endsAt = if gate.wait > 0 then app.State.stamp() + gate.wait else nil,
+				prefix = "⏳ " .. gate.prefix,
+				format = "duration",
+				doneText = gate.doneText,
+				style = "bodyStrong",
+				urgentBelow = 0,
+				autoSize = "x",
+				layoutOrder = 3,
+				parent = panel,
+			})
+			countdown.instance.Visible = gate.wait > 0
+			return {
+				instance = panel.instance,
+				body = body,
+				countdown = countdown,
+				destroy = function()
+					title.destroy()
+					body.destroy()
+					countdown.destroy()
+					panel.destroy()
+				end,
+			}
 		end
 		local row = makeQuestCard()
 		row.claim = Kit.Button({
@@ -808,25 +936,36 @@ function Screen.build(app: App): AppTypes.ScreenController
 			return
 		elseif item.kind == "empty" then
 			return
+		elseif item.kind == "locked" then
+			row.body.setText(item.gate.body)
+			if item.gate.wait > 0 then
+				-- re-derived each state update; secondsLeft is measured at the replica's instant
+				row.countdown.setEndsAt(app.State.stamp() + item.gate.wait)
+			end
+			return
 		end
 		row.card.setIcon(item.icon)
 		row.card.setTitle(item.title)
 		row.card.setSubtitle(item.subtitle)
 		row.card.setAccent(if item.ready and not item.claimed then Theme.Color.gold else nil)
 		row.objective.setText(item.text)
-		row.desc.instance.Visible = item.note ~= nil
-		if item.note then
-			row.desc.setText(item.note)
+		local note = if item.locked then "Locked until the daily quests open (see above)."
+			elseif item.held then "Done! This reward opens up in a moment."
+			else item.note
+		row.desc.instance.Visible = note ~= nil
+		if note then
+			row.desc.setText(note)
 		end
 		row.bar.setValue(if item.target > 0 then math.clamp(item.progress / item.target, 0, 1) else 1)
 		row.bar.setText(item.progressText)
-		row.bar.setColor(if item.ready then Theme.Color.green else Theme.Color.gold)
+		row.bar.setColor(if item.ready or item.held then Theme.Color.green else Theme.Color.gold)
 		row.reward.setText(item.rewardText)
-		local claimable = item.ready and not item.claimed
+		-- round H: a held claim (first-ten-minutes staging) is shown as next, never as ready; locked = not open yet
+		local claimable = item.ready and not item.claimed and not item.locked
 		row.claim.instance.Visible = claimable
 		row.claim.setHighlight(claimable)
 		if row.reroll then
-			row.reroll.instance.Visible = not item.claimed and not item.ready
+			row.reroll.instance.Visible = not item.claimed and not item.ready and not item.held and not item.locked
 			if item.rerollsLeft <= 0 then
 				row.reroll.setDisabled(true, "You have used today's free re-roll. New quests arrive at the daily reset.")
 			else
@@ -835,8 +974,12 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		if item.claimed then
 			setStatus(row, "✅ Claimed", "success")
+		elseif item.locked then
+			setStatus(row, "Locked", "neutral")
 		elseif item.ready then
 			setStatus(row, "Ready!", "success")
+		elseif item.held then
+			setStatus(row, "Next up", "neutral")
 		else
 			setStatus(row, nil)
 		end
@@ -858,7 +1001,15 @@ function Screen.build(app: App): AppTypes.ScreenController
 			return
 		end
 		local rerollsLeft = math.floor(num(daily.rerollsLeft))
-		table.insert(items, { key = "header", kind = "header", resetsAt = num(daily.resetsAt), rerollsLeft = rerollsLeft })
+		-- Round H (G6b decision E): before the gate opens the drawn quests are shown locked under a notice that
+		-- says what opens them; claims and re-rolls would only return Locked meanwhile.
+		local locked = daily.locked == true
+		if locked then
+			local gate = DailyGate.describe(daily.unlock)
+			table.insert(items, { key = gate.key, kind = "locked", gate = gate })
+		else
+			table.insert(items, { key = "header", kind = "header", resetsAt = num(daily.resetsAt), rerollsLeft = rerollsLeft })
+		end
 		local slots = if type(daily.slots) == "table" then daily.slots else {}
 		local slotCount = 0
 		local claimedCount = 0
@@ -875,7 +1026,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			end
 			local def = defs.daily.byId[slot.id]
 			local unit = if def then def.unit else nil
-			local ready = slot.ready == true
+			local ready = slot.ready == true and not locked
 			if ready and not slot.claimed and firstReady == nil then
 				firstReady = "slot" .. key
 			end
@@ -891,6 +1042,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 				progress = num(slot.progress),
 				target = num(slot.target),
 				ready = ready,
+				held = slot.held == true and not ready and slot.claimed ~= true,
+				locked = locked and slot.claimed ~= true,
 				claimed = slot.claimed == true,
 				rerollsLeft = rerollsLeft,
 				progressText = progressText(app, unit, num(slot.progress), num(slot.target)),
@@ -900,8 +1053,9 @@ function Screen.build(app: App): AppTypes.ScreenController
 		if slotCount == 0 then
 			table.insert(items, { key = "empty", kind = "empty" })
 		else
-			local bonusReady = daily.bonusReady == true
+			local bonusReady = daily.bonusReady == true and not locked
 			local bonusClaimed = daily.bonusClaimed == true
+			local bonusHeld = daily.bonusHeld == true and not bonusReady and not bonusClaimed
 			if bonusReady and firstReady == nil then
 				firstReady = "bonus"
 			end
@@ -917,6 +1071,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 				progress = claimedCount,
 				target = slotCount,
 				ready = bonusReady or bonusClaimed,
+				held = bonusHeld,
+				locked = locked and not bonusClaimed,
 				claimed = bonusClaimed,
 				rerollsLeft = 0,
 				progressText = `{claimedCount} / {slotCount} claimed`,

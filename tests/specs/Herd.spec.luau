@@ -1164,6 +1164,103 @@ return function(T: TestKit.T)
 				T.expect(Herd.count(full.state)).toBe(2)
 			end)
 
+			-- Round H (ORCH): declined refills are counted per reason where Offline.Summary reads them (stats deltas).
+			local RS = Herd.RESTOCK_STATS
+			local REASONS = { "unprofitable", "wallet", "noPen", "noBreed" }
+			local function stat(stats: any, key: string): number
+				return if type(stats) == "table" then (stats[key] or 0) else 0
+			end
+			local function stripRestockStats(state: any)
+				for _, t in { state.stats, state.runStats } do
+					if type(t) == "table" then
+						for key in pairs(table.clone(t)) do
+							if string.sub(key, 1, 8) == "restock." then
+								t[key] = nil
+							end
+						end
+					end
+				end
+			end
+
+			T.it("counts every refill decision: bought with its price, declined under exactly one reason (round H)", function()
+				local game = ranch(4, 1e7, {})
+				stripRestockStats(game.state) -- counters start from nothing, like a save written before round H
+				local bought0 = stat(game.state.stats, "cows.bought")
+				local spent0 = stat(game.state.stats, "yen.spent")
+				local got: any = {}
+				game.sim:mutate(game.state, game.now, function(state: any, ctx: any)
+					got.bought = Herd.restock(state, "akane_ridge", 3, math.huge, ctx)
+					got.unprofitable = Herd.restock(state, "akane_ridge", 3, 50, ctx) -- a 50 yen sale cannot pay for a calf
+					got.zeroSale = Herd.restock(state, "akane_ridge", 3, 0, ctx) -- a sale that paid nothing
+					state.wallet.yen = 0
+					got.wallet = Herd.restock(state, "akane_ridge", 3, math.huge, ctx)
+					state.wallet.yen = 1e7
+					got.noBreed = Herd.restock(state, "no_such_breed", 3, math.huge, ctx)
+				end)
+				T.expect(got.bought ~= nil).toBe(true)
+				T.expect(got.unprofitable).toBeNil()
+				T.expect(got.zeroSale).toBeNil()
+				T.expect(got.wallet).toBeNil()
+				T.expect(got.noBreed).toBeNil()
+				local s = game.state.stats
+				T.expect(stat(s, RS.bought)).toBe(1)
+				T.expect(stat(s, RS.spent)).toBe(got.bought.price)
+				-- bought refills keep counting where they always did
+				T.expect(stat(s, "cows.bought") - bought0).toBe(1)
+				T.expect(stat(s, "yen.spent") - spent0).toBe(got.bought.price)
+				T.expect(stat(s, RS.unprofitable)).toBe(2)
+				T.expect(stat(s, RS.wallet)).toBe(1)
+				T.expect(stat(s, RS.noBreed)).toBe(1)
+				T.expect(stat(s, RS.noPen)).toBe(0)
+				T.expect(stat(s, RS.declined)).toBe(4)
+				T.expect(stat(game.state.runStats, RS.declined)).toBe(4)
+				-- a full ranch declines for want of a pen
+				local full = ranch(2, 1e7, EARLY)
+				stripRestockStats(full.state)
+				full.sim:mutate(full.state, full.now, function(state: any, ctx: any)
+					Herd.restock(state, "mizuho_black", 1, 1e12, ctx)
+				end)
+				T.expect(stat(full.state.stats, RS.noPen)).toBe(1)
+				T.expect(stat(full.state.stats, RS.declined)).toBe(1)
+				T.expect(Herd.count(full.state)).toBe(2)
+			end)
+
+			T.it("the Offline.Summary of a gap explains every empty pen with a declined reason (round H)", function()
+				for _, stage in STAGES do
+					local game = ranch(stage.pens, stage.yen, stage.stock)
+					T.expect(Herd.count(game.state)).toBe(stage.pens) -- every pen holds an animal when the player leaves
+					local summary = game:offline(7200) :: any
+					T.expect(summary ~= nil).toBe(true)
+					local d = summary.stats
+					local declined = stat(d, RS.declined)
+					local sum = 0
+					for _, reason in REASONS do
+						sum += stat(d, RS[reason])
+					end
+					T.expect(sum).toBe(declined)
+					-- every offline sale got exactly one refill decision
+					T.expect(stat(d, RS.bought) + declined).toBe(stat(d, "cows.sold"))
+					-- only refills buy calves while away; their price is part of the gap's spending
+					T.expect(stat(d, RS.bought)).toBe(stat(d, "cows.bought"))
+					T.expect(stat(d, RS.spent) <= stat(d, "yen.spent")).toBe(true)
+					-- a pen left empty after the gap is a declined refill the summary can name
+					T.expect(stage.pens - Herd.count(game.state)).toBe(declined)
+				end
+			end)
+
+			T.it("counts refill decisions after loading a save written before round H", function()
+				local game = ranch(10, 60000, MID)
+				local saved = Util.deepCopy(game.state)
+				stripRestockStats(saved) -- schema-1 save without any restock.* counter
+				local sim2 = Sim.new({ strict = true, systems = game.testSystems })
+				sim2:prepare(saved, game.now)
+				saved.meta.lastSeen = game.now
+				local summary = sim2:catchUp(saved, game.now + 7200) :: any
+				T.expect(stat(summary.stats, RS.bought)).toBeGreaterThan(10)
+				T.expect(stat(summary.stats, RS.bought)).toBe(stat(summary.stats, "cows.bought"))
+				T.expect(stat(saved.stats, RS.bought)).toBe(stat(summary.stats, RS.bought))
+			end)
+
 			T.it("after a 2 hour gap the pens of a mid-game ranch are not empty", function()
 				local game = ranch(10, 60000, MID)
 				local summary = game:offline(7200)

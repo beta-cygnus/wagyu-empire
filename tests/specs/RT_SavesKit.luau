@@ -1044,14 +1044,17 @@ local function claimAll(st: any, now: number): number
 	end
 	for _ = 1, 40 do
 		local progressed = false
+		-- RTM round H: an attacker claims the current step of every line whatever `ready` says. Since round G a
+		-- staged claim shows ready = false (held) and a lesson step (ack) is claimable before it shows ready; both
+		-- are accepted by the server, so skipping them left part of every ledger untested.
 		local dq = st.derived and st.derived.quests
-		if dq and type(dq.tutorial) == "table" and dq.tutorial.ready then
+		if dq and type(dq.tutorial) == "table" and dq.tutorial.questId ~= nil then
 			progressed = try("Quests.Claim", { questId = dq.tutorial.questId }) or progressed
 		end
 		if dq and type(dq.lines) == "table" then
 			for _, lid in keysOf(dq.lines) do
 				local e = dq.lines[lid]
-				if type(e) == "table" and e.ready then
+				if type(e) == "table" and e.questId ~= nil then
 					progressed = try("Quests.Claim", { questId = e.questId }) or progressed
 				end
 			end
@@ -1067,7 +1070,10 @@ local function claimAll(st: any, now: number): number
 		end
 		progressed = try("Quests.Claim", { questId = "daily.bonus" }) or progressed
 		progressed = try("Daily.Claim", {}) or progressed
-		for _, g in cfg.DailyRewards.playtime do
+		-- RTM round H: DailyRewards.playtime is { list, byId }; iterating the table itself sent giftId = nil
+		-- (BadArgs), so no playtime gift was ever claimed and the playtime ledger test attacked an empty ledger.
+		local gifts = cfg.DailyRewards.playtime
+		for _, g in (if type(gifts) == "table" and type(gifts.list) == "table" then gifts.list else gifts) do
 			progressed = try("Daily.ClaimPlaytime", { giftId = g.id }) or progressed
 		end
 		if not progressed then

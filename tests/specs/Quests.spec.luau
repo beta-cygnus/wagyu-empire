@@ -1130,4 +1130,120 @@ return function(T: TestKit.T)
 			T.expect(Stats.get(st2, "quests.tutorial")).toBe(0)
 		end)
 	end)
+
+	T.describe("No tutorial step asks for something the game refuses (round H, ORCH)", function()
+		-- What a step's own text tells the player about a refusal: "save" covers the price (the Upgrade button
+		-- shows it); nothing in a step text announces a hidden level requirement or a locked system.
+		local function stepExplains(questId: string, code: string): boolean
+			local desc = string.lower(QuestDefs.quests[questId].desc)
+			if code == "InsufficientFunds" then
+				return string.find(desc, "save", 1, true) ~= nil
+			end
+			return false
+		end
+
+		local function walkFirstSession(seed: number)
+			local game = realGame(seed)
+			local cfg = game.sim.config
+			local finalIdx = QuestDefs.quests["tut.five_sold"].index
+			local refusedFor: { [string]: number } = {} -- questId -> seconds current while refused, unexplained
+			local longest: { [string]: number } = {} -- questId -> longest continuous unexplained refusal
+			local refusedCode: { [string]: string } = {}
+			local facilitySteps: { [string]: boolean } = {}
+			local function careAny(): boolean
+				for id in game.state.herd.cows do
+					for _, action in cfg.CareActions.list do
+						if (game:cmd("Herd.Care", { cowId = id, actionId = action.id })) then
+							return true
+						end
+					end
+				end
+				return false
+			end
+			for _ = 1, 5400 do
+				local prog = game.state.quests.lines.tutorial
+				if prog.idx > finalIdx then
+					break
+				end
+				local t = game.state.derived.quests.tutorial
+				local step = if t then t.questId else ""
+				-- a guided player: claims (and presses "Got it" on lessons), sells, keeps calves and does the step
+				if t and (t.ready or t.ack) then
+					game:cmd("Quests.Claim", { questId = step })
+				end
+				game:cmd("Market.SellAllFinished", {})
+				local q = QuestDefs.quests[step]
+				local stat = if q then q.objective.stats[1] else ""
+				local facilityId = if string.sub(stat, 1, 9) == "facility." then string.sub(stat, 10) else nil
+				local refusedNow: string? = nil
+				if facilityId and q then
+					facilitySteps[step] = true
+					local ok, code = game:cmd("Facilities.Upgrade", { facilityId = facilityId })
+					if not ok and not stepExplains(step, code) then
+						refusedNow = code
+					end
+				end
+				-- keep earning: buy calves into free pens, but not while saving for the step's building
+				if facilityId == nil or Util.count(game.state.herd.cows) == 0 then
+					game:cmd("Herd.BuyCalf", { offerId = cheapestOffer(game) })
+				end
+				if step == "tut.better_feed" then
+					game:cmd("Herd.SetFeed", { cowId = next(game.state.herd.cows), feedId = "auto" })
+				elseif step == "tut.first_care" or step == "tut.care_effect" then
+					careAny()
+				elseif step == "tut.quest_board" then
+					for _, entry in game.state.derived.quests.lines do
+						if entry.ready and entry.questId then
+							game:cmd("Quests.Claim", { questId = entry.questId })
+						end
+					end
+				elseif step == "tut.daily_gift" then
+					game:cmd("Daily.Claim", {})
+				end
+				if refusedNow then
+					refusedFor[step] = (refusedFor[step] or 0) + 1
+					refusedCode[step] = refusedNow
+					longest[step] = math.max(longest[step] or 0, refusedFor[step])
+				elseif step ~= "" then
+					refusedFor[step] = 0
+				end
+				game:advance(1)
+			end
+			-- the walk reached the end of the first session and met both Pens steps on the way
+			T.expect(game.state.quests.lines.tutorial.idx > finalIdx).toBe(true)
+			T.expect(facilitySteps["tut.first_upgrade"]).toBe(true)
+			T.expect(facilitySteps["tut.more_pens"]).toBe(true)
+			for questId, secs in longest do
+				if secs > 30 then
+					error(string.format("seed %d: %s was current %d s while Facilities.Upgrade refused it (%s)", seed, questId, secs, refusedCode[questId] or "?"))
+				end
+			end
+		end
+
+		T.it("every facility step of the first session is doable when it is current (no hidden refusal over 30 s)", function()
+			-- several seeds: calf offers, star ratings and finishing times differ (E1 saw a slow 2-star second calf)
+			for _, seed in { 11, 5, 29, 404 } do
+				walkFirstSession(seed)
+			end
+		end)
+
+		T.it("each Pens step comes after the steps that meet its level requirement", function()
+			local pens = (Config.Facilities :: any).byId.pens
+			for _, id in { "tut.first_upgrade", "tut.more_pens" } do
+				local q = QuestDefs.quests[id]
+				local req = pens.levels[q.objective.target].requirement
+				local need = if req and req.run then (req.run["cows.finished"] or 0) else 0
+				-- the latest earlier step that guarantees finished cattle this run (sold implies finished)
+				local guaranteed = 0
+				for i = 1, q.index - 1 do
+					local o = QuestDefs.tutorial.quests[i].objective
+					local s = o.stats[1]
+					if o.mode == "reach" and #o.stats == 1 and (s == "cows.finished" or s == "cows.sold") and (o.scope or "run") == "run" then
+						guaranteed = math.max(guaranteed, o.target)
+					end
+				end
+				T.expect(guaranteed >= need).toBe(true)
+			end
+		end)
+	end)
 end

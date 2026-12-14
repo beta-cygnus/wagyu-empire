@@ -5,7 +5,8 @@
 --
 -- Data: state.herd.cows (G1), state.derived.herd (G1: eta, limit, fallback, maintenance, progress, capacity,
 -- careAllUnlocked, careAllReady, careReady...),
--- state.derived.market.quotes (G3, finisher + finished cows) and Market.quoteCow for growers.
+-- state.derived.market.quotes (G3, finisher + finished cows) and Market.quoteCow for growers;
+-- HerdSys.careEffect (G1 round G) for the quick-care button's effect on THIS animal (round H).
 -- Commands: Herd.Care, Herd.CareAll, Herd.SetFeed {feedId="auto", all=true}, Market.SellCow,
 -- Market.SellAllFinished. HintIds: Herd.List, Herd.CareAll, Herd.SellAll, Herd.AutoFeed, Herd.BuyCalves,
 -- Herd.Filter, Herd.Sort, Herd.Capacity, Herd.Empty.
@@ -43,6 +44,59 @@ end
 
 local function idNumber(id: string): number
 	return tonumber(string.match(id, "%d+") or "0") or 0
+end
+
+-- Care effect on THIS animal (round H, ORCH decision D): HerdSys.careEffect(state, cowId, actionId, config)
+-- raises a cared-for and an uncared-for copy for CareActions.PREVIEW_SECONDS and returns the difference.
+-- Same wording as CowDetail ("+18 comfort, finishes 6s sooner"); the row shows the biggest stat on the care
+-- button and the full line beside it when the row is wide enough.
+local EFFECT_STATS = {
+	{ key = "comfort", word = "comfort", good = 1 },
+	{ key = "stress", word = "stress", good = -1 },
+	{ key = "health", word = "health", good = 1 },
+	{ key = "calm", word = "calm", good = 1 },
+}
+
+local function effectNumber(x: number): string
+	local r = math.floor(math.abs(x) * 10 + 0.5) / 10
+	local s = if r == math.floor(r) then string.format("%d", r) else string.format("%.1f", r)
+	return (if x < 0 then "-" else "+") .. s
+end
+
+local function finiteOr0(x: any): number
+	local n = tonumber(x)
+	return if n ~= nil and n == n and n ~= math.huge and n ~= -math.huge then n else 0
+end
+
+-- full = every helpful number; otherwise only the biggest stat. nil when the effect is missing or zero.
+local function careEffectText(effect: any, full: boolean, duration: (number) -> string): string?
+	if type(effect) ~= "table" then
+		return nil
+	end
+	local stats = {}
+	for _, s in EFFECT_STATS do
+		local v = finiteOr0(effect[s.key])
+		if math.abs(v) >= 0.05 and v * s.good > 0 then
+			table.insert(stats, { text = `{effectNumber(v)} {s.word}`, size = math.abs(v) })
+		end
+	end
+	table.sort(stats, function(a: any, b: any): boolean
+		return a.size > b.size
+	end)
+	local parts: { string } = {}
+	for i, s in stats do
+		if full or i == 1 then
+			table.insert(parts, s.text)
+		end
+	end
+	local eta = math.floor(finiteOr0(effect.etaSeconds))
+	if full and eta >= 1 then
+		table.insert(parts, `finishes {duration(eta)} sooner`)
+	end
+	if #parts == 0 then
+		return nil
+	end
+	return table.concat(parts, ", ")
 end
 
 local worldApiCache: any = nil
@@ -420,6 +474,35 @@ function Screen.build(app: any): any
 		return best, wait
 	end
 
+	-- careEffect simulates two copies for a minute of game time, so each (cow, action) is cached for a few
+	-- seconds; the numbers move slowly and the row refreshes on every state change.
+	local EFFECT_TTL = 4
+	local effectCache: { [string]: { at: number, effect: any } } = {}
+	local effectCacheSize = 0
+	local function careEffectFor(state: any, id: string, actionId: string): any
+		local key = `{id}|{actionId}`
+		local clock = os.clock()
+		local hit = effectCache[key]
+		if hit and clock - hit.at < EFFECT_TTL then
+			return hit.effect
+		end
+		local ok, effect = pcall(HerdSys.careEffect, state, id, actionId, Config)
+		local value = if ok and type(effect) == "table" then effect else nil
+		if hit == nil then
+			effectCacheSize += 1
+			if effectCacheSize > 512 then -- sold / released animals: drop the stale entries now and then
+				for k, entry in effectCache do
+					if clock - entry.at >= EFFECT_TTL then
+						effectCache[k] = nil
+						effectCacheSize -= 1
+					end
+				end
+			end
+		end
+		effectCache[key] = { at = clock, effect = value }
+		return value
+	end
+
 	local function sellCow(id: string)
 		local s = app.State.get()
 		local cow = s.herd.cows[id]
@@ -549,9 +632,29 @@ function Screen.build(app: any): any
 				end
 			end,
 		})
+		-- what the shown care action does for THIS animal (full line; hidden when the row is too narrow,
+		-- the care button's second line still carries the biggest number)
+		local effectLabel = Kit.text("", "caption", { autoSize = "x", color = Theme.Color.green })
+		effectLabel.Name = "CareEffect"
+		effectLabel.LayoutOrder = 4
+		effectLabel.Size = UDim2.fromOffset(0, 22)
+		effectLabel.Parent = actions
+		local effectFits = true
+		local function fitEffect()
+			-- care + sell + locate need about 300 dp; the full effect line needs about 190 more
+			effectFits = actions.AbsoluteSize.X >= 500
+			effectLabel.Visible = effectFits and effectLabel.Text ~= ""
+		end
+		local fitConn = actions:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitEffect)
 		actions.Parent = card.content
+		fitEffect()
 
 		local row: any = { instance = card.instance }
+		function row.setCareEffect(short: string?, fullText: string?)
+			careBtn.setSubText(short or "")
+			effectLabel.Text = fullText or ""
+			effectLabel.Visible = effectFits and effectLabel.Text ~= ""
+		end
 		function row.setCareAction(actionId: string)
 			careActionId = actionId
 		end
@@ -559,6 +662,7 @@ function Screen.build(app: any): any
 		row.stagePill, row.feedPill, row.welfare, row.limitLabel = stagePill, feedPill, welfare, limitLabel
 		row.careBtn, row.sellBtn, row.locateBtn = careBtn, sellBtn, locateBtn
 		function row.destroy()
+			fitConn:Disconnect()
 			careBtn.destroy()
 			sellBtn.destroy()
 			locateBtn.destroy()
@@ -644,13 +748,19 @@ function Screen.build(app: any): any
 			row.careBtn.setText("Care")
 			row.careBtn.setIcon("🤲")
 			row.careBtn.setDisabled(true, "This animal is at the butchery.")
+			row.setCareEffect(nil, nil)
 		elseif care == nil then
 			row.careBtn.setText("Care")
 			row.careBtn.setIcon("🤲")
 			row.careBtn.setDisabled(true, "No care actions are available.")
+			row.setCareEffect(nil, nil)
 		else
 			row.setCareAction(care.id)
 			row.careBtn.setIcon(care.icon)
+			local effect = careEffectFor(app.State.get(), view.id, care.id)
+			local fullText = careEffectText(effect, true, Format.duration)
+			row.setCareEffect(careEffectText(effect, false, Format.duration),
+				if fullText then `{care.icon} {care.name}: {fullText}` else nil)
 			if view.careWait > 0 then
 				row.careBtn.setText(`{math.ceil(view.careWait)}s`)
 				row.careBtn.setDisabled(true, `{care.name} is ready again in {Format.duration(math.ceil(view.careWait))}.`)
