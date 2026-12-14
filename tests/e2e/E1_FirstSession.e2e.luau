@@ -66,20 +66,22 @@ local function runSession(t, g, p, cap, stopAfter)
 	-- act on what the guide points at; returns true when something happened
 	local function act(id, inst, tut)
 		if id == "CowDetail.Feed" then
-			local s = g:serverState(p, true)
-			local cowId = app.Screens.isOpen("CowDetail") and nil
+			-- choose a feed plan yourself: the first feed row whose button offers "Use" (not the current plan)
 			local root = g:screenRoot(p, "CowDetail")
-			local row = root and g:findByName(p, "Feed_grain", root)
-			local button = row and g:buttonOf(row)
-			for _, c in ipairs(L.cows(s)) do
-				if c.feedId == "grain" then
-					cowId = c.id
+			if root == nil then
+				return false
+			end
+			local lib = g.world.lib
+			for _, d in ipairs(lib.descendants(root)) do
+				if string.sub(d.Name, 1, 5) == "Feed_" and g:visible(d) then
+					local button = g:buttonOf(d)
+					if button and string.find(L.texts(g, p, button), "Use", 1, true) and button.Active ~= false then
+						L.log("step 4: choosing " .. d.Name)
+						return g:click(p, button)
+					end
 				end
 			end
-			if cowId ~= nil or button == nil then
-				return false -- already on a richer feed: the rest is waiting for the yen to be spent
-			end
-			return g:click(p, button)
+			return false
 		end
 		return g:click(p, inst)
 	end
@@ -450,9 +452,16 @@ return function(t)
 		for _, c in ipairs(L.cows(s)) do
 			changed = changed or not feeds[c.feedId]
 		end
-		L.log(string.format("after 90 s untouched: feed.yen=%.0f, feed plans changed=%s", spent, tostring(changed)))
+		-- the step's own objective, evaluated on the server state (QuestDefs: stats summed, run or life scope)
+		local q = g:app(p).Config.QuestDefs.quests["tut.better_feed"]
+		local value = 0
+		for _, k in ipairs(q.objective.stats) do
+			local bag = if q.objective.scope == "life" then s.stats else s.runStats
+			value += (bag and bag[k]) or 0
+		end
+		L.log(string.format("after 90 s untouched: feed.yen=%.0f, feed plans changed=%s, objective %s = %s / %s", spent, tostring(changed), table.concat(q.objective.stats, "+"), tostring(value), tostring(q.objective.target)))
 		t.ok(not changed, "the player did not change any feed plan")
-		t.ok(spent < 100, string.format("the default feed plan alone must not meet 'spend ¥100 on feed' (spent ¥%.0f in 90 s on the default plan)", spent))
+		t.ok(value < q.objective.target, "step 4's objective is not met by the default feed plan alone (" .. tostring(value) .. " / " .. tostring(q.objective.target) .. ")")
 		g:expectNoErrors()
 	end)
 

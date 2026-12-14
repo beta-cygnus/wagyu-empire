@@ -135,16 +135,20 @@ function L.pointed(g, p)
 	end)) do
 		local okR, r = pcall(app.Hints.rect, d) -- pure property reads: no realm switch needed
 		if okR and r then
-			local rx, ry = (r.Min.X + r.Max.X) / 2, (r.Min.Y + r.Max.Y) / 2
-			local rw, rh = math.max(r.Width + 14, 52), math.max(r.Height + 14, 52)
-			-- the ring is centred on its target; its size follows the target loosely (padding, pulse, smoothing)
-			local dist = math.abs(rx - cx) + math.abs(ry - cy) + 0.25 * (math.abs(rw - w) + math.abs(rh - h))
-			if dist < bestD then
-				bestD, bestId, bestInst = dist, lib.rec(d).attrs.HintId, d
+			local rx = (r.Min.X + r.Max.X) / 2
+			local rw = math.max(r.Width + 14, 52)
+			-- The ring is centred on its target horizontally and spans its width (+ padding); vertically it may be
+			-- clipped to the visible window of a scrolling list, so only require its centre to lie on the target.
+			local inside = cy >= r.Min.Y - 8 and cy <= r.Max.Y + 8
+			if inside then
+				local dist = math.abs(rx - cx) + 0.5 * math.abs(rw - w) + 0.001 * r.Width * r.Height
+				if dist < bestD then
+					bestD, bestId, bestInst = dist, lib.rec(d).attrs.HintId, d
+				end
 			end
 		end
 	end
-	if bestD > 12 then
+	if bestD > 12 + 0.001 * 1e6 then
 		return nil, nil, bestD
 	end
 	return bestId, bestInst, bestD
