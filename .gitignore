@@ -18,3 +18,5 @@ build/
 
 # ids of the owner's private Roblox place: kept out of the repository
 *.local.json
+# portable copy for the next agent (bundle, place file): generated, never committed
+handoff/
