@@ -57,7 +57,7 @@ Still waiting on the owner: the feature list; whether the Daily Gifts screen sho
 |---|---|
 | `src/shared/Core`, `src/shared/Config` | The simulation: pure, deterministic Luau with no Roblox API. Systems, kernel, 26 config files. This is where the game's rules live. |
 | `src/server` | Entry point and services: saving with session locks, game service, leaderboards, monetization. |
-| `src/client` | App shell, UI kit, 30-odd screens, world. |
+| `src/client` | App shell, UI kit, 23 screens, world. |
 | `tests/specs` | Product specs (`*.spec.luau`) and red-team specs (`RT_*.spec.luau`). |
 | `tests/e2e` | End-to-end tests that drive the whole game through the mock engine. |
 | `tools/luau-node` | The Luau runtime the tests run on. Self-contained, needs only Node (v24 used). |
