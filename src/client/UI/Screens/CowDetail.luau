@@ -566,6 +566,10 @@ function Screen.build(app: any): any
 	local gradeValue = Kit.text("", "body", { autoShrink = true, color = Theme.Color.inkSoft })
 	gradeValue.Size = UDim2.new(1, -96, 0, 20)
 	gradeValue.Position = UDim2.fromOffset(92, 34)
+	gradeValue.TextScaled = true
+	local gradeLimit = Instance.new("UITextSizeConstraint")
+	gradeLimit.MaxTextSize, gradeLimit.MinTextSize = 14, 9
+	gradeLimit.Parent = gradeValue
 	gradeValue.Parent = gradeTop
 	local gradeNote = Kit.text("", "caption", { autoShrink = true, color = Theme.Color.inkMuted })
 	gradeNote.Size = UDim2.new(1, -96, 0, 18)
@@ -1085,10 +1089,10 @@ function Screen.build(app: any): any
 			if SELLABLE[cow.stage] and value > 0 then
 				local perKg = if ok and type(quote) == "table" then tonumber(quote.pricePerKg) or 0 else 0
 				gradeValue.Text = if perKg > 0
-					then `Auction value now about {Format.yen(value)} ({Format.yen(perKg)}/kg)`
-					else `Auction value now about {Format.yen(value)}`
+					then `Est. {Format.yen(value)} · {Format.yen(perKg)}/kg`
+					else `Est. {Format.yen(value)}`
 			else
-				gradeValue.Text = "Too young to sell — value appears once it is a grower"
+				gradeValue.Text = "Price at grower stage"
 			end
 			gradeNote.Text = if cow.stage == "finished"
 				then "Final grade is rolled inside this window at sale"

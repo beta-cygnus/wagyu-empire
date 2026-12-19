@@ -137,11 +137,13 @@ return function(T: TestKit.T)
 			T.expect(g:openScreen(p, "CalfShop")).toBe(true)
 			g:advance(1)
 			g:expectWait(function()
-				return g:findByText(p, "⏳ Finishes in") ~= nil or g:findByText(p, "⏳ Over") ~= nil
+				return g:findByText(p, "⏳ Finish in") ~= nil
 			end, 3, "a card shows the projected finish time")
+			T.expect(g:findByText(p, "Finished: 🐄")).toBeNil()
+			g:tap(p, "CalfShop.Details.1")
 			g:expectWait(function()
 				return g:findByText(p, "Finished: 🐄") ~= nil
-			end, 3, "a card shows the projected finished weight")
+			end, 3, "Details shows the projected finished weight")
 			T.expect(g:findByText(p, "Working out how it would grow")).toBeNil()
 			g:expectNoErrors()
 		end)

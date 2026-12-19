@@ -469,7 +469,20 @@ function Screen.build(app: any): any
 	local lineMaid = Kit.Maid.new()
 	maid:add(lineMaid)
 
+	local function gild(row: Frame)
+		row.BackgroundTransparency = 0
+		row.BackgroundColor3 = Color3.fromRGB(255,238,157)
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0,12)
+		corner.Parent = row
+		local edge = Instance.new("UIStroke")
+		edge.Color,edge.Thickness,edge.Parent = Color3.fromRGB(221,137,24),2,row
+		local glow = Instance.new("UIGradient")
+		glow.Color = ColorSequence.new(Color3.fromRGB(255,255,255),Color3.fromRGB(255,205,119))
+		glow.Rotation,glow.Parent = 80,row
+	end
 	local totalRow = Kit.create("Frame", { Name = "Total", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 7, Parent = single })
+	gild(totalRow)
 	local totalCaption = maid:add(Kit.Label({ text = "Total", style = "title", size = UDim2.new(1, 0, 0, 24), valign = "center", parent = totalRow }))
 	local totalTicker = maid:add(Kit.NumberTicker({
 		value = 0,
@@ -514,6 +527,7 @@ function Screen.build(app: any): any
 	}))
 	local batchList = maid:add(Kit.ScrollList({ parent = batch, scroll = false, layoutOrder = 2, gap = 2 }))
 	local batchTotalRow = Kit.create("Frame", { Name = "Total", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 3, Parent = batch })
+	gild(batchTotalRow)
 	local batchTotalCaption = maid:add(Kit.Label({ text = "Total", style = "title", size = UDim2.new(1, 0, 0, 24), valign = "center", parent = batchTotalRow }))
 	local batchTicker = maid:add(Kit.NumberTicker({
 		value = 0,
@@ -736,7 +750,7 @@ function Screen.build(app: any): any
 			plateLabel.setText("BMS " .. bms .. " / 12" .. (if bmsEntry then " · " .. bmsEntry.name else ""))
 			if instant or app.Fx.reducedMotion() then
 				for k = 1, 12 do
-					cells[k].BackgroundColor3 = if k <= bms then Theme.Color.paperLight else Theme.Color.vermilion
+					cells[k].BackgroundColor3 = if k > bms then Theme.Color.vermilion elseif k >= 8 then Theme.Color.gold else Theme.Color.paperLight
 				end
 				return
 			end
@@ -745,7 +759,8 @@ function Screen.build(app: any): any
 				local cell = cells[k]
 				task.delay((k - 1) * 0.07, function()
 					if cell.Parent then
-						cell.BackgroundColor3 = Theme.Color.paperLight
+						cell.BackgroundColor3 = if k >= 8 then Theme.Color.gold else Theme.Color.paperLight
+						Kit.Tween.pop(cell,1.18)
 					end
 				end)
 			end
@@ -757,6 +772,9 @@ function Screen.build(app: any): any
 				delay = 0,
 				onImpact = function()
 					celebrate(p, stamp.instance)
+					if not instant and not app.Fx.reducedMotion() then
+						app.Fx.flash({color = Theme.gradeColor(q), opacity = if q == 5 then 0.15 else 0.07, seconds = 0.25})
+					end
 				end,
 			})
 			local yieldText = "Yield " .. tostring(g.yield or "?")
@@ -822,6 +840,7 @@ function Screen.build(app: any): any
 			totalTicker.setValue(final, instant)
 			if not instant then
 				Kit.Tween.pop(totalTicker.instance, 1.1)
+				if not butchery and final > 0 then app.Fx.coinBurst(stamp.instance,{ count = 4 + 2*q }) end
 			end
 			local info = {}
 			if butchery then
@@ -954,6 +973,7 @@ function Screen.build(app: any): any
 				end,
 			})
 			batchTicker.setValue(if auctionYen > 0 then auctionYen else cutsYen, instant)
+			if not instant and auctionYen > 0 then app.Fx.coinBurst(batchStamp.instance,{ count = 16 }) end
 		end)
 		run()
 	end

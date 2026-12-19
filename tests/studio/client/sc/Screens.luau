@@ -24,7 +24,9 @@ end
 -- params for an overlay without a HUD button; nil, reason when it cannot be opened in this state
 function Screens.paramsFor(app, id: string): (any?, string?)
 	if id == "CowDetail" then
-		local ids = Screens.sortedCowIds(app.State.get())
+		-- Prefer a finished animal for stable growth-bar geometry during the audit.
+		local ids = Screens.sortedCowIds(app.State.get(), function(cow) return cow.stage == "finished" end)
+		if not ids[1] then ids = Screens.sortedCowIds(app.State.get()) end
 		if ids[1] == nil then
 			return nil, "no cow to show"
 		end

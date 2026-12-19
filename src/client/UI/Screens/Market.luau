@@ -432,9 +432,9 @@ function Screen.build(app: any): any
 				table.insert(noteParts, "Held back by " .. lim)
 			end
 			if cow.keep == true then
-				table.insert(noteParts, "📌 Kept: auto-sell skips it")
+				table.insert(noteParts, "📌 Kept · No auto-sale")
 			elseif item.butchery == true then
-				table.insert(noteParts, "🔪 Your butcher will take it: auto-sell leaves it")
+				table.insert(noteParts, "Reserved for butcher")
 			end
 			local bq = item.butcheryQuote
 			if type(bq) == "table" and type(bq.value) == "number" and bq.value == bq.value and bq.value > 0 then
@@ -442,7 +442,7 @@ function Screen.build(app: any): any
 				table.insert(noteParts, "🔪 Butchery ~" .. F.yen(bq.value) .. (if diff >= 1 then " (+" .. F.yen(diff) .. " in cuts)" else ""))
 			end
 			if cow.stage ~= "finished" then
-				table.insert(noteParts, "Still finishing: waiting usually grades higher")
+				table.insert(noteParts, "Growing · Wait for a better grade")
 			end
 			row.note.setText(table.concat(noteParts, " · "))
 		else
@@ -574,7 +574,7 @@ function Screen.build(app: any): any
 		row.card.setSubtitle(effectText(ev))
 		row.card.setAccent(if item.active then Theme.Color.gold else Theme.Color.indigo)
 		row.countdown.setEndsAt(item.at)
-		row.desc.setText((if item.active then "Ends in the countdown above. " else "Starts in the countdown above. ") .. (ev.desc or ev.description or ""))
+		row.desc.setText(ev.desc or ev.description or "")
 	end
 
 	local function createHistoryRow(item: any): any

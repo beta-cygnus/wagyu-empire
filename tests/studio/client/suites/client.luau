@@ -174,7 +174,13 @@ function suite.run(ctx)
 				continue
 			end
 			local w = Audit.windowOf(pg, id)
-			local secs, settled = Audit.settle(w, if id == "GradeReveal" or id == "OfflineSummary" then 6 else 3)
+			if w and id == "CalfShop" then
+				local preview = w:FindFirstChild("CalfPortrait",true)
+				ctx.check(label .. ": rendered calf", preview and preview:IsA("ViewportFrame") and preview.CurrentCamera ~= nil and preview:FindFirstChildWhichIsA("Model",true) ~= nil, "no camera or calf")
+			elseif w and id == "Store" then
+				ctx.check(label .. ": illustrated gear", w:FindFirstChild("Enamel",true) ~= nil, "missing gear artwork")
+			end
+			local secs, settled = Audit.settle(w, if id == "GradeReveal" or id == "OfflineSummary" or id == "CowDetail" then 6 else 3)
 			local problems = audit(label, w)
 			if not settled then
 				table.insert(problems, string.format("%s: still changing after %.1f s", label, secs))
@@ -201,7 +207,9 @@ function suite.run(ctx)
 		phase = tag .. " HUD"
 		Screens.clearAll(app)
 		task.wait(0.8)
-		local problems = audit(tag .. " HUD", Audit.layerRoot(pg, "WE_Hud"))
+		local hud = Audit.layerRoot(pg, "WE_Hud")
+		ctx.check(tag .. ": ranch illustrations", hud and hud:FindFirstChild("Enamel",true) ~= nil, "missing illustrated HUD")
+		local problems = audit(tag .. " HUD", hud)
 		ctx.check(tag .. ": HUD audits clean", #problems == 0, table.concat(problems, " | "))
 		-- the More drawer, when the rail needs one
 		for _, sinfo in app.Screens.list() do
@@ -309,6 +317,14 @@ function suite.run(ctx)
 		end, 15)
 		ctx.check("rich state replicated to the client (sys.retail and sys.prestige unlocked)", replicated, "unlocks not seen within 15 s")
 		task.wait(2)
+		-- "Button" is a legitimate name that collides with the UI placeholder audit.
+		for cowId, cow in app.State.get().herd.cows do
+			if cow.name == "Button" then
+				local ok = app.Net.command("Herd.RerollName", {cowId=cowId})
+				ctx.check("disambiguate placeholder fixture",ok,"name reroll failed")
+				task.wait(0.5)
+			end
+		end
 		auditHud("rich")
 		sweep("rich")
 		if ctx.args and ctx.args.ranchScales then
@@ -319,7 +335,7 @@ function suite.run(ctx)
 				local tag = "scale " .. tostring(scale)
 				ctx.check(tag .. " persisted", math.abs(app.State.get().settings.uiScale - scale) < 0.001, "scale did not replicate")
 				auditHud(tag)
-				sweep(tag, { CalfShop=true, Collection=true, Settings=true, Market=true, Store=true, GradeReveal=true })
+				sweep(tag, { Herd=true, CalfShop=true, Collection=true, Settings=true, Market=true, Store=true, GradeReveal=true })
 			end
 			app.Settings.set("uiScale", initial)
 		end

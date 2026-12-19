@@ -19,6 +19,7 @@ local Theme = require(script.Parent.Parent.Theme)
 
 type App = AppTypes.App
 
+local Wallet = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Core"):WaitForChild("Wallet"))
 local C = Theme.Color
 local CACHE_SECONDS = 30
 
@@ -190,7 +191,25 @@ function Screen.build(app: App): AppTypes.ScreenController
 	root.BackgroundTransparency = 1
 	root.Size = UDim2.fromScale(1, 1)
 
-	local list = Kit.ScrollList({ parent = root, size = UDim2.fromScale(1, 1), gap = Theme.Space.sm, hint = "Store.List" })
+	local page = "gear"
+	local list: any
+	local tabs = maid:add(Kit.Tabs({
+		parent = root, size = UDim2.new(1,0,0,48), selected = page,
+		items = {
+			{ id = "gear", text = "Gear", hint = "Store.Tab.gear" },
+			{ id = "passes", text = "Passes", hint = "Store.Tab.passes" },
+			{ id = "extras", text = "Extras", hint = "Store.Tab.extras" },
+		},
+		onChanged = function(id: string)
+			if id == page then return end
+			page = id
+			rerender()
+			list.scrollToTop()
+		end,
+	}))
+	local inset = math.max(48, tabs.minHeight or 0) + Theme.Space.sm
+	list = Kit.ScrollList({ parent = root, size = UDim2.new(1,0,1,-inset), gap = Theme.Space.sm, hint = "Store.List" })
+	list.instance.Position = UDim2.fromOffset(0,inset)
 	maid:add(list)
 
 	local function fetch(force: boolean)
@@ -286,10 +305,19 @@ function Screen.build(app: App): AppTypes.ScreenController
 				art.BackgroundTransparency = 1
 				art.Parent = icon
 			end
+		elseif item.kind == "gear" or (item.kind == "pass" and products.automation[def.id]) then
+			local holder = card.header:FindFirstChild("Icon")
+			if holder and holder:IsA("TextLabel") then
+				local pins = require((script.Parent.Parent.Parent :: any).App.RanchPins)
+				if pins.draw(holder, def.id) then holder.Text = "" end
+			end
 		end
 		row.card = card
 		row.instance = card.instance
 		row.pill = Kit.Pill({ text = "", small = true, parent = card.trailing })
+		if item.kind == "gear" then
+			row.savings = Kit.ProgressBar({parent = card, layoutOrder = 1, height = 18, segments = 5, color = C.gold, value = 0, text = ""})
+		end
 		row.lines = Kit.text("", "caption", { autoSize = "y", color = C.ink })
 		row.lines.LayoutOrder = 1
 		row.lines.Parent = card.content
@@ -360,6 +388,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			end
 		end
 		row.destroy = function()
+			if row.savings then row.savings.destroy() end
 			for _, control in row.extras do control.destroy() end
 			row.buy.destroy()
 			card.destroy()
@@ -434,7 +463,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		elseif info and info.forSale then
 			setPill(row, "Pass", "indigo")
 			row.card.setAccent(nil)
-			row.note.Text = "One-time purchase. Permanent, and kept through every Legacy reset."
+			row.note.Text = "Permanent · Survives Legacy resets"
 			local unavailable = def.gamePassId > 0 and type(info.price) ~= "number"
 			setBuy(row, true, if unavailable then "Checking price" else priceText(info.price), unavailable, "Price unavailable")
 		elseif info == nil and (def.gamePassId or 0) > 0 then
@@ -557,10 +586,6 @@ function Screen.build(app: App): AppTypes.ScreenController
 			return header
 		elseif item.kind == "section" then
 			return sectionHeader(item.title)
-		elseif item.kind == "footer" then
-			local f = Kit.text("Equipment costs yen. Passes cost Robux. "
-				.. "every item shows exactly what you get before you buy.", "caption", { autoSize = "y", color = C.inkMuted })
-			return f
 		end
 		return createItemCard(item)
 	end
@@ -575,7 +600,16 @@ function Screen.build(app: App): AppTypes.ScreenController
 			row.lines.Visible, row.value.Visible, row.note.Visible = false, false, false
 			setPill(row, if equipped then "Equipped" elseif owned then "Owned" else "Yen", if equipped then "success" else "gold")
 			row.buy.setText(if equipped then "Remove" elseif owned then "Equip" else "Buy")
-			setBuy(row, true, if owned then "" else app.Format.yen(def.cost), false, nil)
+			local balance = Wallet.balance(state)
+			local shortfall = math.max(0,def.cost-balance)
+			row.savings.instance.Visible = not owned
+			if not owned and row.last.shortfall ~= shortfall then
+				row.last.shortfall = shortfall
+				row.savings.setValue(math.clamp(balance/def.cost,0,1))
+				row.savings.setText(if shortfall == 0 then "Ready" else app.Format.yen(shortfall) .. " to go")
+				row.savings.setColor(if shortfall == 0 then C.green else C.gold)
+			end
+			setBuy(row, true, if owned then "" else app.Format.yen(def.cost), not owned and shortfall>0, "Save more yen to buy this item.")
 		elseif item.kind == "pass" then
 			updatePass(row, item.def, state)
 		elseif item.kind == "product" then
@@ -586,11 +620,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local function updateHeader(state: any)
 		local perMin = yenPerMin(app, state)
 		local restricted = isHidden({ id = "_probe", hideWhenRestricted = true }, state)
-		local body = `Gear costs yen · Permanent passes cost Robux · 1 min = {app.Format.yen(perMin)}`
-		if restricted then
-			body = "Passes, time skips and boosts. Every item shows exactly what it gives."
-		end
-		headBody.Text = body
+		headTitle.Text = if page == "gear" then "Equip one item" elseif page == "passes" then "Permanent passes" else "One-time purchases"
+		headBody.Text = if page == "gear" then app.Format.yen(Wallet.balance(state)) .. " available · Keep forever" elseif page == "passes" then "Robux · Keep through Legacy resets" elseif restricted then "Check the price before buying" else "1 minute of income = " .. app.Format.yen(perMin)
 		local mon = state.monetization
 		local pending = if type(mon) == "table" then mon.pendingSkip or 0 else 0
 		local total = if type(mon) == "table" then mon.skipTotal or 0 else 0
@@ -618,36 +649,37 @@ function Screen.build(app: App): AppTypes.ScreenController
 		currentState = state
 		updateHeader(state)
 		local items: { any } = { { key = "header", kind = "header" } }
-		table.insert(items, { key = "sec:gear", kind = "section", title = "Equipment · Equip one" })
-		for _, def in products.gear do
-			table.insert(items, { key = "gear:" .. def.id, kind = "gear", def = def })
-		end
-		table.insert(items, { key = "sec:passes", kind = "section", title = "⭐ Game passes" })
-		for _, def in products.passes do
-			table.insert(items, { key = "pass:" .. def.id, kind = "pass", def = def })
-		end
-		local cats: { any } = table.clone(products.categories or {})
-		table.sort(cats, function(a, b)
-			return (a.order or 0) < (b.order or 0)
-		end)
-		for _, cat in cats do
-			local entries: { any } = {}
-			for _, def in products.list do
-				if def.category == cat.id and not isHidden(def, state) then
-					table.insert(entries, def)
-				end
+		if page == "gear" then
+			for _, def in products.gear do
+				table.insert(items, { key = "gear:" .. def.id, kind = "gear", def = def })
 			end
-			table.sort(entries, function(a, b)
+		elseif page == "passes" then
+			for _, def in products.passes do
+				table.insert(items, { key = "pass:" .. def.id, kind = "pass", def = def })
+			end
+		else
+			local cats: { any } = table.clone(products.categories or {})
+			table.sort(cats, function(a, b)
 				return (a.order or 0) < (b.order or 0)
 			end)
-			if #entries > 0 then
-				table.insert(items, { key = "sec:" .. cat.id, kind = "section", title = `{cat.icon} {cat.name}` })
-				for _, def in entries do
-					table.insert(items, { key = "prod:" .. def.id, kind = "product", def = def })
+			for _, cat in cats do
+				local entries: { any } = {}
+				for _, def in products.list do
+					if def.category == cat.id and not isHidden(def, state) then
+						table.insert(entries, def)
+					end
+				end
+				table.sort(entries, function(a, b)
+					return (a.order or 0) < (b.order or 0)
+				end)
+				if #entries > 0 then
+					table.insert(items, { key = "sec:" .. cat.id, kind = "section", title = `{cat.icon} {cat.name}` })
+					for _, def in entries do
+						table.insert(items, { key = "prod:" .. def.id, kind = "product", def = def })
+					end
 				end
 			end
 		end
-		table.insert(items, { key = "footer", kind = "footer" })
 		list.setItems(items, keyOf, create, updateItem)
 		currentState = nil
 	end
@@ -671,6 +703,11 @@ function Screen.build(app: App): AppTypes.ScreenController
 		update = update,
 		onOpen = function(_params: any)
 			isOpen = true
+			if _params and type(_params.focus) == "string" then
+				page = if string.sub(_params.focus,1,5) == "pass:" then "passes" elseif string.sub(_params.focus,1,5) == "prod:" then "extras" else "gear"
+				tabs.setSelected(page,true)
+				rerender()
+			end
 			fetch(false)
 			if _params and _params.focus then task.defer(function() if isOpen then list.scrollTo(_params.focus) end end) else list.scrollToTop() end
 		end,

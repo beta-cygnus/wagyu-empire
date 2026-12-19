@@ -6,6 +6,7 @@
 local AppLogic = require(script.Parent.AppLogic)
 local UiBits = require(script.Parent.UiBits)
 
+local Pins = require(script.Parent.RanchPins)
 local HudRail = {}
 
 export type ButtonData = {
@@ -60,11 +61,9 @@ local function makeButton(app: any, theme: any, parent: Instance, id: string, ti
 	}) :: TextButton
 	button:SetAttribute("HintId", "Hud." .. id)
 	UiBits.corner(button, 14)
-	local colors: any = { Store = Color3.fromRGB(255,177,53), Facilities = Color3.fromRGB(98,207,255),
-		Market = Color3.fromRGB(255,139,112), CalfShop = Color3.fromRGB(122,231,146), Collection = Color3.fromRGB(185,163,255) }
 	local gradient = Instance.new("UIGradient")
 	gradient.Rotation = 90
-	gradient.Color = ColorSequence.new(Color3.fromRGB(255,255,255), colors[id] or Color3.fromRGB(255,215,151))
+	gradient.Color = ColorSequence.new(Color3.fromRGB(255,255,255), Pins.color(id))
 	gradient.Parent = button
 	local stroke = UiBits.stroke(button, UiBits.color(theme, "ink"), 1.5, 0.75)
 	stroke.Name = "Edge"
@@ -78,11 +77,18 @@ local function makeButton(app: any, theme: any, parent: Instance, id: string, ti
 		TextScaled = false,
 		Parent = button,
 	})
+	local holder = button:FindFirstChild("Icon") :: TextLabel
+	Pins.draw(holder, id)
+	local lip = UiBits.new("Frame", {
+		Name = "Lip", BackgroundColor3 = Color3.fromRGB(64,29,47), BackgroundTransparency = 0.76,
+		Size = UDim2.new(1,-10,0,4), Position = UDim2.new(0,5,1,-5), BorderSizePixel = 0, Parent = button,
+	})
+	UiBits.corner(lip, 4)
 	-- Rail buttons show AppLogic.railLabel (short, never truncated: scaled down to 7 dp at worst); drawer
 	-- tiles have room for the full title.
 	local titleLabel = UiBits.label(theme, {
 		Name = "Title",
-		style = "medium",
+		style = "heavy",
 		Text = "",
 		TextSize = 10,
 		TextScaled = not tile,
@@ -93,7 +99,7 @@ local function makeButton(app: any, theme: any, parent: Instance, id: string, ti
 		Parent = button,
 	})
 	if not tile then
-		UiBits.new("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 7, Parent = titleLabel })
+		UiBits.new("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 7, Parent = titleLabel })
 	end
 	local badge = UiBits.label(theme, {
 		Name = "Badge",
@@ -261,7 +267,9 @@ function HudRail.new(app: any, parent: Frame, drawerParent: Frame): Rail
 		local w = cols * 104 + 32
 		local h = math.min(rows * 84 + 64, math.max(160, vp.Y - 80))
 		drawer.Size = UDim2.fromOffset(w, h)
-		drawer.Position = UDim2.fromOffset(frame.Position.X.Offset + currentWidth + 8, frame.Position.Y.Offset)
+		local x = math.max(4,math.min(frame.Position.X.Offset+currentWidth+8,vp.X-w-4))
+		local y = math.max(4,math.min(frame.Position.Y.Offset,vp.Y-h-4))
+		drawer.Position = UDim2.fromOffset(x,y)
 		gridLayout.CellSize = UDim2.fromOffset(96, 76)
 	end
 
@@ -301,7 +309,7 @@ function HudRail.new(app: any, parent: Frame, drawerParent: Frame): Rail
 		local icon = view.button:FindFirstChild("Icon") :: TextLabel?
 		local title = view.button:FindFirstChild("Title") :: TextLabel?
 		if icon then
-			icon.Text = AppLogic.safeText(data.icon)
+			icon.Text = if icon:FindFirstChild("Enamel") then "" else AppLogic.safeText(data.icon)
 		end
 		if title then
 			title.Text = if view.tile then AppLogic.safeText(data.title) else AppLogic.railLabel(data.title, data.shortTitle)
@@ -334,6 +342,8 @@ function HudRail.new(app: any, parent: Frame, drawerParent: Frame): Rail
 			view = makeButton(app, theme, if tile then grid else frame, id, tile)
 			local captured = view
 			view.button.Activated:Connect(function()
+				local glyph = captured.button:FindFirstChild("Icon")
+				if glyph and glyph:IsA("GuiObject") then app.Fx.pop(glyph, { scale = 1.22, seconds = 0.2 }) end
 				if tile then
 					closeDrawer()
 				end
@@ -349,9 +359,9 @@ function HudRail.new(app: any, parent: Frame, drawerParent: Frame): Rail
 
 	local function relayout()
 		local n = #ordered
-		local button = if compact then 48 else 60
+		local button = if compact then 48 else 62
 		local gap = if compact then 4 else 6
-		local l = AppLogic.railLayout(n, railHeight, button, gap)
+		local l = AppLogic.railLayout(n, math.min(railHeight, 4*button+3*gap), button, gap)
 		local cols = if n == 0 then 1 else l.columns
 		currentWidth = if cols == 1 then (if compact then 54 else 68) else (if compact then 104 else 130)
 		local inner = button

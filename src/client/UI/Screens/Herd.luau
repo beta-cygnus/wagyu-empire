@@ -352,7 +352,7 @@ function Screen.build(app: any): any
 		anchorPoint = Vector2.new(1, 0),
 		hint = "Herd.Sort",
 		options = {
-			{ id = "progress", text = "Closest to finished", icon = "⏳" },
+			{ id = "progress", text = "Finish first", icon = "⏳" },
 			{ id = "value", text = "Highest value", icon = "💴" },
 			{ id = "stars", text = "Best genes", icon = "⭐" },
 			{ id = "stress", text = "Most stressed", icon = "😣" },
@@ -562,7 +562,7 @@ function Screen.build(app: any): any
 		local gradePill = Kit.Pill({ parent = card.trailing, text = "—", small = true, tone = "neutral" })
 		local pricePill = Kit.Pill({ parent = card.trailing, text = "", small = true, tone = "paperDark" })
 
-		local bar = Kit.ProgressBar({ parent = card, value = 0, height = 10, text = "", color = Theme.Color.green })
+		local bar = Kit.ProgressBar({ parent = card, value = 0, height = 14, text = "", color = Theme.Color.green })
 
 		local info = Kit.create("Frame", {
 			Name = "Info",
@@ -639,10 +639,16 @@ function Screen.build(app: any): any
 		effectLabel.LayoutOrder = 4
 		effectLabel.Size = UDim2.fromOffset(0, 22)
 		effectLabel.Parent = actions
+		local detailsBtn = Kit.Button({
+			parent = actions, layoutOrder = 4, text = "Details", variant = "secondary", sizeName = "sm",
+			onActivated = function() app.Screens.open("CowDetail", {cowId = id}) end,
+		})
+		effectLabel.LayoutOrder = 5
 		local effectFits = true
 		local function fitEffect()
 			-- care + sell + locate need about 300 dp; the full effect line needs about 190 more
-			effectFits = actions.AbsoluteSize.X >= 500
+			detailsBtn.instance.Visible = actions.AbsoluteSize.X >= 410
+			effectFits = actions.AbsoluteSize.X >= 640
 			effectLabel.Visible = effectFits and effectLabel.Text ~= ""
 		end
 		local fitConn = actions:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitEffect)
@@ -663,6 +669,7 @@ function Screen.build(app: any): any
 		row.careBtn, row.sellBtn, row.locateBtn = careBtn, sellBtn, locateBtn
 		function row.destroy()
 			fitConn:Disconnect()
+			detailsBtn.destroy()
 			careBtn.destroy()
 			sellBtn.destroy()
 			locateBtn.destroy()
@@ -691,7 +698,7 @@ function Screen.build(app: any): any
 		local progress = if d and tonumber(d.progress) then d.progress else 0
 		row.bar.setValue(progress)
 		if cow.stage == "finished" then
-			row.bar.setText("Finished ✅")
+			row.bar.setText(if cow.keep then "Kept" elseif cow.lock then "Busy" else "Ready to sell")
 			row.bar.setColor(Theme.Color.gold)
 		elseif cow.lock ~= nil then
 			row.bar.setText(`{math.floor(progress * 100)}% · {LOCK_TEXT[cow.lock] or "busy"}`)
@@ -709,7 +716,7 @@ function Screen.build(app: any): any
 
 		local feed = Config.Feeds.byId[cow.feedId]
 		if d and d.fallback then
-			row.feedPill.setText("🍂 On pasture (no yen)")
+			row.feedPill.setText("Pasture · Free")
 			row.feedPill.setTone("warn")
 		elseif d and d.maintenance == true then
 			-- G1 round D: finished and unpinned, resting on the cheap maintenance ration (keeps its condition)
@@ -740,6 +747,9 @@ function Screen.build(app: any): any
 			row.gradePill.setText("Too young")
 			row.gradePill.setTone("neutral")
 		end
+		row.gradePill.instance.Visible = view.label ~= nil
+		row.pricePill.instance.Visible = view.value > 0
+		row.welfare.Visible = stress >= Config.CattleTuning.HIGH_STRESS or health < Config.CattleTuning.LOW_HEALTH
 		row.pricePill.setText(if view.value > 0 then Format.yen(view.value) else "—")
 
 		-- quick care

@@ -72,6 +72,9 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 	local yenChip = chip(theme, "Yen", "Hud.Yen", row, 1)
 	yenChip.Size = UDim2.new(0, 178, 1, 0)
 	UiBits.label(theme, { Name = "Icon", Text = "💴", TextSize = 20, Size = UDim2.new(0, 30, 1, 0), Position = UDim2.fromOffset(6, 0), Parent = yenChip })
+	local token = yenChip:FindFirstChild("Icon") :: TextLabel
+	token.Text = ""
+	require(script.Parent.RanchPins).draw(token, "Yen")
 	local yenLabel = UiBits.label(theme, {
 		Name = "Amount",
 		style = "heavy",
@@ -99,7 +102,7 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 	------------------------------------------------------------------------------------------ reputation chip
 	local repChip = chip(theme, "Reputation", "Hud.Reputation", row, 2)
 	repChip.Size = UDim2.new(0, 150, 1, 0)
-	local repIcon = UiBits.label(theme, { Name = "Icon", Text = "", TextSize = 18, Size = UDim2.new(0, 28, 1, 0), Position = UDim2.fromOffset(4, -2), Parent = repChip })
+	local repIcon = UiBits.label(theme, { Name = "Icon", Text = "", TextSize = 18, Size = UDim2.new(0, 28, 1, 0), Position = UDim2.fromOffset(4, 0), Parent = repChip })
 	-- STUDIO round C: the tier name alone ("Unknown") read like a missing value, so the chip says what it is.
 	local repCaption = UiBits.label(theme, {
 		Name = "Caption",
@@ -250,6 +253,7 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 		app.Fx.floatText(text, yenChip, { color = color, size = 18, seconds = 1.1 })
 		if sum > 0 then
 			app.Sound.play("yen.gain")
+			app.Fx.pop(token, { scale = 1.32, seconds = 0.22 })
 		end
 		task.delay(1.1, function()
 			floaters -= 1
@@ -298,6 +302,12 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 		local now = os.clock()
 		for _, view in boostViews do
 			local remaining = math.max(0, view.endsAtLocal - now)
+			local fill = view.button:FindFirstChild("TimeLeft")
+			if fill and fill:IsA("Frame") then
+				local duration = math.max(1,fill:GetAttribute("Duration") or 0,remaining)
+				if fill:GetAttribute("Duration") ~= duration then fill:SetAttribute("Duration",duration) end
+				fill.Size = UDim2.fromOffset(84*remaining/duration,3)
+			end
 			view.label.Text = app.Format.duration(remaining)
 		end
 	end)
@@ -362,6 +372,12 @@ function HudTopBar.new(app: any, parent: Frame): TopBar
 				UiBits.corner(button, 8)
 				local accent = if b.color then Color3.fromHex(b.color) else UiBits.color(theme, "gold")
 				UiBits.stroke(button, accent, 2, 0.1)
+				button.BackgroundColor3 = accent:Lerp(Color3.fromRGB(255,251,231),0.68)
+				local fill = UiBits.new("Frame", {
+					Name = "TimeLeft", BackgroundColor3 = accent, BorderSizePixel = 0,
+					Position = UDim2.new(0,4,1,-4), Size = UDim2.new(1,-8,0,3), Parent = button,
+				})
+				UiBits.corner(fill,2)
 				UiBits.label(theme, { Name = "Icon", Text = AppLogic.safeText(b.icon), TextSize = 15, Size = UDim2.new(0, 24, 1, 0), Position = UDim2.fromOffset(4, 0), Parent = button })
 				local label = UiBits.label(theme, {
 					Name = "Time",

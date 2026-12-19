@@ -1,0 +1,69 @@
+{
+  "name": "WagyuEmpireStudioTest",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "../../src/shared"
+      },
+      "StudioTestShared": {
+        "$path": "shared"
+      }
+    },
+    "ServerScriptService": {
+      "Server": {
+        "$path": "../../src/server"
+      },
+      "StudioTest": {
+        "$path": "server"
+      },
+      "FestivalFixture": {
+        "$path": "../studio/server/sc/RichState.luau"
+      },
+      "FestivalPreview": {
+        "$path": "../preview/Festival.server.luau"
+      }
+    },
+    "ServerStorage": {
+      "Repo": {
+        "src": {
+          "shared": {
+            "$path": "../../src/shared"
+          },
+          "client": {
+            "$path": "../../src/client"
+          },
+          "server": {
+            "$path": "../../src/server"
+          }
+        },
+        "tests": {
+          "$path": "../../tests"
+        }
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "../../src/client"
+        },
+        "StudioTest": {
+          "$path": "client"
+        }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": {
+          "Enum": 4
+        }
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "FilteringEnabled": true,
+        "StreamingEnabled": false
+      }
+    }
+  }
+}

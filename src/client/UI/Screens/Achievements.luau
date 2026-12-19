@@ -478,7 +478,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 
 	local function createCell(_item: any): any
 		local row: any = {}
-		local card = Kit.Card({ title = "", icon = "🏆", size = UDim2.fromScale(1, 1) })
+		local card = Kit.Card({ fitTitle = true, title = "", icon = "🏆", size = UDim2.fromScale(1, 1) })
 		row.card = card
 		row.instance = card.instance
 		row.medals = Kit.Label({ text = "", style = "body", autoSize = "x", parent = card.trailing })

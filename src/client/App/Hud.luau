@@ -303,6 +303,17 @@ function Hud.new(app: any, layers: Layers.LayerSet): Controller
 
 	------------------------------------------------------------------------------------------ wiring
 	app.Net.onEvent("*", function(payload: any, name: string)
+		if (name == "Herd.CalfBorn" or name == "Herd.CalfBought") and type(payload) == "table" then
+			local breed = app.Config.Breeds.byId[payload.breedId]
+			local stars = tonumber(payload.stars) or 0
+			if stars >= 4 or (breed and breed.tier >= 4) then
+				local text = "Rare arrival  ·  " .. (if breed then breed.name else "Calf") .. "  ·  " .. tostring(stars) .. "★"
+				app.Toasts.show(text, "reward")
+				ticker.push(text, nil, 5)
+				if not app.Fx.reducedMotion() then app.Fx.confetti({gold = true, count = 14, seconds = 1.15}) end
+			end
+			return
+		end
 		if string.sub(name, 1, 7) ~= "Global." then
 			return
 		end

@@ -54,6 +54,12 @@ function HudTicker.new(app: any, parent: Frame): Ticker
 
 	local pushed: { { text: string, seconds: number } } = {}
 	local rotation = 0
+	local destination = "Market"
+	local nextRefresh = 0
+	local function restock(state: any)
+		local left = math.max(0, state.herd.offersAt - app.State.serverNow())
+		return "Calves  ·  Refresh in " .. app.Format.duration(math.ceil(left))
+	end
 	local nextAt = 0
 	local showingPushed = false -- the line on screen came from `pushed` (it keeps its full duration)
 
@@ -76,6 +82,8 @@ function HudTicker.new(app: any, parent: Frame): Ticker
 
 	local function advance()
 		local now = os.clock()
+		destination = "Market"
+		frame.BackgroundColor3 = UiBits.color(theme,"ink")
 		if #pushed > 0 then
 			local item = table.remove(pushed, 1) :: { text: string, seconds: number }
 			show(item.text)
@@ -91,26 +99,37 @@ function HudTicker.new(app: any, parent: Frame): Ticker
 		end
 		local lines = HudData.tickerLines(state, app.Config, app.State.serverNow(), app.Format.duration)
 		if state.herd and state.herd.offersAt then
-			table.insert(lines, 1, "🐮 Calf restock · " .. app.Format.duration(math.max(0, state.herd.offersAt - app.State.serverNow())))
+			table.insert(lines, 1, restock(state))
 		end
 		if #lines == 0 then
 			show("🏮 Mizuho Province market")
 		else
 			rotation = (rotation % #lines) + 1
+			if rotation == 1 and state.herd and state.herd.offersAt then
+				destination = "CalfShop"
+				frame.BackgroundColor3 = Color3.fromRGB(18,104,83)
+				nextRefresh = now + 1
+			end
 			show(lines[rotation])
 		end
 		nextAt = now + LINE_SECONDS
 	end
 
 	RunService.Heartbeat:Connect(function()
-		if os.clock() >= nextAt and frame.Visible then
+		if not frame.Visible then return end
+		local now = os.clock()
+		if now >= nextAt then
 			advance()
+		elseif destination == "CalfShop" and now >= nextRefresh then
+			nextRefresh = now + 1
+			local state = app.State.get()
+			if state and state.herd and state.herd.offersAt then label.Text = restock(state) end
 		end
 	end)
 
 	frame.Activated:Connect(function()
-		if app.Screens.has("Market") then
-			app.Screens.toggle("Market")
+		if app.Screens.has(destination) then
+			app.Screens.toggle(destination)
 		end
 	end)
 

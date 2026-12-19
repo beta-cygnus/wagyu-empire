@@ -143,7 +143,7 @@ function Screen.build(app: any): any
 		layoutOrder = 2,
 		size = UDim2.new(1, 0, 1, -(48 + Theme.Space.sm)),
 		minCellWidth = 236,
-		cellHeight = 332, -- round D: + two outcome lines (finish time / feed bill, weight / marbling / sale)
+		cellHeight = 316,
 		gap = Theme.Space.sm,
 		hint = "CalfShop.Offers",
 		empty = {
@@ -195,12 +195,26 @@ function Screen.build(app: any): any
 		local starterPill = Kit.Pill({ parent = topRow, layoutOrder = 3, text = "Starter", small = true, tone = "success" })
 		topRow.Parent = card.content
 
-		local timeLabel = Kit.Label({ parent = card, layoutOrder = 5, text = "", style = "caption", color = Theme.Color.inkSoft })
-		local outcomeLabel = Kit.Label({ parent = card, layoutOrder = 6, text = "", style = "caption", color = Theme.Color.inkSoft })
+		local world = require((script.Parent.Parent.Parent :: any).World.WorldApi)
+		local stage = Instance.new("ViewportFrame")
+		stage.Name = "CalfPortrait"
+		stage.Size = UDim2.new(1,0,0,110)
+		stage.LayoutOrder = 2
+		stage.LightDirection = Vector3.new(-1,-1,-0.5)
+		stage.Ambient = Color3.fromRGB(207,198,190)
+		stage.Parent = card.content
+		local curve = Instance.new("UICorner")
+		curve.CornerRadius = UDim.new(0,13)
+		curve.Parent = stage
+		local preview = world.mountCowPreview(stage, world.breedLook(offer.breedId,offer.stars), {spin = 0})
+		local actions = Kit.create("Frame", {
+			Name = "ShopActions", Size = UDim2.new(1,0,0,48), LayoutOrder = 7, BackgroundTransparency = 1, Parent = card.content,
+		})
+		local timeLabel = Kit.Label({parent = card, layoutOrder = 5, text = "", style = "caption", color = Theme.Color.inkSoft})
 		timeLabel.instance.Name = "Projection"
-		outcomeLabel.instance.Name = "Outcome"
+		local forecast, outcome = "", ""
 		local details = Kit.Button({
-			parent = card, layoutOrder = 6, sizeName = "sm", variant = "secondary", text = "Details",
+			parent = actions, size = UDim2.new(0.4,-3,1,0), sizeName = "sm", variant = "secondary", text = "Details",
 			onActivated = function()
 				local offer = current
 				local breed = Config.Breeds.byId[offer.breedId]
@@ -208,6 +222,8 @@ function Screen.build(app: any): any
 				Kit.Modal({
 					title = offer.name, icon = "🐮", width = 460,
 					build = function(content: Frame)
+						Kit.Label({parent = content, layoutOrder = -1, text = forecast, style = "bodyStrong", wrap = true, autoSize = "y"})
+						Kit.Label({parent = content, layoutOrder = 0, text = outcome, style = "body", wrap = true, autoSize = "y"})
 						Kit.Label({ parent = content, layoutOrder = 1, text = string.format("Genetic score %.1f", score), style = "bodyStrong" })
 						Kit.GeneChart({ parent = content, layoutOrder = 2, genes = offer.genes,
 							ranges = if breed then breed.ranges else nil, mode = "bars", animate = false })
@@ -220,9 +236,7 @@ function Screen.build(app: any): any
 			end,
 		})
 		local buyBtn = Kit.Button({
-			parent = card,
-			layoutOrder = 7,
-			size = UDim2.new(1, 0, 0, 48),
+			parent = actions, size = UDim2.new(0.6,-3,1,0),
 			text = "Buy",
 			icon = "🐮",
 			variant = "primary",
@@ -231,22 +245,30 @@ function Screen.build(app: any): any
 			end,
 		})
 
+		buyBtn.instance.Position = UDim2.new(0.4,3,0,0)
 		local row: any = {
-			bind = function(nextOffer: any) current = nextOffer end,
+			bind = function(nextOffer: any)
+				if current.breedId ~= nextOffer.breedId or current.stars ~= nextOffer.stars then
+					preview.update(world.breedLook(nextOffer.breedId,nextOffer.stars))
+				end
+				current = nextOffer
+			end,
+			stage = stage,
+			setForecast = function(t: string, o: string) forecast, outcome = t, o end,
 			instance = card.instance,
 			card = card,
 			stars = stars,
 			tierPill = tierPill,
 			starterPill = starterPill,
 			timeLabel = timeLabel,
-			outcomeLabel = outcomeLabel,
-			buy = buyBtn,
+
+			buy = buyBtn, details = details,
 		}
 		function row.destroy()
 			details.destroy()
 			buyBtn.destroy()
 			timeLabel.destroy()
-			outcomeLabel.destroy()
+			preview.destroy()
 			stars.destroy()
 			tierPill.destroy()
 			starterPill.destroy()
@@ -273,9 +295,11 @@ function Screen.build(app: any): any
 		card.setSubtitle(`{offer.name} · {if offer.sex == "F" then "heifer" else "bull"}`)
 		card.setIcon(if breed and breed.icon then breed.icon else "🐮")
 		card.setAccent(Theme.gradeColor(math.clamp(offer.stars, 1, 5)))
+		row.stage.BackgroundColor3 = Theme.gradeColor(math.clamp(offer.stars,1,5)):Lerp(Color3.fromRGB(255,251,229),0.64)
 		row.stars.setStars(offer.stars)
 		local tierName = if breed and Config.Breeds.TIER_NAMES then Config.Breeds.TIER_NAMES[breed.tier] else nil
 		row.tierPill.setText(if breed then tierName or `Tier {breed.tier}` else "Unknown line")
+		row.tierPill.setTone(if breed and breed.tier >= 4 then "gold" elseif breed and breed.tier >= 2 then "info" else "paperDark")
 		row.starterPill.instance.Visible = offer.starter == true
 
 		-- outcome: the calf raised on ideal care with today's best affordable feeds (G1 derived.herd.offers)
@@ -286,9 +310,8 @@ function Screen.build(app: any): any
 			local secs = math.max(0, math.ceil(tonumber(proj.finishSeconds) or 0))
 			local bill = math.max(0, math.floor((tonumber(proj.feedBill) or 0) + 0.5))
 			local billText = if bill > 0 then `🥣 feed about {Format.yen(bill)}` else "🥣 free pasture"
-			row.timeLabel.setText(if proj.finishes == false
-				then `⏳ Over {Format.duration(secs)} to finish · {billText}`
-				else `⏳ Finishes in {Format.duration(secs)} · {billText}`)
+			local eta = (if proj.finishes == false then "Over " else "") .. Format.duration(secs)
+			row.timeLabel.setText("⏳ Finish in " .. eta)
 			local parts = {}
 			if tonumber(proj.weight) then
 				table.insert(parts, `🐄 {Format.kg(proj.weight)}`)
@@ -300,10 +323,10 @@ function Screen.build(app: any): any
 			if sale then
 				table.insert(parts, `🔨 sells for about {Format.yen(sale)}`)
 			end
-			row.outcomeLabel.setText(if #parts > 0 then "Finished: " .. table.concat(parts, " · ") else "")
+			row.setForecast("Finish  ·  " .. eta .. "  ·  " .. billText, "Finished: " .. table.concat(parts,"  ·  "))
 		else
 			row.timeLabel.setText("⏳ Working out how it would grow…")
-			row.outcomeLabel.setText("")
+			row.setForecast("Calculating…","")
 		end
 
 		-- price, affordability, capacity
@@ -321,6 +344,7 @@ function Screen.build(app: any): any
 		end
 		row.buy.setDisabled(reason ~= nil, reason)
 		row.buy.setHighlight(reason == nil and (tonumber(dh.count) or 0) == 0 and index == 1)
+		Kit.hint(row.details, `CalfShop.Details.{index}`)
 		Kit.hint(row.buy, if index == 1 then "CalfShop.Buy" else `CalfShop.Buy.{index}`)
 	end
 
@@ -341,9 +365,9 @@ function Screen.build(app: any): any
 		rerollBtn.setSubText(Format.yen(cost))
 		rerollBtn.setDisabled(not Wallet.canAfford(state, cost), `Need {Format.yen(math.max(0, cost - Wallet.balance(state)))} more for fresh offers.`)
 		note.Text = if count >= capacity
-			then "❗ Pens full — sell or add pens before buying"
-			elseif dh.starterFree then "🌱 The starter calf is free: nothing ready to sell and short of yen"
-			else "Tap Details for genes"
+			then "Pens full · Sell or expand"
+			elseif dh.starterFree then "Free starter available"
+			else "Details · Genes & costs"
 
 		local offers = {}
 		local order = if type(dh.offerOrder) == "table" then dh.offerOrder else {}

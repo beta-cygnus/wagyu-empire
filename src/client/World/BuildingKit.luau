@@ -8,6 +8,12 @@
 
 local WorldCore = require(script.Parent.WorldCore)
 local WorldTuning = require(script.Parent.WorldTuning)
+local Pins = require(script.Parent.Parent.App.RanchPins)
+local SIGN_PINS: {[string]:string} = {
+	pens = "Herd", barn = "Facilities", feed_mill = "Processing", butchery = "Butcher",
+	sales_office = "Market", genetics_lab = "Breeding", research_institute = "Research",
+	farm_shop = "Store", ranch_house = "Quests",
+}
 
 export type BuildOpts = { detail: number?, own: boolean?, label: string?, icon: string? }
 
@@ -196,8 +202,8 @@ local function sign(b: Builder, x: number, y: number, z: number, w: number, h: n
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 40
-	gui.LightInfluence = 0.4
+	gui.PixelsPerStud = 52
+	gui.LightInfluence = 0.16
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
@@ -381,6 +387,32 @@ R.butchery = function(b, t)
 end
 
 local function landmark(b: Builder, cold: boolean, y: number, z: number)
+	-- Raised roof emblems keep their shape even before the sign is readable.
+	local crest = y + 2.92
+	local front = z - 0.39
+	if cold then
+		blk(b,0,y+1.56,z,8.55,0.25,0.87,"ice",{decor=true})
+		for _,angle in {0,60,-60} do
+			rot(b,0,crest,front,0.24,3.06,0.26,0,0,angle,"ice",{decor=true,neon=true})
+		end
+		rot(b,0,crest,front-0.11,0.76,0.76,0.32,0,0,45,"white",{decor=true,neon=true})
+		for _,side in {-1,1} do
+			for i=1,3 do
+				local length = if i==2 then 0.65 else 0.36
+				blk(b,side*(1.4+i*0.54),y+1.8,z,0.28,length,0.34,"ice",{decor=true,neon=true})
+			end
+		end
+	else
+		for _,side in {-1,1} do
+			rot(b,side*2.05,y+2.28,z,4.64,0.42,1.24,0,0,-side*19,"darkWood",{decor=true})
+			rot(b,side*2.05,y+2.54,z,4.87,0.17,1.36,0,0,-side*19,"vermilion",{decor=true})
+		end
+		blk(b,0,y+1.6,z,0.23,1.2,0.32,"cedar",{decor=true})
+		blk(b,0,y+1.71,front,0.93,0.94,0.85,"gold",{decor=true,neon=true})
+		for _,dy in {1.63,2.58} do
+			blk(b,0,y+dy,front,1.06,0.14,0.96,"darkWood",{decor=true})
+		end
+	end
 	sign(b, 0, y, z, 7.2, 1.5, if cold then "indigo" else "darkWood", if cold then "washi" else "gold",
 		if cold then "❄ COLD STORAGE" else "🏮 BUNK HOUSE")
 	for _, side in { -1, 1 } do
@@ -389,7 +421,12 @@ local function landmark(b: Builder, cold: boolean, y: number, z: number)
 		if lamp and b.detail >= 1 then
 			local light = Instance.new("PointLight")
 			light.Color = if cold then Color3.fromRGB(101,218,255) else Color3.fromRGB(255,173,73)
-			light.Range, light.Brightness, light.Parent = 9, 1.6, lamp
+			light.Range, light.Brightness, light.Parent = 11, 1.8, lamp
+			if not cold then
+				for _,dy in {1.48,2.27} do
+					blk(b,side*3.9,y+dy,z,0.83,0.12,0.83,"darkWood",{decor=true})
+				end
+			end
 		end
 	end
 end
@@ -722,7 +759,7 @@ function BuildingKit.build(facilityId: string, tier: number, padCF: CFrame, padS
 	local t = math.clamp(math.floor(tier), 0, 5)
 	local k = math.clamp(math.min(padSize.X, padSize.Y) / 20, 0.6, 1.6)
 	local capBase = if t >= 1 then WorldTuning.BUILDING_PARTS_MAX[t] else 6
-	if t > 0 and (facilityId == "cold_storage" or facilityId == "bunkhouse") then capBase += 9 end
+	if t > 0 and (facilityId == "cold_storage" or facilityId == "bunkhouse") then capBase += 22 end
 	local model = newModel(facilityId)
 	local b: Builder = {
 		model = model,
@@ -743,6 +780,29 @@ function BuildingKit.build(facilityId: string, tier: number, padCF: CFrame, padS
 		local ok, err = pcall(recipe, b, t)
 		if not ok then
 			warn("[World] building recipe failed for " .. facilityId .. ": " .. tostring(err))
+		end
+	end
+	-- The same emblems mark destinations and their matching menu actions.
+	local pin = SIGN_PINS[facilityId]
+	if pin and t > 0 and b.detail >= 1 then
+		b.cap += 3
+		local y = 3.7 + t*0.44
+		blk(b,-7.6,0,-8.3,0.26,y+1.6,0.26,"darkWood",{decor=true})
+		blk(b,-7.6,y+1.48,-8.3,2.95,0.21,0.7,"cedar",{decor=true})
+		local board = blk(b,-7.6,y-1.15,-8.3,2.62,2.62,0.32,"washi",{decor=true})
+		if board then
+			board.Color = Pins.color(pin):Lerp(Color3.fromRGB(255,250,210),0.44)
+			local signFace = Instance.new("SurfaceGui")
+			signFace.Face = Enum.NormalId.Front
+			signFace.CanvasSize = Vector2.new(160,160)
+			signFace.LightInfluence = 0.1
+			signFace.MaxDistance = 120
+			local badge = Instance.new("Frame")
+			badge.Size = UDim2.fromScale(1,1)
+			badge.BackgroundTransparency = 1
+			badge.Parent = signFace
+			Pins.draw(badge,pin)
+			signFace.Parent = board
 		end
 	end
 	local height = math.max(3, b.top)

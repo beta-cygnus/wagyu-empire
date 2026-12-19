@@ -90,7 +90,12 @@ function Screen.build(app: any): any
 		color = Theme.Color.gold,
 	}))
 	local summary = Kit.text("", "caption", { color = Theme.Color.inkSoft, autoShrink = true })
-	summary.Size = UDim2.new(0.5, -4, 1, 0)
+	summary.Size = UDim2.new(0.5,-4,0,19)
+	local goals = maid:add(Kit.ProgressBar({
+		parent = header, size = UDim2.new(0.5,-4,0,20), height = 18, value = 0,
+		text = "", color = Theme.Color.green, segments = math.max(1,#T.list),
+	}))
+	goals.instance.Position = UDim2.new(0.5,4,0,22)
 	summary.Position = UDim2.new(0.5, 4, 0, 0)
 	summary.Parent = header
 
@@ -232,7 +237,11 @@ function Screen.build(app: any): any
 		})
 		local viewport = Instance.new("ViewportFrame")
 		viewport.Size = UDim2.new(1, 0, 0, 106)
-		viewport.BackgroundTransparency = 1
+		viewport.BackgroundTransparency = 0.12
+		viewport.BackgroundColor3 = Theme.gradeColor(math.clamp(breed.tier,1,5)):Lerp(Color3.fromRGB(255,248,227),0.62)
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0,14)
+		corner.Parent = viewport
 		viewport.Parent = card.content
 		local world = require((script.Parent.Parent.Parent :: any).World.WorldApi)
 		local preview = world.mountCowPreview(viewport, world.breedLook(breedId), { spin = 0 })
@@ -295,7 +304,7 @@ function Screen.build(app: any): any
 			local score = tonumber(e.bestScore) or 0
 			row.detail.setText(`Discovered · Best {string.format("%.1f", score)}`)
 		else
-			row.detail.setText(`Discovered — raise one to complete this line. {breed.strength}`)
+			row.detail.setText(`Discovered · Raise one to complete`)
 		end
 	end
 
@@ -402,8 +411,15 @@ function Screen.build(app: any): any
 		local discovered = tonumber(dc.discovered) or 0
 		ownedBar.setValue(if total > 0 then owned / total else 0)
 		ownedBar.setText(`{owned} / {total}`)
-		summary.Text = `📖 Discovered {discovered}/{total}  ·  🧬 Herdbook gene bonus +{string.format("%.2f", tonumber(dc.geneBonus) or 0)} on bred calves`
+		summary.Text = `Found {discovered}/{total}  ·  Genes +{string.format("%.2f", tonumber(dc.geneBonus) or 0)}`
 		local claimable = tonumber(dc.claimable) or 0
+		local claimed = 0
+		for _,m in T.list do
+			local goal = dc.milestones and dc.milestones[m.id]
+			if goal and goal.claimed then claimed += 1 end
+		end
+		goals.setValue(claimed/math.max(1,#T.list))
+		goals.setText(if claimable > 0 then tostring(claimable) .. " to claim" else "Goals " .. tostring(claimed) .. "/" .. tostring(#T.list))
 		tabs.setBadge("milestones", if claimable > 0 then claimable else nil)
 
 		grid.instance.Visible = tab == "lines"
