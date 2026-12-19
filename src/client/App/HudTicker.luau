@@ -90,6 +90,9 @@ function HudTicker.new(app: any, parent: Frame): Ticker
 			return
 		end
 		local lines = HudData.tickerLines(state, app.Config, app.State.serverNow(), app.Format.duration)
+		if state.herd and state.herd.offersAt then
+			table.insert(lines, 1, "🐮 Calf restock · " .. app.Format.duration(math.max(0, state.herd.offersAt - app.State.serverNow())))
+		end
 		if #lines == 0 then
 			show("🏮 Mizuho Province market")
 		else

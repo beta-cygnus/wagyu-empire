@@ -59,13 +59,19 @@ local function makeButton(app: any, theme: any, parent: Instance, id: string, ti
 		Parent = parent,
 	}) :: TextButton
 	button:SetAttribute("HintId", "Hud." .. id)
-	UiBits.corner(button, 12)
+	UiBits.corner(button, 14)
+	local colors: any = { Store = Color3.fromRGB(255,177,53), Facilities = Color3.fromRGB(98,207,255),
+		Market = Color3.fromRGB(255,139,112), CalfShop = Color3.fromRGB(122,231,146), Collection = Color3.fromRGB(185,163,255) }
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new(Color3.fromRGB(255,255,255), colors[id] or Color3.fromRGB(255,215,151))
+	gradient.Parent = button
 	local stroke = UiBits.stroke(button, UiBits.color(theme, "ink"), 1.5, 0.75)
 	stroke.Name = "Edge"
 	UiBits.label(theme, {
 		Name = "Icon",
 		Text = "",
-		TextSize = 24,
+		TextSize = 29,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 4),
 		Size = UDim2.new(1, 0, 0.58, 0),
@@ -166,7 +172,15 @@ function HudRail.new(app: any, parent: Frame, drawerParent: Frame): Rail
 
 	local moreView = makeButton(app, theme, frame, "More", false)
 	moreView.button.Name = "Button_More"
-	;(moreView.button:FindFirstChild("Icon") :: TextLabel).Text = "☰"
+	;(moreView.button:FindFirstChild("Icon") :: TextLabel).Text = ""
+	for i = -1, 1 do
+		local line = UiBits.new("Frame", {
+			Name = "MenuLine", Size = UDim2.fromOffset(22, 3),
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.35, i * 7),
+			BackgroundColor3 = UiBits.color(theme, "ink"), BorderSizePixel = 0, Parent = moreView.button,
+		})
+		UiBits.corner(line, 2)
+	end
 	;(moreView.button:FindFirstChild("Title") :: TextLabel).Text = "More"
 	moreView.button.Visible = false
 
@@ -308,8 +322,8 @@ function HudRail.new(app: any, parent: Frame, drawerParent: Frame): Rail
 		local edge = view.button:FindFirstChild("Edge") :: UIStroke?
 		if edge then
 			edge.Color = if on then UiBits.color(theme, "vermilion") else UiBits.color(theme, "ink")
-			edge.Thickness = if on then 2.5 else 1.5
-			edge.Transparency = if on then 0 else 0.75
+			edge.Thickness = if on then 3.5 else 2.4
+			edge.Transparency = if on then 0 else 0.19
 		end
 		view.button.BackgroundColor3 = if on then UiBits.color(theme, "paperLight") else UiBits.color(theme, "paper")
 	end
@@ -335,7 +349,7 @@ function HudRail.new(app: any, parent: Frame, drawerParent: Frame): Rail
 
 	local function relayout()
 		local n = #ordered
-		local button = if compact then 46 else 56
+		local button = if compact then 48 else 60
 		local gap = if compact then 4 else 6
 		local l = AppLogic.railLayout(n, railHeight, button, gap)
 		local cols = if n == 0 then 1 else l.columns

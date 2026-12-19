@@ -97,9 +97,10 @@ function suite.run(ctx)
 	end
 
 	-- one pass over every registered screen
-	local function sweep(tag: string)
+	local function sweep(tag: string, only: any?)
 		for _, sinfo in app.Screens.list() do
 			local id = sinfo.id
+			if only and not only[id] then continue end
 			local label = tag .. " " .. id
 			phase = label
 			if id == "Tutorial" then
@@ -152,6 +153,18 @@ function suite.run(ctx)
 			end
 			local errBefore = #errs
 			local opened, path = Screens.open(app, sinfo)
+			if only and id == "GradeReveal" and not opened and path == "no finished cow to sell" then
+				local sample = {
+					grade = { label = "A5", quality = 5, bms = 12, yield = "A" },
+					cow = { name = "Hoshi", stars = 5 },
+					lines = { { label = "Base price", value = 9000000000 }, { label = "Auction bonus", value = 876543210 } },
+					total = 9876543210,
+				}
+				app.Screens.open(id, { kind = "single", payload = sample })
+				task.wait(5)
+				opened, path = app.Screens.isOpen(id), "large payout fixture"
+				ctx.check(label .. ": payout opened", opened, path)
+			end
 			if not opened and (string.find(path, "^no ") or string.find(path, "^skipped")) then
 				ctx.note(label .. ": not opened (" .. path .. ")")
 				continue
@@ -298,9 +311,25 @@ function suite.run(ctx)
 		task.wait(2)
 		auditHud("rich")
 		sweep("rich")
+		if ctx.args and ctx.args.ranchScales then
+			local initial = app.Settings.get("uiScale")
+			for _, scale in { 0.8, 1.3 } do
+				app.Settings.set("uiScale", scale)
+				task.wait(1.5)
+				local tag = "scale " .. tostring(scale)
+				ctx.check(tag .. " persisted", math.abs(app.State.get().settings.uiScale - scale) < 0.001, "scale did not replicate")
+				auditHud(tag)
+				sweep(tag, { CalfShop=true, Collection=true, Settings=true, Market=true, Store=true, GradeReveal=true })
+			end
+			app.Settings.set("uiScale", initial)
+		end
 
 		---------------------------------------------------------------- 4. open / close cycles
 		phase = "leak cycles"
+		if ctx.args.ranchScales then
+			ctx.send("client.freezeLists", {})
+			ctx.check("leak comparison uses identical inventory", ctx.wait("client.listsFrozen", 8) ~= nil, "snapshot timeout")
+		end
 		Screens.clearAll(app)
 		local ids = {}
 		for _, sinfo in app.Screens.list() do
@@ -395,6 +424,7 @@ function suite.run(ctx)
 	end
 
 	---------------------------------------------------------------- non-ASCII characters
+	if ctx.args.ranchScales and not ctx.args.skipRich then ctx.send("client.resumeLists", {}) end
 	phase = "glyphs"
 	local lines, suspects = Audit.glyphProbe(chars)
 	local chunk = {}

@@ -552,9 +552,10 @@ function Inputs.Slider(props: any?): any
 		end
 	end
 
+	local dragX, dragWidth = 0, 0
 	local function fromX(x: number)
-		local abs = track.AbsolutePosition.X
-		local width = track.AbsoluteSize.X
+		local abs = if dragging then dragX else track.AbsolutePosition.X
+		local width = if dragging then dragWidth else track.AbsoluteSize.X
 		if width <= 0 then
 			return
 		end
@@ -581,6 +582,7 @@ function Inputs.Slider(props: any?): any
 		if blocked() then
 			return
 		end
+		dragX, dragWidth = track.AbsolutePosition.X, track.AbsoluteSize.X
 		dragging = true
 		if not Env.reducedMotion() then
 			Tween.to(Tween.scaleOf(knob), { Scale = 1.18 }, { duration = Theme.Motion.fast })

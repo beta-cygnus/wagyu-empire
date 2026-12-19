@@ -143,7 +143,7 @@ function Screen.build(app: any): any
 		layoutOrder = 2,
 		size = UDim2.new(1, 0, 1, -(48 + Theme.Space.sm)),
 		minCellWidth = 236,
-		cellHeight = 392, -- round D: + two outcome lines (finish time / feed bill, weight / marbling / sale)
+		cellHeight = 332, -- round D: + two outcome lines (finish time / feed bill, weight / marbling / sale)
 		gap = Theme.Space.sm,
 		hint = "CalfShop.Offers",
 		empty = {
@@ -179,8 +179,8 @@ function Screen.build(app: any): any
 	end
 
 	local function createCell(offer: any): any
-		local offerId = offer.id
-		local card = Kit.Card({ title = "", subtitle = "", icon = "🐮", padding = Theme.Space.sm })
+		local current = offer
+		local card = Kit.Card({ fitTitle = true, size = UDim2.fromScale(1, 1), title = "", subtitle = "", icon = "🐮", padding = Theme.Space.sm })
 		card.instance.Size = UDim2.fromScale(1, 1)
 
 		local topRow = Kit.create("Frame", {
@@ -192,22 +192,33 @@ function Screen.build(app: any): any
 		Kit.list(topRow, "horizontal", Theme.Space.xs, "start", "center")
 		local stars = Kit.StarRating({ parent = topRow, layoutOrder = 1, stars = 1, starSize = 16 })
 		local tierPill = Kit.Pill({ parent = topRow, layoutOrder = 2, text = "", small = true, tone = "paperDark" })
-		local starterPill = Kit.Pill({ parent = topRow, layoutOrder = 3, text = "Starter", icon = "🌱", small = true, tone = "success" })
+		local starterPill = Kit.Pill({ parent = topRow, layoutOrder = 3, text = "Starter", small = true, tone = "success" })
 		topRow.Parent = card.content
 
-		local scoreLabel = Kit.Label({ parent = card, layoutOrder = 2, text = "", style = "caption", color = Theme.Color.inkSoft })
-		local genes = Kit.GeneChart({
-			parent = card,
-			layoutOrder = 3,
-			genes = offer.genes,
-			mode = "bars",
-			animate = false,
-		})
-		local traitLabel = Kit.Label({ parent = card, layoutOrder = 4, text = "", style = "micro", color = Theme.Color.inkMuted })
 		local timeLabel = Kit.Label({ parent = card, layoutOrder = 5, text = "", style = "caption", color = Theme.Color.inkSoft })
 		local outcomeLabel = Kit.Label({ parent = card, layoutOrder = 6, text = "", style = "caption", color = Theme.Color.inkSoft })
 		timeLabel.instance.Name = "Projection"
 		outcomeLabel.instance.Name = "Outcome"
+		local details = Kit.Button({
+			parent = card, layoutOrder = 6, sizeName = "sm", variant = "secondary", text = "Details",
+			onActivated = function()
+				local offer = current
+				local breed = Config.Breeds.byId[offer.breedId]
+				local score = Genetics.score(offer.genes, Config.BreedingTuning)
+				Kit.Modal({
+					title = offer.name, icon = "🐮", width = 460,
+					build = function(content: Frame)
+						Kit.Label({ parent = content, layoutOrder = 1, text = string.format("Genetic score %.1f", score), style = "bodyStrong" })
+						Kit.GeneChart({ parent = content, layoutOrder = 2, genes = offer.genes,
+							ranges = if breed then breed.ranges else nil, mode = "bars", animate = false })
+						if breed then
+							Kit.Label({ parent = content, layoutOrder = 3, text = breed.strength .. " · " .. breed.flaw,
+								style = "body", autoSize = "y", wrap = true })
+						end
+					end,
+				})
+			end,
+		})
 		local buyBtn = Kit.Button({
 			parent = card,
 			layoutOrder = 7,
@@ -216,34 +227,29 @@ function Screen.build(app: any): any
 			icon = "🐮",
 			variant = "primary",
 			onActivated = function()
-				buy(offerId)
+				buy(current.id)
 			end,
 		})
 
 		local row: any = {
+			bind = function(nextOffer: any) current = nextOffer end,
 			instance = card.instance,
 			card = card,
 			stars = stars,
 			tierPill = tierPill,
 			starterPill = starterPill,
-			scoreLabel = scoreLabel,
-			genes = genes,
-			traitLabel = traitLabel,
 			timeLabel = timeLabel,
 			outcomeLabel = outcomeLabel,
 			buy = buyBtn,
-			genesKey = "",
 		}
 		function row.destroy()
+			details.destroy()
 			buyBtn.destroy()
 			timeLabel.destroy()
 			outcomeLabel.destroy()
-			genes.destroy()
 			stars.destroy()
 			tierPill.destroy()
 			starterPill.destroy()
-			scoreLabel.destroy()
-			traitLabel.destroy()
 			card.destroy()
 		end
 		return row
@@ -254,6 +260,14 @@ function Screen.build(app: any): any
 	local function updateCell(row: any, offer: any, index: number)
 		local state = lastState
 		local breed = Config.Breeds.byId[offer.breedId]
+		local dhNow = state.derived and state.derived.herd or {}
+		row.bind(offer)
+		local projection = dhNow.offers and dhNow.offers[offer.id]
+		local signature = table.concat({ offer.id, index, Wallet.balance(state), dhNow.free or 0, dhNow.capacity or 0,
+			tostring(projection and projection.finishSeconds), tostring(projection and projection.feedBill),
+			tostring(dhNow.starterFree), tostring(offerSaleValue(state, offer.id)), offer.price or 0, tostring(dhNow.offers and dhNow.offers[offer.id] and dhNow.offers[offer.id].price) }, ":")
+		if row.signature == signature then return end
+		row.signature = signature
 		local card = row.card
 		card.setTitle(if breed then breed.name else offer.breedId)
 		card.setSubtitle(`{offer.name} · {if offer.sex == "F" then "heifer" else "bull"}`)
@@ -261,17 +275,8 @@ function Screen.build(app: any): any
 		card.setAccent(Theme.gradeColor(math.clamp(offer.stars, 1, 5)))
 		row.stars.setStars(offer.stars)
 		local tierName = if breed and Config.Breeds.TIER_NAMES then Config.Breeds.TIER_NAMES[breed.tier] else nil
-		row.tierPill.setText(if breed then `Tier {breed.tier}{if tierName then " · " .. tierName else ""}` else "Unknown line")
+		row.tierPill.setText(if breed then tierName or `Tier {breed.tier}` else "Unknown line")
 		row.starterPill.instance.Visible = offer.starter == true
-
-		local score = Genetics.score(offer.genes, Config.BreedingTuning)
-		row.scoreLabel.setText(`Genetic score {string.format("%.1f", score)} · bloodline range shaded`)
-		local key = `{offer.genes.marbling}:{offer.genes.growth}:{offer.genes.frame}:{offer.genes.temperament}:{offer.genes.vitality}`
-		if key ~= row.genesKey then
-			row.genesKey = key
-			row.genes.setGenes(offer.genes, if breed then breed.ranges else nil, nil)
-		end
-		row.traitLabel.setText(if breed then `💪 {breed.strength}  ❗ {breed.flaw}` else "")
 
 		-- outcome: the calf raised on ideal care with today's best affordable feeds (G1 derived.herd.offers)
 		local dh = state.derived and state.derived.herd or {}
@@ -338,7 +343,7 @@ function Screen.build(app: any): any
 		note.Text = if count >= capacity
 			then "❗ Pens full — sell or add pens before buying"
 			elseif dh.starterFree then "🌱 The starter calf is free: nothing ready to sell and short of yen"
-			else "Every calf shows its exact genes before you buy"
+			else "Tap Details for genes"
 
 		local offers = {}
 		local order = if type(dh.offerOrder) == "table" then dh.offerOrder else {}
@@ -364,7 +369,8 @@ function Screen.build(app: any): any
 			table.insert(offers, o)
 		end
 		grid.setItems(offers, function(o: any): string
-			return o.id
+			-- A starter is replaced immediately on purchase. Rebind its slot without replaying the grid entry tween.
+			return if o.starter then "starter" else o.id
 		end, createCell, updateCell)
 	end
 

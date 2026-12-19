@@ -996,7 +996,7 @@ function Quests.tracked(state: State, config: any): TrackedQuest?
 				local value = objectiveValue(state, quest.objective, prog.base)
 				local entry: TrackedQuest = {
 					id = quest.id,
-					title = quest.title,
+					title = if defs.guidance and not prog.done and value < target then defs.guidance(state, quest).title else quest.title,
 					progress = math.min(value, target),
 					target = target,
 					claimable = prog.done or value >= target,

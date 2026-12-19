@@ -109,11 +109,12 @@ function Screen.build(app: App): AppTypes.ScreenController
 				format = sliderFormat(def),
 				layoutOrder = 1,
 				parent = card,
-				onCommitted = function(v: number)
-					if app.Settings.set(id, v) and id == "sfxVolume" then
-						app.Sound.play("ui.click")
+				onChanged = function(v: number)
+					if app.Settings.set(id, v) and (id == "sfxVolume" or id == "musicVolume") then
+						(app.Sound :: any).preview(id)
 					end
 				end,
+				onCommitted = function(v: number) app.Settings.set(id, v) end,
 			})
 			table.insert(controls, slider)
 			local desc = Kit.Label({ text = def.desc, style = "caption", color = Theme.Color.inkSoft, autoSize = "y", layoutOrder = 2, parent = card })
@@ -293,6 +294,9 @@ function Screen.build(app: App): AppTypes.ScreenController
 		update = update,
 		onOpen = function(_params: any)
 			list.scrollToTop()
+		end,
+		onClose = function()
+			(app.Sound :: any).stopPreview()
 		end,
 		destroy = function()
 			destroyed = true

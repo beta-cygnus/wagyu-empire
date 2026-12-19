@@ -118,7 +118,7 @@ function Screen.build(app: any): any
 		layoutOrder = 3,
 		size = UDim2.new(1, 0, 1, bodyHeight),
 		minCellWidth = 172,
-		cellHeight = 186,
+		cellHeight = 282,
 		gap = Theme.Space.sm,
 		hint = "Collection.List",
 	}))
@@ -220,6 +220,8 @@ function Screen.build(app: any): any
 	local function createCell(breed: any): any
 		local breedId = breed.id
 		local card = Kit.Card({
+			size = UDim2.fromScale(1, 1),
+			fitTitle = true,
 			title = "",
 			subtitle = "",
 			icon = "❔",
@@ -228,6 +230,12 @@ function Screen.build(app: any): any
 				openEntry(breedId)
 			end,
 		})
+		local viewport = Instance.new("ViewportFrame")
+		viewport.Size = UDim2.new(1, 0, 0, 106)
+		viewport.BackgroundTransparency = 1
+		viewport.Parent = card.content
+		local world = require((script.Parent.Parent.Parent :: any).World.WorldApi)
+		local preview = world.mountCowPreview(viewport, world.breedLook(breedId), { spin = 0 })
 		local stars = Kit.StarRating({ parent = card, layoutOrder = 1, stars = 0, starSize = 14 })
 		local pills = Kit.create("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 24), LayoutOrder = 2 })
 		Kit.list(pills, "horizontal", Theme.Space.xs, "start", "center")
@@ -235,8 +243,9 @@ function Screen.build(app: any): any
 		local ownedPill = Kit.Pill({ parent = pills, layoutOrder = 2, text = "Raised", icon = "✅", small = true, tone = "success" })
 		pills.Parent = card.content
 		local detail = Kit.Label({ parent = card, layoutOrder = 3, text = "", style = "micro", color = Theme.Color.inkMuted, autoSize = "y", wrap = true })
-		local row: any = { instance = card.instance, card = card, stars = stars, gradePill = gradePill, ownedPill = ownedPill, detail = detail }
+		local row: any = { preview = preview, instance = card.instance, card = card, stars = stars, gradePill = gradePill, ownedPill = ownedPill, detail = detail }
 		function row.destroy()
+			preview.destroy()
 			stars.destroy()
 			gradePill.destroy()
 			ownedPill.destroy()
@@ -253,8 +262,12 @@ function Screen.build(app: any): any
 		local tierName = if Breeds.TIER_NAMES then Breeds.TIER_NAMES[breed.tier] else nil
 		local card = row.card
 		card.setSubtitle(`Tier {breed.tier}{if tierName then " · " .. tierName else ""}`)
+		if row.seen ~= discovered then
+			row.seen = discovered
+			row.preview.setSilhouette(not discovered)
+		end
 		if not discovered then
-			card.setTitle("???")
+			card.setTitle(breed.name)
 			card.setIcon("❔")
 			card.setAccent(Theme.Color.inkFaint)
 			card.setDisabled(true)
@@ -280,7 +293,7 @@ function Screen.build(app: any): any
 		row.ownedPill.instance.Visible = e.owned == true
 		if e.owned then
 			local score = tonumber(e.bestScore) or 0
-			row.detail.setText(`Best score {string.format("%.1f", score)} · born {tonumber(e.bred) or 0} · sold {tonumber(e.sold) or 0} · butchered {tonumber(e.processed) or 0}`)
+			row.detail.setText(`Discovered · Best {string.format("%.1f", score)}`)
 		else
 			row.detail.setText(`Discovered — raise one to complete this line. {breed.strength}`)
 		end

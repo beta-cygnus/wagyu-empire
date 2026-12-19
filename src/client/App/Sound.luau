@@ -135,6 +135,45 @@ function Sound.new(app: any): any
 		musicSound = s
 	end
 
+	-- One preview voice. When no music asset is configured, play a short pentatonic chime.
+	local voice: Sound? = nil
+	local generation, last = 0, -1
+	local lastId = ""
+	function api.stopPreview()
+		generation += 1
+		if voice then voice:Destroy() voice = nil end
+		lastId = ""
+	end
+	function api.preview(id: string)
+		if id == lastId and os.clock() - last < 0.18 then return end
+		lastId, last = id, os.clock()
+		generation += 1
+		local token = generation
+		if voice then voice:Destroy() voice = nil end
+		local music = id == "musicVolume"
+		if music and musicSound and musicSound.IsPlaying then return end
+		local sample = Instance.new("Sound")
+		sample.SoundGroup = if music then musicGroup else sfxGroup
+		sample.Volume = 0.55
+		local def = SoundIds[if music then "music.ranch" else "ui.click"]
+		sample.SoundId = if def and def.id > 0 then "rbxassetid://" .. tostring(def.id)
+			else "rbxasset://sounds/volume_slider.ogg"
+		sample.Parent = SoundService
+		voice = sample
+		local notes = if music and def.id == 0 then { 0.75, 0.94, 1.125, 1.5 } else { 1 }
+		task.spawn(function()
+			for _, pitch in notes do
+				if token ~= generation then return end
+				sample.PlaybackSpeed = pitch
+				sample.TimePosition = 0
+				sample:Play()
+				task.wait(0.21)
+			end
+			task.wait(if music then 2 else 0.3)
+			if token == generation then sample:Destroy() voice = nil end
+		end)
+	end
+
 	-- volumes follow the settings
 	app.Settings.observe("sfxVolume", function(v: any)
 		sfxGroup.Volume = if type(v) == "number" then math.clamp(v, 0, 1) else 0.8

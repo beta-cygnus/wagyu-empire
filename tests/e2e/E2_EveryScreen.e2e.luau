@@ -298,11 +298,19 @@ function H.richSave(g, p)
 	if damId and lotId then
 		cmd("Breeding.Start", { damId = damId, lotId = lotId })
 	end
+	-- Leave the UI audit a real finished cow to auction. Otherwise automation can clear the herd.
+	cmd("Market.SetPolicy", { enabled = false })
+	cmd("Processing.SetAuto", { enabled = false })
 	buyCalves()
 	skip(600)
 	-- every system unlocked (fallback for any gate the commands above did not open)
 	local missing = {}
 	mutate(function(state, ctx)
+		-- Button is a real cow name but also Roblox's default TextButton text.
+		-- Keep the placeholder audit strict without a random fixture collision.
+		for _, cow in state.herd.cows do
+			if cow.name == "Button" then cow.name = "Buttercup" end
+		end
 		for _, flag in ipairs({ "sys.facilities", "sys.processing", "sys.contracts", "sys.staff", "sys.breeding", "sys.research", "sys.retail", "sys.prestige", "perm.store" }) do
 			if not Unlocks.has(state, flag) then
 				table.insert(missing, flag)

@@ -103,7 +103,28 @@ Products.SOCIAL = {
 	maxPraisesBoostedPerDay = 10,
 } :: SocialTuning
 
+Products.PROMO_COOLDOWN = 600
+Products.gear = {
+	{ id = "brush", name = "Silk Brush", icon = "🧹", cost = 3500, desc = "Brush 30% sooner." },
+	{ id = "speed", name = "Speed Coil", icon = "⚡", cost = 8500, desc = "Run 40% faster." },
+	{ id = "gravity", name = "Gravity Coil", icon = "🌀", cost = 14000, desc = "Jump twice as high." },
+	{ id = "kit", name = "Care Satchel", icon = "🎒", cost = 22000, desc = "Every care action is 15% stronger." },
+}
+Products.automation = { auto_sell = true, auto_buy = true, auto_brush = true }
+
 local passes: { PassDef } = {
+	{
+		id = "auto_sell", gamePassId = 0, order = 6, name = "Auto Sell", icon = "🔨",
+		desc = "Auction finished cattle under your sale rules.", perks = { "Skips kept and busy cattle." }, mods = { { key = "auto.sell", kind = "flat", value = 1 } }, robux = 199,
+	},
+	{
+		id = "auto_buy", gamePassId = 0, order = 7, name = "Auto Buy", icon = "🐮",
+		desc = "Restock selected breeds while online.", perks = { "Stops at your budget, reserve or pen limit." }, mods = { { key = "auto.buy", kind = "flat", value = 1 } }, robux = 149,
+	},
+	{
+		id = "auto_brush", gamePassId = 0, order = 8, name = "Auto Brush", icon = "💧",
+		desc = "Brush growing cattle while online.", perks = { "Uses the regular brush cooldown." }, mods = { { key = "auto.brush", kind = "flat", value = 1 } }, robux = 99,
+	},
 	{
 		id = "vip",
 		gamePassId = 0,

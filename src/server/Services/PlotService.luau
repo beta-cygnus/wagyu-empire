@@ -96,6 +96,11 @@ end
 local function sendHome(rec: Rec, character: Model)
 	task.spawn(function()
 		local hrp = character:WaitForChild("HumanoidRootPart", 10)
+		-- CharacterAdded can arrive before Workspace parenting in a multi-client session.
+		local deadline = os.clock() + 10
+		while character.Parent == nil and recs[rec.userId] == rec and os.clock() < deadline do
+			task.wait(0.1)
+		end
 		if hrp == nil or recs[rec.userId] ~= rec or character.Parent == nil then
 			return
 		end

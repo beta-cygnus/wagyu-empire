@@ -542,6 +542,17 @@ function Sim.prepare(self: any, state: any, now: number): State
 	if migrated ~= state then
 		restoreInto(state, migrated)
 	end
+	-- Sanitizing non-finite numbers to zero would make a corrupt reward ledger look unspent.
+	local mon = state.monetization
+	local income = type(mon) == "table" and mon.income
+	if type(income) == "table" and type(income.paid) == "table" then
+		for _, amount in income.paid do
+			if not finite(amount) then
+				income.paid = {} -- let Monetization.init repair the invalid ring conservatively
+				break
+			end
+		end
+	end
 	Validate.sanitize(state)
 	ensureKernel(self, state, t)
 	state.derived = { dirty = true, mods = {} }
@@ -633,6 +644,8 @@ function Sim.catchUp(self: any, state: any, now: number, opts: CatchUpOptions?):
 	local simulated = math.min(away, cap) * eff
 	local before = table.clone(state.stats)
 	if simulated > 0 then
+		-- Market events follow wall time. Care timers advance only over the credited absence.
+		(ctx :: any).careClockRate = math.min(away, cap) / simulated
 		runSubSteps(self, state, rt, ctx, simulated, b.OFFLINE_MAX_STEP, true, last, away / simulated, now, pause, pauseEvery)
 	end
 	ctx.now = now

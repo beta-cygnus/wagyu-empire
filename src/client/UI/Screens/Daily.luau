@@ -309,7 +309,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 			doneText = "A new gift is ready!",
 			style = "bodyStrong",
 			urgentBelow = 0,
-			autoSize = "x",
+			size = UDim2.new(1, 0, 0, 28),
 			layoutOrder = 2,
 			parent = actions,
 		})
@@ -360,7 +360,16 @@ function Screen.build(app: App): AppTypes.ScreenController
 			end
 			c.stroke.Thickness = if status == "today" then 3 else 1.5
 			if status == "today" and c.stopPulse == nil then
-				c.stopPulse = Kit.Tween.pulse(c.icon, 1.12, 1.2)
+				if not app.Fx.reducedMotion() then
+					local glow = game:GetService("TweenService"):Create(c.stroke,
+						TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+						{ Transparency = 0.5 })
+					glow:Play()
+					c.stopPulse = function()
+						glow:Cancel()
+						c.stroke.Transparency = 0
+					end
+				end
 			elseif status ~= "today" and c.stopPulse then
 				c.stopPulse()
 				c.stopPulse = nil
@@ -413,7 +422,8 @@ function Screen.build(app: App): AppTypes.ScreenController
 			doneText = "Almost ready…",
 			style = "bodyStrong",
 			urgentBelow = 0,
-			autoSize = "x",
+			size = UDim2.new(1, 0, 0, 28),
+			align = "right",
 			layoutOrder = 1,
 			parent = actions,
 		})
@@ -453,7 +463,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		row.card.setSubtitle(item.subtitle)
 		row.card.setAccent(if item.ready then Theme.Color.gold else nil)
 		row.reward.setText(item.rewardText)
-		row.bar.setValue(item.fraction)
+		row.bar.setValue(item.fraction, true)
 		row.bar.setText(item.progressText)
 		row.bar.setColor(if item.ready or item.claimed or item.held then Theme.Color.green else Theme.Color.gold)
 		row.claim.instance.Visible = item.ready

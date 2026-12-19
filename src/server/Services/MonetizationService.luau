@@ -475,6 +475,7 @@ local function promptCooldown(player: Player): boolean
 	return last ~= nil and os.clock() - last < products().PROMPT_COOLDOWN
 end
 
+local pendingPass: { [Player]: number } = {}
 local function promptPass(player: Player, args: { [string]: any }, state: any): (boolean, any)
 	local passId = args.passId
 	if type(passId) ~= "string" then
@@ -494,7 +495,7 @@ local function promptPass(player: Player, args: { [string]: any }, state: any): 
 	if not passForSale(def) then
 		return false, "Invalid"
 	end
-	if promptCooldown(player) then
+	if pendingPass[player] or promptCooldown(player) then
 		return false, "Cooldown"
 	end
 	lastPrompt[player] = os.clock()
@@ -507,11 +508,13 @@ local function promptPass(player: Player, args: { [string]: any }, state: any): 
 		return true, { prompted = false, simulated = true }
 	end
 	local ok, err = pcall(function()
+		pendingPass[player] = def.gamePassId
 		MarketplaceService:PromptGamePassPurchase(player, def.gamePassId)
 	end)
 	if not ok then
 		warn(`[MonetizationService] PromptGamePassPurchase failed: {tostring(err)}`)
 	end
+	if not ok then pendingPass[player] = nil end
 	AnalyticsService.custom(player, "StorePromptOpened", nil, { item = passId, kind = "pass" })
 	return true, { prompted = ok, simulated = false }
 end
@@ -578,6 +581,7 @@ function MonetizationService.init()
 	end
 	initialized = true
 
+	require(Services.RanchGear).start(GameService)
 	GameService.registerCommand("Server.GetStore", function(player: Player, _args, _state)
 		local store = MonetizationService.getStore(player)
 		if store == nil then
@@ -611,6 +615,7 @@ function MonetizationService.init()
 
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(
 		function(player: Player, gamePassId: number, wasPurchased: boolean)
+			if pendingPass[player] == gamePassId then pendingPass[player] = nil end
 			local def = products().passByGamePassId[gamePassId]
 			if def == nil then
 				return
@@ -639,6 +644,7 @@ function MonetizationService.init()
 		startLookups(player)
 	end
 	Players.PlayerRemoving:Connect(function(player: Player)
+		pendingPass[player] = nil
 		lookups[player] = nil
 		quotes[player] = nil
 		lastPrompt[player] = nil

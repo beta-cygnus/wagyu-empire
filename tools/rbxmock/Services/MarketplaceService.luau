@@ -370,6 +370,9 @@ return function(world, _Instance, _D, Enum)
 			pause(market.latency)
 			return false
 		end,
+		GetProductInfoAsync = function(self, assetId, infoType)
+			return self:GetProductInfo(assetId, infoType)
+		end,
 		GetProductInfo = function(_self, assetId, infoType)
 			local c = record("GetProductInfo", assetId, infoType)
 			if type(assetId) ~= "number" then

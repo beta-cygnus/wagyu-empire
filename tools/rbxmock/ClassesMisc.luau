@@ -280,7 +280,7 @@ return function(C, D, Enum)
 	class("MessagingService", "Instance", SERVICE, {}, { "PublishAsync", "SubscribeAsync" }, {})
 
 	class("MarketplaceService", "Instance", SERVICE, { ProcessReceipt = { "function" } }, {
-		"GetDeveloperProductsAsync", "GetProductInfo", "GetSubscriptionProductInfoAsync",
+		"GetDeveloperProductsAsync", "GetProductInfo", "GetProductInfoAsync", "GetSubscriptionProductInfoAsync",
 		"GetUserSubscriptionStatusAsync", "PlayerOwnsAsset", "PlayerOwnsBundle", "PromptBundlePurchase",
 		"PromptGamePassPurchase", "PromptPremiumPurchase", "PromptProductPurchase", "PromptPurchase",
 		"PromptSubscriptionPurchase", "UserOwnsGamePassAsync",

@@ -634,6 +634,8 @@ end
 -- true when Mods "auto.process" > 0, processing.auto.enabled == true, "sys.processing" is unlocked and
 -- Grading.estimate(cow).bmsMax >= processing.auto.minBms (minBms <= 0 = every finished cow).
 function Market.butcheryClaims(state: State, cow: any, ctx: Ctx): boolean
+	local policy = policyOf(state)
+	if ctx.offline and policy.enabled and policy.offlineSell ~= false then return false end
 	local p = (state :: any).processing
 	if type(p) ~= "table" or type(p.auto) ~= "table" or p.auto.enabled ~= true then
 		return false

@@ -571,4 +571,26 @@ for _, d in dailyList do
 	QuestDefs.daily.byId[d.id] = d
 end
 
+-- A historical objective can be active after the qualifying cow has left the ranch.
+function QuestDefs.guidance(state: any, quest: any): any
+	if not quest or not quest.hint or quest.hint.hintId ~= "Market.Sell" then return quest end
+	local growing = false
+	for _, cow in (state.herd and state.herd.cows or {}) do
+		if cow.stage == "finished" and not cow.lock and not cow.keep then return quest end
+		if cow.stage ~= "finished" then growing = true end
+	end
+	local view = table.clone(quest)
+	if growing then
+		view.title, view.desc = "Raise to Finished", "Keep feeding and brushing. Wait for the green Finished badge."
+		view.hint = hint("Herd", "List", "World.Cow")
+	elseif next(state.herd and state.herd.cows or {}) then
+		view.title, view.desc = "Check your herd", "Kept or busy animals are protected. Raise another calf or review Keep."
+		view.hint = hint("Herd", "List")
+	else
+		view.title, view.desc = "Raise a calf", "Buy a calf and grow it to Finished."
+		view.hint = hint("CalfShop", "Buy")
+	end
+	return view
+end
+
 return QuestDefs

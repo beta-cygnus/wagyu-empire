@@ -156,7 +156,7 @@ end
 -- Gives every pass and developer product of Config/Products a real Roblox id (in every realm) and defines them
 -- on the mock marketplace, the way G8 will once ids are assigned. Call on a world built with start = false,
 -- before g.world:startServer(). Returns { passes = { id -> gamePassId }, products = { id -> productId } }.
-L.PASS_IDS = { vip = 9001, offline_plus = 9002, auto_care = 9003, big_ranch = 9004, lucky_genes = 9005 }
+L.PASS_IDS = { auto_sell = 9006, auto_buy = 9007, auto_brush = 9008, vip = 9001, offline_plus = 9002, auto_care = 9003, big_ranch = 9004, lucky_genes = 9005 }
 L.PRODUCT_IDS = {
 	starter_pack = 8001, yen_s = 8002, yen_m = 8003, yen_l = 8004, yen_xl = 8005,
 	skip_30m = 8006, skip_2h = 8007, boost_s = 8008, boost_l = 8009,

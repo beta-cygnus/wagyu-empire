@@ -132,7 +132,8 @@ local function readPlot(index: number)
 	end
 	local userId = model:GetAttribute("OwnerUserId")
 	local uid = if type(userId) == "number" then userId else 0
-	if uid <= 0 then
+	-- Studio assigns negative IDs to test players. Only zero denotes an empty plot.
+	if uid == 0 then
 		if owners[index] ~= nil then
 			owners[index] = nil
 			refreshLocal()

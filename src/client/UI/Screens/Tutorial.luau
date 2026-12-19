@@ -68,7 +68,7 @@ local FALLBACKS: { [string]: { string } } = {
 	["Processing.Sell"] = { "Processing.TabStorage" }, -- Sell lives on Processing > Storage
 	["Processing.Queue"] = { "Processing.Ready" }, -- only while a finished cow exists
 	["Contracts.Deliver"] = { "Contracts.TabActive" }, -- Deliver lives on Contracts > Active
-	["Market.Sell"] = { "Market.List" }, -- only while a finisher / finished cow is in the herd
+	["Market.Sell"] = { "Market.TabSell", "Market.List" }, -- only while a finisher / finished cow is in the herd
 }
 
 local function withFallbacks(hintId: string): { string }
@@ -364,7 +364,7 @@ local Screen = {
 	closable = false,
 	chrome = false,
 	autoOpen = true,
-	slices = { "quests", "derived", "unlocks" },
+	slices = { "herd", "quests", "derived", "unlocks" },
 }
 
 local function loadWorldApi(): any?
@@ -673,7 +673,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		end
 		plan.ack = AckRule.show(entry)
 		ackButton.instance.Visible = plan.ack
-		local quest = defs.quests[entry.questId]
+		local quest = defs.guidance(state, defs.quests[entry.questId])
 		if entry.questId ~= plan.questId then
 			plan.questId = entry.questId
 			stepChangedAt = os.clock()

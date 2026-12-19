@@ -278,6 +278,7 @@ local function validArgs(g: any): { [string]: { [string]: any } }
 		["Market.SellCow"] = { cowId = cowId },
 		["Market.SetPolicy"] = { enabled = true, minQuality = 3, holdForEvent = false },
 		["Monetization.ClaimVipDaily"] = {},
+		["Monetization.Ranch"] = { id = "brush", action = "buy", value = 500, on = true },
 		["Prestige.BuyPerk"] = { perkId = cfg.PrestigePerks.list[1].id },
 		["Prestige.Preview"] = {},
 		["Prestige.Reset"] = { confirm = true },

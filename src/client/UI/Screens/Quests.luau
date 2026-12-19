@@ -607,7 +607,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local items: { any } = {}
 		local current: any = { key = "current", kind = "current", done = done }
 		if not done then
-			local quest = defs.quests[entry.questId]
+			local quest = defs.guidance(state, defs.quests[entry.questId])
 			local unit = if quest then quest.objective.unit else nil
 			current.questId = entry.questId
 			current.index = currentIndex

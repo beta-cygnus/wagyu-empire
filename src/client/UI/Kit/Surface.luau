@@ -504,6 +504,12 @@ function Surface.Card(props: any?): any
 
 	local title = Base.text(p.title or "", "title")
 	title.Name = "Title"
+	if p.fitTitle then
+		title.TextScaled = true
+		local cap = title:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
+		cap.MinTextSize, cap.MaxTextSize = 8, 18
+		cap.Parent = title
+	end
 	title.LayoutOrder = 1
 	title.Visible = (p.title or "") ~= ""
 	title.Parent = titles

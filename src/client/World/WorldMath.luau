@@ -266,7 +266,7 @@ function WorldMath.hintCows(ids: { string }, cows: any): (string?, string?)
 			if careable == nil and cow.lock == nil and cow.stage ~= "finished" then
 				careable = id
 			end
-			if ready == nil and cow.lock == nil and cow.stage == "finished" then
+			if ready == nil and cow.lock == nil and not cow.keep and cow.stage == "finished" then
 				ready = id
 			end
 		end

@@ -294,7 +294,14 @@ function Screen.build(app: any): any
 		Selectable = false,
 		Parent = panel.content,
 	})
-	Kit.padding(scroll, { right = Theme.Space.sm, bottom = Theme.Space.sm })
+	Kit.padding(scroll, { left = 6, right = Theme.Size.scrollBar + 14, bottom = 22 })
+	local function fitAmount(label: TextLabel, max: number)
+		label.TextScaled = true
+		local limit = Instance.new("UITextSizeConstraint")
+		limit.MinTextSize = 6
+		limit.MaxTextSize = max
+		limit.Parent = label
+	end
 
 	local buttonRow = Kit.create("Frame", {
 		Name = "Buttons",
@@ -462,8 +469,8 @@ function Screen.build(app: any): any
 	local lineMaid = Kit.Maid.new()
 	maid:add(lineMaid)
 
-	local totalRow = Kit.create("Frame", { Name = "Total", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 7, Parent = single })
-	local totalCaption = maid:add(Kit.Label({ text = "Total", style = "title", size = UDim2.new(0.5, 0, 1, 0), valign = "center", parent = totalRow }))
+	local totalRow = Kit.create("Frame", { Name = "Total", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 7, Parent = single })
+	local totalCaption = maid:add(Kit.Label({ text = "Total", style = "title", size = UDim2.new(1, 0, 0, 24), valign = "center", parent = totalRow }))
 	local totalTicker = maid:add(Kit.NumberTicker({
 		value = 0,
 		style = "numberLarge",
@@ -472,9 +479,11 @@ function Screen.build(app: any): any
 		parent = totalRow,
 		position = UDim2.fromScale(1, 0),
 		anchorPoint = Vector2.new(1, 0),
-		size = UDim2.new(0.5, 0, 1, 0),
+		size = UDim2.new(1, 0, 0, 36),
 		hint = "GradeReveal.Total",
 	}))
+	totalTicker.instance.Position = UDim2.new(1, 0, 0, 26)
+	fitAmount(totalTicker.instance, 30)
 	local infoLabel = maid:add(Kit.Label({ text = "", style = "caption", color = Theme.Color.inkMuted, autoSize = "y", wrap = true, parent = single, layoutOrder = 8 }))
 	local tipLabel = maid:add(Kit.Label({ text = "", style = "body", color = Theme.Color.indigo, autoSize = "y", wrap = true, parent = single, layoutOrder = 9 }))
 
@@ -504,8 +513,8 @@ function Screen.build(app: any): any
 		anchorPoint = Vector2.new(1, 0),
 	}))
 	local batchList = maid:add(Kit.ScrollList({ parent = batch, scroll = false, layoutOrder = 2, gap = 2 }))
-	local batchTotalRow = Kit.create("Frame", { Name = "Total", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 40), LayoutOrder = 3, Parent = batch })
-	local batchTotalCaption = maid:add(Kit.Label({ text = "Total", style = "title", size = UDim2.new(0.5, 0, 1, 0), valign = "center", parent = batchTotalRow }))
+	local batchTotalRow = Kit.create("Frame", { Name = "Total", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 64), LayoutOrder = 3, Parent = batch })
+	local batchTotalCaption = maid:add(Kit.Label({ text = "Total", style = "title", size = UDim2.new(1, 0, 0, 24), valign = "center", parent = batchTotalRow }))
 	local batchTicker = maid:add(Kit.NumberTicker({
 		value = 0,
 		style = "numberLarge",
@@ -516,6 +525,9 @@ function Screen.build(app: any): any
 		anchorPoint = Vector2.new(1, 0),
 		size = UDim2.new(0.5, 0, 1, 0),
 	}))
+	batchTicker.instance.Size = UDim2.new(1, 0, 0, 36)
+	batchTicker.instance.Position = UDim2.new(1, 0, 0, 26)
+	fitAmount(batchTicker.instance, 30)
 	local batchInfo = maid:add(Kit.Label({ text = "", style = "caption", color = Theme.Color.inkMuted, autoSize = "y", wrap = true, parent = batch, layoutOrder = 4 }))
 
 	local function createBatchRow(p: any): any
@@ -523,8 +535,10 @@ function Screen.build(app: any): any
 		local f = Kit.create("Frame", { Name = "Result", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 34) })
 		row.instance = f
 		row.pill = Kit.GradePill({ label = p.grade.label, quality = qualityOf(p), small = true, parent = f, position = UDim2.new(0, 0, 0.5, 0), anchorPoint = Vector2.new(0, 0.5) })
-		row.name = Kit.Label({ text = "", style = "body", parent = f, position = UDim2.fromOffset(56, 0), size = UDim2.new(1, -190, 1, 0), valign = "center" })
-		row.value = Kit.Label({ text = "", style = "bodyStrong", align = "right", parent = f, position = UDim2.fromScale(1, 0), anchorPoint = Vector2.new(1, 0), size = UDim2.new(0, 130, 1, 0), valign = "center" })
+		row.name = Kit.Label({ text = "", style = "body", parent = f, position = UDim2.fromOffset(56, 0), size = UDim2.new(0.55, -58, 1, 0), valign = "center" })
+		row.value = Kit.Label({ text = "", style = "bodyStrong", align = "right", parent = f, position = UDim2.fromScale(1, 0), anchorPoint = Vector2.new(1, 0), size = UDim2.new(0.45, 0, 1, 0), valign = "center" })
+		fitAmount(row.value.instance, 18)
+		fitAmount(row.name.instance, 16)
 		function row.destroy()
 			row.pill.destroy()
 			row.name.destroy()
@@ -778,19 +792,21 @@ function Screen.build(app: any): any
 			addStep(if i == 1 then 0.2 else 0.32, function(instant: boolean)
 				local f = Kit.create("Frame", { Name = "Line" .. i, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = i, Parent = linesFrame })
 				lineMaid:add(f)
-				local l = Kit.Label({ text = tostring(line.label or ""), style = "body", size = UDim2.new(1, -120, 1, 0), parent = f })
+				local l = Kit.Label({ text = tostring(line.label or ""), style = "body", size = UDim2.new(0.5, -4, 1, 0), parent = f })
 				local v = tonumber(line.value) or 0
 				local vl = Kit.Label({
 					text = if i == 1 or butchery then F.yen(v) else F.signed(v),
 					style = "bodyStrong",
 					align = "right",
 					color = if v < 0 then Theme.Color.vermilion else Theme.Color.ink,
-					size = UDim2.new(0, 118, 1, 0),
+					size = UDim2.new(0.5, -2, 1, 0),
 					position = UDim2.fromScale(1, 0),
 					anchorPoint = Vector2.new(1, 0),
 					parent = f,
 				})
 				lineMaid:add(l)
+				fitAmount(l.instance, 16)
+				fitAmount(vl.instance, 18)
 				lineMaid:add(vl)
 				running += v
 				totalTicker.setValue(running, instant)

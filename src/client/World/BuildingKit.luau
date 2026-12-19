@@ -205,8 +205,22 @@ local function sign(b: Builder, x: number, y: number, z: number, w: number, h: n
 	label.TextScaled = true
 	label.TextColor3 = WorldCore.color(fg)
 	label.Text = WorldCore.safeText(text, 28)
+	label.TextStrokeTransparency = 0.4
+	label.Size = UDim2.fromScale(0.93, 0.88)
+	label.Position = UDim2.fromScale(0.035, 0.06)
+	local depth = label:Clone()
+	depth.TextColor3 = Color3.fromRGB(49,29,23)
+	depth.Position = UDim2.fromScale(0.043, 0.115)
+	depth.Parent = gui
+	label.ZIndex = 2
 	label.Parent = gui
 	gui.Parent = p
+	if w >= 3 then
+		for _, side in { -1, 1 } do
+			blk(b, x, y + (if side == 1 then h else -0.14), z, w+0.4, 0.14, 0.42, "cedar", { decor = true })
+			blk(b, x+side*(w/2+0.08), y, z, 0.16, h, 0.42, "darkWood", { decor = true })
+		end
+	end
 end
 
 local function goldCrest(b: Builder, x: number, y: number, z: number)
@@ -366,7 +380,22 @@ R.butchery = function(b, t)
 	end
 end
 
+local function landmark(b: Builder, cold: boolean, y: number, z: number)
+	sign(b, 0, y, z, 7.2, 1.5, if cold then "indigo" else "darkWood", if cold then "washi" else "gold",
+		if cold then "❄ COLD STORAGE" else "🏮 BUNK HOUSE")
+	for _, side in { -1, 1 } do
+		blk(b, side*3.9, 0, z, 0.3, y+1.9, 0.4, "cedar", { decor = true })
+		local lamp = blk(b, side*3.9, y+1.55, z, 0.62, 0.74, 0.62, if cold then "ice" else "gold", { neon = true, decor = true })
+		if lamp and b.detail >= 1 then
+			local light = Instance.new("PointLight")
+			light.Color = if cold then Color3.fromRGB(101,218,255) else Color3.fromRGB(255,173,73)
+			light.Range, light.Brightness, light.Parent = 9, 1.6, lamp
+		end
+	end
+end
+
 R.cold_storage = function(b, t)
+	landmark(b, true, if t <= 2 then 3.55 else 4.5, -({ 1.7, 4, 4.5, 5.5, 6 })[t])
 	if t == 1 then
 		for i = 0, 3 do
 			local x = -2 + (i % 2) * 2.4
@@ -434,6 +463,7 @@ R.sales_office = function(b, t)
 end
 
 R.bunkhouse = function(b, t)
+	landmark(b, false, if t < 4 then 3.6 else 5.2, -({ 3, 3.6, 5, 4.2, 4.6 })[t])
 	if t == 1 then
 		roof(b, 0, 0, 1, 5, 5, 3.4, "washi", { mat = M.Fabric }) -- tent
 		for i = 0, 5 do
@@ -692,6 +722,7 @@ function BuildingKit.build(facilityId: string, tier: number, padCF: CFrame, padS
 	local t = math.clamp(math.floor(tier), 0, 5)
 	local k = math.clamp(math.min(padSize.X, padSize.Y) / 20, 0.6, 1.6)
 	local capBase = if t >= 1 then WorldTuning.BUILDING_PARTS_MAX[t] else 6
+	if t > 0 and (facilityId == "cold_storage" or facilityId == "bunkhouse") then capBase += 9 end
 	local model = newModel(facilityId)
 	local b: Builder = {
 		model = model,

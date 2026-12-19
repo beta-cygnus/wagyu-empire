@@ -178,6 +178,10 @@ end
 function Herd.careCooldown(state: State, action: any, config: any): number
 	local mult = Mods.get(state, "care.cooldownMult", 1)
 	mult = math.max(config.CattleTuning.MIN_COOLDOWN_MULT, if finite(mult) then mult else 1)
+	local r = state.monetization and state.monetization.ranch
+	if action.id == "brush" and r and r.equipped == "brush" then
+		mult = math.max(config.CattleTuning.MIN_COOLDOWN_MULT, mult * 0.7)
+	end
 	return action.cooldown * mult
 end
 
@@ -771,8 +775,11 @@ local function rollGenesForRow(state: State, ctx: Ctx, breed: any, row: number):
 	local config = ctx.config
 	local cfg = config.CalfOffers
 	local tierRow = cfg.list[repTier(state, config)]
-	local q = clamp(if tierRow ~= nil then tierRow.quality else 0.5, 0, 1)
-	local lo, hi = 0, 1
+	local bonus = Mods.get(state, "calf.qualityBonus", 0)
+	local center = (if tierRow then tierRow.quality else 0.5) + (if finite(bonus) then bonus else 0)
+	local q = clamp(center, 0, 1)
+	local lo = clamp(center - cfg.QUALITY_SPREAD, 0, 1)
+	local hi = clamp(center + cfg.QUALITY_SPREAD, 0, 1)
 	local rolls = math.max(1, math.floor(if finite(cfg.RESTOCK_ROLLS) then cfg.RESTOCK_ROLLS else 6))
 	local best: Genes? = nil
 	local bestStars = 0
@@ -925,7 +932,8 @@ end
 -- care ----------------------------------------------------------------------------------------------
 
 local function carePower(state: State, config: any): number
-	return Herd.mult(state, "care.power", config)
+	local r = state.monetization and state.monetization.ranch
+	return Herd.mult(state, "care.power", config) * (if r and r.equipped == "kit" then 1.15 else 1)
 end
 
 -- Applies every ready, unlocked action to one cow. Returns the action ids performed.
@@ -1106,6 +1114,28 @@ function Herd.init(state: State, ctx: Ctx)
 	end
 end
 
+local commands: any = {}
+
+local function restockOnline(state: State, ctx: Ctx, r: any)
+	if not Herd.hasSpace(state, 1) then return end
+	local offers = slice(state).offers
+	local best, cost = nil, math.huge
+	for _, id in sortedKeys(offers) do
+		local offer = offers[id]
+		if r.breeds[offer.breedId] then
+			local price = Herd.offerPrice(state, offer, ctx.config)
+			if price > 0 and price < cost then best, cost = id, price end
+		end
+	end
+	if best and cost <= r.remaining and Wallet.balance(state) - cost >= r.reserve then
+		local ok, result = commands.BuyCalf(state, { offerId = best }, ctx)
+		if ok then
+			r.remaining -= result.price
+			if r.remaining <= 0 then r.enabled.auto_buy = false end
+		end
+	end
+end
+
 function Herd.step(state: State, dt: number, ctx: Ctx)
 	local config = ctx.config
 	local herd = slice(state)
@@ -1115,10 +1145,16 @@ function Herd.step(state: State, dt: number, ctx: Ctx)
 	-- frozen clock (sim:fastForward keeps ctx.now fixed): pull care ready-times forward by the skipped time
 	local skipped = 0
 	if herd.lastNow > 0 then
-		skipped = clamp(dt - (now - herd.lastNow), 0, dt)
+		local rate = (ctx :: any).careClockRate
+		if ctx.offline and finite(rate) then
+			-- Rebase remaining cooldowns onto this substep's wall clock, including the excess beyond the cap.
+			skipped = dt * rate - (now - herd.lastNow)
+		else
+			skipped = clamp(dt - (now - herd.lastNow), 0, dt)
+		end
 	end
 	herd.lastNow = now
-	if skipped > 0 then
+	if skipped ~= 0 then
 		for _, cow in herd.cows do
 			for actionId, readyAt in cow.care do
 				cow.care[actionId] = readyAt - skipped
@@ -1167,6 +1203,13 @@ function Herd.step(state: State, dt: number, ctx: Ctx)
 	if ctx.offline == true and finite(offlineCare) then
 		autoCare = math.max(autoCare, clamp(offlineCare, 0, 1))
 	end
+	local m: any = state.monetization
+	local r = m and m.ranch
+	local online = not ctx.offline and r and m.passes
+	if online and r.enabled.auto_buy and m.passes.auto_buy and Mods.get(state, "auto.buy", 0) > 0 and now >= (r.nextBuy or 0) then
+		r.nextBuy = now + 8
+		restockOnline(state, ctx, r)
+	end
 	local power = carePower(state, config)
 
 	for _, id in sortedKeys(herd.cows) do
@@ -1204,6 +1247,15 @@ function Herd.step(state: State, dt: number, ctx: Ctx)
 		env.feed = eaten
 		env.maintenance = resting
 
+		if online and r.enabled.auto_brush and m.passes.auto_brush and Mods.get(state, "auto.brush", 0) > 0 and not cow.lock and cow.stage ~= "finished"
+			and (cow.care.brush or 0) <= now then
+			local brush = config.CareActions.byId.brush
+			if brush and Herd.careUnlocked(state, brush) then
+				Cattle.applyCare(cow, brush, power)
+				cow.care.brush = now + Herd.careCooldown(state, brush, config)
+				ctx.emit("Herd.Cared", { cowId = id, actionId = "brush", actionIds = { "brush" }, auto = true })
+			end
+		end
 		-- automated care (strength = fraction of ideal manual care)
 		if autoCare > 0 then
 			local done = careCow(state, cow, now, power * autoCare, tun.AUTO_CARE_GRACE, config)
@@ -1348,7 +1400,7 @@ end
 
 -- commands ------------------------------------------------------------------------------------------
 
-local commands = {}
+
 
 -- Herd.BuyCalf { offerId } -> { cowId, price }
 function commands.BuyCalf(state: State, args: any, ctx: Ctx): (boolean, any)

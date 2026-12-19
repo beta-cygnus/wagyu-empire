@@ -356,10 +356,22 @@ function Screen.build(app: any): any
 		row.card = card
 		row.instance = card.instance
 		row.pill = Kit.GradePill({ label = "?", quality = 1, small = true, parent = card.trailing })
-		local _, left, right = splitRow(card.content, 44, 1)
-		row.price = Kit.NumberTicker({ value = 0, style = "number", autoSize = "x", format = F.yen, parent = left, layoutOrder = 1 })
-		row.perKg = Kit.Label({ text = "", style = "caption", color = Theme.Color.inkMuted, autoSize = "x", parent = left, layoutOrder = 2 })
+		local left = Kit.create("Frame", { Name = "Quote", BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 1, Parent = card.content })
+		local right = Kit.create("Frame", { Name = "Actions", BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 46), LayoutOrder = 3, Parent = card.content })
+		Kit.list(right, "horizontal", Theme.Space.sm, "end", "center")
+		row.price = Kit.NumberTicker({ value = 0, style = "number", size = UDim2.new(0.45, -3, 1, 0), format = F.yen, parent = left })
+		row.perKg = Kit.Label({ text = "", style = "caption", color = Theme.Color.inkMuted, align = "right",
+			size = UDim2.new(0.55, -3, 1, 0), position = UDim2.new(0.45, 3, 0, 0), parent = left })
+		for index, label in { row.price.instance, row.perKg.instance } do
+			label.TextScaled = true
+			local cap = label:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
+			cap.MinTextSize, cap.MaxTextSize = 7, if index == 1 then 22 else 15
+			cap.Parent = label
+		end
 		row.details = Kit.Button({
+			size = UDim2.new(0.45, -Theme.Space.sm, 0, 44),
 			text = "Details",
 			variant = "secondary",
 			sizeName = "sm",
@@ -370,10 +382,10 @@ function Screen.build(app: any): any
 			end,
 		})
 		row.sell = Kit.Button({
+			size = UDim2.new(0.55, 0, 0, 44),
 			text = "Sell",
 			icon = "🔨",
 			sizeName = "sm",
-			hint = "Market.Sell",
 			parent = right,
 			layoutOrder = 2,
 			onActivated = function()
@@ -394,6 +406,9 @@ function Screen.build(app: any): any
 		local cow = item.cow
 		local q = item.quote
 		row.cowId = cow.id
+		local ready = cow.stage == "finished" and not cow.keep and not cow.lock
+		Kit.hint(row.sell, if ready then "Market.Sell" else nil)
+		row.sell.setText(if cow.stage == "finished" then "Sell" else "Sell early")
 		row.card.setTitle(cow.name or cow.id)
 		local stageText
 		if cow.stage == "finished" then
@@ -617,7 +632,7 @@ function Screen.build(app: any): any
 
 	local enabledToggle = maid:add(Kit.Toggle({
 		label = "Auto-sell finished cattle",
-		description = "Your Sales Agents sell finished animals for you.",
+		description = "Use these rules for staff and the Auto Sell pass.",
 		parent = auto,
 		layoutOrder = 2,
 		hint = "Market.AutoToggle",
@@ -718,14 +733,14 @@ function Screen.build(app: any): any
 			local n = math.max(1, math.floor(tonumber(as.strength) or 1))
 			if pol.enabled == false then
 				statusTitle.setText("💤 Auto-sell is paused")
-				statusBody.setText("Your Sales Agents are waiting. Switch the toggle on to let them sell up to " .. n .. " finished " .. (if n == 1 then "animal" else "animals") .. " every 2 seconds.")
+				statusBody.setText("Switch on to auction up to " .. n .. " finished " .. (if n == 1 then "animal" else "animals") .. " every 2 seconds.")
 			else
 				statusTitle.setText("✅ Auto-sell is on")
-				statusBody.setText("Your Sales Agents sell up to " .. n .. " finished " .. (if n == 1 then "animal" else "animals") .. " every 2 seconds that meet the rules below.")
+				statusBody.setText("Auto Sell auctions up to " .. n .. " finished " .. (if n == 1 then "animal" else "animals") .. " every 2 seconds that meet the rules below.")
 			end
 		else
-			statusTitle.setText("🔒 Auto-sell needs a Sales Agent")
-			statusBody.setText("Hire a Sales Agent on the Staff screen and they will sell finished cattle for you while you play. "
+			statusTitle.setText("🔒 Hire a Sales Agent or enable Auto Sell")
+			statusBody.setText("Find staff in Staff or the permanent pass in Store. "
 				.. (if pol.enabled ~= false and pol.offlineSell ~= false then "While you are away, finished animals that meet these rules are already sold for you." else "You can set the rules now; they apply as soon as someone is hired."))
 		end
 		if pol.holdForEvent == true and as.holding then
@@ -921,7 +936,7 @@ function Screen.build(app: any): any
 		tick = tick,
 		onOpen = function(params: any)
 			-- Tolerates { facilityId, source } from world buildings; { tab = "sell"|"prices"|"auto" } selects a tab.
-			local tab = type(params) == "table" and params.tab or nil
+			local tab = type(params) == "table" and params.tab or "sell"
 			if tab == "sell" or tab == "prices" or tab == "auto" then
 				tabs.setSelected(tab, true)
 				currentTab = tab

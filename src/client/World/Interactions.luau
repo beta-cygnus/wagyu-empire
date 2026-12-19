@@ -198,7 +198,7 @@ function Interactions.primary(cowId: string, source: string)
 		Interactions.details(cowId, source)
 		return
 	end
-	if cow.lock ~= nil then
+	if cow.lock ~= nil or (cow.keep and cow.stage == "finished") then
 		Interactions.details(cowId, source)
 		return
 	end
@@ -344,14 +344,15 @@ local function updateCowPrompts()
 	local idx = RanchRenderer.localIndex()
 	local rec = if idx then RanchRenderer.plot(idx) else nil
 	local best: string? = nil
-	local bestD = WorldTuning.PROMPT_DISTANCE_COW + 6
+	local bestD = WorldTuning.PROMPT_DISTANCE_COW
 	if hrp and rec then
 		for key, cr in rec.cowRecs do
 			local agent = cr.agent
 			if agent and cr.cowId then
 				local d = (CowAnimator.positionOf(agent) - hrp.Position).Magnitude
-				if d < bestD then
-					best, bestD = key, d
+				local rank = d - (if key == promptCow then 1.5 else 0)
+				if d <= WorldTuning.PROMPT_DISTANCE_COW and rank < bestD then
+					best, bestD = key, rank
 				end
 			end
 		end
@@ -377,7 +378,7 @@ local function updateCowPrompts()
 		local shown = WorldCore.safeText(name, 24)
 		bp.ObjectText = shown
 		dp.ObjectText = shown
-		if cow.lock ~= nil then
+		if cow.lock ~= nil or (cow.keep and cow.stage == "finished") then
 			bp.ActionText = "Details"
 		elseif cow.stage == "finished" then
 			bp.ActionText = "Sell…"
@@ -387,7 +388,7 @@ local function updateCowPrompts()
 		end
 	end
 	bp.Enabled = gateOpen
-	dp.Enabled = gateOpen
+	dp.Enabled = gateOpen and cow ~= nil and bp.ActionText ~= "Details"
 end
 
 -- Building prompts live on their own invisible anchor at each pad (never inside the rebuilt building model)
@@ -495,7 +496,7 @@ local function refreshGate()
 		bp.Enabled = open
 	end
 	if dp then
-		dp.Enabled = open
+		dp.Enabled = open and bp ~= nil and bp.ActionText ~= "Details"
 	end
 end
 
@@ -535,6 +536,8 @@ function Interactions.init(a: any)
 	end)
 	brushPrompt = bp
 	local dp = makePrompt("DetailPrompt", Enum.KeyCode.F, Enum.KeyCode.ButtonY, WorldTuning.PROMPT_DISTANCE_COW)
+	bp.UIOffset = Vector2.new(0, -52)
+	dp.UIOffset = Vector2.new(0, 52)
 	dp.ActionText = "Details"
 	dp.Triggered:Connect(function()
 		local id = promptCow

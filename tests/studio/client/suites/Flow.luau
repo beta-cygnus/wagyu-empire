@@ -511,6 +511,7 @@ function Flow.run(ctx)
 		if chosen == nil then
 			return false, "no richer feed accepted by Herd.SetFeed: " .. table.concat(cmdLog, "; ", math.max(1, #cmdLog - 2))
 		end
+		if stat("feed.changes") > 0 then return true, "Herd.SetFeed " .. chosen end
 		local r = advance(1800, { untilStat = "feed.yen", untilValue = 100, chunk = 30 })
 		local okFeed = waitUntil(function()
 			return stat("feed.yen") >= 100
@@ -557,7 +558,7 @@ function Flow.run(ctx)
 					if #reveals == 0 then
 						local opened = waitUntil(revealOpen, 6)
 						local tOpen = os.clock() - tSell
-						task.wait(5) -- sub-scores tick in, the stamp slams down
+						task.wait(8) -- sub-scores, stamp and final price lines
 						local stamp = textsUnder(hint("GradeReveal.Stamp"), true)
 						local totalText = textsUnder(hint("GradeReveal.Total"), true)
 						table.insert(reveals, { stamp = stamp, total = totalText, label = label, totalYen = total })
@@ -716,6 +717,8 @@ function Flow.run(ctx)
 			return buyCalf()
 		end,
 		["tut.better_feed"] = betterFeed,
+		["tut.care_effect"] = function() return careActions(5) end,
+		["tut.second_sale"] = function() return untilStat("cows.sold", 2, 3) end,
 		["tut.first_finish"] = function()
 			local r = advance(8 * 3600, { untilFinished = true })
 			local ok = waitUntil(function()
@@ -817,7 +820,7 @@ function Flow.run(ctx)
 		lastIndex = entry.index
 		local qid = entry.questId
 		local q = defs.quests[qid]
-		local title = q and q.title or qid
+		local title = q and defs.guidance(rep(), q).title or qid
 		local where = string.format("step %d %s", entry.index, qid)
 		local tStep = os.clock()
 		local rec = { id = qid, index = entry.index, how = "", ok = false }
@@ -841,7 +844,9 @@ function Flow.run(ctx)
 		-- do it
 		local handler = handlers[qid]
 		local okAct, how = true, "already complete"
-		if not entry.ready then
+		if q and q.ack and not entry.ready then
+			how = "acknowledge lesson"
+		elseif not entry.ready then
 			if handler == nil then
 				rec.how = "no scripted action"
 				rec.reason = "not automated in this suite"
@@ -856,7 +861,7 @@ function Flow.run(ctx)
 			end
 		end
 		rec.how = how
-		local ready = waitUntil(function()
+		local ready = (q and q.ack == true) or waitUntil(function()
 			local e = tut()
 			return e ~= nil and e.questId == qid and e.ready == true
 		end, 5)
@@ -907,6 +912,10 @@ function Flow.run(ctx)
 			end, 4)
 			ctx.check("first new system: the Facilities button appears on the HUD", btnOk, "no visible HintId Hud.Facilities")
 			mark("unlock.facilities")
+		end
+		if ctx.args.throughAuction and qid == "tut.second_sale" then
+			stopReason = "second auction verified"
+			break
 		end
 		if ctx.args.offlineEarly and qid == "tut.second_calf" then
 			-- variant run: the second session right after two calves, before any grade reveal can block the

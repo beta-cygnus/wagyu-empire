@@ -809,7 +809,10 @@ function Processing.step(state: any, dt: number, ctx: any)
 	p.autoTimer -= dt
 	if p.autoTimer <= 0 then
 		p.autoTimer = tuning(ctx).PROCESSING.AUTO_INTERVAL
-		autoQueue(state, p, ctx)
+		local policy = state.market and state.market.policy
+		if not (ctx.offline and policy and policy.enabled and policy.offlineSell ~= false) then
+			autoQueue(state, p, ctx)
+		end
 	end
 end
 

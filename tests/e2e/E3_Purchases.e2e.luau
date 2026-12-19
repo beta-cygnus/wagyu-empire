@@ -60,6 +60,54 @@ local function receiptsOf(g, uid)
 end
 
 return function(t)
+	t.test("starter slot survives purchases and reaches full capacity without a new button", function(g)
+		L.startWithIds(g)
+		L.storeReadySave(g, 4698, 100000)
+		local p = g:join({ userId = 4698 })
+		t.ok(g:openScreen(p, "CalfShop"))
+		local original = g:findHint(p, "CalfShop.Buy")
+		t.ok(original ~= nil)
+		local n = g:serverState(p).derived.herd.free
+		for i = 1, n do
+			g:advance(0.8)
+			t.eq(g:findHint(p, "CalfShop.Buy"), original, "stable starter control")
+			t.ok(g:click(p, original))
+			g:expectWait(function() return g:serverState(p).derived.herd.free == n-i end, 3, "one calf per click")
+		end
+		g:advance(1)
+		t.eq(g:findHint(p, "CalfShop.Buy"), original)
+		local state = g:serverState(p)
+		local ok, code = g:command(p, "Herd.BuyCalf", { offerId = state.derived.herd.offerOrder[1] })
+		t.ok(not ok and code == "Full")
+		g:expectNoErrors()
+	end, NOSTART)
+	t.test("ranch passes require Buy, cancel safely, and start off after checkout", function(g)
+		L.startWithIds(g)
+		L.storeReadySave(g, 4699)
+		local p = g:join({ userId = 4699 })
+		t.ok(g:openScreen(p, "Store"))
+		g:advance(3)
+		t.eq(#g.world.market.prompts, 0)
+		for _, id in { "auto_brush", "auto_sell", "auto_buy" } do
+			local card = g:findHint(p, "Store.Pass." .. id)
+			t.ok(card ~= nil)
+			local allowed = g:command(p, "Monetization.Ranch", { action = "toggle", id = id, on = true })
+			t.ok(not allowed)
+			for _, accept in { false, true } do
+				g:advance(3)
+				local n = #g.world.market.prompts
+				t.ok(g:click(p, card))
+				g:expectWait(function() return #g.world.market.prompts == n+1 end, 4, "checkout for " .. id)
+				t.eq(g.world.market.prompts[n+1].id, L.PASS_IDS[id])
+				g:answerPrompt(p, accept)
+				g:advance(3)
+				local m = g:serverState(p).monetization
+				t.eq(m.passes[id] ~= nil, accept)
+				t.ok(not m.ranch.enabled[id])
+			end
+		end
+		g:expectNoErrors()
+	end, NOSTART)
 	t.test("passes owned at join change exactly what GAME_FRAME §10 says (and nothing else)", function(g)
 		L.startWithIds(g)
 		L.storeReadySave(g, 4601)

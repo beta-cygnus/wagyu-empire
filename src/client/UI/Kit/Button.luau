@@ -479,6 +479,10 @@ function ButtonModule.Button(props: any?): any
 		paint()
 	end
 	function self.setDisabled(on: boolean, reason: string?)
+		if disabled == (on == true) then
+			disabledReason = reason
+			return
+		end
 		disabled = on == true
 		disabledReason = reason
 		face.AutoButtonColor = false
@@ -503,7 +507,10 @@ function ButtonModule.Button(props: any?): any
 		onActivated = fn
 	end
 	-- Attention state: gold ring + gentle breathing (static ring under reduced motion).
+	local highlighted = false
 	function self.setHighlight(on: boolean)
+		if highlighted == on then return end
+		highlighted = on
 		if highlightStop then
 			highlightStop()
 			highlightStop = nil
@@ -519,7 +526,16 @@ function ButtonModule.Button(props: any?): any
 				highlightStroke = ring
 			end
 			(highlightStroke :: UIStroke).Enabled = true
-			highlightStop = Tween.pulse(root, 1.04, 1.4)
+			-- Keep hit boxes stable while the attention ring breathes.
+			local ring = highlightStroke :: UIStroke
+			ring.Transparency = 0
+			if not Env.reducedMotion() then
+				local glow = game:GetService("TweenService"):Create(ring,
+					TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+					{ Transparency = 0.48 })
+				glow:Play()
+				highlightStop = function() glow:Cancel() end
+			end
 		elseif highlightStroke then
 			highlightStroke.Enabled = false
 		end

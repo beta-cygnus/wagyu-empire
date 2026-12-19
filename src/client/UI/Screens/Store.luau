@@ -55,9 +55,9 @@ local Screen = {
 	id = "Store",
 	title = "Store",
 	icon = "🛒",
-	order = 180,
+	order = 32,
 	unlock = "perm.store",
-	slices = { "monetization", "derived", "unlocks" },
+	slices = { "wallet", "monetization", "derived", "unlocks" },
 	lockedText = "🔒 The store opens after your first sale.",
 }
 
@@ -98,6 +98,35 @@ local function yenPerMin(app: App, state: any): number
 end
 
 function Screen.init(app: App)
+	local counts: { [string]: number } = {}
+	local nextPromo = 0
+	local actions = { ["Herd.BuyCalf"] = "auto_buy", ["Market.SellCow"] = "auto_sell",
+		["Market.SellAllFinished"] = "auto_sell", ["Herd.Care"] = "auto_brush" }
+	app.Net.finished:connect(function(name: string, success: boolean, _result: any, args: any)
+		local id = actions[name]
+		if not success or not id or (name == "Herd.Care" and (not args or args.actionId ~= "brush")) then return end
+		local state, catalog = app.State.get(), app.Config.Products
+		local def = catalog.passById[id]
+		if not state or not state.monetization or not def or def.gamePassId <= 0 or state.monetization.passes[id] then return end
+		if not (state.unlocks and state.unlocks["perm.store"]) then return end
+		counts[id] = (counts[id] or 0) + 1
+		if counts[id] < 3 or os.clock() < nextPromo then return end
+		nextPromo = os.clock() + catalog.PROMO_COOLDOWN
+		counts[id] = 0
+		task.delay(if id == "auto_sell" then 8 else 1, function()
+			local latest = app.State.get()
+			if not latest or latest.monetization.passes[id] then return end
+			if app.Kit.confirm({ title = def.icon .. " " .. def.name, body = def.desc .. " Permanent pass.",
+				confirmText = "View pass", cancelText = "No thanks" }) then
+				app.Screens.open("Store", { focus = "pass:" .. id })
+			end
+		end)
+	end)
+	app.Net.onEvent("Herd.CalfBought", function(p: any)
+		if type(p) == "table" and (tonumber(p.stars) or 0) >= 4 then
+			app.Toasts.show(`Rare arrival! {p.name} · {p.stars} stars`, "reward")
+		end
+	end)
 	app.Net.onEvent("Monetization.PassGranted", function(payload: any)
 		cache.dirty = true
 		if type(payload) ~= "table" or payload.source == "join" then
@@ -177,6 +206,24 @@ function Screen.build(app: App): AppTypes.ScreenController
 			fetching = false
 			if ok and type(result) == "table" then
 				cache.info = result
+				-- Request each player's regional price locally. The server still handles checkout and ownership.
+				for _, pass in products.passes do
+					local info = result.passes and result.passes[pass.id]
+					if info and pass.gamePassId > 0 and not info.owned then
+						info.price = nil
+						task.spawn(function()
+							local fetched, data = pcall(function()
+								return game:GetService("MarketplaceService"):GetProductInfoAsync(pass.gamePassId, Enum.InfoType.GamePass)
+							end)
+							if cache.info ~= result or not alive then return end
+							if fetched and data then
+								info.price = data.PriceInRobux
+								info.forSale = data.IsForSale == true
+							end
+							if isOpen then rerender() end
+						end)
+					end
+				end
 				cache.at = storeNow()
 				cache.dirty = false
 				if alive and isOpen then
@@ -230,6 +277,16 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local def = item.def
 		local hint = if item.kind == "pass" then "Store.Pass." .. def.id else "Store.Product." .. def.id
 		local card = Kit.Card({ icon = def.icon, title = def.name, subtitle = def.desc, hint = hint, name = "Item_" .. def.id })
+		if item.kind == "pass" and products.automation[def.id] and def.gamePassId > 0 then
+			local icon = card.header:FindFirstChild("Icon")
+			if icon then
+				local art = Instance.new("ImageLabel")
+				art.Size = UDim2.fromScale(1, 1)
+				art.Image = "rbxthumb://type=GamePass&id=" .. tostring(def.gamePassId) .. "&w=150&h=150"
+				art.BackgroundTransparency = 1
+				art.Parent = icon
+			end
+		end
 		row.card = card
 		row.instance = card.instance
 		row.pill = Kit.Pill({ text = "", small = true, parent = card.trailing })
@@ -244,7 +301,13 @@ function Screen.build(app: App): AppTypes.ScreenController
 		row.note.Parent = card.content
 		row.buy = Kit.Button({ text = "Buy", icon = "🛒", subText = "", parent = card, layoutOrder = 4,
 			onActivated = function()
-				if item.kind == "pass" then
+				if item.kind == "gear" then
+					local r = app.State.get().monetization.ranch
+					local ok = app.Net.command("Monetization.Ranch", {
+						id = def.id, action = if r.owned[def.id] then "equip" else "buy", on = r.equipped ~= def.id,
+					})
+					if ok then app.Sound.play("yen.spend") end
+				elseif item.kind == "pass" then
 					local ok, result = app.Net.command("Server.PromptPass", { passId = def.id }, { errors = PROMPT_ERRORS })
 					if ok and type(result) == "table" and result.simulated then
 						app.Toasts.show("Studio test purchase granted.", "info")
@@ -270,7 +333,34 @@ function Screen.build(app: App): AppTypes.ScreenController
 					end
 				end
 			end })
+		row.extras = {}
+		if item.kind == "pass" and products.automation[def.id] then
+			local function change(action: string, value: any)
+				local on = if action == "breed" then not app.State.get().monetization.ranch.breeds[value] else value == true
+				local ok = app.Net.command("Monetization.Ranch", { id = def.id, action = action, value = value, on = on })
+				if not ok and alive and isOpen then rerender() end
+			end
+			row.toggle = Kit.Toggle({ parent = card, layoutOrder = 5, label = def.name,
+				onChanged = function(v: boolean) change("toggle", v) end })
+			table.insert(row.extras, row.toggle)
+			if def.id == "auto_buy" then
+				local options = {}
+				for _, breed in app.Config.Breeds.list do
+					table.insert(options, { id = breed.id, text = breed.name, label = breed.name, icon = breed.icon })
+				end
+				row.breed = Kit.Dropdown({ parent = card, layoutOrder = 6, options = options, placeholder = "Add or remove breed",
+					onChanged = function(v: string) change("breed", v) end })
+				table.insert(row.extras, row.breed)
+				for i, key in { "limit", "reserve" } do
+					row[key] = Kit.Slider({ parent = card, layoutOrder = 6+i, label = if key == "limit" then "Budget per run" else "Keep in wallet",
+						min = 0, max = 100000, step = 500, value = 0, format = app.Format.yen,
+						onCommitted = function(v: number) change(key, v) end })
+					table.insert(row.extras, row[key])
+				end
+			end
+		end
 		row.destroy = function()
+			for _, control in row.extras do control.destroy() end
 			row.buy.destroy()
 			card.destroy()
 		end
@@ -312,18 +402,41 @@ function Screen.build(app: App): AppTypes.ScreenController
 		local mon = state.monetization
 		local owned = type(mon) == "table" and type(mon.passes) == "table" and mon.passes[def.id] ~= nil
 		local info = cache.info and cache.info.passes and cache.info.passes[def.id]
-		row.lines.Text = bullets(def.perks or {})
+		if row.toggle then
+			local r = mon and mon.ranch
+			for _, control in row.extras do control.instance.Visible = owned and r ~= nil end
+			if owned and r then
+				local enabled = r.enabled[def.id] == true
+				row.toggle.setValue(enabled, true)
+				if row.breed then
+					row.toggle.setDisabled(not enabled and (next(r.breeds) == nil or r.limit <= 0), "Choose a breed and budget first.")
+					local names = {}
+					for _, breed in app.Config.Breeds.list do
+						if r.breeds[breed.id] then table.insert(names, breed.name) end
+					end
+					row.selection = if #names > 0 then table.concat(names, ", ") else "No breeds selected"
+					row.breed.setSelected(nil, true)
+					row.breed.setDisabled(enabled)
+					for _, key in { "limit", "reserve" } do
+						row[key].setValue(r[key], true)
+						row[key].setDisabled(enabled)
+					end
+				end
+			end
+		end
+		row.lines.Text = if owned and row.selection then row.selection else bullets(def.perks or {})
 		row.value.Visible = false
 		if owned then
 			setPill(row, "Owned", "success")
 			row.card.setAccent(C.gold)
-			row.note.Text = "Active forever — it survives every Legacy reset."
+			row.note.Text = if row.breed then (if mon.ranch.enabled.auto_buy then "Remaining " .. app.Format.yen(mon.ranch.remaining) .. " · Turn off to edit" else "Choose breeds. Each start resets the budget.") elseif row.toggle then "Permanent · Online only" else "Active forever"
 			setBuy(row, false, "", true, nil)
 		elseif info and info.forSale then
 			setPill(row, "Pass", "indigo")
 			row.card.setAccent(nil)
 			row.note.Text = "One-time purchase. Permanent, and kept through every Legacy reset."
-			setBuy(row, true, priceText(info.price), false, nil)
+			local unavailable = def.gamePassId > 0 and type(info.price) ~= "number"
+			setBuy(row, true, if unavailable then "Checking price" else priceText(info.price), unavailable, "Price unavailable")
 		elseif info == nil and (def.gamePassId or 0) > 0 then
 			setPill(row, "Pass", "indigo")
 			row.card.setAccent(nil)
@@ -332,7 +445,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		else
 			setPill(row, "Not available yet", "neutral")
 			row.card.setAccent(nil)
-			row.note.Text = "This pass is not on sale yet. Everything it gives can be matched by playing."
+			row.note.Text = "Coming soon."
 			setBuy(row, false, "", true, nil)
 		end
 	end
@@ -445,7 +558,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		elseif item.kind == "section" then
 			return sectionHeader(item.title)
 		elseif item.kind == "footer" then
-			local f = Kit.text("Everything in Wagyu Empire can be earned by playing. Nothing sold here is random: "
+			local f = Kit.text("Equipment costs yen. Passes cost Robux. "
 				.. "every item shows exactly what you get before you buy.", "caption", { autoSize = "y", color = C.inkMuted })
 			return f
 		end
@@ -456,7 +569,14 @@ function Screen.build(app: App): AppTypes.ScreenController
 		if state == nil then
 			return
 		end
-		if item.kind == "pass" then
+		if item.kind == "gear" then
+			local def, r = item.def, state.monetization.ranch
+			local owned, equipped = r.owned[def.id], r.equipped == def.id
+			row.lines.Visible, row.value.Visible, row.note.Visible = false, false, false
+			setPill(row, if equipped then "Equipped" elseif owned then "Owned" else "Yen", if equipped then "success" else "gold")
+			row.buy.setText(if equipped then "Remove" elseif owned then "Equip" else "Buy")
+			setBuy(row, true, if owned then "" else app.Format.yen(def.cost), false, nil)
+		elseif item.kind == "pass" then
 			updatePass(row, item.def, state)
 		elseif item.kind == "product" then
 			updateProduct(row, item.def, state)
@@ -466,7 +586,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 	local function updateHeader(state: any)
 		local perMin = yenPerMin(app, state)
 		local restricted = isHidden({ id = "_probe", hideWhenRestricted = true }, state)
-		local body = `Yen packs are sized in minutes of your own income, so they stay fair at every stage. Right now 1 minute = {app.Format.yen(perMin)}.`
+		local body = `Gear costs yen · Permanent passes cost Robux · 1 min = {app.Format.yen(perMin)}`
 		if restricted then
 			body = "Passes, time skips and boosts. Every item shows exactly what it gives."
 		end
@@ -498,6 +618,10 @@ function Screen.build(app: App): AppTypes.ScreenController
 		currentState = state
 		updateHeader(state)
 		local items: { any } = { { key = "header", kind = "header" } }
+		table.insert(items, { key = "sec:gear", kind = "section", title = "Equipment · Equip one" })
+		for _, def in products.gear do
+			table.insert(items, { key = "gear:" .. def.id, kind = "gear", def = def })
+		end
 		table.insert(items, { key = "sec:passes", kind = "section", title = "⭐ Game passes" })
 		for _, def in products.passes do
 			table.insert(items, { key = "pass:" .. def.id, kind = "pass", def = def })
@@ -548,6 +672,7 @@ function Screen.build(app: App): AppTypes.ScreenController
 		onOpen = function(_params: any)
 			isOpen = true
 			fetch(false)
+			if _params and _params.focus then task.defer(function() if isOpen then list.scrollTo(_params.focus) end end) else list.scrollToTop() end
 		end,
 		onClose = function()
 			isOpen = false

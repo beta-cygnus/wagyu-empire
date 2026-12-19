@@ -104,6 +104,7 @@ function Window.new(app: any, id: string, chrome: boolean, onClose: () -> ()): W
 		})
 		backHint = UiBits.label(theme, {
 			Name = "BackHint",
+			TextScaled = true,
 			style = "bold",
 			Text = "",
 			TextSize = 12,
@@ -150,7 +151,7 @@ function Window.new(app: any, id: string, chrome: boolean, onClose: () -> ()): W
 	local function refreshHint()
 		if backHint then
 			local label = app.Input.label("back")
-			backHint.Text = if closable and label ~= "" then label .. " to close" else ""
+			backHint.Text = if closable and label ~= "" then label else ""
 		end
 	end
 

@@ -97,6 +97,11 @@ function Report:metric(name: string, value: any)
 end
 
 function Report:addLog(kind: string, message: any, source: string?, count: number?)
+	if self.suite == "multi" and kind == "error" and type(message) == "string"
+		and message:match("^Server Kick Message: Studio multi test: this player leaves on purpose; Metadata:%s*$") then
+		self:note("Expected disconnect: " .. message)
+		return
+	end
 	local bucket = self.logs[kind]
 	if bucket == nil then
 		return

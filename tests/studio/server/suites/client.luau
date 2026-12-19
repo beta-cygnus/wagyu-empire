@@ -9,6 +9,20 @@ local suite = { timeout = 480 }
 
 function suite.run(ctx)
 	RichState.serve(ctx)
+	if ctx.args.ranchScales and not ctx.args.skipRich then
+		-- Compare identical list contents across leak cycles. During the full screen sweeps
+		-- the live economy continues running, including processing and rotating contracts.
+		local player = ctx.waitClient("client.freezeLists", 180)
+		if not player then ctx.fail("leak fixture", "no snapshot request") return end
+		local gs = require(game:GetService("ServerScriptService").Server.Services.GameService)
+		local sim = gs.getSim()
+		local previous = sim.step
+		sim.step = function() end
+		ctx.sendClient(player, "client.listsFrozen", { ready = true })
+		local resumed = ctx.waitClient("client.resumeLists", 240)
+		sim.step = previous
+		ctx.check("leak fixture resumed", resumed ~= nil, "no completion signal")
+	end
 end
 
 function suite.finish(ctx)

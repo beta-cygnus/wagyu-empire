@@ -564,6 +564,28 @@ function Monetization.init(state: State, ctx: Ctx)
 		state.monetization = raw
 	end
 	local m = raw :: any
+	local old = if type(m.ranch) == "table" then m.ranch else {}
+	local r: any = { owned = {}, enabled = {}, breeds = {}, reserve = nonNegInt(old.reserve, 2000),
+		limit = nonNegInt(old.limit, 5000), remaining = nonNegInt(old.remaining, 0) }
+	for _, def in productsOf(ctx.config).gear or {} do
+		if type(old.owned) == "table" and old.owned[def.id] == true then
+			r.owned[def.id] = true
+			if old.equipped == def.id then r.equipped = def.id end
+		end
+	end
+	for id in productsOf(ctx.config).automation or {} do
+		r.enabled[id] = type(old.enabled) == "table" and old.enabled[id] == true
+	end
+	if type(old.breed) == "string" and ctx.config and ctx.config.Breeds and ctx.config.Breeds.byId[old.breed] then
+		r.breeds[old.breed] = true
+	end
+	if type(old.breeds) == "table" and ctx.config and ctx.config.Breeds then
+		for id, selected in old.breeds do
+			if selected == true and ctx.config.Breeds.byId[id] then r.breeds[id] = true end
+		end
+	end
+	r.remaining = math.min(r.remaining, r.limit)
+	m.ranch = r
 
 	if type(m.passes) ~= "table" then
 		m.passes = {}
@@ -788,7 +810,9 @@ function Monetization.contribute(state: State, add: ModAdder, ctx: Ctx)
 	end
 	local P = productsOf(ctx.config)
 	for _, pass in P.passes do
-		if m.passes[pass.id] ~= nil then
+		local r = (m :: any).ranch
+		local gated = P.automation and P.automation[pass.id]
+		if m.passes[pass.id] ~= nil and (not gated or (r and r.enabled[pass.id])) then
 			for _, mod in pass.mods do
 				add(mod.key, mod.kind, mod.value)
 			end
@@ -1147,7 +1171,49 @@ local function praiseReceived(state: State, args: any, ctx: Ctx): (boolean, any)
 	return true, { boosted = boosted, receivedToday = m.praise.receivedCount }
 end
 
+local function ranchCommand(state: State, args: any, ctx: Ctx): (boolean, any)
+	local m: any = state.monetization
+	if not m or not m.ranch or type(args) ~= "table" or type(args.id) ~= "string" then return false, "BadArgs" end
+	if not Unlocks.has(state, "perm.store") then return false, "Locked" end
+	local r, id, catalog = m.ranch, args.id, productsOf(ctx.config)
+	for _, item in catalog.gear do
+		if item.id ~= id then continue end
+		if args.action == "buy" then
+			if r.owned[id] then return false, "Limit" end
+			if not Wallet.spend(state, item.cost, "equipment", ctx) then return false, "InsufficientFunds" end
+			r.owned[id] = true
+			r.equipped = id
+		elseif args.action == "equip" and r.owned[id] and type(args.on) == "boolean" then
+			r.equipped = if args.on then id else nil
+		else
+			return false, "BadArgs"
+		end
+		return true, { id = id }
+	end
+	if not catalog.automation[id] or not Monetization.hasPass(state, id) then return false, "Locked" end
+	if args.action == "toggle" and type(args.on) == "boolean" then
+		if id == "auto_buy" and args.on and not r.enabled[id] then
+			if next(r.breeds) == nil or r.limit <= 0 then return false, "BadArgs" end
+			r.remaining = r.limit
+		end
+		r.enabled[id] = args.on
+		Mods.invalidate(state)
+	elseif id == "auto_buy" and not r.enabled[id] then
+		if args.action == "breed" and type(args.value) == "string" and ctx.config.Breeds.byId[args.value] then
+			r.breeds[args.value] = if args.on == false then nil else true
+		elseif (args.action == "reserve" or args.action == "limit") and isInt(args.value) and args.value >= 0 and args.value <= 100000000 then
+			r[args.action] = args.value
+		else
+			return false, "BadArgs"
+		end
+	else
+		return false, "BadArgs"
+	end
+	return true, { id = id }
+end
+
 Monetization.commands = {
+	Ranch = ranchCommand,
 	ClaimVipDaily = claimVipDaily,
 }
 
